@@ -18,6 +18,7 @@ import (
 	"github.com/thi-taramisu/taramisu/backend/internal/config"
 	"github.com/thi-taramisu/taramisu/backend/internal/db"
 	"github.com/thi-taramisu/taramisu/backend/internal/httpapi"
+	"github.com/thi-taramisu/taramisu/backend/internal/llm"
 	"github.com/thi-taramisu/taramisu/backend/internal/logging"
 	"github.com/thi-taramisu/taramisu/backend/internal/storage"
 )
@@ -117,6 +118,11 @@ func run(logLevel *slog.LevelVar) error {
 		opts = append(opts, httpapi.WithRequiredIfMatch())
 	} else {
 		slog.Info("REQUIRE_IF_MATCH is off: changes without If-Match are not checked for conflicting edits")
+	}
+	if cfg.LLMURL != "" {
+		opts = append(opts, httpapi.WithAssistant(llm.NewHTTPClient(cfg.LLMURL), cfg.LLMModel))
+	} else {
+		slog.Warn("LLM_URL not set: the AI assistant is disabled")
 	}
 	handler := httpapi.New(queries, iam, opts...)
 	if os.Getenv("SENTRY_DSN") != "" {
