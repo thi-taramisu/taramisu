@@ -171,6 +171,22 @@ reload_proxy() {
     reload_output=$(compose exec -T proxy nginx -s reload 2>&1) || die "nginx reload failed: $reload_output"
 }
 
+backup_databases() {
+    log 'Backing up the databases'
+    # Created by us, otherwise Docker creates it as root and the backup user cannot write.
+    mkdir -p -m 700 ../backups
+    # The backup containers run as the checkout owner, so the files belong to it.
+    BACKUP_UID=$(id -u)
+    BACKUP_GID=$(id -g)
+    export BACKUP_UID BACKUP_GID
+    compose build --pull --quiet db-backup authentik-db-backup
+    compose up -d --no-build --wait --wait-timeout 120 authentik-db db
+    compose run --rm --no-deps -T authentik-db-backup \
+        || die 'Authentik database backup failed; nothing was changed'
+    compose run --rm --no-deps -T db-backup \
+        || die 'database backup failed; nothing was changed'
+}
+
 # Same order as dev.sh: Authentik first, because the API needs its OIDC provider.
 # Updates replace the LLM service, API, frontend and docs without downtime (deploy/roll.sh).
 start_stack() {
@@ -394,6 +410,7 @@ fi
 ensure_env
 log 'Pulling images'
 compose pull --quiet
+backup_databases
 start_stack
 echo "$channel $head_commit" > "$deployed_file"
 if $prune; then

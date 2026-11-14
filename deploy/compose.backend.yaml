@@ -1,9 +1,11 @@
+x-postgres-env: &postgres-env
+  POSTGRES_USER: taramisu
+  POSTGRES_PASSWORD: taramisu
+  POSTGRES_DB: taramisu
+
 x-postgres: &postgres
   image: postgres:17-alpine
-  environment:
-    POSTGRES_USER: taramisu
-    POSTGRES_PASSWORD: taramisu
-    POSTGRES_DB: taramisu
+  environment: *postgres-env
   healthcheck:
     test: ["CMD-SHELL", "pg_isready -U taramisu"]
     interval: 2s
@@ -46,6 +48,35 @@ services:
     depends_on:
       db:
         condition: service_healthy
+
+    db-backup:
+    image: taramisu-db-backup
+    build:
+      dockerfile_inline: |
+        FROM postgres:17-alpine
+        RUN apk add --no-cache age
+    <<: *postgres
+    healthcheck:
+      disable: true
+    user: "${BACKUP_UID:-1000}:${BACKUP_GID:-1000}"
+    entrypoint: ["/bin/sh", "/backup_restore.sh"]
+    networks: [app-db]
+    profiles: [tools]
+    environment:
+      <<: *postgres-env
+      DB_HOST: db
+      BACKUP_RETENTION_DAYS: ${BACKUP_RETENTION_DAYS:-}
+      VERIFY_RESTORE: ${VERIFY_RESTORE:-}
+      # Add public keys seperated by commas and no space in between, a.g. age1,age2,age3,...
+      # When using one public key, do not add a comma at the end
+      BACKUP_PUBLIC_KEYS: ${BACKUP_PUBLIC_KEYS:-}
+    volumes:
+      - ../deploy/backup_restore.sh:/backup_restore.sh:ro
+      - ../backups:/backups
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: "no"
 
   migrate:
     image: arigaio/atlas:1.4.1
