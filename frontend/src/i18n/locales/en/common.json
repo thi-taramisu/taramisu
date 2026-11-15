@@ -36,7 +36,12 @@
       "impact": "Impact",
       "treatment": "Treatment",
       "rating": "Rating"
-    }
+    },
+    "unassigned": "Unassigned",
+    "unassignedIn": "in {{name}},",
+    "unassignedElements_one": "element",
+    "unassignedElements_other": "elements",
+    "inItem": "in {{name}}"
   },
   "entities": {
     "items": "Item",
@@ -88,5 +93,12 @@
       "attack-paths": "Attack path"
     },
     "typeHint": "Type item: or item + Tab to filter by type."
+  },
+  "entityGroups": {
+    "items": "Items",
+    "assets": "Assets",
+    "damage-scenarios": "Damage Scenarios",
+    "threat-scenarios": "Threat Scenarios",
+    "attack-paths": "Attack Paths"
   }
 }

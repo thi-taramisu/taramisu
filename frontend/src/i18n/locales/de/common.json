@@ -36,7 +36,12 @@
       "impact": "Auswirkungen",
       "treatment": "Risikobehandlung",
       "rating": "Bewertung"
-    }
+    },
+    "unassigned": "Nicht zugeordnet",
+    "unassignedIn": "in {{name}},",
+    "unassignedElements_one": "Element",
+    "unassignedElements_other": "Elemente",
+    "inItem": "in {{name}}"
   },
   "entities": {
     "items": "Item",
@@ -88,5 +93,12 @@
       "attack-paths": "Angriffspfad"
     },
     "typeHint": "Mit item: oder item + Tab nach Typ filtern."
+  },
+  "entityGroups": {
+    "items": "Items",
+    "assets": "Assets",
+    "damage-scenarios": "Schadensszenarien",
+    "threat-scenarios": "Bedrohungsszenarien",
+    "attack-paths": "Angriffspfade"
   }
 }
