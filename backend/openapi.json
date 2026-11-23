@@ -41,6 +41,11 @@
           },
           "name": {
             "type": "string"
+          },
+          "version": {
+            "description": "Raised by every change; send it as If-Match to change or delete the asset.",
+            "format": "int32",
+            "type": "integer"
           }
         },
         "required": [
@@ -49,7 +54,8 @@
           "item_definition_id",
           "name",
           "description",
-          "identification_source"
+          "identification_source",
+          "version"
         ],
         "type": "object"
       },
@@ -110,13 +116,19 @@
               "AVAILABILITY"
             ],
             "type": "string"
+          },
+          "version": {
+            "description": "Raised by every change; send it as If-Match to change or delete the cybersecurity property.",
+            "format": "int32",
+            "type": "integer"
           }
         },
         "required": [
           "id",
           "asset_id",
           "property_type",
-          "description"
+          "description",
+          "version"
         ],
         "type": "object"
       },
@@ -250,11 +262,17 @@
           },
           "rationale": {
             "type": "string"
+          },
+          "version": {
+            "description": "Raised by every change; send it as If-Match to change or delete the rating.",
+            "format": "int32",
+            "type": "integer"
           }
         },
         "required": [
           "id",
-          "attack_path_id"
+          "attack_path_id",
+          "version"
         ],
         "type": "object"
       },
@@ -290,6 +308,11 @@
           },
           "title": {
             "type": "string"
+          },
+          "version": {
+            "description": "Raised by every change; send it as If-Match to change or delete the attack path.",
+            "format": "int32",
+            "type": "integer"
           }
         },
         "required": [
@@ -297,7 +320,8 @@
           "display_id",
           "item_definition_id",
           "title",
-          "is_partial_early_stage"
+          "is_partial_early_stage",
+          "version"
         ],
         "type": "object"
       },
@@ -427,13 +451,19 @@
           "id": {
             "format": "uuid",
             "type": "string"
+          },
+          "version": {
+            "description": "Raised by every change; send it as If-Match to change or delete the link.",
+            "format": "int32",
+            "type": "integer"
           }
         },
         "required": [
           "id",
           "damage_scenario_id",
           "asset_cybersecurity_property_id",
-          "compromise_mechanism_note"
+          "compromise_mechanism_note",
+          "version"
         ],
         "type": "object"
       },
@@ -490,13 +520,19 @@
           },
           "title": {
             "type": "string"
+          },
+          "version": {
+            "description": "Raised by every change; send it as If-Match to change or delete the damage scenario.",
+            "format": "int32",
+            "type": "integer"
           }
         },
         "required": [
           "id",
           "display_id",
           "item_definition_id",
-          "title"
+          "title",
+          "version"
         ],
         "type": "object"
       },
@@ -750,6 +786,11 @@
           },
           "reused_from_functional_safety": {
             "type": "boolean"
+          },
+          "version": {
+            "description": "Raised by every change; send it as If-Match to change or delete the impact rating.",
+            "format": "int32",
+            "type": "integer"
           }
         },
         "required": [
@@ -757,7 +798,8 @@
           "damage_scenario_id",
           "impact_category",
           "is_omitted_by_pm_15_07",
-          "reused_from_functional_safety"
+          "reused_from_functional_safety",
+          "version"
         ],
         "type": "object"
       },
@@ -2431,11 +2473,17 @@
               "RETAINING"
             ],
             "type": "string"
+          },
+          "version": {
+            "description": "Raised by every change; send it as If-Match to change or delete the decision.",
+            "format": "int32",
+            "type": "integer"
           }
         },
         "required": [
           "id",
           "threat_scenario_id",
+          "version",
           "treatment_option"
         ],
         "type": "object"
@@ -2501,11 +2549,17 @@
           "threat_scenario_id": {
             "format": "uuid",
             "type": "string"
+          },
+          "version": {
+            "description": "Raised by every change; send it as If-Match to change or delete the risk value.",
+            "format": "int32",
+            "type": "integer"
           }
         },
         "required": [
           "id",
           "threat_scenario_id",
+          "version",
           "impact_rating_id",
           "risk_score",
           "determination_method"
@@ -2757,12 +2811,18 @@
           "threat_scenario_id": {
             "format": "uuid",
             "type": "string"
+          },
+          "version": {
+            "description": "Raised by every change; send it as If-Match to change or delete the link.",
+            "format": "int32",
+            "type": "integer"
           }
         },
         "required": [
           "id",
           "threat_scenario_id",
-          "asset_cybersecurity_property_id"
+          "asset_cybersecurity_property_id",
+          "version"
         ],
         "type": "object"
       },
@@ -3234,6 +3294,12 @@
             },
             "description": "Created",
             "headers": {
+              "ETag": {
+                "schema": {
+                  "description": "Version of the record, to send as If-Match with the next change.",
+                  "type": "string"
+                }
+              },
               "Location": {
                 "schema": {
                   "type": "string"
@@ -3509,6 +3575,12 @@
             },
             "description": "Created",
             "headers": {
+              "ETag": {
+                "schema": {
+                  "description": "Version of the record, to send as If-Match with the next change.",
+                  "type": "string"
+                }
+              },
               "Location": {
                 "schema": {
                   "type": "string"
@@ -3634,6 +3706,15 @@
               "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
               "type": "string"
             }
+          },
+          {
+            "description": "Version the change is based on, as an entity tag in quotes: the ETag header, or the version field in quotes, for example \"3\" for version 3. If it is outdated, the change is rejected with 412. Without it, the change is rejected with 428 where the server requires it (REQUIRE_IF_MATCH); otherwise it is not checked.",
+            "in": "header",
+            "name": "If-Match",
+            "schema": {
+              "description": "Version the change is based on, as an entity tag in quotes: the ETag header, or the version field in quotes, for example \"3\" for version 3. If it is outdated, the change is rejected with 412. Without it, the change is rejected with 428 where the server requires it (REQUIRE_IF_MATCH); otherwise it is not checked.",
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -3680,6 +3761,24 @@
             },
             "description": "Conflict"
           },
+          "412": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Precondition Failed",
+            "headers": {
+              "ETag": {
+                "description": "Current version of the record, to reload it and send with the next change.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
           "422": {
             "content": {
               "application/problem+json": {
@@ -3689,6 +3788,16 @@
               }
             },
             "description": "Unprocessable Entity"
+          },
+          "428": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Precondition Required"
           },
           "500": {
             "content": {
@@ -3766,7 +3875,15 @@
                 }
               }
             },
-            "description": "OK"
+            "description": "OK",
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "description": "Version of the record, to send as If-Match with the next change.",
+                  "type": "string"
+                }
+              }
+            }
           },
           "401": {
             "content": {
@@ -3856,6 +3973,15 @@
         "operationId": "update-asset-cybersecurity-property",
         "parameters": [
           {
+            "description": "Version the change is based on, as an entity tag in quotes: the ETag header, or the version field in quotes, for example \"3\" for version 3. If it is outdated, the change is rejected with 412. Without it, the change is rejected with 428 where the server requires it (REQUIRE_IF_MATCH); otherwise it is not checked.",
+            "in": "header",
+            "name": "If-Match",
+            "schema": {
+              "description": "Version the change is based on, as an entity tag in quotes: the ETag header, or the version field in quotes, for example \"3\" for version 3. If it is outdated, the change is rejected with 412. Without it, the change is rejected with 428 where the server requires it (REQUIRE_IF_MATCH); otherwise it is not checked.",
+              "type": "string"
+            }
+          },
+          {
             "in": "path",
             "name": "item_definition_id",
             "required": true,
@@ -3905,7 +4031,15 @@
                 }
               }
             },
-            "description": "OK"
+            "description": "OK",
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "description": "Version of the record, to send as If-Match with the next change.",
+                  "type": "string"
+                }
+              }
+            }
           },
           "401": {
             "content": {
@@ -3947,6 +4081,24 @@
             },
             "description": "Conflict"
           },
+          "412": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Precondition Failed",
+            "headers": {
+              "ETag": {
+                "description": "Current version of the record, to reload it and send with the next change.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
           "422": {
             "content": {
               "application/problem+json": {
@@ -3956,6 +4108,16 @@
               }
             },
             "description": "Unprocessable Entity"
+          },
+          "428": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Precondition Required"
           },
           "500": {
             "content": {
@@ -3993,6 +4155,15 @@
       "put": {
         "operationId": "replace-asset-cybersecurity-property",
         "parameters": [
+          {
+            "description": "Version the change is based on, as an entity tag in quotes: the ETag header, or the version field in quotes, for example \"3\" for version 3. If it is outdated, the change is rejected with 412. Without it, the change is rejected with 428 where the server requires it (REQUIRE_IF_MATCH); otherwise it is not checked.",
+            "in": "header",
+            "name": "If-Match",
+            "schema": {
+              "description": "Version the change is based on, as an entity tag in quotes: the ETag header, or the version field in quotes, for example \"3\" for version 3. If it is outdated, the change is rejected with 412. Without it, the change is rejected with 428 where the server requires it (REQUIRE_IF_MATCH); otherwise it is not checked.",
+              "type": "string"
+            }
+          },
           {
             "in": "path",
             "name": "item_definition_id",
@@ -4043,7 +4214,15 @@
                 }
               }
             },
-            "description": "OK"
+            "description": "OK",
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "description": "Version of the record, to send as If-Match with the next change.",
+                  "type": "string"
+                }
+              }
+            }
           },
           "401": {
             "content": {
@@ -4085,6 +4264,24 @@
             },
             "description": "Conflict"
           },
+          "412": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Precondition Failed",
+            "headers": {
+              "ETag": {
+                "description": "Current version of the record, to reload it and send with the next change.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
           "422": {
             "content": {
               "application/problem+json": {
@@ -4094,6 +4291,16 @@
               }
             },
             "description": "Unprocessable Entity"
+          },
+          "428": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Precondition Required"
           },
           "500": {
             "content": {
@@ -4153,6 +4360,15 @@
               "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
               "type": "string"
             }
+          },
+          {
+            "description": "Version the change is based on, as an entity tag in quotes: the ETag header, or the version field in quotes, for example \"3\" for version 3. If it is outdated, the change is rejected with 412. Without it, the change is rejected with 428 where the server requires it (REQUIRE_IF_MATCH); otherwise it is not checked.",
+            "in": "header",
+            "name": "If-Match",
+            "schema": {
+              "description": "Version the change is based on, as an entity tag in quotes: the ETag header, or the version field in quotes, for example \"3\" for version 3. If it is outdated, the change is rejected with 412. Without it, the change is rejected with 428 where the server requires it (REQUIRE_IF_MATCH); otherwise it is not checked.",
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -4199,6 +4415,24 @@
             },
             "description": "Conflict"
           },
+          "412": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Precondition Failed",
+            "headers": {
+              "ETag": {
+                "description": "Current version of the record, to reload it and send with the next change.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
           "422": {
             "content": {
               "application/problem+json": {
@@ -4208,6 +4442,16 @@
               }
             },
             "description": "Unprocessable Entity"
+          },
+          "428": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Precondition Required"
           },
           "500": {
             "content": {
@@ -4265,7 +4509,15 @@
                 }
               }
             },
-            "description": "OK"
+            "description": "OK",
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "description": "Version of the record, to send as If-Match with the next change.",
+                  "type": "string"
+                }
+              }
+            }
           },
           "401": {
             "content": {
@@ -4335,6 +4587,15 @@
         "operationId": "update-asset",
         "parameters": [
           {
+            "description": "Version the change is based on, as an entity tag in quotes: the ETag header, or the version field in quotes, for example \"3\" for version 3. If it is outdated, the change is rejected with 412. Without it, the change is rejected with 428 where the server requires it (REQUIRE_IF_MATCH); otherwise it is not checked.",
+            "in": "header",
+            "name": "If-Match",
+            "schema": {
+              "description": "Version the change is based on, as an entity tag in quotes: the ETag header, or the version field in quotes, for example \"3\" for version 3. If it is outdated, the change is rejected with 412. Without it, the change is rejected with 428 where the server requires it (REQUIRE_IF_MATCH); otherwise it is not checked.",
+              "type": "string"
+            }
+          },
+          {
             "in": "path",
             "name": "item_definition_id",
             "required": true,
@@ -4374,7 +4635,15 @@
                 }
               }
             },
-            "description": "OK"
+            "description": "OK",
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "description": "Version of the record, to send as If-Match with the next change.",
+                  "type": "string"
+                }
+              }
+            }
           },
           "401": {
             "content": {
@@ -4416,6 +4685,24 @@
             },
             "description": "Conflict"
           },
+          "412": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Precondition Failed",
+            "headers": {
+              "ETag": {
+                "description": "Current version of the record, to reload it and send with the next change.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
           "422": {
             "content": {
               "application/problem+json": {
@@ -4425,6 +4712,16 @@
               }
             },
             "description": "Unprocessable Entity"
+          },
+          "428": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Precondition Required"
           },
           "500": {
             "content": {
@@ -4452,6 +4749,15 @@
       "put": {
         "operationId": "replace-asset",
         "parameters": [
+          {
+            "description": "Version the change is based on, as an entity tag in quotes: the ETag header, or the version field in quotes, for example \"3\" for version 3. If it is outdated, the change is rejected with 412. Without it, the change is rejected with 428 where the server requires it (REQUIRE_IF_MATCH); otherwise it is not checked.",
+            "in": "header",
+            "name": "If-Match",
+            "schema": {
+              "description": "Version the change is based on, as an entity tag in quotes: the ETag header, or the version field in quotes, for example \"3\" for version 3. If it is outdated, the change is rejected with 412. Without it, the change is rejected with 428 where the server requires it (REQUIRE_IF_MATCH); otherwise it is not checked.",
+              "type": "string"
+            }
+          },
           {
             "in": "path",
             "name": "item_definition_id",
@@ -4492,7 +4798,15 @@
                 }
               }
             },
-            "description": "OK"
+            "description": "OK",
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "description": "Version of the record, to send as If-Match with the next change.",
+                  "type": "string"
+                }
+              }
+            }
           },
           "401": {
             "content": {
@@ -4534,6 +4848,24 @@
             },
             "description": "Conflict"
           },
+          "412": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Precondition Failed",
+            "headers": {
+              "ETag": {
+                "description": "Current version of the record, to reload it and send with the next change.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
           "422": {
             "content": {
               "application/problem+json": {
@@ -4543,6 +4875,16 @@
               }
             },
             "description": "Unprocessable Entity"
+          },
+          "428": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Precondition Required"
           },
           "500": {
             "content": {
@@ -4720,6 +5062,12 @@
             },
             "description": "Created",
             "headers": {
+              "ETag": {
+                "schema": {
+                  "description": "Version of the record, to send as If-Match with the next change.",
+                  "type": "string"
+                }
+              },
               "Location": {
                 "schema": {
                   "type": "string"
@@ -4812,6 +5160,15 @@
               "format": "uuid",
               "type": "string"
             }
+          },
+          {
+            "description": "Version the change is based on, as an entity tag in quotes: the ETag header, or the version field in quotes, for example \"3\" for version 3. If it is outdated, the change is rejected with 412. Without it, the change is rejected with 428 where the server requires it (REQUIRE_IF_MATCH); otherwise it is not checked.",
+            "in": "header",
+            "name": "If-Match",
+            "schema": {
+              "description": "Version the change is based on, as an entity tag in quotes: the ETag header, or the version field in quotes, for example \"3\" for version 3. If it is outdated, the change is rejected with 412. Without it, the change is rejected with 428 where the server requires it (REQUIRE_IF_MATCH); otherwise it is not checked.",
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -4848,6 +5205,24 @@
             },
             "description": "Conflict"
           },
+          "412": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Precondition Failed",
+            "headers": {
+              "ETag": {
+                "description": "Current version of the record, to reload it and send with the next change.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
           "422": {
             "content": {
               "application/problem+json": {
@@ -4857,6 +5232,16 @@
               }
             },
             "description": "Unprocessable Entity"
+          },
+          "428": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Precondition Required"
           },
           "500": {
             "content": {
@@ -4912,7 +5297,15 @@
                 }
               }
             },
-            "description": "OK"
+            "description": "OK",
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "description": "Version of the record, to send as If-Match with the next change.",
+                  "type": "string"
+                }
+              }
+            }
           },
           "403": {
             "content": {
@@ -4982,6 +5375,15 @@
         "operationId": "update-attack-feasibility-rating",
         "parameters": [
           {
+            "description": "Version the change is based on, as an entity tag in quotes: the ETag header, or the version field in quotes, for example \"3\" for version 3. If it is outdated, the change is rejected with 412. Without it, the change is rejected with 428 where the server requires it (REQUIRE_IF_MATCH); otherwise it is not checked.",
+            "in": "header",
+            "name": "If-Match",
+            "schema": {
+              "description": "Version the change is based on, as an entity tag in quotes: the ETag header, or the version field in quotes, for example \"3\" for version 3. If it is outdated, the change is rejected with 412. Without it, the change is rejected with 428 where the server requires it (REQUIRE_IF_MATCH); otherwise it is not checked.",
+              "type": "string"
+            }
+          },
+          {
             "in": "path",
             "name": "item_definition_id",
             "required": true,
@@ -5019,7 +5421,15 @@
                 }
               }
             },
-            "description": "OK"
+            "description": "OK",
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "description": "Version of the record, to send as If-Match with the next change.",
+                  "type": "string"
+                }
+              }
+            }
           },
           "403": {
             "content": {
@@ -5051,6 +5461,24 @@
             },
             "description": "Conflict"
           },
+          "412": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Precondition Failed",
+            "headers": {
+              "ETag": {
+                "description": "Current version of the record, to reload it and send with the next change.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
           "422": {
             "content": {
               "application/problem+json": {
@@ -5060,6 +5488,16 @@
               }
             },
             "description": "Unprocessable Entity"
+          },
+          "428": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Precondition Required"
           },
           "500": {
             "content": {
@@ -5104,6 +5542,24 @@
               "format": "uuid",
               "type": "string"
             }
+          },
+          {
+            "description": "Version the change is based on, as an entity tag in quotes: the ETag header, or the version field in quotes, for example \"3\" for version 3. If it is outdated, the change is rejected with 412. Without it, the change is rejected with 428 where the server requires it (REQUIRE_IF_MATCH); otherwise it is not checked.",
+            "in": "header",
+            "name": "If-Match",
+            "schema": {
+              "description": "Version the change is based on, as an entity tag in quotes: the ETag header, or the version field in quotes, for example \"3\" for version 3. If it is outdated, the change is rejected with 412. Without it, the change is rejected with 428 where the server requires it (REQUIRE_IF_MATCH); otherwise it is not checked.",
+              "type": "string"
+            }
+          },
+          {
+            "description": "* to create the record only if it does not exist yet; if it does, the change is rejected with 412. Use If-Match to replace an existing record.",
+            "in": "header",
+            "name": "If-None-Match",
+            "schema": {
+              "description": "* to create the record only if it does not exist yet; if it does, the change is rejected with 412. Use If-Match to replace an existing record.",
+              "type": "string"
+            }
           }
         ],
         "requestBody": {
@@ -5125,7 +5581,15 @@
                 }
               }
             },
-            "description": "OK"
+            "description": "OK",
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "description": "Version of the record, to send as If-Match with the next change.",
+                  "type": "string"
+                }
+              }
+            }
           },
           "403": {
             "content": {
@@ -5157,6 +5621,24 @@
             },
             "description": "Conflict"
           },
+          "412": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Precondition Failed",
+            "headers": {
+              "ETag": {
+                "description": "Current version of the record, to reload it and send with the next change.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
           "422": {
             "content": {
               "application/problem+json": {
@@ -5166,6 +5648,16 @@
               }
             },
             "description": "Unprocessable Entity"
+          },
+          "428": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Precondition Required"
           },
           "500": {
             "content": {
@@ -5212,6 +5704,15 @@
               "format": "uuid",
               "type": "string"
             }
+          },
+          {
+            "description": "Version the change is based on, as an entity tag in quotes: the ETag header, or the version field in quotes, for example \"3\" for version 3. If it is outdated, the change is rejected with 412. Without it, the change is rejected with 428 where the server requires it (REQUIRE_IF_MATCH); otherwise it is not checked.",
+            "in": "header",
+            "name": "If-Match",
+            "schema": {
+              "description": "Version the change is based on, as an entity tag in quotes: the ETag header, or the version field in quotes, for example \"3\" for version 3. If it is outdated, the change is rejected with 412. Without it, the change is rejected with 428 where the server requires it (REQUIRE_IF_MATCH); otherwise it is not checked.",
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -5248,6 +5749,24 @@
             },
             "description": "Conflict"
           },
+          "412": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Precondition Failed",
+            "headers": {
+              "ETag": {
+                "description": "Current version of the record, to reload it and send with the next change.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
           "422": {
             "content": {
               "application/problem+json": {
@@ -5257,6 +5776,16 @@
               }
             },
             "description": "Unprocessable Entity"
+          },
+          "428": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Precondition Required"
           },
           "500": {
             "content": {
@@ -5312,7 +5841,15 @@
                 }
               }
             },
-            "description": "OK"
+            "description": "OK",
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "description": "Version of the record, to send as If-Match with the next change.",
+                  "type": "string"
+                }
+              }
+            }
           },
           "403": {
             "content": {
@@ -5382,6 +5919,15 @@
         "operationId": "update-attack-path",
         "parameters": [
           {
+            "description": "Version the change is based on, as an entity tag in quotes: the ETag header, or the version field in quotes, for example \"3\" for version 3. If it is outdated, the change is rejected with 412. Without it, the change is rejected with 428 where the server requires it (REQUIRE_IF_MATCH); otherwise it is not checked.",
+            "in": "header",
+            "name": "If-Match",
+            "schema": {
+              "description": "Version the change is based on, as an entity tag in quotes: the ETag header, or the version field in quotes, for example \"3\" for version 3. If it is outdated, the change is rejected with 412. Without it, the change is rejected with 428 where the server requires it (REQUIRE_IF_MATCH); otherwise it is not checked.",
+              "type": "string"
+            }
+          },
+          {
             "in": "path",
             "name": "item_definition_id",
             "required": true,
@@ -5419,7 +5965,15 @@
                 }
               }
             },
-            "description": "OK"
+            "description": "OK",
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "description": "Version of the record, to send as If-Match with the next change.",
+                  "type": "string"
+                }
+              }
+            }
           },
           "403": {
             "content": {
@@ -5451,6 +6005,24 @@
             },
             "description": "Conflict"
           },
+          "412": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Precondition Failed",
+            "headers": {
+              "ETag": {
+                "description": "Current version of the record, to reload it and send with the next change.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
           "422": {
             "content": {
               "application/problem+json": {
@@ -5460,6 +6032,16 @@
               }
             },
             "description": "Unprocessable Entity"
+          },
+          "428": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Precondition Required"
           },
           "500": {
             "content": {
@@ -5487,6 +6069,15 @@
       "put": {
         "operationId": "replace-attack-path",
         "parameters": [
+          {
+            "description": "Version the change is based on, as an entity tag in quotes: the ETag header, or the version field in quotes, for example \"3\" for version 3. If it is outdated, the change is rejected with 412. Without it, the change is rejected with 428 where the server requires it (REQUIRE_IF_MATCH); otherwise it is not checked.",
+            "in": "header",
+            "name": "If-Match",
+            "schema": {
+              "description": "Version the change is based on, as an entity tag in quotes: the ETag header, or the version field in quotes, for example \"3\" for version 3. If it is outdated, the change is rejected with 412. Without it, the change is rejected with 428 where the server requires it (REQUIRE_IF_MATCH); otherwise it is not checked.",
+              "type": "string"
+            }
+          },
           {
             "in": "path",
             "name": "item_definition_id",
@@ -5525,7 +6116,15 @@
                 }
               }
             },
-            "description": "OK"
+            "description": "OK",
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "description": "Version of the record, to send as If-Match with the next change.",
+                  "type": "string"
+                }
+              }
+            }
           },
           "403": {
             "content": {
@@ -5557,6 +6156,24 @@
             },
             "description": "Conflict"
           },
+          "412": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Precondition Failed",
+            "headers": {
+              "ETag": {
+                "description": "Current version of the record, to reload it and send with the next change.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
           "422": {
             "content": {
               "application/problem+json": {
@@ -5566,6 +6183,16 @@
               }
             },
             "description": "Unprocessable Entity"
+          },
+          "428": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Precondition Required"
           },
           "500": {
             "content": {
@@ -5765,6 +6392,12 @@
             },
             "description": "Created",
             "headers": {
+              "ETag": {
+                "schema": {
+                  "description": "Version of the record, to send as If-Match with the next change.",
+                  "type": "string"
+                }
+              },
               "Location": {
                 "schema": {
                   "type": "string"
@@ -5879,6 +6512,15 @@
               "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
               "type": "string"
             }
+          },
+          {
+            "description": "Version the change is based on, as an entity tag in quotes: the ETag header, or the version field in quotes, for example \"3\" for version 3. If it is outdated, the change is rejected with 412. Without it, the change is rejected with 428 where the server requires it (REQUIRE_IF_MATCH); otherwise it is not checked.",
+            "in": "header",
+            "name": "If-Match",
+            "schema": {
+              "description": "Version the change is based on, as an entity tag in quotes: the ETag header, or the version field in quotes, for example \"3\" for version 3. If it is outdated, the change is rejected with 412. Without it, the change is rejected with 428 where the server requires it (REQUIRE_IF_MATCH); otherwise it is not checked.",
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -5925,6 +6567,24 @@
             },
             "description": "Conflict"
           },
+          "412": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Precondition Failed",
+            "headers": {
+              "ETag": {
+                "description": "Current version of the record, to reload it and send with the next change.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
           "422": {
             "content": {
               "application/problem+json": {
@@ -5934,6 +6594,16 @@
               }
             },
             "description": "Unprocessable Entity"
+          },
+          "428": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Precondition Required"
           },
           "500": {
             "content": {
@@ -6001,7 +6671,15 @@
                 }
               }
             },
-            "description": "OK"
+            "description": "OK",
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "description": "Version of the record, to send as If-Match with the next change.",
+                  "type": "string"
+                }
+              }
+            }
           },
           "401": {
             "content": {
@@ -6091,6 +6769,15 @@
         "operationId": "update-damage-scenario-asset-property",
         "parameters": [
           {
+            "description": "Version the change is based on, as an entity tag in quotes: the ETag header, or the version field in quotes, for example \"3\" for version 3. If it is outdated, the change is rejected with 412. Without it, the change is rejected with 428 where the server requires it (REQUIRE_IF_MATCH); otherwise it is not checked.",
+            "in": "header",
+            "name": "If-Match",
+            "schema": {
+              "description": "Version the change is based on, as an entity tag in quotes: the ETag header, or the version field in quotes, for example \"3\" for version 3. If it is outdated, the change is rejected with 412. Without it, the change is rejected with 428 where the server requires it (REQUIRE_IF_MATCH); otherwise it is not checked.",
+              "type": "string"
+            }
+          },
+          {
             "in": "path",
             "name": "item_definition_id",
             "required": true,
@@ -6130,7 +6817,15 @@
                 }
               }
             },
-            "description": "OK"
+            "description": "OK",
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "description": "Version of the record, to send as If-Match with the next change.",
+                  "type": "string"
+                }
+              }
+            }
           },
           "401": {
             "content": {
@@ -6172,6 +6867,24 @@
             },
             "description": "Conflict"
           },
+          "412": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Precondition Failed",
+            "headers": {
+              "ETag": {
+                "description": "Current version of the record, to reload it and send with the next change.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
           "422": {
             "content": {
               "application/problem+json": {
@@ -6181,6 +6894,16 @@
               }
             },
             "description": "Unprocessable Entity"
+          },
+          "428": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Precondition Required"
           },
           "500": {
             "content": {
@@ -6218,6 +6941,15 @@
       "put": {
         "operationId": "replace-damage-scenario-asset-property",
         "parameters": [
+          {
+            "description": "Version the change is based on, as an entity tag in quotes: the ETag header, or the version field in quotes, for example \"3\" for version 3. If it is outdated, the change is rejected with 412. Without it, the change is rejected with 428 where the server requires it (REQUIRE_IF_MATCH); otherwise it is not checked.",
+            "in": "header",
+            "name": "If-Match",
+            "schema": {
+              "description": "Version the change is based on, as an entity tag in quotes: the ETag header, or the version field in quotes, for example \"3\" for version 3. If it is outdated, the change is rejected with 412. Without it, the change is rejected with 428 where the server requires it (REQUIRE_IF_MATCH); otherwise it is not checked.",
+              "type": "string"
+            }
+          },
           {
             "in": "path",
             "name": "item_definition_id",
@@ -6258,7 +6990,15 @@
                 }
               }
             },
-            "description": "OK"
+            "description": "OK",
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "description": "Version of the record, to send as If-Match with the next change.",
+                  "type": "string"
+                }
+              }
+            }
           },
           "401": {
             "content": {
@@ -6300,6 +7040,24 @@
             },
             "description": "Conflict"
           },
+          "412": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Precondition Failed",
+            "headers": {
+              "ETag": {
+                "description": "Current version of the record, to reload it and send with the next change.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
           "422": {
             "content": {
               "application/problem+json": {
@@ -6309,6 +7067,16 @@
               }
             },
             "description": "Unprocessable Entity"
+          },
+          "428": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Precondition Required"
           },
           "500": {
             "content": {
@@ -6496,6 +7264,12 @@
             },
             "description": "Created",
             "headers": {
+              "ETag": {
+                "schema": {
+                  "description": "Version of the record, to send as If-Match with the next change.",
+                  "type": "string"
+                }
+              },
               "Location": {
                 "schema": {
                   "type": "string"
@@ -6737,6 +7511,12 @@
             },
             "description": "Created",
             "headers": {
+              "ETag": {
+                "schema": {
+                  "description": "Version of the record, to send as If-Match with the next change.",
+                  "type": "string"
+                }
+              },
               "Location": {
                 "schema": {
                   "type": "string"
@@ -6838,6 +7618,15 @@
               "format": "uuid",
               "type": "string"
             }
+          },
+          {
+            "description": "Version the change is based on, as an entity tag in quotes: the ETag header, or the version field in quotes, for example \"3\" for version 3. If it is outdated, the change is rejected with 412. Without it, the change is rejected with 428 where the server requires it (REQUIRE_IF_MATCH); otherwise it is not checked.",
+            "in": "header",
+            "name": "If-Match",
+            "schema": {
+              "description": "Version the change is based on, as an entity tag in quotes: the ETag header, or the version field in quotes, for example \"3\" for version 3. If it is outdated, the change is rejected with 412. Without it, the change is rejected with 428 where the server requires it (REQUIRE_IF_MATCH); otherwise it is not checked.",
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -6874,6 +7663,24 @@
             },
             "description": "Conflict"
           },
+          "412": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Precondition Failed",
+            "headers": {
+              "ETag": {
+                "description": "Current version of the record, to reload it and send with the next change.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
           "422": {
             "content": {
               "application/problem+json": {
@@ -6883,6 +7690,16 @@
               }
             },
             "description": "Unprocessable Entity"
+          },
+          "428": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Precondition Required"
           },
           "500": {
             "content": {
@@ -6947,7 +7764,15 @@
                 }
               }
             },
-            "description": "OK"
+            "description": "OK",
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "description": "Version of the record, to send as If-Match with the next change.",
+                  "type": "string"
+                }
+              }
+            }
           },
           "403": {
             "content": {
@@ -7017,6 +7842,15 @@
         "operationId": "update-impact-rating",
         "parameters": [
           {
+            "description": "Version the change is based on, as an entity tag in quotes: the ETag header, or the version field in quotes, for example \"3\" for version 3. If it is outdated, the change is rejected with 412. Without it, the change is rejected with 428 where the server requires it (REQUIRE_IF_MATCH); otherwise it is not checked.",
+            "in": "header",
+            "name": "If-Match",
+            "schema": {
+              "description": "Version the change is based on, as an entity tag in quotes: the ETag header, or the version field in quotes, for example \"3\" for version 3. If it is outdated, the change is rejected with 412. Without it, the change is rejected with 428 where the server requires it (REQUIRE_IF_MATCH); otherwise it is not checked.",
+              "type": "string"
+            }
+          },
+          {
             "in": "path",
             "name": "item_definition_id",
             "required": true,
@@ -7063,7 +7897,15 @@
                 }
               }
             },
-            "description": "OK"
+            "description": "OK",
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "description": "Version of the record, to send as If-Match with the next change.",
+                  "type": "string"
+                }
+              }
+            }
           },
           "403": {
             "content": {
@@ -7095,6 +7937,24 @@
             },
             "description": "Conflict"
           },
+          "412": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Precondition Failed",
+            "headers": {
+              "ETag": {
+                "description": "Current version of the record, to reload it and send with the next change.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
           "422": {
             "content": {
               "application/problem+json": {
@@ -7104,6 +7964,16 @@
               }
             },
             "description": "Unprocessable Entity"
+          },
+          "428": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Precondition Required"
           },
           "500": {
             "content": {
@@ -7131,6 +8001,15 @@
       "put": {
         "operationId": "replace-impact-rating",
         "parameters": [
+          {
+            "description": "Version the change is based on, as an entity tag in quotes: the ETag header, or the version field in quotes, for example \"3\" for version 3. If it is outdated, the change is rejected with 412. Without it, the change is rejected with 428 where the server requires it (REQUIRE_IF_MATCH); otherwise it is not checked.",
+            "in": "header",
+            "name": "If-Match",
+            "schema": {
+              "description": "Version the change is based on, as an entity tag in quotes: the ETag header, or the version field in quotes, for example \"3\" for version 3. If it is outdated, the change is rejected with 412. Without it, the change is rejected with 428 where the server requires it (REQUIRE_IF_MATCH); otherwise it is not checked.",
+              "type": "string"
+            }
+          },
           {
             "in": "path",
             "name": "item_definition_id",
@@ -7178,7 +8057,15 @@
                 }
               }
             },
-            "description": "OK"
+            "description": "OK",
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "description": "Version of the record, to send as If-Match with the next change.",
+                  "type": "string"
+                }
+              }
+            }
           },
           "403": {
             "content": {
@@ -7210,6 +8097,24 @@
             },
             "description": "Conflict"
           },
+          "412": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Precondition Failed",
+            "headers": {
+              "ETag": {
+                "description": "Current version of the record, to reload it and send with the next change.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
           "422": {
             "content": {
               "application/problem+json": {
@@ -7219,6 +8124,16 @@
               }
             },
             "description": "Unprocessable Entity"
+          },
+          "428": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Precondition Required"
           },
           "500": {
             "content": {
@@ -7265,6 +8180,15 @@
               "format": "uuid",
               "type": "string"
             }
+          },
+          {
+            "description": "Version the change is based on, as an entity tag in quotes: the ETag header, or the version field in quotes, for example \"3\" for version 3. If it is outdated, the change is rejected with 412. Without it, the change is rejected with 428 where the server requires it (REQUIRE_IF_MATCH); otherwise it is not checked.",
+            "in": "header",
+            "name": "If-Match",
+            "schema": {
+              "description": "Version the change is based on, as an entity tag in quotes: the ETag header, or the version field in quotes, for example \"3\" for version 3. If it is outdated, the change is rejected with 412. Without it, the change is rejected with 428 where the server requires it (REQUIRE_IF_MATCH); otherwise it is not checked.",
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -7301,6 +8225,24 @@
             },
             "description": "Conflict"
           },
+          "412": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Precondition Failed",
+            "headers": {
+              "ETag": {
+                "description": "Current version of the record, to reload it and send with the next change.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
           "422": {
             "content": {
               "application/problem+json": {
@@ -7310,6 +8252,16 @@
               }
             },
             "description": "Unprocessable Entity"
+          },
+          "428": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Precondition Required"
           },
           "500": {
             "content": {
@@ -7365,7 +8317,15 @@
                 }
               }
             },
-            "description": "OK"
+            "description": "OK",
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "description": "Version of the record, to send as If-Match with the next change.",
+                  "type": "string"
+                }
+              }
+            }
           },
           "403": {
             "content": {
@@ -7434,6 +8394,15 @@
         "operationId": "update-damage-scenario",
         "parameters": [
           {
+            "description": "Version the change is based on, as an entity tag in quotes: the ETag header, or the version field in quotes, for example \"3\" for version 3. If it is outdated, the change is rejected with 412. Without it, the change is rejected with 428 where the server requires it (REQUIRE_IF_MATCH); otherwise it is not checked.",
+            "in": "header",
+            "name": "If-Match",
+            "schema": {
+              "description": "Version the change is based on, as an entity tag in quotes: the ETag header, or the version field in quotes, for example \"3\" for version 3. If it is outdated, the change is rejected with 412. Without it, the change is rejected with 428 where the server requires it (REQUIRE_IF_MATCH); otherwise it is not checked.",
+              "type": "string"
+            }
+          },
+          {
             "in": "path",
             "name": "item_definition_id",
             "required": true,
@@ -7471,7 +8440,15 @@
                 }
               }
             },
-            "description": "OK"
+            "description": "OK",
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "description": "Version of the record, to send as If-Match with the next change.",
+                  "type": "string"
+                }
+              }
+            }
           },
           "403": {
             "content": {
@@ -7503,6 +8480,24 @@
             },
             "description": "Conflict"
           },
+          "412": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Precondition Failed",
+            "headers": {
+              "ETag": {
+                "description": "Current version of the record, to reload it and send with the next change.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
           "422": {
             "content": {
               "application/problem+json": {
@@ -7512,6 +8507,16 @@
               }
             },
             "description": "Unprocessable Entity"
+          },
+          "428": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Precondition Required"
           },
           "500": {
             "content": {
@@ -7539,6 +8544,15 @@
       "put": {
         "operationId": "replace-damage-scenario",
         "parameters": [
+          {
+            "description": "Version the change is based on, as an entity tag in quotes: the ETag header, or the version field in quotes, for example \"3\" for version 3. If it is outdated, the change is rejected with 412. Without it, the change is rejected with 428 where the server requires it (REQUIRE_IF_MATCH); otherwise it is not checked.",
+            "in": "header",
+            "name": "If-Match",
+            "schema": {
+              "description": "Version the change is based on, as an entity tag in quotes: the ETag header, or the version field in quotes, for example \"3\" for version 3. If it is outdated, the change is rejected with 412. Without it, the change is rejected with 428 where the server requires it (REQUIRE_IF_MATCH); otherwise it is not checked.",
+              "type": "string"
+            }
+          },
           {
             "in": "path",
             "name": "item_definition_id",
@@ -7577,7 +8591,15 @@
                 }
               }
             },
-            "description": "OK"
+            "description": "OK",
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "description": "Version of the record, to send as If-Match with the next change.",
+                  "type": "string"
+                }
+              }
+            }
           },
           "403": {
             "content": {
@@ -7609,6 +8631,24 @@
             },
             "description": "Conflict"
           },
+          "412": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Precondition Failed",
+            "headers": {
+              "ETag": {
+                "description": "Current version of the record, to reload it and send with the next change.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
           "422": {
             "content": {
               "application/problem+json": {
@@ -7618,6 +8658,16 @@
               }
             },
             "description": "Unprocessable Entity"
+          },
+          "428": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Precondition Required"
           },
           "500": {
             "content": {
@@ -8445,6 +9495,12 @@
             },
             "description": "Created",
             "headers": {
+              "ETag": {
+                "schema": {
+                  "description": "Version of the record, to send as If-Match with the next change.",
+                  "type": "string"
+                }
+              },
               "Location": {
                 "schema": {
                   "type": "string"
@@ -8559,6 +9615,15 @@
               "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
               "type": "string"
             }
+          },
+          {
+            "description": "Version the change is based on, as an entity tag in quotes: the ETag header, or the version field in quotes, for example \"3\" for version 3. If it is outdated, the change is rejected with 412. Without it, the change is rejected with 428 where the server requires it (REQUIRE_IF_MATCH); otherwise it is not checked.",
+            "in": "header",
+            "name": "If-Match",
+            "schema": {
+              "description": "Version the change is based on, as an entity tag in quotes: the ETag header, or the version field in quotes, for example \"3\" for version 3. If it is outdated, the change is rejected with 412. Without it, the change is rejected with 428 where the server requires it (REQUIRE_IF_MATCH); otherwise it is not checked.",
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -8605,6 +9670,24 @@
             },
             "description": "Conflict"
           },
+          "412": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Precondition Failed",
+            "headers": {
+              "ETag": {
+                "description": "Current version of the record, to reload it and send with the next change.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
           "422": {
             "content": {
               "application/problem+json": {
@@ -8614,6 +9697,16 @@
               }
             },
             "description": "Unprocessable Entity"
+          },
+          "428": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Precondition Required"
           },
           "500": {
             "content": {
@@ -8681,7 +9774,15 @@
                 }
               }
             },
-            "description": "OK"
+            "description": "OK",
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "description": "Version of the record, to send as If-Match with the next change.",
+                  "type": "string"
+                }
+              }
+            }
           },
           "401": {
             "content": {
@@ -8771,6 +9872,15 @@
         "operationId": "update-threat-scenario-asset-property",
         "parameters": [
           {
+            "description": "Version the change is based on, as an entity tag in quotes: the ETag header, or the version field in quotes, for example \"3\" for version 3. If it is outdated, the change is rejected with 412. Without it, the change is rejected with 428 where the server requires it (REQUIRE_IF_MATCH); otherwise it is not checked.",
+            "in": "header",
+            "name": "If-Match",
+            "schema": {
+              "description": "Version the change is based on, as an entity tag in quotes: the ETag header, or the version field in quotes, for example \"3\" for version 3. If it is outdated, the change is rejected with 412. Without it, the change is rejected with 428 where the server requires it (REQUIRE_IF_MATCH); otherwise it is not checked.",
+              "type": "string"
+            }
+          },
+          {
             "in": "path",
             "name": "item_definition_id",
             "required": true,
@@ -8810,7 +9920,15 @@
                 }
               }
             },
-            "description": "OK"
+            "description": "OK",
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "description": "Version of the record, to send as If-Match with the next change.",
+                  "type": "string"
+                }
+              }
+            }
           },
           "401": {
             "content": {
@@ -8852,6 +9970,24 @@
             },
             "description": "Conflict"
           },
+          "412": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Precondition Failed",
+            "headers": {
+              "ETag": {
+                "description": "Current version of the record, to reload it and send with the next change.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
           "422": {
             "content": {
               "application/problem+json": {
@@ -8861,6 +9997,16 @@
               }
             },
             "description": "Unprocessable Entity"
+          },
+          "428": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Precondition Required"
           },
           "500": {
             "content": {
@@ -8898,6 +10044,15 @@
       "put": {
         "operationId": "replace-threat-scenario-asset-property",
         "parameters": [
+          {
+            "description": "Version the change is based on, as an entity tag in quotes: the ETag header, or the version field in quotes, for example \"3\" for version 3. If it is outdated, the change is rejected with 412. Without it, the change is rejected with 428 where the server requires it (REQUIRE_IF_MATCH); otherwise it is not checked.",
+            "in": "header",
+            "name": "If-Match",
+            "schema": {
+              "description": "Version the change is based on, as an entity tag in quotes: the ETag header, or the version field in quotes, for example \"3\" for version 3. If it is outdated, the change is rejected with 412. Without it, the change is rejected with 428 where the server requires it (REQUIRE_IF_MATCH); otherwise it is not checked.",
+              "type": "string"
+            }
+          },
           {
             "in": "path",
             "name": "item_definition_id",
@@ -8938,7 +10093,15 @@
                 }
               }
             },
-            "description": "OK"
+            "description": "OK",
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "description": "Version of the record, to send as If-Match with the next change.",
+                  "type": "string"
+                }
+              }
+            }
           },
           "401": {
             "content": {
@@ -8980,6 +10143,24 @@
             },
             "description": "Conflict"
           },
+          "412": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Precondition Failed",
+            "headers": {
+              "ETag": {
+                "description": "Current version of the record, to reload it and send with the next change.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
           "422": {
             "content": {
               "application/problem+json": {
@@ -8989,6 +10170,16 @@
               }
             },
             "description": "Unprocessable Entity"
+          },
+          "428": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Precondition Required"
           },
           "500": {
             "content": {
@@ -11863,6 +13054,12 @@
             },
             "description": "Created",
             "headers": {
+              "ETag": {
+                "schema": {
+                  "description": "Version of the record, to send as If-Match with the next change.",
+                  "type": "string"
+                }
+              },
               "Location": {
                 "schema": {
                   "type": "string"
@@ -11965,6 +13162,15 @@
               "format": "uuid",
               "type": "string"
             }
+          },
+          {
+            "description": "Version the change is based on, as an entity tag in quotes: the ETag header, or the version field in quotes, for example \"3\" for version 3. If it is outdated, the change is rejected with 412. Without it, the change is rejected with 428 where the server requires it (REQUIRE_IF_MATCH); otherwise it is not checked.",
+            "in": "header",
+            "name": "If-Match",
+            "schema": {
+              "description": "Version the change is based on, as an entity tag in quotes: the ETag header, or the version field in quotes, for example \"3\" for version 3. If it is outdated, the change is rejected with 412. Without it, the change is rejected with 428 where the server requires it (REQUIRE_IF_MATCH); otherwise it is not checked.",
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -12011,6 +13217,24 @@
             },
             "description": "Conflict"
           },
+          "412": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Precondition Failed",
+            "headers": {
+              "ETag": {
+                "description": "Current version of the record, to reload it and send with the next change.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
           "422": {
             "content": {
               "application/problem+json": {
@@ -12020,6 +13244,16 @@
               }
             },
             "description": "Unprocessable Entity"
+          },
+          "428": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Precondition Required"
           },
           "500": {
             "content": {
@@ -12075,7 +13309,15 @@
                 }
               }
             },
-            "description": "OK"
+            "description": "OK",
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "description": "Version of the record, to send as If-Match with the next change.",
+                  "type": "string"
+                }
+              }
+            }
           },
           "401": {
             "content": {
@@ -12154,6 +13396,15 @@
         "operationId": "update-risk-treatment-decision",
         "parameters": [
           {
+            "description": "Version the change is based on, as an entity tag in quotes: the ETag header, or the version field in quotes, for example \"3\" for version 3. If it is outdated, the change is rejected with 412. Without it, the change is rejected with 428 where the server requires it (REQUIRE_IF_MATCH); otherwise it is not checked.",
+            "in": "header",
+            "name": "If-Match",
+            "schema": {
+              "description": "Version the change is based on, as an entity tag in quotes: the ETag header, or the version field in quotes, for example \"3\" for version 3. If it is outdated, the change is rejected with 412. Without it, the change is rejected with 428 where the server requires it (REQUIRE_IF_MATCH); otherwise it is not checked.",
+              "type": "string"
+            }
+          },
+          {
             "in": "path",
             "name": "threat_scenario_id",
             "required": true,
@@ -12191,7 +13442,15 @@
                 }
               }
             },
-            "description": "OK"
+            "description": "OK",
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "description": "Version of the record, to send as If-Match with the next change.",
+                  "type": "string"
+                }
+              }
+            }
           },
           "401": {
             "content": {
@@ -12233,6 +13492,24 @@
             },
             "description": "Conflict"
           },
+          "412": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Precondition Failed",
+            "headers": {
+              "ETag": {
+                "description": "Current version of the record, to reload it and send with the next change.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
           "422": {
             "content": {
               "application/problem+json": {
@@ -12242,6 +13519,16 @@
               }
             },
             "description": "Unprocessable Entity"
+          },
+          "428": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Precondition Required"
           },
           "500": {
             "content": {
@@ -12269,6 +13556,15 @@
       "put": {
         "operationId": "replace-risk-treatment-decision",
         "parameters": [
+          {
+            "description": "Version the change is based on, as an entity tag in quotes: the ETag header, or the version field in quotes, for example \"3\" for version 3. If it is outdated, the change is rejected with 412. Without it, the change is rejected with 428 where the server requires it (REQUIRE_IF_MATCH); otherwise it is not checked.",
+            "in": "header",
+            "name": "If-Match",
+            "schema": {
+              "description": "Version the change is based on, as an entity tag in quotes: the ETag header, or the version field in quotes, for example \"3\" for version 3. If it is outdated, the change is rejected with 412. Without it, the change is rejected with 428 where the server requires it (REQUIRE_IF_MATCH); otherwise it is not checked.",
+              "type": "string"
+            }
+          },
           {
             "in": "path",
             "name": "threat_scenario_id",
@@ -12307,7 +13603,15 @@
                 }
               }
             },
-            "description": "OK"
+            "description": "OK",
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "description": "Version of the record, to send as If-Match with the next change.",
+                  "type": "string"
+                }
+              }
+            }
           },
           "401": {
             "content": {
@@ -12349,6 +13653,24 @@
             },
             "description": "Conflict"
           },
+          "412": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Precondition Failed",
+            "headers": {
+              "ETag": {
+                "description": "Current version of the record, to reload it and send with the next change.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
           "422": {
             "content": {
               "application/problem+json": {
@@ -12358,6 +13680,16 @@
               }
             },
             "description": "Unprocessable Entity"
+          },
+          "428": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Precondition Required"
           },
           "500": {
             "content": {
@@ -12544,6 +13876,12 @@
             },
             "description": "Created",
             "headers": {
+              "ETag": {
+                "schema": {
+                  "description": "Version of the record, to send as If-Match with the next change.",
+                  "type": "string"
+                }
+              },
               "Location": {
                 "schema": {
                   "type": "string"
@@ -12646,6 +13984,15 @@
               "format": "uuid",
               "type": "string"
             }
+          },
+          {
+            "description": "Version the change is based on, as an entity tag in quotes: the ETag header, or the version field in quotes, for example \"3\" for version 3. If it is outdated, the change is rejected with 412. Without it, the change is rejected with 428 where the server requires it (REQUIRE_IF_MATCH); otherwise it is not checked.",
+            "in": "header",
+            "name": "If-Match",
+            "schema": {
+              "description": "Version the change is based on, as an entity tag in quotes: the ETag header, or the version field in quotes, for example \"3\" for version 3. If it is outdated, the change is rejected with 412. Without it, the change is rejected with 428 where the server requires it (REQUIRE_IF_MATCH); otherwise it is not checked.",
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -12692,6 +14039,24 @@
             },
             "description": "Conflict"
           },
+          "412": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Precondition Failed",
+            "headers": {
+              "ETag": {
+                "description": "Current version of the record, to reload it and send with the next change.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
           "422": {
             "content": {
               "application/problem+json": {
@@ -12701,6 +14066,16 @@
               }
             },
             "description": "Unprocessable Entity"
+          },
+          "428": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Precondition Required"
           },
           "500": {
             "content": {
@@ -12756,7 +14131,15 @@
                 }
               }
             },
-            "description": "OK"
+            "description": "OK",
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "description": "Version of the record, to send as If-Match with the next change.",
+                  "type": "string"
+                }
+              }
+            }
           },
           "401": {
             "content": {
@@ -12835,6 +14218,15 @@
         "operationId": "update-risk-value",
         "parameters": [
           {
+            "description": "Version the change is based on, as an entity tag in quotes: the ETag header, or the version field in quotes, for example \"3\" for version 3. If it is outdated, the change is rejected with 412. Without it, the change is rejected with 428 where the server requires it (REQUIRE_IF_MATCH); otherwise it is not checked.",
+            "in": "header",
+            "name": "If-Match",
+            "schema": {
+              "description": "Version the change is based on, as an entity tag in quotes: the ETag header, or the version field in quotes, for example \"3\" for version 3. If it is outdated, the change is rejected with 412. Without it, the change is rejected with 428 where the server requires it (REQUIRE_IF_MATCH); otherwise it is not checked.",
+              "type": "string"
+            }
+          },
+          {
             "in": "path",
             "name": "threat_scenario_id",
             "required": true,
@@ -12872,7 +14264,15 @@
                 }
               }
             },
-            "description": "OK"
+            "description": "OK",
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "description": "Version of the record, to send as If-Match with the next change.",
+                  "type": "string"
+                }
+              }
+            }
           },
           "401": {
             "content": {
@@ -12914,6 +14314,24 @@
             },
             "description": "Conflict"
           },
+          "412": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Precondition Failed",
+            "headers": {
+              "ETag": {
+                "description": "Current version of the record, to reload it and send with the next change.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
           "422": {
             "content": {
               "application/problem+json": {
@@ -12923,6 +14341,16 @@
               }
             },
             "description": "Unprocessable Entity"
+          },
+          "428": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Precondition Required"
           },
           "500": {
             "content": {
@@ -12950,6 +14378,15 @@
       "put": {
         "operationId": "replace-risk-value",
         "parameters": [
+          {
+            "description": "Version the change is based on, as an entity tag in quotes: the ETag header, or the version field in quotes, for example \"3\" for version 3. If it is outdated, the change is rejected with 412. Without it, the change is rejected with 428 where the server requires it (REQUIRE_IF_MATCH); otherwise it is not checked.",
+            "in": "header",
+            "name": "If-Match",
+            "schema": {
+              "description": "Version the change is based on, as an entity tag in quotes: the ETag header, or the version field in quotes, for example \"3\" for version 3. If it is outdated, the change is rejected with 412. Without it, the change is rejected with 428 where the server requires it (REQUIRE_IF_MATCH); otherwise it is not checked.",
+              "type": "string"
+            }
+          },
           {
             "in": "path",
             "name": "threat_scenario_id",
@@ -12988,7 +14425,15 @@
                 }
               }
             },
-            "description": "OK"
+            "description": "OK",
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "description": "Version of the record, to send as If-Match with the next change.",
+                  "type": "string"
+                }
+              }
+            }
           },
           "401": {
             "content": {
@@ -13030,6 +14475,24 @@
             },
             "description": "Conflict"
           },
+          "412": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Precondition Failed",
+            "headers": {
+              "ETag": {
+                "description": "Current version of the record, to reload it and send with the next change.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
           "422": {
             "content": {
               "application/problem+json": {
@@ -13039,6 +14502,16 @@
               }
             },
             "description": "Unprocessable Entity"
+          },
+          "428": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Precondition Required"
           },
           "500": {
             "content": {
