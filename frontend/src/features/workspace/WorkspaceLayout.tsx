@@ -23,7 +23,7 @@ export function WorkspaceLayout() {
   const tree = useProjectTree(projectId, { enabled: Boolean(project.data) })
   const { canEdit } = useProjectAccess(projectId)
 
-  // Deleted and unknown projects have no workspace.
+  // A deleted or unknown project has no workspace.
   if (isNotFound(project.error)) return <NotFoundPage />
 
   return (
