@@ -168,16 +168,20 @@ export function AuthProvider({
   )
 
   useEffect(() => {
-    if (!tokens?.refreshToken) return undefined
+    if (!tokens) return undefined
 
     const currentGeneration = sessionGenerationRef.current
-    const refreshLeadMs = 60_000
+    const refreshLeadMs = tokens.refreshToken ? 60_000 : 0
     const delayMs = Math.max(0, tokens.expiresAt - Date.now() - refreshLeadMs)
     let cancelled = false
 
     const timer = window.setTimeout(async () => {
+      if (!tokens.refreshToken) {
+        void signOut({ localOnly: true })
+        return
+      }
       try {
-        const next = await refreshAccessToken(tokens.refreshToken!, oidcConfig, fetchImpl)
+        const next = await refreshAccessToken(tokens.refreshToken, oidcConfig, fetchImpl)
         if (cancelled || sessionGenerationRef.current !== currentGeneration) {
           return
         }

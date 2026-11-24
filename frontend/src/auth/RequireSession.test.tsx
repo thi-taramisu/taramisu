@@ -111,6 +111,15 @@ describe('application session guard', () => {
     expect(JSON.parse(sessionStorage.getItem('taramisu.oidc.pkce')!).returnTo).toBe(path)
   })
 
+  it('redirects when an access token expires without a refresh token', async () => {
+    const onNavigateExternal = vi.fn<(url: string) => void>()
+    renderGuard({ initialTokens: { ...tokens, expiresAt: Date.now() + 25 }, onNavigateExternal })
+    expect(screen.getByText('Protected page')).toBeInTheDocument()
+    await waitFor(() => expect(onNavigateExternal).toHaveBeenCalledOnce())
+    expect(screen.queryByText('Protected page')).not.toBeInTheDocument()
+    expect(JSON.parse(sessionStorage.getItem('taramisu.oidc.pkce')!).returnTo).toBe(path)
+  })
+
   it('does not race explicit sign-out with a new authorization redirect', async () => {
     const onNavigateExternal = vi.fn<(url: string) => void>()
     renderGuard({ initialTokens: tokens, onNavigateExternal })
