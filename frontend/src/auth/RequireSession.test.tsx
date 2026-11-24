@@ -167,6 +167,19 @@ describe('application session guard', () => {
     expect(JSON.parse(sessionStorage.getItem('taramisu.oidc.pkce')!).returnTo).toBe(path)
   })
 
+  it('restarts sign-in for the same URL after browser Back restores the page', async () => {
+    const onNavigateExternal = vi.fn<(url: string) => void>()
+    renderGuard({ initialTokens: null, onNavigateExternal })
+    await waitFor(() => expect(onNavigateExternal).toHaveBeenCalledOnce())
+    await act(async () => { window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: false })) })
+    expect(onNavigateExternal).toHaveBeenCalledOnce()
+    await act(async () => { window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })) })
+    await waitFor(() => expect(onNavigateExternal).toHaveBeenCalledTimes(2))
+    expect(onNavigateExternal.mock.calls[1][0]).toContain('/authorize/')
+    expect(onNavigateExternal.mock.calls[1][0]).not.toBe(onNavigateExternal.mock.calls[0][0])
+    expect(JSON.parse(sessionStorage.getItem('taramisu.oidc.pkce')!).returnTo).toBe(path)
+  })
+
   it('shows sign-out progress and reauthenticates after a cached page restoration', async () => {
     const onNavigateExternal = vi.fn<(url: string) => void>()
     let finishRevocation!: (response: Response) => void

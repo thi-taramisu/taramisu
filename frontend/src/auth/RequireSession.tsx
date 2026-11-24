@@ -7,18 +7,29 @@ export function RequireSession() {
   const { status, signIn } = useAuth()
   const { pathname, search } = useLocation()
   const { t } = useTranslation()
-  const attempted = useRef(false)
+  const attempted = useRef<number | null>(null)
   const [failed, setFailed] = useState(false)
+  const [restoration, setRestoration] = useState(0)
+
+  useEffect(() => {
+    const resume = (event: PageTransitionEvent) => {
+      if (!event.persisted) return
+      setFailed(false)
+      setRestoration((value) => value + 1)
+    }
+    window.addEventListener('pageshow', resume)
+    return () => window.removeEventListener('pageshow', resume)
+  }, [])
 
   useEffect(() => {
     if (status !== 'unauthenticated') {
-      attempted.current = false
+      attempted.current = null
       return
     }
-    if (attempted.current) return
-    attempted.current = true
+    if (attempted.current === restoration) return
+    attempted.current = restoration
     void signIn(pathname + search).catch(() => setFailed(true))
-  }, [pathname, search, signIn, status])
+  }, [pathname, restoration, search, signIn, status])
 
   if (status === 'authenticated') return <Outlet />
 
