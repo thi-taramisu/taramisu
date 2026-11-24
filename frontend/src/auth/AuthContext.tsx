@@ -62,7 +62,7 @@ export function AuthProvider({
 }: AuthProviderProps) {
   const oidcConfig = useMemo(() => config ?? getOidcConfig(), [config])
   const sessionGenerationRef = useRef(0)
-  const endingSessionRef = useRef(false)
+  const [endingSession, setEndingSession] = useState(false)
   const initialSession = useMemo<StoredSession | null>(() => {
     if (initialTokens !== undefined) {
       return initialTokens ? { tokens: initialTokens } : null
@@ -74,9 +74,18 @@ export function AuthProvider({
     deriveUserFromTokens(initialSession?.tokens ?? null, initialSession?.userId),
   )
 
+  useEffect(() => {
+    // Back can restore this provider after the end-session navigation, without remounting it.
+    const resume = (event: PageTransitionEvent) => {
+      if (event.persisted) setEndingSession(false)
+    }
+    window.addEventListener('pageshow', resume)
+    return () => window.removeEventListener('pageshow', resume)
+  }, [])
+
   const signOut = useCallback(
     async (options?: SignOutOptions) => {
-      if (!options?.localOnly) endingSessionRef.current = true
+      if (!options?.localOnly) setEndingSession(true)
       sessionGenerationRef.current += 1
       const currentTokens = tokens
 
@@ -112,11 +121,11 @@ export function AuthProvider({
   const signIn = useCallback(
     async (returnTo = '/projects') => {
       // Let the explicit end-session redirect finish before starting another login.
-      if (endingSessionRef.current) return
+      if (endingSession) return
       const url = await buildAuthorizationUrl(returnTo, oidcConfig)
       onNavigateExternal(url)
     },
-    [oidcConfig, onNavigateExternal],
+    [endingSession, oidcConfig, onNavigateExternal],
   )
 
   const completeCallback = useCallback(
@@ -209,14 +218,14 @@ export function AuthProvider({
 
   const value = useMemo<AuthContextValue>(
     () => ({
-      status: tokens ? 'authenticated' : 'unauthenticated',
+      status: endingSession ? 'signing-out' : tokens ? 'authenticated' : 'unauthenticated',
       user,
       accessToken,
       signIn,
       signOut,
       completeCallback,
     }),
-    [accessToken, completeCallback, signIn, signOut, tokens, user],
+    [accessToken, completeCallback, endingSession, signIn, signOut, tokens, user],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

@@ -14,7 +14,7 @@ export interface SignOutOptions {
 }
 
 export interface AuthContextValue {
-  status: 'authenticated' | 'unauthenticated'
+  status: 'authenticated' | 'unauthenticated' | 'signing-out'
   user: AuthenticatedUser | null
   accessToken: string | null
   signIn: (returnTo?: string) => Promise<void>

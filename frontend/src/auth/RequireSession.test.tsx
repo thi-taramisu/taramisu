@@ -147,6 +147,26 @@ describe('application session guard', () => {
     expect(JSON.parse(sessionStorage.getItem('taramisu.oidc.pkce')!).returnTo).toBe(path)
   })
 
+  it('shows sign-out progress and reauthenticates after a cached page restoration', async () => {
+    const onNavigateExternal = vi.fn<(url: string) => void>()
+    let finishRevocation!: (response: Response) => void
+    const fetchImpl = vi.fn<typeof fetch>(() => new Promise((resolve) => { finishRevocation = resolve }))
+    renderGuard({ initialTokens: { ...tokens, refreshToken: 'refresh' }, onNavigateExternal, fetchImpl })
+    await act(async () => { screen.getByText('Sign out').click() })
+    expect(screen.getByText('Signing out…')).toHaveAttribute('role', 'status')
+    expect(screen.queryByText('Redirecting to sign in…')).not.toBeInTheDocument()
+    expect(onNavigateExternal).not.toHaveBeenCalled()
+    await act(async () => { finishRevocation(new Response(null, { status: 200 })) })
+    expect(onNavigateExternal).toHaveBeenCalledOnce()
+    expect(onNavigateExternal.mock.calls[0][0]).toContain('/end-session/')
+    await act(async () => { window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: false })) })
+    expect(onNavigateExternal).toHaveBeenCalledOnce()
+    await act(async () => { window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })) })
+    await waitFor(() => expect(onNavigateExternal).toHaveBeenCalledTimes(2))
+    expect(onNavigateExternal.mock.calls[1][0]).toContain('/authorize/')
+    expect(JSON.parse(sessionStorage.getItem('taramisu.oidc.pkce')!).returnTo).toBe(path)
+  })
+
   it('does not race explicit sign-out with a new authorization redirect', async () => {
     const onNavigateExternal = vi.fn<(url: string) => void>()
     renderGuard({ initialTokens: tokens, onNavigateExternal })

@@ -390,7 +390,7 @@ describe('AuthProvider, AppHeader, and AuthCallbackPage', () => {
       await rejectedResult.current.signOut()
     })
 
-    expect(rejectedResult.current.status).toBe('unauthenticated')
+    expect(rejectedResult.current.status).toBe('signing-out')
     expect(sessionStorage.getItem('taramisu.oidc.session')).toBeNull()
     expect(navigateExternal).toHaveBeenCalledWith(
       expect.stringContaining(testOidcConfig.endSessionEndpoint),
@@ -429,7 +429,7 @@ describe('AuthProvider, AppHeader, and AuthCallbackPage', () => {
     })
 
     // Local authentication must be cleared immediately, even while revocation is still pending
-    expect(hangingResult.current.status).toBe('unauthenticated')
+    expect(hangingResult.current.status).toBe('signing-out')
     expect(sessionStorage.getItem('taramisu.oidc.session')).toBeNull()
 
     // Fast-forward beyond the revocation timeout
