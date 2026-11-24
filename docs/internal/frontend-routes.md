@@ -39,30 +39,34 @@ verify that the entity's owning item belongs to the requested project; the curre
 
 | Route | Page | Wireframe | Auth |
 | --- | --- | --- | --- |
-| `/` | Redirect to `/projects` | | |
-| `/login` | Login | | public, depends on the IAM decision (#46), not routed yet |
+| `/` | Redirect to `/projects` | | user |
+| `/auth/callback` | OIDC callback and sign-in errors | | public |
+| `/design-system/*`, `/design-sheet.html` | Design previews and legacy redirect | | public |
 | `/projects` | Project list | Project / Start | user |
-| `/projects/:projectId/settings` | Project settings, General | Project Settings (1) | manage |
-| `/projects/:projectId/settings/members` | Project settings, Members | Project Settings (2) | read, changes need manage |
-| `/projects/:projectId` | Project workspace (header, element tree, empty content) | Add Items / Layout | read |
-| `/projects/:projectId/items/:itemId` | Item: Definition (form, supporting files, React Flow diagram) | Items / Item Definition | read, edit needs write |
-| `…/items/:itemId/assets` | Item: Assets table | Items / Item Assets | read |
-| `…/items/:itemId/risks` | Item: Risks | Summary / Item Summary | read |
-| `…/items/:itemId/review` | Item: Review | | read |
-| `/projects/:projectId/assets/:assetId` | Asset: Definition (incl. C / I / A) | Assets / Asset Definition | read |
-| `…/assets/:assetId/risks`, `…/relations` | Asset: Risks, Relations | Asset Relation, Asset Summary | read |
-| `/projects/:projectId/damage-scenarios/:id` | Damage scenario: Definition | DS Definition | read |
-| `…/damage-scenarios/:id/impact`, `…/relations` | Damage scenario: Impact (S / F / O / P), Relations | DS Impact, DS Relation | read |
-| `/projects/:projectId/threat-scenarios/:id` | Threat scenario: Definition | TS Definition | read |
-| `…/threat-scenarios/:id/risks`, `…/treatment`, `…/relations` | Threat scenario: Risks, Treatment, Relations | TS Risks, TS Treatment, TS Relations | read |
-| `/projects/:projectId/attack-paths/:id` | Attack path: Definition (steps) | AP Definition | read |
-| `…/attack-paths/:id/rating`, `…/relations` | Attack path: Rating, Relations | AP Definition (rating), AP Relations | read |
-| any element route + `?view=graph` | Graph view of the element and its relations | Graph Concept | read |
+| `/projects/:projectId/settings` | Project settings, General | Project Settings (1) | user (planned: manage) |
+| `/projects/:projectId/settings/members` | Project settings, Members | Project Settings (2) | user (planned: read, changes need manage) |
+| `/projects/:projectId` | Project workspace (header, element tree, empty content) | Add Items / Layout | user (planned: read) |
+| `/projects/:projectId/items/:itemId` | Item: Definition (form, supporting files, React Flow diagram) | Items / Item Definition | user (planned: read, edit needs write) |
+| `…/items/:itemId/assets` | Item: Assets table | Items / Item Assets | user (planned: read) |
+| `…/items/:itemId/risks` | Item: Risks | Summary / Item Summary | user (planned: read) |
+| `…/items/:itemId/review` | Item: Review | | user (planned: read) |
+| `/projects/:projectId/assets/:assetId` | Asset: Definition (incl. C / I / A) | Assets / Asset Definition | user (planned: read) |
+| `…/assets/:assetId/risks`, `…/relations` | Asset: Risks, Relations | Asset Relation, Asset Summary | user (planned: read) |
+| `/projects/:projectId/damage-scenarios/:id` | Damage scenario: Definition | DS Definition | user (planned: read) |
+| `…/damage-scenarios/:id/impact`, `…/relations` | Damage scenario: Impact (S / F / O / P), Relations | DS Impact, DS Relation | user (planned: read) |
+| `/projects/:projectId/threat-scenarios/:id` | Threat scenario: Definition | TS Definition | user (planned: read) |
+| `…/threat-scenarios/:id/risks`, `…/treatment`, `…/relations` | Threat scenario: Risks, Treatment, Relations | TS Risks, TS Treatment, TS Relations | user (planned: read) |
+| `/projects/:projectId/attack-paths/:id` | Attack path: Definition (steps) | AP Definition | user (planned: read) |
+| `…/attack-paths/:id/rating`, `…/relations` | Attack path: Rating, Relations | AP Definition (rating), AP Relations | user (planned: read) |
+| any element route + `?view=graph` | Graph view of the element and its relations | Graph Concept | user (planned: read) |
 | `*` | Not found | | public |
 
 Auth values: public means no login, user means logged in, and read, write and manage are the project permissions from
 [project roles](architecture/iam/project-roles.md#permissions): read for Viewer, Editor and Owner, write (`edit`) for Editor and
-Owner, manage for Owner only. Route guards follow with the frontend role ticket.
+Owner, manage for Owner only. The shared session guard requires sign-in on all application routes (#315);
+project role guards follow with the frontend role ticket. Signed-out users see a redirect state without application content.
+Sign-in preserves the requested path and query, including after failed refresh or an API 401.
+Callback failures remain on the public callback page until the user retries.
 
 Implemented with content: the item pages (#94): "+ New → Item" dialog, delete confirmation, and the Definition, Assets and Risks tabs.
 The local graph prototype (#184) adds a relation view for every element via `?view=graph`, with
@@ -101,7 +105,7 @@ These were the open questions in the first draft of this page. The wireframes an
 
 ## Open questions
 
-1. **Auth and session:** token handling, the login flow and route guards depend on the IAM decision (#46).
+1. **Project authorization:** OIDC sign-in and session guards are implemented. Project role guards remain for the frontend role ticket.
 2. **Read-only sharing:** is a public read-only link per project wanted?
 3. **Archive:** the project list wireframe has an "Archive" entry. Separate route (`/projects/archive`) or a filter on `/projects`?
 4. **Unassigned elements:** "Flexible Definition" in the wireframes adds an "Unassigned" group to the tree for elements without a parent.
