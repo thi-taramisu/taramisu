@@ -12,8 +12,8 @@ import { AuthProvider } from '../auth/AuthContext'
 
 // eslint-disable-next-line react/only-export-components
 function LocationDisplay() {
-  const { pathname } = useLocation()
-  return <output data-testid="location">{pathname}</output>
+  const { pathname, search } = useLocation()
+  return <output data-testid="location">{pathname + search}</output>
 }
 
 /** Renders the whole app at `path` with fresh mock item and project APIs and a fresh query cache. */

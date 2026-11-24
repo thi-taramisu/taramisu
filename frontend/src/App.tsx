@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import type { ReactNode } from 'react'
-import { Navigate, Route, Routes } from 'react-router-dom'
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { ItemAssetsTab } from './features/assets/ItemAssetsTab'
 import { AttackPathDefinitionTab } from './features/attack-paths/AttackPathDefinitionTab'
 import { AttackPathPage } from './features/attack-paths/AttackPathPage'
@@ -58,6 +58,7 @@ const TAB_CONTENT: Partial<Record<`${EntityType}/${string}`, ReactNode>> = {
 // Route concept: docs/internal/frontend-routes.md
 export default function App() {
   const { t } = useTranslation()
+  const { search } = useLocation()
   return (
     <Routes>
       <Route path="/auth/callback" element={<AuthCallbackPage />} />
@@ -65,7 +66,7 @@ export default function App() {
       <Route path="/design-system/colors" element={<ColorSchemesPage />} />
       <Route path="/design-system/colors/:schemeId" element={<ColorSchemesPage />} />
       <Route element={<RequireSession />}>
-        <Route path="/" element={<Navigate to="/projects" replace />} />
+        <Route path="/" element={<Navigate to={{ pathname: '/projects', search }} replace />} />
         <Route path="/projects" element={<ProjectListPage />} />
         <Route path="/projects/:projectId/settings" element={<ProjectSettingsPage />}>
           <Route index element={<GeneralSettings />} />

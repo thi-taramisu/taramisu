@@ -49,6 +49,17 @@ describe('application session guard', () => {
     },
   )
 
+  it('preserves root query parameters after returning from sign-in', async () => {
+    const authUrl = new URL(await buildAuthorizationUrl('/?source=bookmark'))
+    vi.stubEnv('VITE_API_BASE_URL', 'http://api.test')
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(JSON.stringify({ id: 'user', subject: 'user' }), { status: 200 }))
+    renderApp(`/auth/callback?code=ok&state=${authUrl.searchParams.get('state')}`, undefined, undefined, {
+      initialTokens: null,
+      fetchImpl: vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify({ access_token: 'token', expires_in: 600 }), { status: 200 })),
+    })
+    await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('/projects?source=bookmark'))
+  })
+
   it('starts only one handshake under StrictMode', async () => {
     const onNavigateExternal = vi.fn<(url: string) => void>()
     renderGuard({ initialTokens: null, onNavigateExternal })
