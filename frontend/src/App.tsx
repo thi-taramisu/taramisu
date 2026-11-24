@@ -24,6 +24,7 @@ import { ENTITY_TYPES } from './features/workspace/entities'
 import { EntityPage } from './features/workspace/EntityPage'
 import { Placeholder } from './features/workspace/Placeholder'
 import { WorkspaceLayout } from './features/workspace/WorkspaceLayout'
+import { RequireSession } from './auth/RequireSession'
 import { AuthCallbackPage } from './pages/AuthCallbackPage'
 import { ColorSchemesPage } from './pages/ColorSchemesPage'
 import { NotFoundPage } from './pages/NotFoundPage'
@@ -59,30 +60,32 @@ export default function App() {
   const { t } = useTranslation()
   return (
     <Routes>
-      <Route path="/" element={<Navigate to="/projects" replace />} />
       <Route path="/auth/callback" element={<AuthCallbackPage />} />
       <Route path="/design-sheet.html" element={<Navigate to="/design-system/colors" replace />} />
       <Route path="/design-system/colors" element={<ColorSchemesPage />} />
       <Route path="/design-system/colors/:schemeId" element={<ColorSchemesPage />} />
-      <Route path="/projects" element={<ProjectListPage />} />
-      <Route path="/projects/:projectId/settings" element={<ProjectSettingsPage />}>
-        <Route index element={<GeneralSettings />} />
-        <Route path="members" element={<MembersSettings />} />
-      </Route>
-      <Route path="/projects/:projectId" element={<WorkspaceLayout />}>
-        <Route index element={<Placeholder title={t('ui:selectTreeElement')} />} />
-        {(Object.keys(ENTITY_TYPES) as EntityType[]).map((type) => (
-          <Route key={type} path={`${type}/:entityId`} element={PAGES[type] ?? <EntityPage type={type} />}>
-            {ENTITY_TYPES[type].tabs.map(({ path }) => {
-              const element = TAB_CONTENT[`${type}/${path}`] ?? <Placeholder title={t(`navigation.tabs.${path || 'definition'}`)} />
-              return path ? (
-                <Route key={path} path={path} element={element} />
-              ) : (
-                <Route key="index" index element={element} />
-              )
-            })}
-          </Route>
-        ))}
+      <Route element={<RequireSession />}>
+        <Route path="/" element={<Navigate to="/projects" replace />} />
+        <Route path="/projects" element={<ProjectListPage />} />
+        <Route path="/projects/:projectId/settings" element={<ProjectSettingsPage />}>
+          <Route index element={<GeneralSettings />} />
+          <Route path="members" element={<MembersSettings />} />
+        </Route>
+        <Route path="/projects/:projectId" element={<WorkspaceLayout />}>
+          <Route index element={<Placeholder title={t('ui:selectTreeElement')} />} />
+          {(Object.keys(ENTITY_TYPES) as EntityType[]).map((type) => (
+            <Route key={type} path={`${type}/:entityId`} element={PAGES[type] ?? <EntityPage type={type} />}>
+              {ENTITY_TYPES[type].tabs.map(({ path }) => {
+                const element = TAB_CONTENT[`${type}/${path}`] ?? <Placeholder title={t(`navigation.tabs.${path || 'definition'}`)} />
+                return path ? (
+                  <Route key={path} path={path} element={element} />
+                ) : (
+                  <Route key="index" index element={element} />
+                )
+              })}
+            </Route>
+          ))}
+        </Route>
       </Route>
       <Route path="*" element={<NotFoundPage />} />
     </Routes>

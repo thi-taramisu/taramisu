@@ -7,6 +7,7 @@ import { ApiProvider } from '../api/ApiProvider'
 import { createApiClient } from '../api/client'
 import { createMockItemApi } from '../api/mocks/mockItemApi'
 import { createMockProjectApi } from '../api/mocks/mockProjectApi'
+import type { AuthProviderProps } from '../auth/AuthContext'
 import { AuthProvider } from '../auth/AuthContext'
 
 // eslint-disable-next-line react/only-export-components
@@ -16,12 +17,15 @@ function LocationDisplay() {
 }
 
 /** Renders the whole app at `path` with fresh mock item and project APIs and a fresh query cache. */
-export function renderApp(path: string, api = createMockItemApi(), projects = createMockProjectApi()) {
+export function renderApp(path: string, api = createMockItemApi(), projects = createMockProjectApi(),
+  auth: Omit<AuthProviderProps, 'children'> = {}) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const user = userEvent.setup()
   render(
     <QueryClientProvider client={queryClient}>
-      <AuthProvider>
+      <AuthProvider initialTokens={{
+        accessToken: 'test-session', refreshToken: null, idToken: null, expiresAt: Date.now() + 3_600_000,
+      }} {...auth}>
         <ApiProvider api={{ client: createApiClient({ baseUrl: 'http://api.test' }), projects, ...api }}>
           <MemoryRouter initialEntries={[path]}>
             <App />

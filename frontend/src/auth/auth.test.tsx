@@ -232,7 +232,7 @@ describe('AuthProvider, AppHeader, and AuthCallbackPage', () => {
     expect(navigateExternal).toHaveBeenCalledWith(
       expect.stringContaining(testOidcConfig.endSessionEndpoint),
     )
-    expect(screen.getByRole('button', { name: /sign in/i })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /sign in/i })).not.toBeInTheDocument()
     expect(sessionStorage.getItem('taramisu.oidc.session')).toBeNull()
   })
 

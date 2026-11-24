@@ -62,6 +62,7 @@ export function AuthProvider({
 }: AuthProviderProps) {
   const oidcConfig = useMemo(() => config ?? getOidcConfig(), [config])
   const sessionGenerationRef = useRef(0)
+  const endingSessionRef = useRef(false)
   const initialSession = useMemo<StoredSession | null>(() => {
     if (initialTokens !== undefined) {
       return initialTokens ? { tokens: initialTokens } : null
@@ -75,6 +76,7 @@ export function AuthProvider({
 
   const signOut = useCallback(
     async (options?: SignOutOptions) => {
+      if (!options?.localOnly) endingSessionRef.current = true
       sessionGenerationRef.current += 1
       const currentTokens = tokens
 
@@ -109,6 +111,8 @@ export function AuthProvider({
 
   const signIn = useCallback(
     async (returnTo = '/projects') => {
+      // Let the explicit end-session redirect finish before starting another login.
+      if (endingSessionRef.current) return
       const url = await buildAuthorizationUrl(returnTo, oidcConfig)
       onNavigateExternal(url)
     },
@@ -155,6 +159,9 @@ export function AuthProvider({
         // Keep claims parsed from the JWT if /api/v1/me is temporarily unreachable
       }
 
+      if (sessionGenerationRef.current !== generation) {
+        throw new Error('Session rejected during sign-in')
+      }
       return returnTo
     },
     [apiBaseUrl, fetchImpl, oidcConfig, signOut],

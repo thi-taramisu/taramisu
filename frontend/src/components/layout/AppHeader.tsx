@@ -1,4 +1,4 @@
-import { LogIn, LogOut, Menu, UserCircle } from 'lucide-react'
+import { LogOut, Menu, UserCircle } from 'lucide-react'
 import { useAuth } from '@/auth/useAuth'
 import { Button } from '@/components/ui/button'
 import { LanguageSelector } from './LanguageSelector'
@@ -12,7 +12,7 @@ type AppHeaderProps = {
 
 export function AppHeader({ collapsed, onToggleSidebar }: AppHeaderProps) {
   const { t } = useTranslation()
-  const { status, user, signIn, signOut } = useAuth()
+  const { status, user, signOut } = useAuth()
 
   return (
     <header className="flex min-h-16 flex-wrap items-center gap-2 border-b px-4 py-2 sm:gap-4">
@@ -30,7 +30,7 @@ export function AppHeader({ collapsed, onToggleSidebar }: AppHeaderProps) {
       <div className="ml-auto flex min-w-0 max-w-full flex-wrap items-center justify-end gap-3">
         <LanguageSelector />
         <ThemeToggle />
-        {status === 'authenticated' && user ? (
+        {status === 'authenticated' && user && (
           <>
             <span className="flex min-w-0 items-center gap-1.5 text-sm text-muted-foreground" title={user.email}>
               <UserCircle className="size-4 shrink-0" />
@@ -41,11 +41,6 @@ export function AppHeader({ collapsed, onToggleSidebar }: AppHeaderProps) {
               {t('navigation.signOut')}
             </Button>
           </>
-        ) : (
-          <Button type="button" variant="outline" size="sm" onClick={() => void signIn()}>
-            <LogIn className="size-4" />
-            {t('navigation.signIn')}
-          </Button>
         )}
       </div>
     </header>
