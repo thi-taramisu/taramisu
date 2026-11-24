@@ -69,6 +69,9 @@ export function AuthProvider({
     }
     return loadStoredSession()
   }, [initialTokens])
+  const [restoringSession, setRestoringSession] = useState(() =>
+    Boolean(initialSession?.tokens && initialSession.tokens.expiresAt <= Date.now()),
+  )
   const [tokens, setTokens] = useState<TokenSet | null>(() => initialSession?.tokens ?? null)
   const [user, setUser] = useState<AuthenticatedUser | null>(() =>
     deriveUserFromTokens(initialSession?.tokens ?? null, initialSession?.userId),
@@ -90,6 +93,7 @@ export function AuthProvider({
       const currentTokens = tokens
 
       clearStoredSession()
+      setRestoringSession(false)
       setTokens(null)
       setUser(null)
 
@@ -140,6 +144,7 @@ export function AuthProvider({
       if (sessionGenerationRef.current !== generation) {
         return returnTo
       }
+      setRestoringSession(false)
       setTokens(exchanged)
       const initialUser = deriveUserFromTokens(exchanged)
       saveStoredSession(exchanged)
@@ -194,6 +199,7 @@ export function AuthProvider({
         if (cancelled || sessionGenerationRef.current !== currentGeneration) {
           return
         }
+        setRestoringSession(false)
         setTokens(next)
         setUser((prev) => {
           if (cancelled || sessionGenerationRef.current !== currentGeneration) {
@@ -218,14 +224,16 @@ export function AuthProvider({
 
   const value = useMemo<AuthContextValue>(
     () => ({
-      status: endingSession ? 'signing-out' : tokens ? 'authenticated' : 'unauthenticated',
+      status: endingSession ? 'signing-out'
+        : !tokens ? 'unauthenticated'
+          : restoringSession ? 'refreshing' : 'authenticated',
       user,
       accessToken,
       signIn,
       signOut,
       completeCallback,
     }),
-    [accessToken, completeCallback, endingSession, signIn, signOut, tokens, user],
+    [accessToken, completeCallback, endingSession, restoringSession, signIn, signOut, tokens, user],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

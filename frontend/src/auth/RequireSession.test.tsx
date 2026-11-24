@@ -138,6 +138,26 @@ describe('application session guard', () => {
     expect(JSON.parse(sessionStorage.getItem('taramisu.oidc.pkce')!).returnTo).toBe(path)
   })
 
+  it.each([200, 400])('waits for an expired stored session to refresh before mounting content (%s)', async (status) => {
+    sessionStorage.setItem('taramisu.oidc.session', JSON.stringify({
+      tokens: { ...tokens, refreshToken: 'refresh', expiresAt: Date.now() - 1000 },
+    }))
+    let finishRefresh!: (response: Response) => void
+    const refresh = new Promise<Response>((resolve) => { finishRefresh = resolve })
+    const fetchImpl = vi.fn<typeof fetch>((url) => String(url).includes('/token/')
+      ? refresh : Promise.resolve(new Response(null, { status: 200 })))
+    const onNavigateExternal = vi.fn<(url: string) => void>()
+    renderGuard({ fetchImpl, onNavigateExternal })
+    expect(screen.queryByText('Protected page')).not.toBeInTheDocument()
+    expect(screen.getByText('Restoring session…')).toHaveAttribute('role', 'status')
+    await waitFor(() => expect(fetchImpl).toHaveBeenCalled())
+    expect(onNavigateExternal).not.toHaveBeenCalled()
+    await act(async () => { finishRefresh(new Response(JSON.stringify({ access_token: 'renewed', expires_in: 600 }), { status })) })
+    await waitFor(() => expect(screen.queryByText('Restoring session…')).not.toBeInTheDocument())
+    await waitFor(() => expect(onNavigateExternal).toHaveBeenCalledTimes(status === 200 ? 0 : 1))
+    expect(screen.queryByText('Protected page') !== null).toBe(status === 200)
+  })
+
   it('redirects when an access token expires without a refresh token', async () => {
     const onNavigateExternal = vi.fn<(url: string) => void>()
     renderGuard({ initialTokens: { ...tokens, expiresAt: Date.now() + 25 }, onNavigateExternal })

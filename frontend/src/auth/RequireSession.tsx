@@ -25,7 +25,7 @@ export function RequireSession() {
   return (
     <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center gap-4 p-6">
       <p role={failed ? 'alert' : 'status'}>
-        {t(status === 'signing-out' ? 'ui:signingOut' : failed ? 'ui:signInError' : 'ui:redirectingToSignIn')}
+        {t(status === 'signing-out' ? 'ui:signingOut' : status === 'refreshing' ? 'ui:restoringSession' : failed ? 'ui:signInError' : 'ui:redirectingToSignIn')}
       </p>
     </main>
   )
