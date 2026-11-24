@@ -160,7 +160,9 @@ export function AuthProvider({
         baseUrl: apiBaseUrl,
         getToken: () => exchanged.accessToken,
         onUnauthorized: () => {
-          void signOut({ localOnly: true })
+          if (sessionGenerationRef.current === generation) {
+            void signOut({ localOnly: true })
+          }
         },
       })
 
@@ -179,7 +181,7 @@ export function AuthProvider({
         // Keep claims parsed from the JWT if /api/v1/me is temporarily unreachable
       }
 
-      if (sessionGenerationRef.current !== generation) {
+      if (sessionGenerationRef.current !== generation && !loadStoredSession()) {
         throw new Error('Session rejected during sign-in')
       }
       return returnTo

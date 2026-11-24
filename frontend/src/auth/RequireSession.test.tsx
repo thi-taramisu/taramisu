@@ -120,6 +120,29 @@ describe('application session guard', () => {
     expect(JSON.parse(sessionStorage.getItem('taramisu.oidc.pkce')!).returnTo).toBe(path)
   })
 
+  it.each([
+    { profileStatus: 200, replaceSession: false },
+    { profileStatus: 200, replaceSession: true },
+    { profileStatus: 401, replaceSession: true },
+  ])('keeps the restored session when an older callback profile request settles ($profileStatus, $replaceSession)', async ({ profileStatus, replaceSession }) => {
+    const authUrl = new URL(await buildAuthorizationUrl(path))
+    let finishProfile!: (response: Response) => void
+    const profile = new Promise<Response>((resolve) => { finishProfile = resolve })
+    const profileFetch = vi.spyOn(globalThis, 'fetch').mockReturnValue(profile)
+    const onNavigateExternal = vi.fn<(url: string) => void>()
+    renderGuard({ initialTokens: null, onNavigateExternal,
+      fetchImpl: vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify({ access_token: 'callback-token', expires_in: 600 }), { status: 200 })),
+    }, `/auth/callback?code=ok&state=${authUrl.searchParams.get('state')}`)
+    await waitFor(() => expect(profileFetch).toHaveBeenCalledOnce())
+    if (replaceSession) sessionStorage.setItem('taramisu.oidc.session', JSON.stringify({ tokens, userId: 'replacement-user' }))
+    await act(async () => { window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })) })
+    await act(async () => { finishProfile(new Response(JSON.stringify({ id: 'old-user', subject: 'old-user' }), { status: profileStatus })) })
+    expect(await screen.findByText('Protected page')).toBeInTheDocument()
+    expect(onNavigateExternal).not.toHaveBeenCalled()
+    expect(JSON.parse(sessionStorage.getItem('taramisu.oidc.session')!).tokens.accessToken).toBe(replaceSession ? tokens.accessToken : 'callback-token')
+    expect(screen.getByText(path)).toBeInTheDocument()
+  })
+
   it('redirects with the current URL after an API 401 clears the session', async () => {
     const onNavigateExternal = vi.fn<(url: string) => void>()
     vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(null, { status: 401 }))
