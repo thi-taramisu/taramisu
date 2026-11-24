@@ -160,7 +160,8 @@ export function AuthProvider({
         baseUrl: apiBaseUrl,
         getToken: () => exchanged.accessToken,
         onUnauthorized: () => {
-          if (sessionGenerationRef.current === generation) {
+          const storedToken = loadStoredSession()?.tokens.accessToken
+          if (sessionGenerationRef.current === generation || storedToken === exchanged.accessToken) {
             void signOut({ localOnly: true })
           }
         },

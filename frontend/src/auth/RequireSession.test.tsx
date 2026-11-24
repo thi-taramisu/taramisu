@@ -124,7 +124,8 @@ describe('application session guard', () => {
     { profileStatus: 200, replaceSession: false },
     { profileStatus: 200, replaceSession: true },
     { profileStatus: 401, replaceSession: true },
-  ])('keeps the restored session when an older callback profile request settles ($profileStatus, $replaceSession)', async ({ profileStatus, replaceSession }) => {
+    { profileStatus: 401, replaceSession: false },
+  ])('handles a callback profile response after restoration ($profileStatus, $replaceSession)', async ({ profileStatus, replaceSession }) => {
     const authUrl = new URL(await buildAuthorizationUrl(path))
     let finishProfile!: (response: Response) => void
     const profile = new Promise<Response>((resolve) => { finishProfile = resolve })
@@ -137,10 +138,13 @@ describe('application session guard', () => {
     if (replaceSession) sessionStorage.setItem('taramisu.oidc.session', JSON.stringify({ tokens, userId: 'replacement-user' }))
     await act(async () => { window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })) })
     await act(async () => { finishProfile(new Response(JSON.stringify({ id: 'old-user', subject: 'old-user' }), { status: profileStatus })) })
-    expect(await screen.findByText('Protected page')).toBeInTheDocument()
+    const rejected = profileStatus === 401 && !replaceSession
+    await screen.findByRole(rejected ? 'alert' : 'heading', { name: rejected ? undefined : 'Protected page' })
+    expect(screen.queryByText('Protected page') !== null).toBe(!rejected)
     expect(onNavigateExternal).not.toHaveBeenCalled()
-    expect(JSON.parse(sessionStorage.getItem('taramisu.oidc.session')!).tokens.accessToken).toBe(replaceSession ? tokens.accessToken : 'callback-token')
-    expect(screen.getByText(path)).toBeInTheDocument()
+    const stored = JSON.parse(sessionStorage.getItem('taramisu.oidc.session') ?? 'null')
+    expect(stored?.tokens.accessToken).toBe(rejected ? undefined : replaceSession ? tokens.accessToken : 'callback-token')
+    expect(screen.queryByText(path) !== null).toBe(!rejected)
   })
 
   it('redirects with the current URL after an API 401 clears the session', async () => {
