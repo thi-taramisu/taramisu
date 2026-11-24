@@ -13,7 +13,7 @@ import { useAuth } from './useAuth'
 const path = '/projects/headlamp/items/i-01?view=graph&graphMode=minimal'
 const tokens = { accessToken: 'test-session', refreshToken: null, idToken: null, expiresAt: Date.now() + 600_000 }
 
-afterEach(() => { sessionStorage.clear(); vi.restoreAllMocks(); vi.unstubAllEnvs() })
+afterEach(() => { sessionStorage.clear(); vi.restoreAllMocks(); vi.unstubAllEnvs(); vi.useRealTimers() })
 
 function ProtectedPage() {
   const { client } = useApi()
@@ -156,6 +156,28 @@ describe('application session guard', () => {
     await waitFor(() => expect(screen.queryByText('Restoring session…')).not.toBeInTheDocument())
     await waitFor(() => expect(onNavigateExternal).toHaveBeenCalledTimes(status === 200 ? 0 : 1))
     expect(screen.queryByText('Protected page') !== null).toBe(status === 200)
+  })
+
+  it.each([200, 400])('hides protected content if a pending refresh spans token expiry (%s)', async (status) => {
+    vi.useFakeTimers()
+    let finishRefresh!: (response: Response) => void
+    const refresh = new Promise<Response>((resolve) => { finishRefresh = resolve })
+    const fetchImpl = vi.fn<typeof fetch>((url) => String(url).includes('/token/')
+      ? refresh : Promise.resolve(new Response(null, { status: 200 })))
+    const onNavigateExternal = vi.fn<(url: string) => void>()
+    renderGuard({ initialTokens: { ...tokens, refreshToken: 'refresh', expiresAt: Date.now() + 1000 }, fetchImpl, onNavigateExternal })
+    await act(async () => { await vi.advanceTimersByTimeAsync(0) })
+    expect(fetchImpl).toHaveBeenCalledOnce()
+    expect(screen.getByText('Protected page')).toBeInTheDocument()
+    await act(async () => { await vi.advanceTimersByTimeAsync(1001) })
+    expect(screen.queryByText('Protected page')).not.toBeInTheDocument()
+    expect(screen.getByText('Restoring session…')).toBeInTheDocument()
+    expect(onNavigateExternal).not.toHaveBeenCalled()
+    await act(async () => { finishRefresh(new Response(JSON.stringify({ access_token: 'renewed', expires_in: 600 }), { status })) })
+    vi.useRealTimers()
+    await waitFor(() => expect(onNavigateExternal).toHaveBeenCalledTimes(status === 200 ? 0 : 1))
+    expect(screen.queryByText('Protected page') !== null).toBe(status === 200)
+    expect(screen.queryByText('Restoring session…')).not.toBeInTheDocument()
   })
 
   it('redirects when an access token expires without a refresh token', async () => {

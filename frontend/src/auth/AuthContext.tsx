@@ -188,6 +188,12 @@ export function AuthProvider({
     const refreshLeadMs = tokens.refreshToken ? 60_000 : 0
     const delayMs = Math.max(0, tokens.expiresAt - Date.now() - refreshLeadMs)
     let cancelled = false
+    // Refresh may outlast the access token; stop rendering protected routes at its deadline.
+    const expiryTimer = tokens.refreshToken ? window.setTimeout(() => {
+      if (!cancelled && sessionGenerationRef.current === currentGeneration) {
+        setRestoringSession(true)
+      }
+    }, Math.max(0, tokens.expiresAt - Date.now())) : undefined
 
     const timer = window.setTimeout(async () => {
       if (!tokens.refreshToken) {
@@ -199,6 +205,7 @@ export function AuthProvider({
         if (cancelled || sessionGenerationRef.current !== currentGeneration) {
           return
         }
+        window.clearTimeout(expiryTimer)
         setRestoringSession(false)
         setTokens(next)
         setUser((prev) => {
@@ -219,6 +226,7 @@ export function AuthProvider({
     return () => {
       cancelled = true
       window.clearTimeout(timer)
+      window.clearTimeout(expiryTimer)
     }
   }, [fetchImpl, oidcConfig, signOut, tokens])
 
