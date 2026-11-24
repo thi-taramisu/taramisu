@@ -78,9 +78,15 @@ export function AuthProvider({
   )
 
   useEffect(() => {
-    // Back can restore this provider after the end-session navigation, without remounting it.
+    // Another document in this tab may have signed in or out while this one was cached.
     const resume = (event: PageTransitionEvent) => {
-      if (event.persisted) setEndingSession(false)
+      if (!event.persisted) return
+      sessionGenerationRef.current += 1
+      const restored = loadStoredSession()
+      setEndingSession(false)
+      setRestoringSession(Boolean(restored?.tokens && restored.tokens.expiresAt <= Date.now()))
+      setTokens(restored?.tokens ?? null)
+      setUser(deriveUserFromTokens(restored?.tokens ?? null, restored?.userId))
     }
     window.addEventListener('pageshow', resume)
     return () => window.removeEventListener('pageshow', resume)

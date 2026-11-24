@@ -189,6 +189,29 @@ describe('application session guard', () => {
     expect(JSON.parse(sessionStorage.getItem('taramisu.oidc.pkce')!).returnTo).toBe(path)
   })
 
+  it('clears a cached authenticated document after another document signs out', async () => {
+    sessionStorage.setItem('taramisu.oidc.session', JSON.stringify({ tokens }))
+    const onNavigateExternal = vi.fn<(url: string) => void>()
+    renderGuard({ onNavigateExternal })
+    expect(screen.getByText('Protected page')).toBeInTheDocument()
+    sessionStorage.removeItem('taramisu.oidc.session')
+    await act(async () => { window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })) })
+    expect(screen.queryByText('Protected page')).not.toBeInTheDocument()
+    await waitFor(() => expect(onNavigateExternal).toHaveBeenCalledOnce())
+    expect(JSON.parse(sessionStorage.getItem('taramisu.oidc.pkce')!).returnTo).toBe(path)
+  })
+
+  it('reuses a new stored session when restoring the pre-login document', async () => {
+    const onNavigateExternal = vi.fn<(url: string) => void>()
+    renderGuard({ onNavigateExternal })
+    await waitFor(() => expect(onNavigateExternal).toHaveBeenCalledOnce())
+    sessionStorage.setItem('taramisu.oidc.session', JSON.stringify({ tokens, userId: 'new-user' }))
+    await act(async () => { window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })) })
+    expect(await screen.findByText('Protected page')).toBeInTheDocument()
+    expect(onNavigateExternal).toHaveBeenCalledOnce()
+    expect(screen.getByText(path)).toBeInTheDocument()
+  })
+
   it('restarts sign-in for the same URL after browser Back restores the page', async () => {
     const onNavigateExternal = vi.fn<(url: string) => void>()
     renderGuard({ initialTokens: null, onNavigateExternal })
