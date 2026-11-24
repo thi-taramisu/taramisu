@@ -33,6 +33,19 @@ interface PkceHandshakeState {
 const PKCE_STORAGE_KEY = 'taramisu.oidc.pkce'
 const SESSION_STORAGE_KEY = 'taramisu.oidc.session'
 
+/** Capture the destination before the callback consumes the one-use PKCE handshake. */
+export function getPendingReturnTo(): string {
+  try {
+    const handshake = JSON.parse(sessionStorage.getItem(PKCE_STORAGE_KEY) ?? 'null') as PkceHandshakeState | null
+    const returnTo = handshake?.returnTo
+    return typeof returnTo === 'string' && returnTo.startsWith('/') && !returnTo.startsWith('//')
+      ? returnTo
+      : '/projects'
+  } catch {
+    return '/projects'
+  }
+}
+
 export interface StoredSession {
   tokens: TokenSet
   userId?: string

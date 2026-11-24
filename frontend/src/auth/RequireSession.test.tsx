@@ -93,6 +93,22 @@ describe('application session guard', () => {
     expect(onNavigateExternal).not.toHaveBeenCalled()
   })
 
+  it.each(['provider', 'token', 'profile'])('preserves the requested URL when retrying a %s failure', async (failure) => {
+    const authUrl = new URL(await buildAuthorizationUrl(path))
+    const onNavigateExternal = vi.fn<(url: string) => void>()
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(null, { status: 401 }))
+    const fetchImpl = vi.fn<typeof fetch>().mockResolvedValue(new Response(
+      JSON.stringify({ access_token: 'token', expires_in: 600 }),
+      { status: failure === 'token' ? 400 : 200 },
+    ))
+    const query = failure === 'provider' ? 'error=access_denied' : `code=ok&state=${authUrl.searchParams.get('state')}`
+    renderGuard({ initialTokens: null, onNavigateExternal, fetchImpl }, `/auth/callback?${query}`)
+    await screen.findByRole('alert')
+    await act(async () => { screen.getByText('Try again').click() })
+    await waitFor(() => expect(onNavigateExternal).toHaveBeenCalledOnce())
+    expect(JSON.parse(sessionStorage.getItem('taramisu.oidc.pkce')!).returnTo).toBe(path)
+  })
+
   it('redirects with the current URL after an API 401 clears the session', async () => {
     const onNavigateExternal = vi.fn<(url: string) => void>()
     vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(null, { status: 401 }))

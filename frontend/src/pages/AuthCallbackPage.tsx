@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
+import { getPendingReturnTo } from '@/auth/oidc'
 import { useAuth } from '@/auth/useAuth'
 import { Button } from '@/components/ui/button'
 import { useTranslation } from 'react-i18next'
@@ -9,6 +10,7 @@ export function AuthCallbackPage() {
   const [searchParams] = useSearchParams()
   const navigate = useNavigate()
   const { completeCallback, signIn } = useAuth()
+  const [retryReturnTo] = useState(getPendingReturnTo)
   const [failed, setFailed] = useState(false)
   const handledRef = useRef(false)
 
@@ -31,7 +33,7 @@ export function AuthCallbackPage() {
           {t('ui:signInError')}
         </p>
         <div className="flex gap-3">
-          <Button type="button" onClick={() => void signIn('/projects')}>
+          <Button type="button" onClick={() => void signIn(retryReturnTo)}>
             {t('ui:tryAgain')}
           </Button>
           <Button type="button" variant="outline" onClick={() => navigate('/projects')}>
