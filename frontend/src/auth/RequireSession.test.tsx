@@ -212,6 +212,23 @@ describe('application session guard', () => {
     expect(JSON.parse(sessionStorage.getItem('taramisu.oidc.pkce')!).returnTo).toBe(path)
   })
 
+  it('ignores an old expiry timer before restoration effect cleanup', async () => {
+    vi.useFakeTimers()
+    sessionStorage.setItem('taramisu.oidc.session', JSON.stringify({ tokens: { ...tokens, expiresAt: Date.now() + 1000 } }))
+    const onNavigateExternal = vi.fn<(url: string) => void>()
+    renderGuard({ onNavigateExternal })
+    const replacement = { ...tokens, accessToken: 'replacement-token', expiresAt: Date.now() + 600_000 }
+    sessionStorage.setItem('taramisu.oidc.session', JSON.stringify({ tokens: replacement }))
+    act(() => {
+      window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }))
+      // Run the cached document's timer before React can clean up its old effect.
+      vi.advanceTimersByTime(1001)
+    })
+    expect(screen.getByText('Protected page')).toBeInTheDocument()
+    expect(JSON.parse(sessionStorage.getItem('taramisu.oidc.session')!).tokens.accessToken).toBe('replacement-token')
+    expect(onNavigateExternal).not.toHaveBeenCalled()
+  })
+
   it('clears a cached authenticated document after another document signs out', async () => {
     sessionStorage.setItem('taramisu.oidc.session', JSON.stringify({ tokens }))
     const onNavigateExternal = vi.fn<(url: string) => void>()

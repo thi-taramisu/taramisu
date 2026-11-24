@@ -204,6 +204,7 @@ export function AuthProvider({
     }, Math.max(0, tokens.expiresAt - Date.now())) : undefined
 
     const timer = window.setTimeout(async () => {
+      if (cancelled || sessionGenerationRef.current !== currentGeneration) return
       if (!tokens.refreshToken) {
         void signOut({ localOnly: true })
         return
