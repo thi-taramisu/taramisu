@@ -1,6 +1,8 @@
 import { screen, within } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { renderApp } from '@/test/renderApp'
+import { createProjectApi } from '@/api/projects'
+import { createApiClient } from '@/api/client'
 import { createMockProjectApi } from '@/api/mocks/mockProjectApi'
 import { mockProjects } from '@/api/mocks/data/projects'
 import type { Member } from '@/api/services/projectMembers'
@@ -98,4 +100,23 @@ it('identifies the selected user when two assignments share an email', async () 
   const { user } = open('OWNER', async () => Response.json([owner, other, namesake]))
   await user.click(await screen.findByLabelText('Remove alex@example.com (other-assignment)'))
   expect(screen.getByRole('dialog')).toHaveTextContent('alex@example.com (other-assignment)')
+})
+
+it('opens members for the project selected in the backend project list', async () => {
+  sessionStorage.setItem('taramisu.oidc.session', JSON.stringify({ tokens: { accessToken: 'test', expiresAt: Date.now() + 60000 }, userId: 'me' }))
+  const lighting = { id: project, name: 'Lighting', role: 'OWNER', created_at: owner.assigned_at }
+  vi.stubGlobal('fetch', async (req: Request) => {
+    const pathname = new URL(req.url).pathname
+    if (pathname === '/api/v1/projects') return Response.json([lighting])
+    if (pathname === `/api/v1/projects/${project}`) return Response.json(lighting)
+    if (pathname === path) return Response.json([owner])
+    return new Response(null, { status: 404 })
+  })
+  const projects = createProjectApi(createApiClient({ baseUrl: 'http://api.test' }))
+  const { user } = renderApp('/projects', undefined, projects)
+  await user.click(await screen.findByRole('link', { name: 'Lighting' }))
+  await user.click(await screen.findByRole('link', { name: 'Settings' }))
+  await user.click(await screen.findByRole('link', { name: 'Members' }))
+  expect(await screen.findByRole('cell', { name: owner.email })).toBeVisible()
+  expect(screen.getByTestId('location')).toHaveTextContent(`/projects/${project}/settings/members`)
 })
