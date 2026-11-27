@@ -10,20 +10,21 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import type { Member } from '../../api/models/project'
+import type { Member } from '@/api/services/projectMembers'
 
 interface RemoveMemberDialogProps {
   /** Member to confirm, null keeps the dialog closed. */
   member: Member | null
+  label: string
   onCancel: () => void
   onConfirm: (member: Member) => void
 }
 
-export function RemoveMemberDialog({ member, onCancel, onConfirm }: RemoveMemberDialogProps) {
+export function RemoveMemberDialog({ member, label, onCancel, onConfirm }: RemoveMemberDialogProps) {
   const { t } = useTranslation()
   // Keep showing the last member while the dialog animates out, so the email does not disappear.
-  const [shownMember, setShownMember] = useState(member)
-  if (member && member !== shownMember) setShownMember(member)
+  const [shownLabel, setShownLabel] = useState(label)
+  if (member && label !== shownLabel) setShownLabel(label)
 
   return (
     <Dialog open={member !== null} onOpenChange={(open) => !open && onCancel()}>
@@ -31,7 +32,7 @@ export function RemoveMemberDialog({ member, onCancel, onConfirm }: RemoveMember
         <DialogHeader>
           <DialogTitle>{t('ui:removeMemberTitle')}</DialogTitle>
           <DialogDescription>
-            {t('ui:removeMemberDescription', { email: shownMember?.email })}
+            {t('ui:removeMemberDescription', { name: shownLabel })}
           </DialogDescription>
         </DialogHeader>
         <DialogFooter>

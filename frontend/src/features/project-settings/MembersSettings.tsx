@@ -1,43 +1,86 @@
-import { useTranslation } from 'react-i18next'
 import { useState } from 'react'
+import { useParams } from 'react-router-dom'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useTranslation } from 'react-i18next'
 import { CircleX } from 'lucide-react'
+import { useApi } from '@/api/ApiProvider'
+import { memberLabel, projectMembers, type Member } from '@/api/services/projectMembers'
+import { useProject } from '@/api/queries/projects'
+import { isUnauthorized } from '@/api/errors'
+import { SignInPrompt } from '@/auth/SignInPrompt'
+import { exampleProject } from '@/api/mocks/data/headlamp'
+import { useAuth } from '@/auth/useAuth'
 import { Button } from '@/components/ui/button'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { PROJECT_ROLES, type ProjectRole } from './roles'
 import { AddMemberDialog } from './AddMemberDialog'
-import { headlampMembers } from '../../api/mocks/data/projectSettings'
-import type { Member, ProjectRole } from '../../api/models/project'
-import { PROJECT_ROLES } from './roles'
 import { RemoveMemberDialog } from './RemoveMemberDialog'
 
 function isLastOwner(member: Member, members: Member[]) {
-  return member.role === 'OWNER' && members.filter((m) => m.role === 'OWNER').length === 1
+  return member.type === 'user' && member.role === 'OWNER' &&
+    members.filter((m) => m.type === 'user' && m.role === 'OWNER').length === 1
 }
 
 export function MembersSettings() {
   const { t } = useTranslation()
-  const [members, setMembers] = useState<Member[]>(headlampMembers)
+  const { projectId = '' } = useParams()
+  const { user } = useAuth()
+  const project = useProject(projectId)
+  return (
+    <section className="space-y-4">
+      <h1 className="text-lg font-semibold">{t('navigation.members')}</h1>
+      {projectId === exampleProject.id ? <p>{t('ui:exampleMembersHint')}</p>
+        : !user || isUnauthorized(project.error) ? <SignInPrompt>{t('ui:signInToSeeThisProject')}</SignInPrompt>
+        : project.isPending ? <p>{t('ui:loadingProject')}</p>
+        : project.isError ? <p role="alert">{t('ui:membersLoadError')}</p>
+        : <MemberList key={JSON.stringify([user.sub, projectId])} projectId={projectId} owner={project.data.role === 'OWNER'} />}
+    </section>
+  )
+}
+
+function MemberList({ projectId, owner }: { projectId: string; owner: boolean }) {
+  const { t } = useTranslation()
+  const { user } = useAuth()
+  const { client } = useApi()
+  const api = projectMembers(client, projectId)
+  const cache = useQueryClient()
+  const queryKey = ['project-members', user?.sub, projectId]
+  const identity = useQuery({
+    queryKey: ['membership-current-user', user?.sub],
+    queryFn: api.currentUser,
+    enabled: !!user && !user.id && !owner,
+  })
+  const userId = user?.id ?? identity.data?.id
+  const list = useQuery({ queryKey, queryFn: api.list })
   const [memberToRemove, setMemberToRemove] = useState<Member | null>(null)
-
-  function changeRole(id: string, role: ProjectRole) {
-    setMembers((prev) => prev.map((m) => (m.id === id && !isLastOwner(m, prev) ? { ...m, role } : m)))
+  const refresh = () => Promise.all([
+      cache.invalidateQueries({ queryKey }),
+      cache.invalidateQueries({ queryKey: ['projects', projectId, 'details'] }),
+      cache.invalidateQueries({ queryKey: ['project-list'] }),
+    ])
+  const write = useMutation({
+    mutationFn: (operation: () => Promise<unknown>) => operation(),
+    onSuccess: refresh,
+  })
+  if (list.isError) return <p role="alert">{t('ui:membersLoadError')}</p>
+  if (list.isPending) return <p>{t('ui:loading')}</p>
+  const members = list.data
+  // When names repeat, identify every row by its unique assignment ID. A display name
+  // can itself contain a parenthesized ID, so mixing raw and suffixed labels is ambiguous.
+  const showAssignmentIds = new Set(members.map((member) => memberLabel(member, t))).size < members.length
+  function assignmentLabel(member: Member) {
+    const label = memberLabel(member, t)
+    return showAssignmentIds ? `${label} (${member.id})` : label
   }
-
-  function remove(member: Member) {
-    setMembers((prev) => (isLastOwner(member, prev) ? prev : prev.filter((m) => m.id !== member.id)))
-    setMemberToRemove(null)
-  }
-
+  const busy = write.isPending
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between gap-4">
-        <h1 className="text-lg font-semibold">{t('navigation.members')}</h1>
-        <AddMemberDialog
-          onAdd={(member) =>
-            setMembers((prev) => [...prev, { ...member, id: crypto.randomUUID(), added: new Date().toISOString().slice(0, 10) }])
-          }
-        />
-      </div>
+      {!owner && !userId && identity.isError && <div role="alert">
+        {t('ui:memberIdentityUnavailable')} <Button variant="outline" onClick={() => void identity.refetch()}>{t('ui:retry')}</Button>
+      </div>}
+      {write.isError && <p role="alert">{write.error.message || t('ui:theChangeCouldNotBeSavedPleaseTryAgain')}</p>}
+      {owner && <AddMemberDialog disabled={busy} onAdd={async (body) => { write.reset(); await api.add(body); await refresh() }} />}
       <Table>
         <TableHeader>
           <TableRow>
@@ -52,13 +95,16 @@ export function MembersSettings() {
         <TableBody>
           {members.map((member) => (
             <TableRow key={member.id}>
-              <TableCell className="font-medium">{member.email}</TableCell>
+              <TableCell className="font-medium">{assignmentLabel(member)}</TableCell>
               <TableCell>
                 <NativeSelect
-                  aria-label={t('ui:memberRole', { email: member.email })}
+                  aria-label={t('ui:memberRole', { email: assignmentLabel(member) })}
                   value={member.role}
-                  disabled={isLastOwner(member, members)}
-                  onChange={(event) => changeRole(member.id, event.target.value as ProjectRole)}
+                  disabled={!owner || busy || isLastOwner(member, members)}
+                  onChange={(event) => {
+                    const role = event.currentTarget.value as ProjectRole
+                    write.mutate(() => api.update(member.id, role))
+                  }}
                 >
                   {PROJECT_ROLES.map(({ value, label }) => (
                     <NativeSelectOption key={value} value={value}>
@@ -68,14 +114,14 @@ export function MembersSettings() {
                 </NativeSelect>
               </TableCell>
               <TableCell>
-                <time dateTime={member.added}>{member.added}</time>
+                <time dateTime={member.assigned_at}>{member.assigned_at.slice(0, 10)}</time>
               </TableCell>
               <TableCell className="text-right">
                 <Button
                   variant="ghost"
                   size="icon"
-                  aria-label={t('ui:removeNamed', { name: member.email })}
-                  disabled={isLastOwner(member, members)}
+                  aria-label={t('ui:removeNamed', { name: assignmentLabel(member) })}
+                  disabled={(!owner && (!userId || member.user_id !== userId)) || busy || isLastOwner(member, members)}
                   onClick={() => setMemberToRemove(member)}
                 >
                   <CircleX aria-hidden="true" />
@@ -86,7 +132,7 @@ export function MembersSettings() {
         </TableBody>
       </Table>
       <p className="text-sm text-muted-foreground">{t('ui:ownerRequired')}</p>
-      <RemoveMemberDialog member={memberToRemove} onCancel={() => setMemberToRemove(null)} onConfirm={remove} />
+      <RemoveMemberDialog label={memberToRemove ? assignmentLabel(memberToRemove) : ''} member={memberToRemove} onCancel={() => setMemberToRemove(null)} onConfirm={(member) => { setMemberToRemove(null); write.mutate(() => api.remove(member.id)) }} />
     </div>
   )
 }

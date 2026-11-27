@@ -1,9 +1,10 @@
-import type { ProjectRole } from '../../api/models/project'
+import type { Member } from '@/api/services/projectMembers'
+
+export type ProjectRole = Member['role']
 
 export const PROJECT_ROLES: { value: ProjectRole; label: string }[] = [
   { value: 'OWNER', label: 'ui:owner' },
   { value: 'EDITOR', label: 'ui:editor' },
-  { value: 'REVIEWER', label: 'ui:reviewer' },
   { value: 'VIEWER', label: 'ui:viewer' },
 ]
 
