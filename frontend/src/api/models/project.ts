@@ -1,6 +1,3 @@
-// Projects and their settings. Projects go through `ProjectService` (`../services/projects.ts`). The members
-// settings still read the mock data in `../mocks/data/` directly (#249).
-
 /**
  * A project as the views use it. `id`, `name`, `description` and `role` come from `TaraProjectBody` of
  * `/api/v1/projects`, `updatedAt` from its `created_at` until the backend has an update time. `favorite`,
@@ -35,10 +32,3 @@ export interface ProjectUpdate {
 }
 
 export type ProjectRole = 'OWNER' | 'EDITOR' | 'REVIEWER' | 'VIEWER'
-
-export interface Member {
-  id: string
-  email: string
-  role: ProjectRole
-  added: string
-}
