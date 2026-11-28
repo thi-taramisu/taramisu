@@ -20,6 +20,7 @@ const (
 	EventMemberRemoved     = "member.removed"
 	EventProjectDeleted    = TargetProject + ".deleted"
 	EventProjectRestored   = TargetProject + ".restored"
+	EventProjectImported   = TargetProject + ".imported"
 )
 
 // Target types of audit events.
