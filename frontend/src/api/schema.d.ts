@@ -1108,6 +1108,11 @@ export interface components {
         ProjectExportAsset: {
             cybersecurity_properties: components["schemas"]["AssetCybersecurityProperty"][] | null;
             description: string | null;
+            /**
+             * @description Readable ID, unique within the project and never reused; assigned on creation
+             * @example AS-1
+             */
+            readonly display_id: string;
             /** Format: uuid */
             id: string;
             /** @enum {string|null} */
@@ -1120,6 +1125,11 @@ export interface components {
             /** @enum {string} */
             analysis_approach?: "TOP_DOWN" | "BOTTOM_UP";
             attack_steps_and_weaknesses?: unknown;
+            /**
+             * @description Readable ID, unique within the project and never reused; assigned on creation
+             * @example AP-1
+             */
+            readonly display_id: string;
             feasibility_rating?: components["schemas"]["AttackFeasibilityRatingBody"];
             /** Format: uuid */
             id: string;
@@ -1141,6 +1151,11 @@ export interface components {
         };
         ProjectExportDamageScenario: {
             asset_property_links: components["schemas"]["DamagePropertyLink"][] | null;
+            /**
+             * @description Readable ID, unique within the project and never reused; assigned on creation
+             * @example DS-1
+             */
+            readonly display_id: string;
             functionality_adverse_relation?: string;
             /** Format: uuid */
             id: string;
@@ -1167,6 +1182,11 @@ export interface components {
             created_at: string;
             cybersecurity_specs_wp_10_01?: string | null;
             damage_scenarios: components["schemas"]["ProjectExportDamageScenario"][] | null;
+            /**
+             * @description Readable ID, unique within the project and never reused; assigned on creation
+             * @example IT-1
+             */
+            readonly display_id: string;
             functions?: string | null;
             /** Format: uuid */
             id: string;
@@ -1179,6 +1199,11 @@ export interface components {
             /** Format: uuid */
             tara_project_id: string;
             threat_scenarios: components["schemas"]["ProjectExportThreatScenario"][] | null;
+            /**
+             * Format: int32
+             * @description Raised by every change; send it as If-Match to change or delete the item definition.
+             */
+            version: number;
         };
         ProjectExportThreatScenario: {
             /** @enum {string|null} */
@@ -1187,6 +1212,11 @@ export interface components {
             attack_path_links: components["schemas"]["ThreatAttackPathLinkBody"][] | null;
             cause_of_compromise: string | null;
             damage_scenario_links: components["schemas"]["ThreatDamageLinkBody"][] | null;
+            /**
+             * @description Readable ID, unique within the project and never reused; assigned on creation
+             * @example TS-1
+             */
+            readonly display_id: string;
             /** @enum {string|null} */
             elicitation_method: "GROUP_DISCUSSION" | "MALICIOUS_USE_CASE" | "EVITA" | "TVRA" | "PASTA" | "STRIDE" | "OTHER" | null;
             /** Format: uuid */

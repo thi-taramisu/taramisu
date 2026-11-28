@@ -1090,6 +1090,14 @@
               "null"
             ]
           },
+          "display_id": {
+            "description": "Readable ID, unique within the project and never reused; assigned on creation",
+            "examples": [
+              "AS-1"
+            ],
+            "readOnly": true,
+            "type": "string"
+          },
           "id": {
             "format": "uuid",
             "type": "string"
@@ -1118,6 +1126,7 @@
         "required": [
           "cybersecurity_properties",
           "id",
+          "display_id",
           "item_definition_id",
           "name",
           "description",
@@ -1136,6 +1145,14 @@
             "type": "string"
           },
           "attack_steps_and_weaknesses": {},
+          "display_id": {
+            "description": "Readable ID, unique within the project and never reused; assigned on creation",
+            "examples": [
+              "AP-1"
+            ],
+            "readOnly": true,
+            "type": "string"
+          },
           "feasibility_rating": {
             "$ref": "#/components/schemas/AttackFeasibilityRatingBody"
           },
@@ -1156,6 +1173,7 @@
         },
         "required": [
           "id",
+          "display_id",
           "item_definition_id",
           "title",
           "is_partial_early_stage"
@@ -1209,6 +1227,14 @@
               "null"
             ]
           },
+          "display_id": {
+            "description": "Readable ID, unique within the project and never reused; assigned on creation",
+            "examples": [
+              "DS-1"
+            ],
+            "readOnly": true,
+            "type": "string"
+          },
           "functionality_adverse_relation": {
             "type": "string"
           },
@@ -1240,6 +1266,7 @@
           "impact_ratings",
           "asset_property_links",
           "id",
+          "display_id",
           "item_definition_id",
           "title"
         ],
@@ -1326,6 +1353,14 @@
               "null"
             ]
           },
+          "display_id": {
+            "description": "Readable ID, unique within the project and never reused; assigned on creation",
+            "examples": [
+              "IT-1"
+            ],
+            "readOnly": true,
+            "type": "string"
+          },
           "functions": {
             "type": [
               "string",
@@ -1378,6 +1413,11 @@
               "array",
               "null"
             ]
+          },
+          "version": {
+            "description": "Raised by every change; send it as If-Match to change or delete the item definition.",
+            "format": "int32",
+            "type": "integer"
           }
         },
         "required": [
@@ -1386,8 +1426,10 @@
           "threat_scenarios",
           "attack_paths",
           "id",
+          "display_id",
           "tara_project_id",
           "created_at",
+          "version",
           "name",
           "scope_type"
         ],
@@ -1440,6 +1482,14 @@
               "array",
               "null"
             ]
+          },
+          "display_id": {
+            "description": "Readable ID, unique within the project and never reused; assigned on creation",
+            "examples": [
+              "TS-1"
+            ],
+            "readOnly": true,
+            "type": "string"
           },
           "elicitation_method": {
             "enum": [
@@ -1506,6 +1556,7 @@
           "risk_values",
           "risk_treatment_decisions",
           "id",
+          "display_id",
           "item_definition_id",
           "title",
           "cause_of_compromise",

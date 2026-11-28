@@ -78,6 +78,7 @@ type ProjectExportDamageScenario struct {
 
 type ThreatScenarioExportBody struct {
 	ID                          string                `json:"id" format:"uuid"`
+	DisplayID                   string                `json:"display_id" readOnly:"true" example:"TS-1" doc:"Readable ID, unique within the project and never reused; assigned on creation"`
 	ItemDefinitionID            string                `json:"item_definition_id" format:"uuid"`
 	Title                       string                `json:"title"`
 	CauseOfCompromise           *string               `json:"cause_of_compromise" nullable:"true"`
@@ -183,7 +184,8 @@ func buildProjectExport(data db.ProjectExport, now time.Time) ProjectExportBody 
 		threatAt[row.ID.String()] = i
 		threats[i] = ProjectExportThreatScenario{
 			ThreatScenarioExportBody: ThreatScenarioExportBody{
-				ID: row.ID.String(), ItemDefinitionID: row.ItemDefinitionID.String(), Title: row.Title,
+				ID: row.ID.String(), DisplayID: displayID(displayPrefixThreatScenario, row.DisplayNumber),
+				ItemDefinitionID: row.ItemDefinitionID.String(), Title: row.Title,
 				CauseOfCompromise: row.CauseOfCompromise, ElicitationMethod: row.ElicitationMethod,
 				TechnicalNotes: row.TechnicalNotes, AggregatedAttackFeasibility: row.AggregatedAttackFeasibility,
 				MaxRiskScore: row.MaxRiskScore,
