@@ -1,5 +1,6 @@
 import { createContext, useContext, useMemo, type ReactNode } from 'react'
 import { createApiClient, type ApiClient } from './client'
+import { createSearchApi } from './search'
 import { createMockItemApi } from './mocks/mockItemApi'
 import type { AssetService } from './services/assets'
 import type { AttackPathService } from './services/attackPaths'
@@ -35,7 +36,7 @@ export function ApiProvider({
   api?: Partial<Api>
   children: ReactNode
 }) {
-  const { accessToken, signOut } = useAuth()
+  const { status, accessToken, signOut } = useAuth()
   const defaultMocks = useMemo(() => createMockItemApi(api?.projects), [api?.projects])
 
   const client = useMemo(
@@ -54,7 +55,7 @@ export function ApiProvider({
     () => ({
       client,
       projects: api?.projects ?? defaultMocks.projects,
-      search: api?.search ?? defaultMocks.search,
+      search: api?.search ?? (status === 'authenticated' ? createSearchApi(client) : defaultMocks.search),
       items: api?.items ?? defaultMocks.items,
       content: api?.content ?? defaultMocks.content,
       assets: api?.assets ?? defaultMocks.assets,
@@ -62,7 +63,7 @@ export function ApiProvider({
       threatScenarios: api?.threatScenarios ?? defaultMocks.threatScenarios,
       attackPaths: api?.attackPaths ?? defaultMocks.attackPaths,
     }),
-    [api?.assets, api?.attackPaths, api?.content, api?.damageScenarios, api?.items, api?.projects, api?.search, api?.threatScenarios, client, defaultMocks],
+    [api?.assets, api?.attackPaths, api?.content, api?.damageScenarios, api?.items, api?.projects, api?.search, api?.threatScenarios, client, defaultMocks, status],
   )
 
   return <ApiContext.Provider value={value}>{children}</ApiContext.Provider>
