@@ -1253,6 +1253,8 @@ export interface components {
         ProjectImportAsset: {
             cybersecurity_properties?: components["schemas"]["ProjectImportAssetProperty"][] | null;
             description?: string | null;
+            /** @description Ignored: the import numbers the elements of the new project from 1. */
+            display_id?: string;
             /** @description Ignored: the position in the document tells where the record belongs. */
             id?: string;
             /** @enum {string|null} */
@@ -1274,6 +1276,8 @@ export interface components {
             /** @enum {string} */
             analysis_approach?: "TOP_DOWN" | "BOTTOM_UP";
             attack_steps_and_weaknesses?: unknown;
+            /** @description Ignored: the import numbers the elements of the new project from 1. */
+            display_id?: string;
             feasibility_rating?: components["schemas"]["ProjectImportFeasibilityRating"];
             /** @description Key of this record in the document, for example the UUID of an export. Only needed if another record refers to it. The import gives the record a new ID. */
             id?: string;
@@ -1308,6 +1312,8 @@ export interface components {
         };
         ProjectImportDamageScenario: {
             asset_property_links?: components["schemas"]["ProjectImportDamageLink"][] | null;
+            /** @description Ignored: the import numbers the elements of the new project from 1. */
+            display_id?: string;
             functionality_adverse_relation?: string;
             /** @description Key of this record in the document, for example the UUID of an export. Only needed if another record refers to it. The import gives the record a new ID. */
             id?: string;
@@ -1374,6 +1380,8 @@ export interface components {
             created_at?: string;
             cybersecurity_specs_wp_10_01?: string | null;
             damage_scenarios?: components["schemas"]["ProjectImportDamageScenario"][] | null;
+            /** @description Ignored: the import numbers the elements of the new project from 1. */
+            display_id?: string;
             functions?: string | null;
             /** @description Ignored: the position in the document tells where the record belongs. */
             id?: string;
@@ -1386,6 +1394,11 @@ export interface components {
             /** @description Ignored: the position in the document tells where the record belongs. */
             tara_project_id?: string;
             threat_scenarios?: components["schemas"]["ProjectImportThreatScenario"][] | null;
+            /**
+             * Format: int32
+             * @description Ignored: imported records start at version 1.
+             */
+            version?: number;
         };
         ProjectImportRiskValue: {
             /** @enum {string} */
@@ -1430,6 +1443,8 @@ export interface components {
             attack_path_links?: components["schemas"]["ProjectImportThreatAttackLink"][] | null;
             cause_of_compromise?: string | null;
             damage_scenario_links?: components["schemas"]["ProjectImportThreatDamageLink"][] | null;
+            /** @description Ignored: the import numbers the elements of the new project from 1. */
+            display_id?: string;
             /** @enum {string|null} */
             elicitation_method?: "GROUP_DISCUSSION" | "MALICIOUS_USE_CASE" | "EVITA" | "TVRA" | "PASTA" | "STRIDE" | "OTHER" | null;
             /** @description Ignored: the position in the document tells where the record belongs. */

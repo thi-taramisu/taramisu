@@ -82,8 +82,10 @@ type ProjectImportInfo struct {
 
 type ProjectImportItem struct {
 	ID            IgnoredField `json:"id,omitempty"`
+	DisplayID     *string      `json:"display_id,omitempty" doc:"Ignored: the import numbers the elements of the new project from 1."`
 	TaraProjectID IgnoredField `json:"tara_project_id,omitempty"`
 	CreatedAt     *time.Time   `json:"created_at,omitempty" doc:"Ignored."`
+	Version       *int32       `json:"version,omitempty" doc:"Ignored: imported records start at version 1."`
 	ItemDefinitionBody
 	Assets          []ProjectImportAsset          `json:"assets,omitempty"`
 	DamageScenarios []ProjectImportDamageScenario `json:"damage_scenarios,omitempty"`
@@ -93,6 +95,7 @@ type ProjectImportItem struct {
 
 type ProjectImportAsset struct {
 	ID                      IgnoredField                 `json:"id,omitempty"`
+	DisplayID               *string                      `json:"display_id,omitempty" doc:"Ignored: the import numbers the elements of the new project from 1."`
 	ItemDefinitionID        IgnoredField                 `json:"item_definition_id,omitempty"`
 	Name                    string                       `json:"name"`
 	Description             *string                      `json:"description,omitempty" nullable:"true"`
@@ -109,6 +112,7 @@ type ProjectImportAssetProperty struct {
 
 type ProjectImportDamageScenario struct {
 	ID                           ImportKey                   `json:"id,omitempty"`
+	DisplayID                    *string                     `json:"display_id,omitempty" doc:"Ignored: the import numbers the elements of the new project from 1."`
 	ItemDefinitionID             IgnoredField                `json:"item_definition_id,omitempty"`
 	Title                        string                      `json:"title"`
 	FunctionalityAdverseRelation *string                     `json:"functionality_adverse_relation,omitempty"`
@@ -136,6 +140,7 @@ type ProjectImportDamageLink struct {
 
 type ProjectImportThreatScenario struct {
 	ID                          IgnoredField                      `json:"id,omitempty"`
+	DisplayID                   *string                           `json:"display_id,omitempty" doc:"Ignored: the import numbers the elements of the new project from 1."`
 	ItemDefinitionID            IgnoredField                      `json:"item_definition_id,omitempty"`
 	Title                       string                            `json:"title"`
 	CauseOfCompromise           *string                           `json:"cause_of_compromise,omitempty" nullable:"true"`
@@ -187,6 +192,7 @@ type ProjectImportTreatmentDecision struct {
 
 type ProjectImportAttackPath struct {
 	ID                       ImportKey                       `json:"id,omitempty"`
+	DisplayID                *string                         `json:"display_id,omitempty" doc:"Ignored: the import numbers the elements of the new project from 1."`
 	ItemDefinitionID         IgnoredField                    `json:"item_definition_id,omitempty"`
 	Title                    string                          `json:"title"`
 	AnalysisApproach         *db.AnalysisApproach            `json:"analysis_approach,omitempty" enum:"TOP_DOWN,BOTTOM_UP"`
@@ -286,7 +292,7 @@ func importItem(item ProjectImportItem) db.ImportItem {
 		out.AttackPaths = append(out.AttackPaths, p)
 	}
 	for _, threat := range item.ThreatScenarios {
-		t := db.ImportThreatScenario{Params: db.ImportThreatScenarioParams{
+		t := db.ImportThreatScenario{Params: db.CreateThreatScenarioParams{
 			Title: threat.Title, CauseOfCompromise: threat.CauseOfCompromise, ElicitationMethod: threat.ElicitationMethod,
 			TechnicalNotes: threat.TechnicalNotes, AggregatedAttackFeasibility: threat.AggregatedAttackFeasibility, MaxRiskScore: threat.MaxRiskScore,
 		}}

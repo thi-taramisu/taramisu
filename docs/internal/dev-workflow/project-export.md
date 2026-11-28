@@ -91,8 +91,10 @@ keys, and the rules of the database (for example one property type per asset, or
 
 ### What is not kept
 
-A copy has new IDs, creation times, and versions; the content is the same. `TestProjectImportPostgres` exports a project,
-imports the file, exports the copy, and compares both ignoring IDs, times, versions, and order.
+A copy has new IDs, display IDs, creation times, and versions; the content is the same. The import accepts the
+`display_id` of an export but ignores it: the new project numbers its elements from 1 (`IT-1`, `AS-1`, …), so a
+display ID of the original can belong to another element in the copy. `TestProjectImportPostgres` exports a project,
+imports the file, exports the copy, and compares both ignoring IDs, display IDs, times, versions, and order.
 
 ### Keeping import and export in step
 

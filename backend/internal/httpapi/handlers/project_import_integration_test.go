@@ -264,6 +264,34 @@ func TestProjectImportPostgres(t *testing.T) {
 		}
 	})
 
+	t.Run("display IDs of the document are ignored, the copy numbers its elements from 1", func(t *testing.T) {
+		code, id, body := importDoc(alice, `{"format_version": 1, "project": {"name": "import-display-ids"},
+			"items": [{"display_id": "IT-5", "name": "ECU", "scope_type": "ITEM",
+				"assets": [{"display_id": "AS-7", "name": "Firmware"}],
+				"threat_scenarios": [{"display_id": "TS-9", "title": "Spoofing"}]}]}`)
+		if code != http.StatusCreated {
+			t.Fatalf("status = %d: %s", code, body)
+		}
+		var doc struct {
+			Items []struct {
+				DisplayID string `json:"display_id"`
+				Assets    []struct {
+					DisplayID string `json:"display_id"`
+				} `json:"assets"`
+				ThreatScenarios []struct {
+					DisplayID string `json:"display_id"`
+				} `json:"threat_scenarios"`
+			}
+		}
+		if err := json.Unmarshal(export(alice, id), &doc); err != nil {
+			t.Fatal(err)
+		}
+		item := doc.Items[0]
+		if item.DisplayID != "IT-1" || item.Assets[0].DisplayID != "AS-1" || item.ThreatScenarios[0].DisplayID != "TS-1" {
+			t.Fatalf("display IDs of the copy = %+v, want IT-1, AS-1, TS-1", doc)
+		}
+	})
+
 	const prefix = `{"format_version":1,"project":{"name":"import-fail"},"items":[`
 	const item = `{"name":"I","scope_type":"ITEM"`
 	for name, tc := range map[string]struct{ items, where string }{

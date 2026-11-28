@@ -62,7 +62,7 @@ type ImportAttackPath struct {
 }
 
 type ImportThreatScenario struct {
-	Params             ImportThreatScenarioParams
+	Params             CreateThreatScenarioParams
 	PropertyKeys       []string
 	DamageScenarioKeys []string
 	AttackPathKeys     []string
@@ -248,10 +248,11 @@ func (s *Store) importItem(ctx context.Context, projectID pgtype.UUID, path stri
 	for i, threat := range in.ThreatScenarios {
 		path := fmt.Sprintf("%s.threat_scenarios[%d]", path, i)
 		threat.Params.ItemDefinitionID = itemID
-		threatID, err := q.ImportThreatScenario(ctx, threat.Params)
+		created, err := q.CreateThreatScenario(ctx, threat.Params)
 		if err := importStep(path, err); err != nil {
 			return err
 		}
+		threatID := created.ID
 		for j, key := range threat.PropertyKeys {
 			path := fmt.Sprintf("%s.asset_property_links[%d]", path, j)
 			propertyID, err := properties.resolve(path+".asset_cybersecurity_property_id", key, "cybersecurity property")

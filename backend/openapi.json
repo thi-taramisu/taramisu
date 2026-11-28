@@ -1585,6 +1585,10 @@
               "null"
             ]
           },
+          "display_id": {
+            "description": "Ignored: the import numbers the elements of the new project from 1.",
+            "type": "string"
+          },
           "id": {
             "description": "Ignored: the position in the document tells where the record belongs.",
             "type": "string"
@@ -1657,6 +1661,10 @@
             "type": "string"
           },
           "attack_steps_and_weaknesses": {},
+          "display_id": {
+            "description": "Ignored: the import numbers the elements of the new project from 1.",
+            "type": "string"
+          },
           "feasibility_rating": {
             "$ref": "#/components/schemas/ProjectImportFeasibilityRating"
           },
@@ -1755,6 +1763,10 @@
               "array",
               "null"
             ]
+          },
+          "display_id": {
+            "description": "Ignored: the import numbers the elements of the new project from 1.",
+            "type": "string"
           },
           "functionality_adverse_relation": {
             "type": "string"
@@ -1967,6 +1979,10 @@
               "null"
             ]
           },
+          "display_id": {
+            "description": "Ignored: the import numbers the elements of the new project from 1.",
+            "type": "string"
+          },
           "functions": {
             "type": [
               "string",
@@ -2019,6 +2035,11 @@
               "array",
               "null"
             ]
+          },
+          "version": {
+            "description": "Ignored: imported records start at version 1.",
+            "format": "int32",
+            "type": "integer"
           }
         },
         "required": [
@@ -2178,6 +2199,10 @@
               "array",
               "null"
             ]
+          },
+          "display_id": {
+            "description": "Ignored: the import numbers the elements of the new project from 1.",
+            "type": "string"
           },
           "elicitation_method": {
             "enum": [
