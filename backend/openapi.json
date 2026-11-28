@@ -1163,6 +1163,11 @@
           },
           "name": {
             "type": "string"
+          },
+          "version": {
+            "description": "Raised by every change; send it as If-Match to change or delete the asset.",
+            "format": "int32",
+            "type": "integer"
           }
         },
         "required": [
@@ -1172,7 +1177,8 @@
           "item_definition_id",
           "name",
           "description",
-          "identification_source"
+          "identification_source",
+          "version"
         ],
         "type": "object"
       },
@@ -1211,6 +1217,11 @@
           },
           "title": {
             "type": "string"
+          },
+          "version": {
+            "description": "Raised by every change; send it as If-Match to change or delete the attack path.",
+            "format": "int32",
+            "type": "integer"
           }
         },
         "required": [
@@ -1218,7 +1229,8 @@
           "display_id",
           "item_definition_id",
           "title",
-          "is_partial_early_stage"
+          "is_partial_early_stage",
+          "version"
         ],
         "type": "object"
       },
@@ -1302,6 +1314,11 @@
           },
           "title": {
             "type": "string"
+          },
+          "version": {
+            "description": "Raised by every change; send it as If-Match to change or delete the damage scenario.",
+            "format": "int32",
+            "type": "integer"
           }
         },
         "required": [
@@ -1310,7 +1327,8 @@
           "id",
           "display_id",
           "item_definition_id",
-          "title"
+          "title",
+          "version"
         ],
         "type": "object"
       },
@@ -1653,6 +1671,11 @@
           },
           "name": {
             "type": "string"
+          },
+          "version": {
+            "description": "Ignored: imported records start at version 1.",
+            "format": "int32",
+            "type": "integer"
           }
         },
         "required": [
@@ -1685,6 +1708,11 @@
               "AVAILABILITY"
             ],
             "type": "string"
+          },
+          "version": {
+            "description": "Ignored: imported records start at version 1.",
+            "format": "int32",
+            "type": "integer"
           }
         },
         "required": [
@@ -1724,6 +1752,11 @@
           },
           "title": {
             "type": "string"
+          },
+          "version": {
+            "description": "Ignored: imported records start at version 1.",
+            "format": "int32",
+            "type": "integer"
           }
         },
         "required": [
@@ -1787,6 +1820,11 @@
           "id": {
             "description": "Ignored: the position in the document tells where the record belongs.",
             "type": "string"
+          },
+          "version": {
+            "description": "Ignored: imported records start at version 1.",
+            "format": "int32",
+            "type": "integer"
           }
         },
         "required": [
@@ -1836,6 +1874,11 @@
           },
           "title": {
             "type": "string"
+          },
+          "version": {
+            "description": "Ignored: imported records start at version 1.",
+            "format": "int32",
+            "type": "integer"
           }
         },
         "required": [
@@ -1889,6 +1932,11 @@
           },
           "rationale": {
             "type": "string"
+          },
+          "version": {
+            "description": "Ignored: imported records start at version 1.",
+            "format": "int32",
+            "type": "integer"
           }
         },
         "type": "object"
@@ -1932,6 +1980,11 @@
           },
           "reused_from_functional_safety": {
             "type": "boolean"
+          },
+          "version": {
+            "description": "Ignored: imported records start at version 1.",
+            "format": "int32",
+            "type": "integer"
           }
         },
         "required": [
@@ -2119,6 +2172,11 @@
           "threat_scenario_id": {
             "description": "Ignored: the position in the document tells where the record belongs.",
             "type": "string"
+          },
+          "version": {
+            "description": "Ignored: imported records start at version 1.",
+            "format": "int32",
+            "type": "integer"
           }
         },
         "required": [
@@ -2187,6 +2245,11 @@
           "threat_scenario_id": {
             "description": "Ignored: the position in the document tells where the record belongs.",
             "type": "string"
+          },
+          "version": {
+            "description": "Ignored: imported records start at version 1.",
+            "format": "int32",
+            "type": "integer"
           }
         },
         "required": [
@@ -2344,6 +2407,11 @@
               "RETAINING"
             ],
             "type": "string"
+          },
+          "version": {
+            "description": "Ignored: imported records start at version 1.",
+            "format": "int32",
+            "type": "integer"
           }
         },
         "required": [

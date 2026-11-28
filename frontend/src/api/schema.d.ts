@@ -1175,6 +1175,11 @@ export interface components {
             /** Format: uuid */
             item_definition_id: string;
             name: string;
+            /**
+             * Format: int32
+             * @description Raised by every change; send it as If-Match to change or delete the asset.
+             */
+            version: number;
         };
         ProjectExportAttackPath: {
             /** @enum {string} */
@@ -1192,6 +1197,11 @@ export interface components {
             /** Format: uuid */
             item_definition_id: string;
             title: string;
+            /**
+             * Format: int32
+             * @description Raised by every change; send it as If-Match to change or delete the attack path.
+             */
+            version: number;
         };
         ProjectExportBody: {
             /** Format: date-time */
@@ -1219,6 +1229,11 @@ export interface components {
             item_definition_id: string;
             road_user_harm_description?: string;
             title: string;
+            /**
+             * Format: int32
+             * @description Raised by every change; send it as If-Match to change or delete the damage scenario.
+             */
+            version: number;
         };
         ProjectExportInfo: {
             /** Format: date-time */
@@ -1297,6 +1312,11 @@ export interface components {
             /** @description Ignored: the position in the document tells where the record belongs. */
             item_definition_id?: string;
             name: string;
+            /**
+             * Format: int32
+             * @description Ignored: imported records start at version 1.
+             */
+            version?: number;
         };
         ProjectImportAssetProperty: {
             /** @description Ignored: the position in the document tells where the record belongs. */
@@ -1306,6 +1326,11 @@ export interface components {
             id?: string;
             /** @enum {string} */
             property_type: "CONFIDENTIALITY" | "INTEGRITY" | "AVAILABILITY";
+            /**
+             * Format: int32
+             * @description Ignored: imported records start at version 1.
+             */
+            version?: number;
         };
         ProjectImportAttackPath: {
             /** @enum {string} */
@@ -1320,6 +1345,11 @@ export interface components {
             /** @description Ignored: the position in the document tells where the record belongs. */
             item_definition_id?: string;
             title: string;
+            /**
+             * Format: int32
+             * @description Ignored: imported records start at version 1.
+             */
+            version?: number;
         };
         ProjectImportBody: {
             /**
@@ -1344,6 +1374,11 @@ export interface components {
             damage_scenario_id?: string;
             /** @description Ignored: the position in the document tells where the record belongs. */
             id?: string;
+            /**
+             * Format: int32
+             * @description Ignored: imported records start at version 1.
+             */
+            version?: number;
         };
         ProjectImportDamageScenario: {
             asset_property_links?: components["schemas"]["ProjectImportDamageLink"][] | null;
@@ -1357,6 +1392,11 @@ export interface components {
             item_definition_id?: string;
             road_user_harm_description?: string;
             title: string;
+            /**
+             * Format: int32
+             * @description Ignored: imported records start at version 1.
+             */
+            version?: number;
         };
         ProjectImportFeasibilityRating: {
             /** Format: int32 */
@@ -1378,6 +1418,11 @@ export interface components {
             /** @description Ignored: the position in the document tells where the record belongs. */
             id?: string;
             rationale?: string;
+            /**
+             * Format: int32
+             * @description Ignored: imported records start at version 1.
+             */
+            version?: number;
         };
         ProjectImportImpactRating: {
             /** @description Ignored: the position in the document tells where the record belongs. */
@@ -1391,6 +1436,11 @@ export interface components {
             /** @enum {string} */
             rating_value?: "SEVERE" | "MAJOR" | "MODERATE" | "NEGLIGIBLE" | "OMITTED";
             reused_from_functional_safety?: boolean;
+            /**
+             * Format: int32
+             * @description Ignored: imported records start at version 1.
+             */
+            version?: number;
         };
         ProjectImportInfo: {
             /**
@@ -1446,6 +1496,11 @@ export interface components {
             risk_score: number;
             /** @description Ignored: the position in the document tells where the record belongs. */
             threat_scenario_id?: string;
+            /**
+             * Format: int32
+             * @description Ignored: imported records start at version 1.
+             */
+            version?: number;
         };
         ProjectImportThreatAttackLink: {
             /** @description The id of an attack path of this item. */
@@ -1470,6 +1525,11 @@ export interface components {
             id?: string;
             /** @description Ignored: the position in the document tells where the record belongs. */
             threat_scenario_id?: string;
+            /**
+             * Format: int32
+             * @description Ignored: imported records start at version 1.
+             */
+            version?: number;
         };
         ProjectImportThreatScenario: {
             /** @enum {string|null} */
@@ -1504,6 +1564,11 @@ export interface components {
             threat_scenario_id?: string;
             /** @enum {string} */
             treatment_option: "AVOIDING" | "REDUCING" | "SHARING" | "RETAINING";
+            /**
+             * Format: int32
+             * @description Ignored: imported records start at version 1.
+             */
+            version?: number;
         };
         ProjectMember: {
             /** Format: date-time */
