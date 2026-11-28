@@ -11,12 +11,10 @@ export function createSearchApi(client: ApiClient): SearchService {
     },
     async search({ query, projectIds, types, offset }, { signal }) {
       const q = query.trim()
-      // Example workspace routes use slugs. They cannot match a backend project UUID.
-      const ids = projectIds.filter((id) => /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id))
-      if (!q || (projectIds.length > 0 && ids.length === 0)) return { results: [], total: 0, nextOffset: null }
+      if (!q) return { results: [], total: 0, nextOffset: null }
 
       const { data, response } = await client.GET('/api/v1/search', {
-        params: { query: { q, project_id: ids, type: types, offset } },
+        params: { query: { q, project_id: projectIds, type: types, offset } },
         signal,
       })
       if (!data) throw new ApiError(response.status, response.statusText)
