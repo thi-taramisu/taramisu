@@ -311,6 +311,33 @@
     "Share": "Share",
     "Retain": "Retain"
   },
+  "treatment": {
+    "heading": "Risk treatment decisions",
+    "empty": "No treatment decisions yet.",
+    "loadError": "The treatment decisions could not be loaded.",
+    "add": "Add decision",
+    "edit": "Edit",
+    "editTitle": "Edit decision",
+    "delete": "Delete",
+    "deleteTitle": "Delete treatment decision?",
+    "deleteError": "The treatment decision could not be deleted.",
+    "saveError": "The treatment decision could not be saved.",
+    "option": "Treatment option",
+    "rationale": "Decision rationale",
+    "claim": "Cybersecurity claim",
+    "claimRequired": "Sharing and retaining a risk require a cybersecurity claim.",
+    "risk": "Risk value",
+    "noRisk": "No linked risk value",
+    "riskLabel": "Score {{score}} ({{reference}})",
+    "riskReference": "Risk value {{reference}}",
+    "riskLoadError": "The risk values could not be loaded.",
+    "options": {
+      "AVOIDING": "Avoid",
+      "REDUCING": "Reduce",
+      "SHARING": "Share",
+      "RETAINING": "Retain"
+    }
+  },
   "createNamedRelatedElement": "Create \"{{name}}\" as new {{element}}…",
   "createdNextStepError": "{{code}} was created, but the next step failed. Please try again.",
   "removeLinkWithTargets": "The link and any threat scenario targets that depend on it are removed.",
