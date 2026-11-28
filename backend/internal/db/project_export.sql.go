@@ -12,7 +12,7 @@ import (
 )
 
 const exportAssetCybersecurityProperties = `-- name: ExportAssetCybersecurityProperties :many
-SELECT p.id, p.asset_id, p.property_type, p.description FROM asset_cybersecurity_property p
+SELECT p.id, p.asset_id, p.property_type, p.description, p.version FROM asset_cybersecurity_property p
 JOIN asset a ON a.id = p.asset_id
 JOIN item_definition i ON i.id = a.item_definition_id
 WHERE i.tara_project_id = $1
@@ -33,6 +33,7 @@ func (q *Queries) ExportAssetCybersecurityProperties(ctx context.Context, projec
 			&i.AssetID,
 			&i.PropertyType,
 			&i.Description,
+			&i.Version,
 		); err != nil {
 			return nil, err
 		}
@@ -45,7 +46,7 @@ func (q *Queries) ExportAssetCybersecurityProperties(ctx context.Context, projec
 }
 
 const exportAssets = `-- name: ExportAssets :many
-SELECT a.id, a.item_definition_id, a.name, a.description, a.identification_source FROM asset a
+SELECT a.id, a.item_definition_id, a.tara_project_id, a.display_number, a.name, a.description, a.identification_source, a.version FROM asset a
 JOIN item_definition i ON i.id = a.item_definition_id
 WHERE i.tara_project_id = $1
 ORDER BY a.name, a.id
@@ -63,9 +64,12 @@ func (q *Queries) ExportAssets(ctx context.Context, projectID pgtype.UUID) ([]As
 		if err := rows.Scan(
 			&i.ID,
 			&i.ItemDefinitionID,
+			&i.TaraProjectID,
+			&i.DisplayNumber,
 			&i.Name,
 			&i.Description,
 			&i.IdentificationSource,
+			&i.Version,
 		); err != nil {
 			return nil, err
 		}
@@ -78,7 +82,7 @@ func (q *Queries) ExportAssets(ctx context.Context, projectID pgtype.UUID) ([]As
 }
 
 const exportAttackFeasibilityRatings = `-- name: ExportAttackFeasibilityRatings :many
-SELECT r.id, r.attack_path_id, r.ap_elapsed_time, r.ap_specialist_expertise, r.ap_knowledge_of_item, r.ap_window_of_opportunity, r.ap_equipment, r.ap_total_score, r.feasibility_rating, r.rationale FROM attack_feasibility_rating r
+SELECT r.id, r.attack_path_id, r.ap_elapsed_time, r.ap_specialist_expertise, r.ap_knowledge_of_item, r.ap_window_of_opportunity, r.ap_equipment, r.ap_total_score, r.feasibility_rating, r.rationale, r.version FROM attack_feasibility_rating r
 JOIN attack_path a ON a.id = r.attack_path_id
 JOIN item_definition i ON i.id = a.item_definition_id
 WHERE i.tara_project_id = $1
@@ -105,6 +109,7 @@ func (q *Queries) ExportAttackFeasibilityRatings(ctx context.Context, projectID 
 			&i.ApTotalScore,
 			&i.FeasibilityRating,
 			&i.Rationale,
+			&i.Version,
 		); err != nil {
 			return nil, err
 		}
@@ -117,7 +122,7 @@ func (q *Queries) ExportAttackFeasibilityRatings(ctx context.Context, projectID 
 }
 
 const exportAttackPaths = `-- name: ExportAttackPaths :many
-SELECT a.id, a.item_definition_id, a.title, a.analysis_approach, a.is_partial_early_stage, a.attack_steps_and_weaknesses FROM attack_path a
+SELECT a.id, a.item_definition_id, a.tara_project_id, a.display_number, a.title, a.analysis_approach, a.is_partial_early_stage, a.attack_steps_and_weaknesses, a.version FROM attack_path a
 JOIN item_definition i ON i.id = a.item_definition_id
 WHERE i.tara_project_id = $1
 ORDER BY a.title, a.id
@@ -135,10 +140,13 @@ func (q *Queries) ExportAttackPaths(ctx context.Context, projectID pgtype.UUID) 
 		if err := rows.Scan(
 			&i.ID,
 			&i.ItemDefinitionID,
+			&i.TaraProjectID,
+			&i.DisplayNumber,
 			&i.Title,
 			&i.AnalysisApproach,
 			&i.IsPartialEarlyStage,
 			&i.AttackStepsAndWeaknesses,
+			&i.Version,
 		); err != nil {
 			return nil, err
 		}
@@ -151,7 +159,7 @@ func (q *Queries) ExportAttackPaths(ctx context.Context, projectID pgtype.UUID) 
 }
 
 const exportDamageScenarioAssetProperties = `-- name: ExportDamageScenarioAssetProperties :many
-SELECT l.id, l.damage_scenario_id, l.asset_cybersecurity_property_id, l.compromise_mechanism_note FROM damage_scenario_asset_property l
+SELECT l.id, l.damage_scenario_id, l.asset_cybersecurity_property_id, l.compromise_mechanism_note, l.version FROM damage_scenario_asset_property l
 JOIN damage_scenario d ON d.id = l.damage_scenario_id
 JOIN item_definition i ON i.id = d.item_definition_id
 WHERE i.tara_project_id = $1
@@ -172,6 +180,7 @@ func (q *Queries) ExportDamageScenarioAssetProperties(ctx context.Context, proje
 			&i.DamageScenarioID,
 			&i.AssetCybersecurityPropertyID,
 			&i.CompromiseMechanismNote,
+			&i.Version,
 		); err != nil {
 			return nil, err
 		}
@@ -184,7 +193,7 @@ func (q *Queries) ExportDamageScenarioAssetProperties(ctx context.Context, proje
 }
 
 const exportDamageScenarios = `-- name: ExportDamageScenarios :many
-SELECT d.id, d.item_definition_id, d.title, d.functionality_adverse_relation, d.road_user_harm_description FROM damage_scenario d
+SELECT d.id, d.item_definition_id, d.tara_project_id, d.display_number, d.title, d.functionality_adverse_relation, d.road_user_harm_description, d.version FROM damage_scenario d
 JOIN item_definition i ON i.id = d.item_definition_id
 WHERE i.tara_project_id = $1
 ORDER BY d.title, d.id
@@ -202,9 +211,12 @@ func (q *Queries) ExportDamageScenarios(ctx context.Context, projectID pgtype.UU
 		if err := rows.Scan(
 			&i.ID,
 			&i.ItemDefinitionID,
+			&i.TaraProjectID,
+			&i.DisplayNumber,
 			&i.Title,
 			&i.FunctionalityAdverseRelation,
 			&i.RoadUserHarmDescription,
+			&i.Version,
 		); err != nil {
 			return nil, err
 		}
@@ -217,7 +229,7 @@ func (q *Queries) ExportDamageScenarios(ctx context.Context, projectID pgtype.UU
 }
 
 const exportImpactRatings = `-- name: ExportImpactRatings :many
-SELECT r.id, r.damage_scenario_id, r.impact_category, r.rating_value, r.is_omitted_by_pm_15_07, r.omission_or_rating_rationale, r.reused_from_functional_safety FROM impact_rating r
+SELECT r.id, r.damage_scenario_id, r.impact_category, r.rating_value, r.is_omitted_by_pm_15_07, r.omission_or_rating_rationale, r.reused_from_functional_safety, r.version FROM impact_rating r
 JOIN damage_scenario d ON d.id = r.damage_scenario_id
 JOIN item_definition i ON i.id = d.item_definition_id
 WHERE i.tara_project_id = $1
@@ -241,6 +253,7 @@ func (q *Queries) ExportImpactRatings(ctx context.Context, projectID pgtype.UUID
 			&i.IsOmittedByPm1507,
 			&i.OmissionOrRatingRationale,
 			&i.ReusedFromFunctionalSafety,
+			&i.Version,
 		); err != nil {
 			return nil, err
 		}
@@ -254,7 +267,7 @@ func (q *Queries) ExportImpactRatings(ctx context.Context, projectID pgtype.UUID
 
 const exportItemDefinitions = `-- name: ExportItemDefinitions :many
 
-SELECT id, tara_project_id, name, scope_type, lifecycle_phase, boundary, functions, operational_environment, item_definition_wp_09_01, cybersecurity_specs_wp_10_01, architectural_design, created_at FROM item_definition
+SELECT id, tara_project_id, display_number, name, scope_type, lifecycle_phase, boundary, functions, operational_environment, item_definition_wp_09_01, cybersecurity_specs_wp_10_01, architectural_design, created_at, version FROM item_definition
 WHERE tara_project_id = $1
 ORDER BY created_at, id
 `
@@ -272,6 +285,7 @@ func (q *Queries) ExportItemDefinitions(ctx context.Context, projectID pgtype.UU
 		if err := rows.Scan(
 			&i.ID,
 			&i.TaraProjectID,
+			&i.DisplayNumber,
 			&i.Name,
 			&i.ScopeType,
 			&i.LifecyclePhase,
@@ -282,6 +296,7 @@ func (q *Queries) ExportItemDefinitions(ctx context.Context, projectID pgtype.UU
 			&i.CybersecuritySpecsWp1001,
 			&i.ArchitecturalDesign,
 			&i.CreatedAt,
+			&i.Version,
 		); err != nil {
 			return nil, err
 		}
@@ -294,7 +309,7 @@ func (q *Queries) ExportItemDefinitions(ctx context.Context, projectID pgtype.UU
 }
 
 const exportRiskTreatmentDecisions = `-- name: ExportRiskTreatmentDecisions :many
-SELECT d.id, d.threat_scenario_id, d.risk_value_id, d.treatment_option, d.decision_rationale, d.is_cybersecurity_claim FROM risk_treatment_decision d
+SELECT d.id, d.threat_scenario_id, d.risk_value_id, d.treatment_option, d.decision_rationale, d.is_cybersecurity_claim, d.version FROM risk_treatment_decision d
 JOIN threat_scenario t ON t.id = d.threat_scenario_id
 JOIN item_definition i ON i.id = t.item_definition_id
 WHERE i.tara_project_id = $1
@@ -317,6 +332,7 @@ func (q *Queries) ExportRiskTreatmentDecisions(ctx context.Context, projectID pg
 			&i.TreatmentOption,
 			&i.DecisionRationale,
 			&i.IsCybersecurityClaim,
+			&i.Version,
 		); err != nil {
 			return nil, err
 		}
@@ -329,7 +345,7 @@ func (q *Queries) ExportRiskTreatmentDecisions(ctx context.Context, projectID pg
 }
 
 const exportRiskValues = `-- name: ExportRiskValues :many
-SELECT v.id, v.threat_scenario_id, v.impact_rating_id, v.risk_score, v.determination_method FROM risk_value v
+SELECT v.id, v.threat_scenario_id, v.impact_rating_id, v.risk_score, v.determination_method, v.version FROM risk_value v
 JOIN threat_scenario t ON t.id = v.threat_scenario_id
 JOIN item_definition i ON i.id = t.item_definition_id
 WHERE i.tara_project_id = $1
@@ -351,6 +367,7 @@ func (q *Queries) ExportRiskValues(ctx context.Context, projectID pgtype.UUID) (
 			&i.ImpactRatingID,
 			&i.RiskScore,
 			&i.DeterminationMethod,
+			&i.Version,
 		); err != nil {
 			return nil, err
 		}
@@ -419,7 +436,7 @@ func (q *Queries) ExportThreatDamageLinks(ctx context.Context, projectID pgtype.
 }
 
 const exportThreatScenarioAssetProperties = `-- name: ExportThreatScenarioAssetProperties :many
-SELECT l.id, l.threat_scenario_id, l.asset_cybersecurity_property_id FROM threat_scenario_asset_property l
+SELECT l.id, l.threat_scenario_id, l.asset_cybersecurity_property_id, l.version FROM threat_scenario_asset_property l
 JOIN threat_scenario t ON t.id = l.threat_scenario_id
 JOIN item_definition i ON i.id = t.item_definition_id
 WHERE i.tara_project_id = $1
@@ -435,7 +452,12 @@ func (q *Queries) ExportThreatScenarioAssetProperties(ctx context.Context, proje
 	var items []ThreatScenarioAssetProperty
 	for rows.Next() {
 		var i ThreatScenarioAssetProperty
-		if err := rows.Scan(&i.ID, &i.ThreatScenarioID, &i.AssetCybersecurityPropertyID); err != nil {
+		if err := rows.Scan(
+			&i.ID,
+			&i.ThreatScenarioID,
+			&i.AssetCybersecurityPropertyID,
+			&i.Version,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -447,7 +469,7 @@ func (q *Queries) ExportThreatScenarioAssetProperties(ctx context.Context, proje
 }
 
 const exportThreatScenarios = `-- name: ExportThreatScenarios :many
-SELECT t.id, t.item_definition_id, t.title, t.cause_of_compromise, t.elicitation_method, t.technical_notes, t.aggregated_attack_feasibility, t.max_risk_score FROM threat_scenario t
+SELECT t.id, t.item_definition_id, t.tara_project_id, t.display_number, t.title, t.cause_of_compromise, t.elicitation_method, t.technical_notes, t.aggregated_attack_feasibility, t.max_risk_score, t.version FROM threat_scenario t
 JOIN item_definition i ON i.id = t.item_definition_id
 WHERE i.tara_project_id = $1
 ORDER BY t.title, t.id
@@ -465,12 +487,15 @@ func (q *Queries) ExportThreatScenarios(ctx context.Context, projectID pgtype.UU
 		if err := rows.Scan(
 			&i.ID,
 			&i.ItemDefinitionID,
+			&i.TaraProjectID,
+			&i.DisplayNumber,
 			&i.Title,
 			&i.CauseOfCompromise,
 			&i.ElicitationMethod,
 			&i.TechnicalNotes,
 			&i.AggregatedAttackFeasibility,
 			&i.MaxRiskScore,
+			&i.Version,
 		); err != nil {
 			return nil, err
 		}

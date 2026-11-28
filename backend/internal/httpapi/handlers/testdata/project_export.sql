@@ -7,18 +7,29 @@ INSERT INTO tara_project (id, name, description) VALUES
 INSERT INTO project_role_assignment (tara_project_id, user_id, project_role)
 SELECT '5eed0000-0000-4000-8000-000000000001', id, 'OWNER' FROM iam_user;
 
-INSERT INTO item_definition (id, tara_project_id, name, scope_type, lifecycle_phase, boundary, functions,
-                             operational_environment) VALUES
-    ('5eed0000-0000-4000-8000-000000000010', '5eed0000-0000-4000-8000-000000000001',
+-- Display numbers as the create queries assign them: counted per project and element type.
+INSERT INTO display_id_counter (tara_project_id, element_type, last_number) VALUES
+    ('5eed0000-0000-4000-8000-000000000001', 'ITEM', 1),
+    ('5eed0000-0000-4000-8000-000000000001', 'ASSET', 2),
+    ('5eed0000-0000-4000-8000-000000000001', 'DAMAGE_SCENARIO', 2),
+    ('5eed0000-0000-4000-8000-000000000001', 'THREAT_SCENARIO', 2),
+    ('5eed0000-0000-4000-8000-000000000001', 'ATTACK_PATH', 2);
+
+INSERT INTO item_definition (id, tara_project_id, display_number, name, scope_type, lifecycle_phase, boundary,
+                             functions, operational_environment) VALUES
+    ('5eed0000-0000-4000-8000-000000000010', '5eed0000-0000-4000-8000-000000000001', 1,
      'Adaptive headlamp ECU', 'ITEM', 'Concept',
      'ECU, camera interface and diagnostic port; the vehicle bus is outside the boundary.',
      'Adjusts the light distribution to oncoming traffic based on camera images.',
      'Road vehicle, workshop diagnostics over the OBD port.');
 
-INSERT INTO asset (id, item_definition_id, name, description, identification_source) VALUES
+INSERT INTO asset (id, item_definition_id, tara_project_id, display_number, name, description,
+                   identification_source) VALUES
     ('5eed0000-0000-4000-8000-000000000020', '5eed0000-0000-4000-8000-000000000010',
+     '5eed0000-0000-4000-8000-000000000001', 1,
      'Camera image stream', 'Frames from the front camera to the ECU.', 'ITEM_DEF'),
     ('5eed0000-0000-4000-8000-000000000021', '5eed0000-0000-4000-8000-000000000010',
+     '5eed0000-0000-4000-8000-000000000001', 2,
      'Firmware image', 'Software stored on the ECU.', 'ITEM_DEF');
 
 INSERT INTO asset_cybersecurity_property (id, asset_id, property_type, description) VALUES
@@ -30,12 +41,14 @@ INSERT INTO asset_cybersecurity_property (id, asset_id, property_type, descripti
      'Only signed firmware may run.'),
     ('5eed0000-0000-4000-8000-000000000033', '5eed0000-0000-4000-8000-000000000021', 'CONFIDENTIALITY', NULL);
 
-INSERT INTO damage_scenario (id, item_definition_id, title, functionality_adverse_relation,
-                             road_user_harm_description) VALUES
+INSERT INTO damage_scenario (id, item_definition_id, tara_project_id, display_number, title,
+                             functionality_adverse_relation, road_user_harm_description) VALUES
     ('5eed0000-0000-4000-8000-000000000040', '5eed0000-0000-4000-8000-000000000010',
+     '5eed0000-0000-4000-8000-000000000001', 1,
      'Headlamp glares oncoming traffic', 'Light distribution is not adapted.',
      'Oncoming drivers are blinded and may cause an accident.'),
     ('5eed0000-0000-4000-8000-000000000041', '5eed0000-0000-4000-8000-000000000010',
+     '5eed0000-0000-4000-8000-000000000001', 2,
      'Headlamp switches off at night', 'No light on the road.',
      'The driver cannot see obstacles.');
 
@@ -57,11 +70,13 @@ INSERT INTO impact_rating (id, damage_scenario_id, impact_category, rating_value
     ('5eed0000-0000-4000-8000-000000000063', '5eed0000-0000-4000-8000-000000000041', 'PRIVACY', 'OMITTED', true,
      'No personal data involved.', false);
 
-INSERT INTO threat_scenario (id, item_definition_id, title, cause_of_compromise, elicitation_method,
-                             technical_notes, aggregated_attack_feasibility, max_risk_score) VALUES
+INSERT INTO threat_scenario (id, item_definition_id, tara_project_id, display_number, title, cause_of_compromise,
+                             elicitation_method, technical_notes, aggregated_attack_feasibility, max_risk_score) VALUES
     ('5eed0000-0000-4000-8000-000000000070', '5eed0000-0000-4000-8000-000000000010',
+     '5eed0000-0000-4000-8000-000000000001', 1,
      'Spoofed camera frames', 'Camera link is not authenticated.', 'STRIDE', NULL, 'MEDIUM', 4),
     ('5eed0000-0000-4000-8000-000000000071', '5eed0000-0000-4000-8000-000000000010',
+     '5eed0000-0000-4000-8000-000000000001', 2,
      'Firmware replaced with a manipulated image', 'Diagnostic port accepts unsigned images.',
      'GROUP_DISCUSSION', 'Needs physical access.', 'LOW', 3);
 
@@ -79,12 +94,14 @@ INSERT INTO threat_damage_link (id, threat_scenario_id, damage_scenario_id) VALU
     ('5eed0000-0000-4000-8000-000000000092', '5eed0000-0000-4000-8000-000000000071',
      '5eed0000-0000-4000-8000-000000000041');
 
-INSERT INTO attack_path (id, item_definition_id, title, analysis_approach, is_partial_early_stage,
-                         attack_steps_and_weaknesses) VALUES
+INSERT INTO attack_path (id, item_definition_id, tara_project_id, display_number, title, analysis_approach,
+                         is_partial_early_stage, attack_steps_and_weaknesses) VALUES
     ('5eed0000-0000-4000-8000-0000000000a0', '5eed0000-0000-4000-8000-000000000010',
+     '5eed0000-0000-4000-8000-000000000001', 1,
      'Inject frames on the camera link', 'BOTTOM_UP', false,
      '{"steps": ["Connect to the camera cable", "Send prepared frames"], "weaknesses": ["No message authentication"]}'),
     ('5eed0000-0000-4000-8000-0000000000a1', '5eed0000-0000-4000-8000-000000000010',
+     '5eed0000-0000-4000-8000-000000000001', 2,
      'Flash a modified firmware over the diagnostic port', 'TOP_DOWN', true, NULL);
 
 INSERT INTO threat_attack_path_link (id, threat_scenario_id, attack_path_id) VALUES

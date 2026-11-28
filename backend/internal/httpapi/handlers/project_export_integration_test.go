@@ -112,7 +112,9 @@ func TestProjectExportPostgres(t *testing.T) {
 		}
 
 		var propertyLinks, damageScenarioLinks, pathLinks, risks, decisions int
+		threatDisplayIDs := map[string]bool{}
 		for _, threat := range item.ThreatScenarios {
+			threatDisplayIDs[threat.DisplayID] = true
 			propertyLinks += len(threat.AssetPropertyLinks)
 			damageScenarioLinks += len(threat.DamageScenarioLinks)
 			pathLinks += len(threat.AttackPathLinks)
@@ -122,6 +124,10 @@ func TestProjectExportPostgres(t *testing.T) {
 		if propertyLinks != 2 || damageScenarioLinks != 3 || pathLinks != 2 || risks != 3 || decisions != 2 {
 			t.Fatalf("threat links: properties %d, damage %d, paths %d, risks %d, decisions %d",
 				propertyLinks, damageScenarioLinks, pathLinks, risks, decisions)
+		}
+		// Threat scenarios use their own export type; their display IDs are built like the other elements'.
+		if !threatDisplayIDs["TS-1"] || !threatDisplayIDs["TS-2"] {
+			t.Fatalf("threat scenario display IDs = %v, want TS-1 and TS-2", threatDisplayIDs)
 		}
 
 		var rated, unrated int
