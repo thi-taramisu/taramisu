@@ -320,8 +320,9 @@ func TestConflictingEditsPostgres(t *testing.T) {
 		if r.upsert {
 			// If-Match needs an existing record; If-None-Match: * creates a missing one, and only once.
 			record = r.path
-			if got := send(http.MethodPut, record, tag(1), r.create); got.status != http.StatusPreconditionFailed {
-				t.Fatalf("%s: If-Match on a missing record: status %d, want 412", r.name, got.status)
+			// There is no current version, so the 412 has no ETag.
+			if got := send(http.MethodPut, record, tag(1), r.create); got.status != http.StatusPreconditionFailed || got.etag != "" {
+				t.Fatalf("%s: If-Match on a missing record: status %d, ETag %q; want 412 without ETag", r.name, got.status, got.etag)
 			}
 			// Where If-Match is required, only If-None-Match: * stands in for it.
 			for _, header := range []http.Header{nil, {"If-None-Match": {`"7"`}}} {

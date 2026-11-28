@@ -158,7 +158,7 @@ func Register[I, O any](api huma.API, op huma.Operation, access Access, handler 
 		return out, hideUnexpected(ctx, op.OperationID, err)
 	})
 	if hasIfMatch(reflect.TypeFor[I]()) {
-		documentCurrentETag(api, op)
+		documentCurrentETag(api, op, isUpsert(reflect.TypeFor[I]()))
 	}
 }
 

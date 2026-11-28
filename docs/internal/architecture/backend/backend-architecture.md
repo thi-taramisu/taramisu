@@ -79,8 +79,8 @@ optimistic concurrency control with HTTP preconditions instead of edit locks is 
 - **Scope.** The version covers the record's own fields, not the lists of records below it. Creating a record needs no
   version.
 - **Create or replace.** The `PUT` of an attack feasibility rating creates it if the attack path has none. `If-Match`
-  replaces an existing rating and fails with `412` if there is none; `If-None-Match: *` creates a missing rating and fails
-  with `412` if one exists.
+  replaces an existing rating and fails with `412` if there is none, without `ETag`, because there is no version yet;
+  `If-None-Match: *` creates a missing rating and fails with `412` and the current `ETag` if one exists.
 - **Required header.** With `REQUIRE_IF_MATCH=true`, a change of a versioned record without `If-Match` (or
   `If-None-Match: *` for the create-or-replace `PUT`) is rejected with `428 Precondition Required`, after the access check
   and before the input is validated. The default is `false`, so that the current frontend, which does not send the header

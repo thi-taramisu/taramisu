@@ -80,6 +80,7 @@ type UpsertPrecondition struct {
 func (p UpsertPrecondition) checkUpsert(exists bool, current int32) error {
 	if !exists {
 		if p.IfMatch.IfMatch != "" {
+			// Without ETag: there is no current version to send.
 			return huma.Error412PreconditionFailed("the record does not exist; send If-None-Match: * to create it")
 		}
 		return nil
@@ -113,7 +114,8 @@ func hasIfMatch(input reflect.Type) bool {
 
 // documentCurrentETag adds the ETag header that check sends with a 412 to the registered operation.
 // Huma builds the error responses while registering, so the header can only be added afterwards.
-func documentCurrentETag(api huma.API, op huma.Operation) {
+// For an upsert, the 412 for If-Match on a missing record has no ETag.
+func documentCurrentETag(api huma.API, op huma.Operation, upsert bool) {
 	if item := api.OpenAPI().Paths[op.Path]; item != nil {
 		for _, registered := range []*huma.Operation{item.Put, item.Patch, item.Delete} {
 			if registered == nil || registered.OperationID != op.OperationID {
@@ -123,8 +125,12 @@ func documentCurrentETag(api huma.API, op huma.Operation) {
 				if response.Headers == nil {
 					response.Headers = map[string]*huma.Param{}
 				}
+				description := "Current version of the record, to reload it and send with the next change."
+				if upsert {
+					description += " Missing if the record does not exist yet."
+				}
 				response.Headers["ETag"] = &huma.Param{
-					Description: "Current version of the record, to reload it and send with the next change.",
+					Description: description,
 					Schema:      &huma.Schema{Type: huma.TypeString},
 				}
 				return

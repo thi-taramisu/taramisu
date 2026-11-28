@@ -5632,7 +5632,7 @@
             "description": "Precondition Failed",
             "headers": {
               "ETag": {
-                "description": "Current version of the record, to reload it and send with the next change.",
+                "description": "Current version of the record, to reload it and send with the next change. Missing if the record does not exist yet.",
                 "schema": {
                   "type": "string"
                 }

@@ -3184,7 +3184,7 @@ export interface operations {
             /** @description Precondition Failed */
             412: {
                 headers: {
-                    /** @description Current version of the record, to reload it and send with the next change. */
+                    /** @description Current version of the record, to reload it and send with the next change. Missing if the record does not exist yet. */
                     ETag?: string;
                     [name: string]: unknown;
                 };
