@@ -154,16 +154,10 @@ The project picker is a non-modal popover with its own local name/ID lookup. It 
 matches initially and offers **Show more projects** for browsing. Arrow keys and Enter work across these batches. Escape closes the
 picker first and returns focus to its trigger; the global query and selected filters stay intact.
 
-The frontend currently uses `SearchService` (`src/api/services/search.ts`) and the live in-memory mock stores. Project list changes
-survive route navigation and are shared with search; a reload still resets all mock data. The project service reuses the structure
-introduced in PR #286. Search reads all stored elements, including unlinked scenarios, rather than indexing only visible Filetree nodes.
-TanStack Query isolates requests by search session, query, filters and user identity and cancels outdated requests.
-Results from another query are never used as placeholder data. Mutations invalidate search results alongside their entity queries.
-
-The real search endpoint, generated API types, pagination contract and membership authorization are pending **#240** and **#239**.
-The mock scopes results to the projects returned by its project service, including when a caller supplies other project IDs. This models
-access restrictions for development; production authorization must be enforced by the backend. Replace the service in `ApiProvider`
-when that contract is available; do not fetch unauthorized project data and filter it in the component.
+Signed-in search uses the authenticated client for `GET /api/v1/search` and loads its project filter choices
+from `GET /api/v1/projects`. Enter a query to search. The server scopes matches to accessible projects and supplies
+the offset for the next page. Signed-out example sessions use the in-memory project and element stores.
+Selecting a match opens its existing project or element route.
 
 ## Sentry
 

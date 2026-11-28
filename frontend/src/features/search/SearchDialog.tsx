@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
-import { useInfiniteQuery } from '@tanstack/react-query'
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
 import { LoaderCircle, Search, X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
@@ -8,7 +8,6 @@ import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } fr
 import { Input } from '@/components/ui/input'
 import { useApi } from '../../api/ApiProvider'
 import type { SearchResult, SearchType } from '../../api/models/search'
-import { useProjects } from '../../api/queries/projects'
 import { useAuth } from '../../auth/useAuth'
 import { SearchFilters } from './SearchFilters'
 import { SearchResults } from './SearchResults'
@@ -26,7 +25,13 @@ export function SearchDialog({ sessionId, open, projectId, onOpenChange, returnF
   const api = useApi()
   const navigate = useNavigate()
   const { status, user } = useAuth()
-  const projects = useProjects()
+  const projects = useQuery({
+    queryKey: ['search-projects', sessionId, status, user?.sub],
+    queryFn: ({ signal }) => api.search.listProjects(signal),
+    enabled: open,
+    gcTime: 0,
+    retry: false,
+  })
   const [query, setQuery] = useState('')
   const [debouncedQuery, setDebouncedQuery] = useState('')
   const [projectIds, setProjectIds] = useState(projectId ? [projectId] : [])
