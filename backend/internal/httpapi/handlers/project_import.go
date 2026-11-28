@@ -95,6 +95,7 @@ type ProjectImportItem struct {
 
 type ProjectImportAsset struct {
 	ID                      IgnoredField                 `json:"id,omitempty"`
+	Version                 *int32                       `json:"version,omitempty" doc:"Ignored: imported records start at version 1."`
 	DisplayID               *string                      `json:"display_id,omitempty" doc:"Ignored: the import numbers the elements of the new project from 1."`
 	ItemDefinitionID        IgnoredField                 `json:"item_definition_id,omitempty"`
 	Name                    string                       `json:"name"`
@@ -105,6 +106,7 @@ type ProjectImportAsset struct {
 
 type ProjectImportAssetProperty struct {
 	ID           ImportKey                    `json:"id,omitempty"`
+	Version      *int32                       `json:"version,omitempty" doc:"Ignored: imported records start at version 1."`
 	AssetID      IgnoredField                 `json:"asset_id,omitempty"`
 	PropertyType db.CybersecurityPropertyType `json:"property_type" enum:"CONFIDENTIALITY,INTEGRITY,AVAILABILITY"`
 	Description  *string                      `json:"description,omitempty" nullable:"true"`
@@ -112,6 +114,7 @@ type ProjectImportAssetProperty struct {
 
 type ProjectImportDamageScenario struct {
 	ID                           ImportKey                   `json:"id,omitempty"`
+	Version                      *int32                      `json:"version,omitempty" doc:"Ignored: imported records start at version 1."`
 	DisplayID                    *string                     `json:"display_id,omitempty" doc:"Ignored: the import numbers the elements of the new project from 1."`
 	ItemDefinitionID             IgnoredField                `json:"item_definition_id,omitempty"`
 	Title                        string                      `json:"title"`
@@ -123,6 +126,7 @@ type ProjectImportDamageScenario struct {
 
 type ProjectImportImpactRating struct {
 	ID                         ImportKey             `json:"id,omitempty"`
+	Version                    *int32                `json:"version,omitempty" doc:"Ignored: imported records start at version 1."`
 	DamageScenarioID           IgnoredField          `json:"damage_scenario_id,omitempty"`
 	ImpactCategory             db.ImpactCategory     `json:"impact_category" enum:"SAFETY,FINANCIAL,OPERATIONAL,PRIVACY"`
 	RatingValue                *db.ImpactRatingValue `json:"rating_value,omitempty" enum:"SEVERE,MAJOR,MODERATE,NEGLIGIBLE,OMITTED"`
@@ -133,6 +137,7 @@ type ProjectImportImpactRating struct {
 
 type ProjectImportDamageLink struct {
 	ID                           IgnoredField `json:"id,omitempty"`
+	Version                      *int32       `json:"version,omitempty" doc:"Ignored: imported records start at version 1."`
 	DamageScenarioID             IgnoredField `json:"damage_scenario_id,omitempty"`
 	AssetCybersecurityPropertyID string       `json:"asset_cybersecurity_property_id" minLength:"1" doc:"The id of a cybersecurity property of this item."`
 	CompromiseMechanismNote      *string      `json:"compromise_mechanism_note,omitempty" nullable:"true"`
@@ -157,6 +162,7 @@ type ProjectImportThreatScenario struct {
 
 type ProjectImportThreatPropertyLink struct {
 	ID                           IgnoredField `json:"id,omitempty"`
+	Version                      *int32       `json:"version,omitempty" doc:"Ignored: imported records start at version 1."`
 	ThreatScenarioID             IgnoredField `json:"threat_scenario_id,omitempty"`
 	AssetCybersecurityPropertyID string       `json:"asset_cybersecurity_property_id" minLength:"1" doc:"The id of a cybersecurity property of this item."`
 }
@@ -175,6 +181,7 @@ type ProjectImportThreatAttackLink struct {
 
 type ProjectImportRiskValue struct {
 	ID                  ImportKey                  `json:"id,omitempty"`
+	Version             *int32                     `json:"version,omitempty" doc:"Ignored: imported records start at version 1."`
 	ThreatScenarioID    IgnoredField               `json:"threat_scenario_id,omitempty"`
 	ImpactRatingID      string                     `json:"impact_rating_id" minLength:"1" doc:"The id of an impact rating of this item."`
 	RiskScore           int32                      `json:"risk_score" minimum:"1" maximum:"5"`
@@ -183,6 +190,7 @@ type ProjectImportRiskValue struct {
 
 type ProjectImportTreatmentDecision struct {
 	ID                   IgnoredField           `json:"id,omitempty"`
+	Version              *int32                 `json:"version,omitempty" doc:"Ignored: imported records start at version 1."`
 	ThreatScenarioID     IgnoredField           `json:"threat_scenario_id,omitempty"`
 	RiskValueID          *string                `json:"risk_value_id,omitempty" nullable:"true" doc:"The id of a risk value of the same threat scenario."`
 	TreatmentOption      db.RiskTreatmentOption `json:"treatment_option" enum:"AVOIDING,REDUCING,SHARING,RETAINING"`
@@ -192,6 +200,7 @@ type ProjectImportTreatmentDecision struct {
 
 type ProjectImportAttackPath struct {
 	ID                       ImportKey                       `json:"id,omitempty"`
+	Version                  *int32                          `json:"version,omitempty" doc:"Ignored: imported records start at version 1."`
 	DisplayID                *string                         `json:"display_id,omitempty" doc:"Ignored: the import numbers the elements of the new project from 1."`
 	ItemDefinitionID         IgnoredField                    `json:"item_definition_id,omitempty"`
 	Title                    string                          `json:"title"`
@@ -203,6 +212,7 @@ type ProjectImportAttackPath struct {
 
 type ProjectImportFeasibilityRating struct {
 	ID                    IgnoredField          `json:"id,omitempty"`
+	Version               *int32                `json:"version,omitempty" doc:"Ignored: imported records start at version 1."`
 	AttackPathID          IgnoredField          `json:"attack_path_id,omitempty"`
 	ApElapsedTime         *int32                `json:"ap_elapsed_time,omitempty"`
 	ApSpecialistExpertise *int32                `json:"ap_specialist_expertise,omitempty"`
