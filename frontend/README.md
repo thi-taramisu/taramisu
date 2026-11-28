@@ -141,7 +141,8 @@ immediately. While typing, previous results stay visible but cannot be opened un
 Project and element-type filters can be combined. Toggle a selected type button to remove that type; project chips have a remove button.
 Several types or projects are ORed within that filter; project and type filters
 are ANDed. Opening in a project workspace or its settings starts with that project's filter. Remove its chip to search all accessible
-projects; opening on the project list starts without a project filter. A new search session resets the query and filters.
+projects. The project list and signed-in example routes such as `/projects/headlamp` start without a project filter.
+A new search session resets the query and filters.
 Results include the project, type and ID. Further matches are available through **Load more results**.
 
 Start with `item:` or type `item` and press Tab to activate the Item filter and keep typing a name or ID.
