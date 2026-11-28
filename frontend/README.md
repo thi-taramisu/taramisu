@@ -133,7 +133,7 @@ changes, are skipped when the session ended while the request ran.
 ## Global search
 
 Open Search from the project-list sidebar or the project header, or press **Ctrl/Cmd + K** on any route. The centered dialog
-focuses its input, searches names, internal IDs and display IDs (for example `TS-1`), and opens the selected result with Enter.
+focuses its input, searches names, titles and element display IDs (for example `TS-1`), and opens the selected result with Enter.
 Arrow Up/Down moves through results; Escape, the close button or an outside click closes the dialog and returns focus.
 The dialog stays anchored near the top with a fixed-height, scrollable results area. Input is debounced by 250 ms; filters apply
 immediately. While typing, previous results stay visible but cannot be opened until the current search finishes.
@@ -157,7 +157,7 @@ picker first and returns focus to its trigger; the global query and selected fil
 Signed-in search uses the authenticated client for `GET /api/v1/search` and loads its project filter choices
 from `GET /api/v1/projects`. Enter a query to search. The server scopes matches to accessible projects and supplies
 the offset for the next page. Signed-out example sessions use the in-memory project and element stores.
-Selecting a match opens its existing project or element route.
+Selecting a match opens its project or element URL. Loading live records on those pages depends on their CRUD adapters.
 
 ## Sentry
 
