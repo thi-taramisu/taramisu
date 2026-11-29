@@ -46,7 +46,7 @@ export function ItemPage() {
               {t('ui:refreshItemError')}
             </p>
           )}
-          {canEdit && <DeleteItemDialog item={item.data} />}
+          {canEdit && <DeleteItemDialog projectId={projectId} item={item.data} />}
         </>
       }
       tabLabels={assets.data ? { assets: t('navigation.assetsWithCount', { count: assets.data.length }) } : undefined}

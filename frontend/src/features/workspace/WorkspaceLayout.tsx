@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Outlet, useParams, useSearchParams } from 'react-router-dom'
+import { matchPath, Outlet, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { Bot } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
@@ -8,9 +8,12 @@ import { NotFoundPage } from '../../pages/NotFoundPage'
 import { AssistantPanel } from '../assistant/AssistantPanel'
 import { useAssistantEnabled } from '../../api/queries/assistant'
 import { isNotFound } from '../../api/errors'
+import type { EntityType, TreeNode } from '../../api/models/tree'
 import { useProjectTree } from '../../api/queries/items'
 import { useProject, useProjectAccess } from '../../api/queries/projects'
+import { DeleteItemDialog } from '../items/DeleteItemDialog'
 import { ArchivedProjectBanner } from '../projects/ArchivedProjectBanner'
+import { findNodePath } from './entities'
 import { Filetree } from './Filetree'
 import { NewElementMenu } from './NewElementMenu'
 import { ProjectHeader } from './ProjectHeader'
@@ -49,6 +52,15 @@ export function WorkspaceLayout() {
   const tree = useProjectTree(projectId, { enabled: Boolean(project.data) })
   const { canEdit } = useProjectAccess(projectId)
   const linkFromTree = useTreeLinkToast(projectId)
+  const [deleting, setDeleting] = useState<TreeNode>()
+  const { pathname } = useLocation()
+  const navigate = useNavigate()
+
+  /** Leaves the page only if it shows the deleted item or an element of it. */
+  function leaveDeletedItem(item: TreeNode) {
+    const page = matchPath('/projects/:projectId/:type/:entityId/*', pathname)?.params
+    if (page && findNodePath(page.type as EntityType, page.entityId ?? '', [item])) navigate(`/projects/${projectId}`)
+  }
 
   // A deleted or unknown project has no workspace.
   if (isNotFound(project.error)) return <NotFoundPage />
@@ -88,6 +100,7 @@ export function WorkspaceLayout() {
               nodes={tree.data}
               projectId={projectId}
               onLink={canEdit ? linkFromTree : undefined}
+              onDelete={canEdit ? setDeleting : undefined}
             />
           ) : (
             <p className="px-2 py-3 text-sm text-muted-foreground">{tree.isError ? t('ui:loadElementsError') : t('ui:loading')}</p>
@@ -99,6 +112,15 @@ export function WorkspaceLayout() {
         </main>
         {assistantEnabled && <AssistantPanel open={assistantOpen} onClose={() => setAssistantOpen(false)} />}
       </div>
+      {deleting && (
+        <DeleteItemDialog
+          projectId={projectId}
+          item={deleting}
+          open
+          onOpenChange={(open) => { if (!open) setDeleting(undefined) }}
+          onDeleted={() => leaveDeletedItem(deleting)}
+        />
+      )}
     </div>
   )
 }

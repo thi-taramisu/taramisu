@@ -39,6 +39,11 @@ export function linkedParentIds(item: TreeNode, node: Pick<TreeNode, 'type' | 'i
   return found
 }
 
+/** Only items can be deleted so far; the delete zone and dragging follow this when other types can be deleted. */
+export function isDeletable(type: EntityType) {
+  return type === 'items'
+}
+
 /**
  * Whether the dragged element can be linked to the target: a parent of its type in the same item that is not linked
  * yet.

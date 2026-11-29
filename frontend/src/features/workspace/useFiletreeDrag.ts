@@ -1,7 +1,7 @@
 import { createContext, useContext, useState, type DragEvent } from 'react'
 import type { TreeNode } from '../../api/models/tree'
 import { entityTitle } from './entities'
-import { canDrop, isLinkable, type TreeDrag } from './treeDragDrop'
+import { canDrop, isDeletable, isLinkable, type TreeDrag } from './treeDragDrop'
 
 // Drag and drop in the sidebar tree (#349): the dragged position and the drop targets.
 
@@ -9,6 +9,8 @@ import { canDrop, isLinkable, type TreeDrag } from './treeDragDrop'
 export interface FiletreeDragProps {
   /** The element was dropped on a parent it can be linked to; the link is added and existing links stay. */
   onLink?: (drag: TreeDrag, target: TreeNode) => void
+  /** An element was dropped on the delete zone; only items so far (`isDeletable`). */
+  onDelete?: (item: TreeNode) => void
 }
 
 interface DragState extends FiletreeDragProps {
@@ -20,9 +22,9 @@ export const DragContext = createContext<DragState>({ setDrag: () => undefined }
 
 /** Drag and drop of one row: the row is dragged as a position and is a drop target for the elements it can be linked to. */
 export function useRowDrag(node: TreeNode, item: TreeNode, parent: TreeNode | undefined) {
-  const { drag, setDrag, onLink } = useContext(DragContext)
+  const { drag, setDrag, onLink, onDelete } = useContext(DragContext)
   const [over, setOver] = useState(false)
-  const draggable = isLinkable(node.type) && onLink !== undefined
+  const draggable = (isLinkable(node.type) && onLink !== undefined) || (isDeletable(node.type) && onDelete !== undefined)
   const target = drag !== undefined && onLink !== undefined && canDrop(drag, node, item)
   const dragged = drag?.node === node && drag.parent === parent
 
@@ -34,7 +36,7 @@ export function useRowDrag(node: TreeNode, item: TreeNode, parent: TreeNode | un
         event.stopPropagation()
         // Firefox only starts a drag with data; the drop reads the dragged position from the state instead.
         event.dataTransfer?.setData('text/plain', entityTitle(node))
-        if (event.dataTransfer) event.dataTransfer.effectAllowed = 'copy'
+        if (event.dataTransfer) event.dataTransfer.effectAllowed = 'copyMove'
         setDrag({ node, item, parent })
       } : undefined,
       onDragEnd: draggable ? () => setDrag(undefined) : undefined,

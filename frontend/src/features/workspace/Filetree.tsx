@@ -6,6 +6,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/component
 import type { EntityType, TreeNode } from '../../api/models/tree'
 import { ENTITY_TYPES, entityPath, entityTitle, nodesBelow } from './entities'
 import { FiletreeLink } from './FiletreeLink'
+import { FiletreeDeleteZone } from './FiletreeDeleteZone'
 import { ENTITY_ICONS } from './entityIcons'
 import { DragContext, rowStates, useRowDrag, type FiletreeDragProps } from './useFiletreeDrag'
 import type { TreeDrag } from './treeDragDrop'
@@ -163,7 +164,7 @@ function FiletreeUnassigned({ item, nodes, projectId, selectedPath, search, onKe
 }
 
 /** Disclosure navigation: native Tab/Enter/Space, with optional arrow-key navigation. */
-export function Filetree({ nodes, projectId, onLink }: { nodes: readonly TreeNode[]; projectId: string } & FiletreeDragProps) {
+export function Filetree({ nodes, projectId, onLink, onDelete }: { nodes: readonly TreeNode[]; projectId: string } & FiletreeDragProps) {
   const { t } = useTranslation()
   const [drag, setDrag] = useState<TreeDrag>()
   const { pathname, search } = useLocation()
@@ -213,12 +214,13 @@ export function Filetree({ nodes, projectId, onLink }: { nodes: readonly TreeNod
   if (nodes.length === 0) return <p className="px-2 py-3 text-sm text-muted-foreground">{t('ui:noElements')}</p>
 
   return (
-    <DragContext.Provider value={{ drag, setDrag, onLink }}>
+    <DragContext.Provider value={{ drag, setDrag, onLink, onDelete }}>
       <ul ref={root} className="space-y-[3px]">
         {nodes.map((node) => (
           <FiletreeBranch key={`${node.type}/${node.id}`} node={node} projectId={projectId} selectedPath={selectedPath} search={search} onKeyDown={handleKeyDown} />
         ))}
       </ul>
+      <FiletreeDeleteZone />
     </DragContext.Provider>
   )
 }

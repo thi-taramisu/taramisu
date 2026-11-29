@@ -308,9 +308,34 @@ describe('Filetree', () => {
       expect(targets()).toEqual([])
     })
 
-    it('drags nothing without the callback', () => {
-      renderDraggable({})
+    it('shows the delete zone only while an item is dragged and passes the dropped item', () => {
+      const onDelete = vi.fn<NonNullable<FiletreeDragProps['onDelete']>>()
+      renderDraggable({ onLink: vi.fn<NonNullable<FiletreeDragProps['onLink']>>(), onDelete })
+
+      fireEvent.dragStart(row('DS-2 Unsafe cell operation'))
+      expect(screen.queryByText(/^Drop here to delete/)).not.toBeInTheDocument()
+      fireEvent.dragEnd(row('DS-2 Unsafe cell operation'))
+
+      fireEvent.dragStart(row('Rear lights'))
+      expect(targets()).toEqual([])
+      fireEvent.dragEnd(row('Rear lights'))
+      expect(screen.queryByText(/^Drop here to delete/)).not.toBeInTheDocument()
+
+      fireEvent.dragStart(row('IT-1 Headlamp'))
+      const zone = screen.getByText('Drop here to delete IT-1 Headlamp')
+      fireEvent.dragOver(zone)
+      fireEvent.drop(zone)
+      expect(onDelete).toHaveBeenCalledWith(expect.objectContaining({ id: 'i-01' }))
+      expect(screen.queryByText(/^Drop here to delete/)).not.toBeInTheDocument()
+    })
+
+    it('drags nothing without the callbacks and items only to delete them', () => {
+      const { unmount } = renderDraggable({})
       expect(document.querySelectorAll('[draggable]')).toHaveLength(0)
+      unmount()
+
+      renderDraggable({ onDelete: vi.fn<NonNullable<FiletreeDragProps['onDelete']>>() })
+      expect(Array.from(document.querySelectorAll('[draggable] > a'), (link) => link.textContent)).toEqual(['IT-1 Headlamp', 'Rear lights'])
     })
   })
 
