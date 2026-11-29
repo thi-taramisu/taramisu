@@ -36,9 +36,12 @@ export function AddMemberDialog({ onAdd, disabled }: { onAdd: (member: NewMember
     enabled: open && group,
   })
 
+  const availableGroups = groups.isSuccess ? groups.data : []
+  const canSubmit = !busy && (!group || availableGroups.length > 0)
+
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (busy) return
+    if (!canSubmit) return
     const form = new FormData(event.currentTarget)
     const identity = group ? { group_id: String(form.get('group')) } : { email: String(form.get('email')).trim() }
     add.mutate({ ...identity, role: form.get('role') as ProjectRole })
@@ -62,13 +65,16 @@ export function AddMemberDialog({ onAdd, disabled }: { onAdd: (member: NewMember
             <Label><input type="checkbox" checked={group} onChange={(event) => setGroup(event.target.checked)} disabled={busy} />{t('ui:assignGroup')}</Label>
             {group ? <>
               <Label htmlFor="member-group">{t('ui:selectGroup')}</Label>
-              <NativeSelect disabled={busy} name="group" id="member-group" required defaultValue="">
+              <NativeSelect disabled={busy || !availableGroups.length} name="group" id="member-group" required defaultValue="">
                 <option value="">{t('ui:selectGroup')}</option>
-                {groups.data?.map((g) => <option key={g.group_id} value={g.group_id}>{g.name}</option>)}
+                {availableGroups.map((g) => <option key={g.group_id} value={g.group_id}>{g.name}</option>)}
               </NativeSelect>
               {groups.isPending && <p>{t('ui:loading')}</p>}
               {groups.isSuccess && groups.data.length === 0 && <p>{t('ui:noAssignableGroups')}</p>}
-              {groups.isError && <p role="alert">{t('ui:groupsLoadError')}</p>}
+              {groups.isError && <div role="alert">
+                {groups.error.message || t('ui:groupsLoadError')}
+                <Button type="button" variant="outline" onClick={() => void groups.refetch()}>{t('ui:retry')}</Button>
+              </div>}
             </> : <>
               <Label htmlFor="member-email">{t('ui:email')}</Label>
               <Input disabled={busy} id="member-email" name="email" type="email" required />
@@ -86,7 +92,7 @@ export function AddMemberDialog({ onAdd, disabled }: { onAdd: (member: NewMember
           </div>
           <DialogFooter>
             {add.isError && <p role="alert">{add.error.message || t('ui:theChangeCouldNotBeSavedPleaseTryAgain')}</p>}
-            <Button disabled={busy || (group && !groups.data?.length)} type="submit">{t('ui:save')}</Button>
+            <Button disabled={!canSubmit} type="submit">{t('ui:save')}</Button>
           </DialogFooter>
         </form>
       </DialogContent>
