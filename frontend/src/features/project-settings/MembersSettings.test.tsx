@@ -121,6 +121,52 @@ it('opens members for the project selected in the backend project list', async (
   expect(screen.getByTestId('location')).toHaveTextContent(`/projects/${project}/settings/members`)
 })
 
+it.each([true, false])('checks remaining access after leaving (access retained: %s)', async (retained) => {
+  let left = false
+  const projectData = { id: project, name: 'Lighting', role: 'VIEWER', created_at: owner.assigned_at }
+  sessionStorage.setItem('taramisu.oidc.session', JSON.stringify({ tokens: { accessToken: 'test', expiresAt: Date.now() + 60000 }, userId: 'me' }))
+  vi.stubGlobal('fetch', async (req: Request) => {
+    if (req.method === 'DELETE') {
+      left = true
+      return new Response(null, { status: 204 })
+    }
+    const pathname = new URL(req.url).pathname
+    if (pathname === '/api/v1/projects') return Response.json(retained ? [projectData] : [])
+    if (left && !retained) return Response.json({ detail: 'Project not found' }, { status: 404 })
+    if (pathname === path) return Response.json(left ? [group] : [{ ...owner, role: 'VIEWER' }, group])
+    return Response.json(projectData)
+  })
+  const projects = createProjectApi(createApiClient({ baseUrl: 'http://api.test' }))
+  const route = `/projects/${project}/settings/members`
+  const { user } = renderApp(route, undefined, projects)
+  await user.click(await screen.findByLabelText('Remove alex@example.com'))
+  await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Remove' }))
+  await vi.waitFor(() => expect(screen.queryByLabelText('Remove alex@example.com')).toBeNull())
+  await vi.waitFor(() => expect(screen.getByTestId('location').textContent).toBe(retained ? route : '/projects'))
+  expect(Boolean(screen.queryByRole('cell', { name: 'Group · Team' }))).toBe(retained)
+})
+
+it('keeps cached rows during a failed refresh and retries without repeating the edit', async () => {
+  let writes = 0
+  let fail = true
+  const { user } = open('OWNER', async (req) => {
+    if (req.method === 'PATCH') {
+      writes++
+      return Response.json({ ...group, role: 'EDITOR' })
+    }
+    if (writes && fail) return Response.json({ detail: 'Refresh unavailable' }, { status: 503 })
+    return Response.json([owner, writes ? { ...group, role: 'EDITOR' } : group])
+  })
+  await user.selectOptions(await screen.findByLabelText('Role for Group · Team'), 'EDITOR')
+  expect(await screen.findByRole('alert')).toHaveTextContent('Refresh unavailable')
+  expect(screen.getByRole('cell', { name: 'Group · Team' })).toBeVisible()
+  expect(await screen.findByText('Membership change saved.')).toBeVisible()
+  fail = false
+  await user.click(screen.getByRole('button', { name: 'Retry' }))
+  expect(await screen.findByDisplayValue('Editor')).toBeVisible()
+  expect(writes).toBe(1)
+})
+
 it('disables cached groups after a directory error and reloads them on retry', async () => {
   let attempts = 0
   const { user } = open('OWNER', async (req) => {
