@@ -8,13 +8,21 @@ import { Label } from '@/components/ui/label'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { Textarea } from '@/components/ui/textarea'
 import { ItemDefinitionDiagram } from '../item-definition/ItemDefinitionDiagram'
-import { ITEM_NAME_MAX_LENGTH, type ItemDefinition, type ScopeType } from '../../api/models/item'
+import { ITEM_NAME_MAX_LENGTH, type ItemDefinition, type PatchItemDefinitionBody, type ScopeType } from '../../api/models/item'
 import { useItem, useUpdateItem } from '../../api/queries/items'
 import { useProjectAccess } from '../../api/queries/projects'
 import { LIFECYCLE_PHASES, SCOPE_TYPES } from './itemOptions'
 
 // The React Flow diagram only exists for the headlamp example so far.
 const EXAMPLE_DIAGRAM_ITEM = 'i-01'
+
+interface TextFieldDefinition {
+  /** A text field of the item that PATCH can change. */
+  key: keyof PatchItemDefinitionBody & keyof ItemDefinition
+  label: string
+  placeholder: string
+  required: boolean
+}
 
 // Required fields are marked * (needed before the item definition is complete), the others are optional.
 const TEXT_FIELDS = [
@@ -24,7 +32,7 @@ const TEXT_FIELDS = [
   { key: 'item_definition_wp_09_01', label: 'ui:itemDefinitionText', placeholder: 'ui:itemDefinitionTextPlaceholder', required: false },
   { key: 'cybersecurity_specs_wp_10_01', label: 'ui:cybersecuritySpecs', placeholder: 'ui:cybersecuritySpecsPlaceholder', required: false },
   { key: 'architectural_design', label: 'ui:architecturalDesign', placeholder: 'ui:architecturalDesignPlaceholder', required: false },
-] as const
+] as const satisfies readonly TextFieldDefinition[]
 
 type TextField = (typeof TEXT_FIELDS)[number]['key']
 
@@ -88,7 +96,7 @@ function DefinitionForm({ item }: { item: ItemDefinition }) {
         name,
         scope_type: values.scope_type,
         lifecycle_phase: values.lifecycle_phase || null,
-        ...Object.fromEntries(TEXT_FIELDS.map(({ key }) => [key, values[key] || null])),
+        ...(Object.fromEntries(TEXT_FIELDS.map(({ key }) => [key, values[key] || null])) as Record<TextField, string | null>),
       },
       {
         onSuccess: (updated) => {
