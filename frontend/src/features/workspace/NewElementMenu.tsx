@@ -50,11 +50,11 @@ export function NewElementMenu({ projectId, projectName, disabled = false }: New
               <DropdownMenuItem onSelect={() => setThreatScenarioDialog(({ key }) => ({ open: true, key: key + 1 }))}>
                 {t('entities.threat-scenarios')}
               </DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => setAttackPathDialog(({ key }) => ({ open: true, key: key + 1 }))}>
-                {t('entities.attack-paths')}
-              </DropdownMenuItem>
             </>
           )}
+          <DropdownMenuItem onSelect={() => setAttackPathDialog(({ key }) => ({ open: true, key: key + 1 }))}>
+            {t('entities.attack-paths')}
+          </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
       <CreateItemDialog

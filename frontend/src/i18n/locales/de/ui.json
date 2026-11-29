@@ -530,5 +530,20 @@
     "treeHint": "Erscheint in der Baumansicht unter dem Item.",
     "createError": "Das Asset konnte nicht erstellt werden. Bitte versuche es erneut.",
     "similarExisting": "Ähnliches vorhandenes Asset:"
+  },
+  "attackPathApi": {
+    "treeHint": "Angriffspfade stehen unter ihrem Item, bis die Anbindung der Bedrohungsszenarien verfügbar ist.",
+    "itemRequired": "Wähle ein Item aus. Falls keines vorhanden ist, lege zuerst ein Item an.",
+    "relationsPending": "Verknüpfungen mit Bedrohungsszenarien für Backend-Projekte folgen mit deren API-Anbindung.",
+    "delete": "Angriffspfad löschen",
+    "deleteTitle": "„{{name}}“ löschen?",
+    "deleteDescription": "Der Angriffspfad, seine Bewertung und seine Verknüpfungen mit Bedrohungsszenarien werden gelöscht. Die Bedrohungsszenarien bleiben erhalten. Dies kann nicht rückgängig gemacht werden.",
+    "deleteError": "Der Angriffspfad konnte nicht gelöscht werden. Bitte versuche es erneut.",
+    "conflict": "Dieser Eintrag wurde geändert oder seine Version fehlt. Deine Eingaben bleiben erhalten. Lade die Seite neu, um vor dem erneuten Speichern die aktuelle Version zu laden.",
+    "deleteRating": "Bewertung löschen",
+    "deleteRatingTitle": "Diese Bewertung löschen?",
+    "deleteRatingDescription": "Die gespeicherte Machbarkeitsbewertung wird entfernt. Der Angriffspfad bleibt erhalten.",
+    "deleteRatingError": "Die Bewertung konnte nicht gelöscht werden. Bitte versuche es erneut.",
+    "unsupportedSteps": "Diese Schritte liegen in einem Format vor, das diese Ansicht nicht bearbeiten kann. Beim Speichern bleiben sie unverändert."
   }
 }
