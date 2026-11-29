@@ -426,6 +426,18 @@ describe('project from the backend', () => {
     expect(screen.getAllByRole('menuitem').map((entry) => entry.textContent)).toEqual(['Item'])
   })
 
+  it('warns before deleting that everything below the item is deleted too', async () => {
+    const api = createMockItemApi()
+    const item = await api.items.create('battery-security', { name: 'Battery ECU', scope_type: 'ITEM' })
+    const { user } = renderApp(`${battery}/items/${item.id}`, api)
+
+    await user.click(await screen.findByRole('button', { name: 'Delete item' }))
+    const dialog = screen.getByRole('alertdialog', { name: 'Delete "Battery ECU"?' })
+    expect(dialog).toHaveTextContent('Everything below the item, such as its assets and scenarios, is deleted with it. This cannot be undone.')
+    await user.click(within(dialog).getByRole('button', { name: 'Delete item' }))
+    await waitFor(async () => expect(await api.items.list('battery-security')).toEqual([]))
+  })
+
   it('shows Assets and Risks as placeholders, without the asset count', async () => {
     const api = createMockItemApi()
     const item = await api.items.create('battery-security', { name: 'Battery ECU', scope_type: 'ITEM' })
