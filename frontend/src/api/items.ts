@@ -4,10 +4,10 @@ import { isExampleProject } from './mocks/data/headlamp'
 import type { ItemDefinition } from './models/item'
 import type { ItemApi, ItemContentService, ItemService } from './services/items'
 import { unwrap } from './unwrap'
+import { createAttackPathApi } from './attackPaths'
 
-// REAL: item definitions on `/api/v1/projects/{project_id}/item-definitions`. Everything below the items
-// (assets, risks, scenarios) has no frontend adapter yet, so real items have nothing below them. The example
-// project is served completely by the mock item API until it lives in the backend.
+// REAL: item definitions and attack paths with feasibility ratings. Other content stays unavailable
+// until its adapters are integrated. The example project is served completely by the mock item API.
 
 const collection = '/api/v1/projects/{project_id}/item-definitions'
 const member = '/api/v1/projects/{project_id}/item-definitions/{item_id}'
@@ -49,8 +49,10 @@ export function createItemApi(client: ApiClient, example: ItemApi): ItemApi {
     },
   }
 
+  const attackPaths = createAttackPathApi(client, items, example.attackPaths)
+
   const content: ItemContentService = {
-    children: (projectId, itemId) => (isExampleProject(projectId) ? example.content.children(projectId, itemId) : none()),
+    children: async (projectId, itemId) => isExampleProject(projectId) ? example.content.children(projectId, itemId) : (await attackPaths.list(projectId, itemId)).map((path) => ({ type: 'attack-paths', id: path.id, code: path.code, name: path.title })),
     assets: (projectId, itemId) => (isExampleProject(projectId) ? example.content.assets(projectId, itemId) : none()),
     addAsset: async (projectId, itemId, asset) => {
       if (isExampleProject(projectId)) return example.content.addAsset(projectId, itemId, asset)
@@ -61,16 +63,16 @@ export function createItemApi(client: ApiClient, example: ItemApi): ItemApi {
       isExampleProject(projectId) ? example.content.threatScenarios(projectId, itemId) : none(),
     damageScenarios: (projectId, itemId) =>
       isExampleProject(projectId) ? example.content.damageScenarios(projectId, itemId) : none(),
-    attackPaths: (projectId, itemId) => (isExampleProject(projectId) ? example.content.attackPaths(projectId, itemId) : none()),
+    attackPaths: async (projectId, itemId) => isExampleProject(projectId) ? example.content.attackPaths(projectId, itemId) : (await attackPaths.list(projectId, itemId)).map((path) => ({ id: path.id, code: path.code, name: path.title })),
   }
 
-  // Assets, scenarios and attack paths only exist in the example project, so their mocks serve every request.
+  // Assets and scenarios remain mocked until their separate API integrations arrive.
   return {
     items,
     content,
     assets: example.assets,
     damageScenarios: example.damageScenarios,
     threatScenarios: example.threatScenarios,
-    attackPaths: example.attackPaths,
+    attackPaths,
   }
 }
