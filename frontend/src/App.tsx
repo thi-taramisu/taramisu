@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import type { ReactNode } from 'react'
 import { Navigate, Route, Routes } from 'react-router-dom'
+import { Toaster } from '@/components/ui/sonner'
 import { AssetDefinitionTab } from './features/assets/AssetDefinitionTab'
 import { AssetPage } from './features/assets/AssetPage'
 import { AssetRelationsTab } from './features/assets/AssetRelationsTab'
@@ -100,6 +101,7 @@ export default function App() {
         </Route>
         <Route path="*" element={<NotFoundPage />} />
       </Routes>
+      <Toaster />
     </SearchProvider>
   )
 }
