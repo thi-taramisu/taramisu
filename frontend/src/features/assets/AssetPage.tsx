@@ -1,4 +1,5 @@
 import { useParams } from 'react-router-dom'
+import { hasScenarios } from '../../api/projectFeatures'
 import { useAsset, useAssetRelations } from '../../api/queries/items'
 import { EntityDataPage } from '../workspace/EntityDataPage'
 
@@ -13,7 +14,8 @@ export function AssetPage() {
       type="assets"
       projectId={projectId}
       entity={asset}
-      tabCounts={relations.data && { relations: relations.data.damageScenarios.length + relations.data.threatScenarios.length }}
+      // Without the scenarios the Relations tab is a placeholder, so it shows no count.
+      tabCounts={hasScenarios(projectId) && relations.data ? { relations: relations.data.damageScenarios.length + relations.data.threatScenarios.length } : undefined}
     />
   )
 }
