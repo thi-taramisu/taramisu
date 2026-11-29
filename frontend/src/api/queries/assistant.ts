@@ -1,5 +1,6 @@
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { useApi } from '../ApiProvider'
+import { useAuth } from '../../auth/useAuth'
 import type { components } from '../schema'
 
 // REAL: AI assistant prototype (#229) on the generated client.
@@ -22,6 +23,25 @@ export function useRealProjects(userId: string | undefined, enabled: boolean) {
       return data ?? []
     },
   })
+}
+
+/**
+ * Whether the assistant is enabled, `GET /api/v1/assistant`. It is behind the backend flag ASSISTANT_ENABLED (#393),
+ * so the workspace shows it only when this is true; signed out, loading and errors count as disabled.
+ */
+export function useAssistantEnabled(): boolean {
+  const { client } = useApi()
+  const signedIn = useAuth().status === 'authenticated'
+  const status = useQuery({
+    queryKey: ['assistant', 'status'],
+    enabled: signedIn,
+    queryFn: async () => {
+      const { data, error } = await client.GET('/api/v1/assistant')
+      if (error) throw error
+      return data
+    },
+  })
+  return signedIn && status.data?.enabled === true
 }
 
 /** Error of an assistant request with the HTTP status, so the panel can explain 429 and 503. */

@@ -119,10 +119,12 @@ func run(logLevel *slog.LevelVar) error {
 	} else {
 		slog.Info("REQUIRE_IF_MATCH is off: changes without If-Match are not checked for conflicting edits")
 	}
-	if cfg.LLMURL != "" {
-		opts = append(opts, httpapi.WithAssistant(llm.NewHTTPClient(cfg.LLMURL), cfg.LLMModel))
+	if client, reason := assistantClient(cfg); client != nil {
+		opts = append(opts, httpapi.WithAssistant(client, cfg.LLMModel))
+	} else if cfg.AssistantEnabled {
+		slog.Warn(reason)
 	} else {
-		slog.Warn("LLM_URL not set: the AI assistant is disabled")
+		slog.Info(reason)
 	}
 	handler := httpapi.New(queries, iam, opts...)
 	if os.Getenv("SENTRY_DSN") != "" {
@@ -193,4 +195,16 @@ func drain(ctx context.Context, server *http.Server, timeout time.Duration) {
 		// Shutdown still waited for in-flight requests; only closing the listener failed.
 		slog.Error("closing the HTTP listener failed during shutdown", "error", err)
 	}
+}
+
+// assistantClient returns the model client for the AI assistant, or nil and the reason it is off. The assistant
+// needs both the feature flag and the LLM service, so it can be merged into main without reaching users (#393).
+func assistantClient(cfg config.Config) (llm.Client, string) {
+	if !cfg.AssistantEnabled {
+		return nil, "ASSISTANT_ENABLED is off: the AI assistant is disabled"
+	}
+	if cfg.LLMURL == "" {
+		return nil, "LLM_URL not set: the AI assistant is disabled"
+	}
+	return llm.NewHTTPClient(cfg.LLMURL), ""
 }

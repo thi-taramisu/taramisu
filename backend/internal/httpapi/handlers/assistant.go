@@ -96,6 +96,25 @@ func (h *Assistant) Register(api huma.API) {
 		Tags:        []string{"Assistant"}, Security: []map[string][]string{{"bearer": {}}},
 		Errors: []int{401, 422, 429, 500, 502, 503},
 	}, InProject(h.access, ScopeProject("project_id"), PermRead).AllowArchived(), h.Ask) // POST, but it only reads
+	Register(api, huma.Operation{
+		OperationID: "assistant-status", Method: http.MethodGet, Path: "/api/v1/assistant",
+		Summary:     "Report whether the AI assistant is enabled",
+		Description: "The frontend shows the assistant only when it is enabled (ASSISTANT_ENABLED and LLM_URL).",
+		Tags:        []string{"Assistant"}, Security: []map[string][]string{{"bearer": {}}},
+	}, WithoutProject(), h.Status)
+}
+
+type AssistantStatusOutput struct {
+	Body struct {
+		// Enabled is true when questions reach a model; false when the feature flag or the LLM service is off.
+		Enabled bool `json:"enabled"`
+	}
+}
+
+func (h *Assistant) Status(context.Context, *struct{}) (*AssistantStatusOutput, error) {
+	out := &AssistantStatusOutput{}
+	out.Body.Enabled = h.client != nil
+	return out, nil
 }
 
 func (h *Assistant) Ask(ctx context.Context, in *AssistantInput) (*AssistantOutput, error) {
