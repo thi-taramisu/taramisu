@@ -1,4 +1,5 @@
 import { useId, useRef, useState, type KeyboardEvent } from 'react'
+import { flushSync } from 'react-dom'
 import { ChevronRight, Inbox } from 'lucide-react'
 import { matchPath, useLocation } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
@@ -7,6 +8,7 @@ import type { EntityType, TreeNode } from '../../api/models/tree'
 import { ENTITY_TYPES, entityPath, entityTitle, nodesBelow } from './entities'
 import { FiletreeLink } from './FiletreeLink'
 import { FiletreeDeleteZone } from './FiletreeDeleteZone'
+import { FiletreeDragPreview } from './FiletreeDragPreview'
 import { ENTITY_ICONS } from './entityIcons'
 import { combineHandlers, DragContext, rowStates, useOpenOnDragHover, useRowDrag, type FiletreeDragProps } from './useFiletreeDrag'
 import type { TreeDrag } from './treeDragDrop'
@@ -171,6 +173,13 @@ function FiletreeUnassigned({ item, nodes, projectId, selectedPath, search, onKe
 export function Filetree({ nodes, projectId, onLink, onDelete }: { nodes: readonly TreeNode[]; projectId: string } & FiletreeDragProps) {
   const { t } = useTranslation()
   const [drag, setDrag] = useState<TreeDrag>()
+  const [preview, setPreview] = useState<TreeDrag>()
+  const previewCard = useRef<HTMLDivElement>(null)
+  // The card has to exist before the drag start returns, so it is rendered synchronously.
+  const renderPreview = (next: TreeDrag) => {
+    flushSync(() => setPreview(next))
+    return previewCard.current
+  }
   const { pathname, search } = useLocation()
   const selectedPath = matchPath('/projects/:projectId/:type/:entityId/*', pathname)?.pathnameBase ?? pathname
   const root = useRef<HTMLUListElement>(null)
@@ -218,13 +227,14 @@ export function Filetree({ nodes, projectId, onLink, onDelete }: { nodes: readon
   if (nodes.length === 0) return <p className="px-2 py-3 text-sm text-muted-foreground">{t('ui:noElements')}</p>
 
   return (
-    <DragContext.Provider value={{ drag, setDrag, onLink, onDelete }}>
+    <DragContext.Provider value={{ drag, setDrag, onLink, onDelete, renderPreview, clearPreview: () => setPreview(undefined) }}>
       <ul ref={root} className="space-y-[3px]">
         {nodes.map((node) => (
           <FiletreeBranch key={`${node.type}/${node.id}`} node={node} projectId={projectId} selectedPath={selectedPath} search={search} onKeyDown={handleKeyDown} />
         ))}
       </ul>
       <FiletreeDeleteZone />
+      <FiletreeDragPreview drag={preview} ref={previewCard} />
     </DragContext.Provider>
   )
 }

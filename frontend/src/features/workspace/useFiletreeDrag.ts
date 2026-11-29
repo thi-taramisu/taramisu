@@ -16,13 +16,16 @@ export interface FiletreeDragProps {
 interface DragState extends FiletreeDragProps {
   drag?: TreeDrag
   setDrag: (drag: TreeDrag | undefined) => void
+  /** Renders the drag card for the given position right away and returns it, for `setDragImage`. */
+  renderPreview: (drag: TreeDrag) => HTMLElement | null
+  clearPreview: () => void
 }
 
-export const DragContext = createContext<DragState>({ setDrag: () => undefined })
+export const DragContext = createContext<DragState>({ setDrag: () => undefined, renderPreview: () => null, clearPreview: () => undefined })
 
 /** Drag and drop of one row: the row is dragged as a position and is a drop target for the elements it can be linked to. */
 export function useRowDrag(node: TreeNode, item: TreeNode, parent: TreeNode | undefined) {
-  const { drag, setDrag, onLink, onDelete } = useContext(DragContext)
+  const { drag, setDrag, onLink, onDelete, renderPreview, clearPreview } = useContext(DragContext)
   const [over, setOver] = useState(false)
   const draggable = (isLinkable(node.type) && onLink !== undefined) || (isDeletable(node.type) && onDelete !== undefined)
   const target = drag !== undefined && onLink !== undefined && canDrop(drag, node, item)
@@ -37,7 +40,14 @@ export function useRowDrag(node: TreeNode, item: TreeNode, parent: TreeNode | un
         // Firefox only starts a drag with data; the drop reads the dragged position from the state instead.
         event.dataTransfer?.setData('text/plain', entityTitle(node))
         if (event.dataTransfer) event.dataTransfer.effectAllowed = 'copyMove'
-        setDrag({ node, item, parent })
+        const next = { node, item, parent }
+        // Instead of the browser's faded snapshot of the row; the browser copies the card right away.
+        if (typeof event.dataTransfer?.setDragImage === 'function') {
+          const card = renderPreview(next)
+          if (card) event.dataTransfer.setDragImage(card, 12, 12)
+          setTimeout(clearPreview)
+        }
+        setDrag(next)
       } : undefined,
       onDragEnd: draggable ? () => setDrag(undefined) : undefined,
       // Without preventDefault the browser shows that the row is no drop target.

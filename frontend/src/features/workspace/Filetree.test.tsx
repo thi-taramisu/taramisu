@@ -346,6 +346,20 @@ describe('Filetree', () => {
       }
     })
 
+    it('shows the dragged element as a card with its type and ID above its name', () => {
+      renderDraggable({ onLink: vi.fn<NonNullable<FiletreeDragProps['onLink']>>() })
+      const setDragImage = vi.fn<DataTransfer['setDragImage']>()
+
+      fireEvent.dragStart(row('DS-2 Unsafe cell operation'), { dataTransfer: { setData: vi.fn<DataTransfer['setData']>(), setDragImage } })
+
+      const [preview] = setDragImage.mock.calls[0]
+      const [type, name] = preview.querySelectorAll('span')
+      expect(type).toHaveTextContent('Damage Scenario DS-2')
+      expect(name).toHaveTextContent('Unsafe cell operation')
+      expect(name).toHaveClass('font-semibold')
+      expect(preview.querySelector('svg')).toBeInTheDocument()
+    })
+
     it('ends the drag without a target when it is cancelled', () => {
       renderDraggable({ onLink: vi.fn<NonNullable<FiletreeDragProps['onLink']>>() })
       fireEvent.dragStart(row('AP-1 Manipulated firmware'))
