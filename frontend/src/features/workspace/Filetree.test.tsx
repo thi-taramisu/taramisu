@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Link, MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -298,6 +298,52 @@ describe('Filetree', () => {
         expect.objectContaining({ parent: expect.objectContaining({ id: 'ds-02' }) }),
         expect.objectContaining({ id: 'ds-01' }),
       )
+    })
+
+    it('opens a collapsed branch when an element is held over it', () => {
+      vi.useFakeTimers()
+      try {
+        renderDraggable({ onLink: vi.fn<NonNullable<FiletreeDragProps['onLink']>>() })
+        const toggle = screen.getByRole('button', { name: 'Collapse AS-1 Long asset name' })
+        fireEvent.click(toggle)
+        expect(screen.queryByRole('link', { name: 'DS-1 Loss of light' })).not.toBeInTheDocument()
+
+        fireEvent.dragStart(row('TS-2 Replayed command'))
+        // Passing over the branch does not open it.
+        fireEvent.dragEnter(row('AS-1 Long asset name'))
+        fireEvent.dragLeave(row('AS-1 Long asset name'))
+        act(() => vi.advanceTimersByTime(1000))
+        expect(toggle).toHaveAttribute('aria-expanded', 'false')
+
+        fireEvent.dragEnter(row('AS-1 Long asset name'))
+        act(() => vi.advanceTimersByTime(600))
+        expect(toggle).toHaveAttribute('aria-expanded', 'true')
+        expect(row('DS-1 Loss of light')).toHaveAttribute('data-drop', 'target')
+      } finally {
+        vi.useRealTimers()
+      }
+    })
+
+    it('opens a collapsed "Unassigned" section, but not after the drag ended', () => {
+      vi.useFakeTimers()
+      try {
+        renderDraggable({ onLink: vi.fn<NonNullable<FiletreeDragProps['onLink']>>() })
+        fireEvent.click(unassignedSection('IT-1 Headlamp'))
+        const section = unassignedSection('IT-1 Headlamp').closest('[data-filetree-row]')!
+
+        fireEvent.dragStart(row('DS-1 Loss of light'))
+        fireEvent.dragEnter(section)
+        fireEvent.dragEnd(row('DS-1 Loss of light'))
+        act(() => vi.advanceTimersByTime(1000))
+        expect(unassignedSection('IT-1 Headlamp')).toHaveAttribute('aria-expanded', 'false')
+
+        fireEvent.dragStart(row('DS-1 Loss of light'))
+        fireEvent.dragEnter(section)
+        act(() => vi.advanceTimersByTime(600))
+        expect(unassignedSection('IT-1 Headlamp')).toHaveAttribute('aria-expanded', 'true')
+      } finally {
+        vi.useRealTimers()
+      }
     })
 
     it('ends the drag without a target when it is cancelled', () => {

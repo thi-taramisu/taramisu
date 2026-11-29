@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, type DragEvent } from 'react'
+import { createContext, useContext, useEffect, useRef, useState, type DragEvent } from 'react'
 import type { TreeNode } from '../../api/models/tree'
 import { entityTitle } from './entities'
 import { canDrop, isDeletable, isLinkable, type TreeDrag } from './treeDragDrop'
@@ -64,4 +64,36 @@ export const rowStates = {
   dragged: 'opacity-50',
   target: 'bg-primary/5 ring-1 ring-primary/40',
   over: 'bg-primary/15 ring-2 ring-primary',
+}
+
+/** How long something is dragged over a collapsed branch before it opens, as in file managers. */
+export const OPEN_ON_DRAG_DELAY = 600
+
+/** Opens a collapsed branch when something is held over it for a moment, so the drop targets inside it can be reached. */
+export function useOpenOnDragHover(canOpen: boolean, open: () => void) {
+  const { drag } = useContext(DragContext)
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
+  const active = drag !== undefined && canOpen
+  // A drag that ends or opens the branch otherwise must not open it later.
+  useEffect(() => {
+    if (!active) clearTimeout(timer.current)
+  }, [active])
+  useEffect(() => () => clearTimeout(timer.current), [])
+
+  if (!active) return {}
+  return {
+    onDragEnter: () => {
+      clearTimeout(timer.current)
+      timer.current = setTimeout(open, OPEN_ON_DRAG_DELAY)
+    },
+    onDragLeave: (event: DragEvent<HTMLElement>) => {
+      if (!event.currentTarget.contains(event.relatedTarget as Node | null)) clearTimeout(timer.current)
+    },
+  }
+}
+
+/** Calls each given handler, e.g. the drop target and the hover opening of one row. */
+export function combineHandlers<E>(...handlers: (((event: E) => void) | undefined)[]) {
+  const defined = handlers.filter((handler) => handler !== undefined)
+  return defined.length > 0 ? (event: E) => defined.forEach((handler) => handler(event)) : undefined
 }

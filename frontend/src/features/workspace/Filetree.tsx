@@ -8,7 +8,7 @@ import { ENTITY_TYPES, entityPath, entityTitle, nodesBelow } from './entities'
 import { FiletreeLink } from './FiletreeLink'
 import { FiletreeDeleteZone } from './FiletreeDeleteZone'
 import { ENTITY_ICONS } from './entityIcons'
-import { DragContext, rowStates, useRowDrag, type FiletreeDragProps } from './useFiletreeDrag'
+import { combineHandlers, DragContext, rowStates, useOpenOnDragHover, useRowDrag, type FiletreeDragProps } from './useFiletreeDrag'
 import type { TreeDrag } from './treeDragDrop'
 import { useTranslation } from 'react-i18next'
 
@@ -55,6 +55,7 @@ function FiletreeBranch({ node, item = node, parent, projectId, selectedPath, se
   const rowDrag = useRowDrag(node, item, parent)
   const [expanded, setExpanded] = useExpanded(below, projectId, selectedPath)
   const hasChildren = below.length > 0
+  const hoverOpen = useOpenOnDragHover(hasChildren && !expanded, () => setExpanded(true))
   const Icon = ENTITY_ICONS[node.type]
 
   return (
@@ -65,6 +66,8 @@ function FiletreeBranch({ node, item = node, parent, projectId, selectedPath, se
           data-drop={rowDrag.state}
           className={`flex min-w-0 items-center gap-0.5 rounded-md ${rowDrag.state ? rowStates[rowDrag.state] : ''}`}
           {...rowDrag.props}
+          onDragEnter={combineHandlers(rowDrag.props.onDragEnter, hoverOpen.onDragEnter)}
+          onDragLeave={combineHandlers(rowDrag.props.onDragLeave, hoverOpen.onDragLeave)}
         >
           {hasChildren ? (
             <CollapsibleTrigger asChild>
@@ -110,6 +113,7 @@ function FiletreeUnassigned({ item, nodes, projectId, selectedPath, search, onKe
   const { t } = useTranslation()
   const id = useId()
   const [expanded, setExpanded] = useExpanded(nodes, projectId, selectedPath)
+  const hoverOpen = useOpenOnDragHover(!expanded, () => setExpanded(true))
   const groups = (Object.keys(ENTITY_TYPES) as EntityType[])
     .map((type) => ({ type, nodes: nodes.filter((node) => node.type === type) }))
     .filter((group) => group.nodes.length > 0)
@@ -117,7 +121,7 @@ function FiletreeUnassigned({ item, nodes, projectId, selectedPath, search, onKe
   return (
     <Collapsible asChild open={expanded} onOpenChange={setExpanded}>
       <li>
-        <div data-filetree-row className="flex min-w-0 items-center rounded-md">
+        <div data-filetree-row className="flex min-w-0 items-center rounded-md" {...hoverOpen}>
           <CollapsibleTrigger asChild>
             <button
               type="button"
