@@ -228,6 +228,7 @@
   "selectGroup": "Gruppe auswählen",
   "noAssignableGroups": "Es stehen keine Gruppen zur Verfügung.",
   "groupsLoadError": "Gruppen konnten nicht geladen werden.",
+  "membersChangeSaved": "Mitgliedschaftsänderung gespeichert.",
   "membersLoadError": "Projektmitglieder konnten nicht geladen werden.",
   "exampleMembersHint": "Die Mitgliederverwaltung ist für Backend-Projekte verfügbar.",
   "notImplemented": "{{title}}: noch nicht implementiert",

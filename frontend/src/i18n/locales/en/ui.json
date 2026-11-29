@@ -228,6 +228,7 @@
   "selectGroup": "Select a group",
   "noAssignableGroups": "No groups are available to assign.",
   "groupsLoadError": "Could not load groups.",
+  "membersChangeSaved": "Membership change saved.",
   "membersLoadError": "Could not load project members.",
   "exampleMembersHint": "Member management is available for backend projects.",
   "notImplemented": "{{title}}: not implemented yet",
