@@ -9,9 +9,9 @@ export function memberLabel(member: Member, t: import('i18next').TFunction) {
   return member.type === 'group' ? t('ui:memberGroupName', { name }) : name
 }
 
-async function result<T>(request: Promise<{ data?: T; error?: { detail?: string }; response: Response }>) {
+async function result<T>(request: Promise<{ data?: T; error?: { detail?: string; title?: string }; response: Response }>) {
   const { data, error, response } = await request
-  if (!response.ok) throw new ApiError(response.status, error?.detail || response.statusText)
+  if (!response.ok) throw new ApiError(response.status, error?.detail || error?.title || response.statusText || 'Request failed.')
   return data
 }
 

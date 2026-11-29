@@ -120,3 +120,25 @@ it('opens members for the project selected in the backend project list', async (
   expect(await screen.findByRole('cell', { name: owner.email })).toBeVisible()
   expect(screen.getByTestId('location')).toHaveTextContent(`/projects/${project}/settings/members`)
 })
+
+it('disables cached groups after a directory error and reloads them on retry', async () => {
+  let attempts = 0
+  const { user } = open('OWNER', async (req) => {
+    if (new URL(req.url).pathname !== '/api/v1/groups') return Response.json([owner])
+    attempts++
+    if (attempts === 2) return Response.json({ title: 'Directory unavailable' }, { status: 503 })
+    return Response.json([{ group_id: 'group', name: attempts === 1 ? 'Old team' : 'New team' }])
+  })
+  await user.click(await screen.findByRole('button', { name: 'Add member' }))
+  const dialog = within(screen.getByRole('dialog'))
+  const toggle = dialog.getByRole('checkbox')
+  await user.click(toggle)
+  await dialog.findByRole('option', { name: 'Old team' })
+  await user.click(toggle)
+  await user.click(toggle)
+  expect(await dialog.findByRole('alert')).toHaveTextContent('Directory unavailable')
+  expect(dialog.queryByRole('option', { name: 'Old team' })).toBeNull()
+  expect(dialog.getByRole('button', { name: 'Save' })).toBeDisabled()
+  await user.click(dialog.getByRole('button', { name: 'Retry' }))
+  expect(await dialog.findByRole('option', { name: 'New team' })).toBeInTheDocument()
+})
