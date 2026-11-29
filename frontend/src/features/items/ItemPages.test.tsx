@@ -221,6 +221,40 @@ describe('item page', () => {
     expect((await api.items.get('headlamp', 'i-01')).boundary).toBe('Lamps only')
   })
 
+  it('edits the scope type and lifecycle phase, and clears the phase', async () => {
+    const { user, api } = renderApp(`${project}/items/i-01`)
+
+    const scope = await screen.findByLabelText('Scope type')
+    const phase = screen.getByLabelText('Lifecycle phase')
+    expect(scope).toHaveValue('ITEM')
+    expect(phase).toHaveValue('Concept')
+
+    await user.selectOptions(scope, 'COMPONENT')
+    await user.selectOptions(phase, 'Product development')
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    expect(await screen.findByText('Saved.')).toBeInTheDocument()
+    const saved = await api.items.get('headlamp', 'i-01')
+    expect([saved.scope_type, saved.lifecycle_phase]).toEqual(['COMPONENT', 'Product development'])
+
+    await user.selectOptions(phase, 'Not set')
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(async () => expect((await api.items.get('headlamp', 'i-01')).lifecycle_phase).toBeNull())
+  })
+
+  it('keeps a lifecycle phase that is not one of the offered phases', async () => {
+    const api = createMockItemApi()
+    await api.items.update('headlamp', 'i-01', { lifecycle_phase: 'Production' })
+    const { user } = renderApp(`${project}/items/i-01`, api)
+
+    const boundary = await screen.findByLabelText(/Boundary/)
+    expect(screen.getByLabelText('Lifecycle phase')).toHaveDisplayValue('Production')
+    await user.type(boundary, ' and wiring')
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+
+    expect(await screen.findByText('Saved.')).toBeInTheDocument()
+    expect((await api.items.get('headlamp', 'i-01')).lifecycle_phase).toBe('Production')
+  })
+
   it('does not save a definition without a name', async () => {
     const { user, api } = renderApp(`${project}/items/i-01`)
 
