@@ -356,7 +356,7 @@
   "jumpTo": "Springen zu",
   "relatedTo": "Verknüpft mit",
   "noLinkedElementsText": "Keine verknüpften Elemente.",
-  "mockDataDragNodesToArrangeClickForDetails": "Beispieldaten · Knoten zum Anordnen ziehen · Für Details anklicken",
+  "mockDataDragNodesToArrangeClickForDetails": "Beispieldaten · Knoten zum Anordnen ziehen · IDs zum Öffnen anklicken · Knoten für Details anklicken · Doppelklick zentriert das Element",
   "dashedNotRated": "Gestrichelt = nicht bewertet",
   "theArchiveAndDeleteOptionsCouldNotBeLoaded": "Die Optionen zum Archivieren und Löschen konnten nicht geladen werden.",
   "dangerZone": "Gefahrenbereich",

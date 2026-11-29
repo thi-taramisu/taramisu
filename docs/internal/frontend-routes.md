@@ -163,3 +163,10 @@ The canvas handles pointer updates internally and saves positions when the drag 
 are determined by the default relation layout and remain fixed when nodes move, including across a neighbor.
 Moving a node never changes the source/target entities, arrow direction, or risk of a relation.
 It does not edit relations, calculate risk, persist layout, or connect to a graph backend. It is a local prototype for wireframe review.
+
+Graph node ID links (#390) open the element definition in the current project. They remove `view` and `graphMode` while
+preserving other query parameters. Both modes link the ID, or the name when no ID exists. Links support
+keyboard activation; clicking elsewhere on the node retains inspection, and dragging does not navigate.
+
+Double-clicking the node background navigates to that element with `view=graph` and preserves the current graph mode and filters.
+The node becomes the graph focus; this does not replace the ID link to the definition or single-click inspection.
