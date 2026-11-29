@@ -1,0 +1,228 @@
+import { http, HttpResponse } from 'msw'
+import { setupServer } from 'msw/node'
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import { createAssetApi } from './assets'
+import { createApiClient } from './client'
+import { ApiError } from './errors'
+import type { ItemDefinition } from './models/item'
+
+const baseUrl = 'http://api.test'
+const projectId = '6f1c2a34-5b6d-4e7f-8a9b-0c1d2e3f4a5b'
+const server = setupServer()
+
+const item = (id: string): ItemDefinition => ({
+  id,
+  tara_project_id: projectId,
+  display_id: 'IT-1',
+  version: 1,
+  name: `Item ${id}`,
+  scope_type: 'ITEM',
+  created_at: '2026-11-20T08:00:00Z',
+})
+const ecu = item('0b7e1d2c-3a4f-4b5c-8d6e-7f8a9b0c1d2e')
+const gateway = item('1c8f2e3d-4b5a-4c6d-9e7f-8a9b0c1d2e3f')
+const firmware = { id: 'a1000000-0000-4000-8000-000000000001', item_definition_id: ecu.id, name: 'Firmware', description: 'Signed image' }
+const assetsOf = (itemId: string) => `${baseUrl}/api/v1/item-definitions/${itemId}/assets`
+const propertiesOf = (itemId: string, assetId: string) => `${assetsOf(itemId)}/${assetId}/cybersecurity-properties`
+
+beforeAll(() => server.listen({ onUnhandledRequest: 'error' }))
+afterEach(() => server.resetHandlers())
+afterAll(() => server.close())
+
+function createApi(items: ItemDefinition[] = [ecu]) {
+  const listItems = vi.fn<(projectId: string) => Promise<ItemDefinition[]>>(async () => items)
+  return { api: createAssetApi(createApiClient({ baseUrl }), listItems), listItems }
+}
+
+async function rejection(promise: Promise<unknown>) {
+  const error = await promise.then(
+    () => { throw new Error('expected a rejection') },
+    (reason: unknown) => reason,
+  )
+  expect(error).toBeInstanceOf(ApiError)
+  return error as ApiError
+}
+
+describe('createAssetApi', () => {
+  it('lists the assets of an item with their properties in C / I / A order', async () => {
+    server.use(
+      http.get(assetsOf(ecu.id), () => HttpResponse.json([firmware])),
+      http.get(propertiesOf(ecu.id, firmware.id), () =>
+        HttpResponse.json([
+          { id: 'p-1', asset_id: firmware.id, property_type: 'INTEGRITY' },
+          { id: 'p-2', asset_id: firmware.id, property_type: 'CONFIDENTIALITY', description: 'Keys in the image' },
+        ]),
+      ),
+    )
+    const { api } = createApi()
+
+    expect(await api.list(projectId, ecu.id)).toEqual([
+      {
+        id: firmware.id,
+        item_definition_id: ecu.id,
+        code: '',
+        name: 'Firmware',
+        description: 'Signed image',
+        identification_source: null,
+        properties: [
+          { property: 'C', description: 'Keys in the image' },
+          { property: 'I', description: null },
+        ],
+      },
+    ])
+  })
+
+  it('lists only the names for the tree, without asking for the properties', async () => {
+    server.use(http.get(assetsOf(ecu.id), () => HttpResponse.json([firmware])))
+    const { api } = createApi()
+
+    expect(await api.names(projectId, ecu.id)).toEqual([{ id: firmware.id, code: '', name: 'Firmware' }])
+  })
+
+  it('finds the item of an asset that was not listed before in the items of the project', async () => {
+    const onGateway = { ...firmware, item_definition_id: gateway.id }
+    server.use(
+      http.get(assetsOf(ecu.id), () => HttpResponse.json([])),
+      http.get(assetsOf(gateway.id), () => HttpResponse.json([onGateway])),
+      http.get(`${assetsOf(gateway.id)}/${firmware.id}`, () => HttpResponse.json(onGateway)),
+      http.get(propertiesOf(gateway.id, firmware.id), () => HttpResponse.json([])),
+    )
+    const { api, listItems } = createApi([ecu, gateway])
+
+    expect((await api.service.get(projectId, firmware.id)).item_definition_id).toBe(gateway.id)
+    await api.service.get(projectId, firmware.id)
+    expect(listItems).toHaveBeenCalledOnce()
+  })
+
+  it('rejects an asset that is in none of the items of the project with 404', async () => {
+    server.use(http.get(assetsOf(ecu.id), () => HttpResponse.json([])))
+    const { api } = createApi()
+
+    expect((await rejection(api.service.get(projectId, firmware.id))).status).toBe(404)
+  })
+
+  it('creates the asset with the trimmed name and then its properties', async () => {
+    const requests: unknown[] = []
+    server.use(
+      http.post(assetsOf(ecu.id), async ({ request }) => {
+        requests.push(await request.json())
+        return HttpResponse.json({ ...firmware, description: null }, { status: 201 })
+      }),
+      http.post(propertiesOf(ecu.id, firmware.id), async ({ request }) => {
+        const body = (await request.json()) as object
+        requests.push(body)
+        return HttpResponse.json({ id: crypto.randomUUID(), asset_id: firmware.id, ...body }, { status: 201 })
+      }),
+      http.get(propertiesOf(ecu.id, firmware.id), () =>
+        HttpResponse.json([
+          { id: 'p-1', asset_id: firmware.id, property_type: 'CONFIDENTIALITY' },
+          { id: 'p-2', asset_id: firmware.id, property_type: 'AVAILABILITY' },
+        ]),
+      ),
+    )
+    const { api } = createApi()
+
+    const created = await api.create(projectId, ecu.id, { name: '  Firmware ', properties: ['A', 'C'] })
+    expect(requests).toEqual([{ name: 'Firmware' }, { property_type: 'CONFIDENTIALITY' }, { property_type: 'AVAILABILITY' }])
+    expect(created.properties.map((p) => p.property)).toEqual(['C', 'A'])
+  })
+
+  it('changes the fields and removes, changes and adds properties one by one', async () => {
+    const calls: string[] = []
+    server.use(
+      http.get(assetsOf(ecu.id), () => HttpResponse.json([firmware])),
+      http.patch(`${assetsOf(ecu.id)}/${firmware.id}`, async ({ request }) => {
+        calls.push(`PATCH asset ${JSON.stringify(await request.json())}`)
+        return HttpResponse.json(firmware)
+      }),
+      http.get(`${assetsOf(ecu.id)}/${firmware.id}`, () => HttpResponse.json(firmware)),
+      http.get(propertiesOf(ecu.id, firmware.id), () =>
+        HttpResponse.json([
+          { id: 'p-i', asset_id: firmware.id, property_type: 'INTEGRITY', description: 'old' },
+          { id: 'p-a', asset_id: firmware.id, property_type: 'AVAILABILITY' },
+        ]),
+      ),
+      http.delete(`${propertiesOf(ecu.id, firmware.id)}/:id`, ({ params }) => {
+        calls.push(`DELETE ${String(params.id)}`)
+        return new HttpResponse(null, { status: 204 })
+      }),
+      http.patch(`${propertiesOf(ecu.id, firmware.id)}/:id`, async ({ params, request }) => {
+        calls.push(`PATCH ${String(params.id)} ${JSON.stringify(await request.json())}`)
+        return HttpResponse.json({})
+      }),
+      http.post(propertiesOf(ecu.id, firmware.id), async ({ request }) => {
+        calls.push(`POST ${JSON.stringify(await request.json())}`)
+        return HttpResponse.json({}, { status: 201 })
+      }),
+    )
+    const { api } = createApi()
+    await api.list(projectId, ecu.id)
+
+    await api.service.update(projectId, firmware.id, {
+      name: ' Firmware image ',
+      properties: [
+        { property: 'C', description: null },
+        { property: 'I', description: 'new' },
+      ],
+    })
+    expect(calls).toEqual([
+      'PATCH asset {"name":"Firmware image"}',
+      'PATCH p-i {"description":"new"}',
+      'DELETE p-a',
+      'POST {"property_type":"CONFIDENTIALITY","description":null}',
+    ])
+  })
+
+  it('does not change the asset itself when only its properties change', async () => {
+    let assetPatched = false
+    server.use(
+      http.get(assetsOf(ecu.id), () => HttpResponse.json([firmware])),
+      http.patch(`${assetsOf(ecu.id)}/${firmware.id}`, () => {
+        assetPatched = true
+        return HttpResponse.json(firmware)
+      }),
+      http.get(`${assetsOf(ecu.id)}/${firmware.id}`, () => HttpResponse.json(firmware)),
+      http.get(propertiesOf(ecu.id, firmware.id), () => HttpResponse.json([])),
+      http.post(propertiesOf(ecu.id, firmware.id), () => HttpResponse.json({}, { status: 201 })),
+    )
+    const { api } = createApi()
+
+    await api.service.update(projectId, firmware.id, { properties: [{ property: 'A', description: null }] })
+    expect(assetPatched).toBe(false)
+  })
+
+  it('deletes the asset and forgets its item', async () => {
+    let deleted = false
+    server.use(
+      http.get(assetsOf(ecu.id), () => HttpResponse.json(deleted ? [] : [firmware])),
+      http.delete(`${assetsOf(ecu.id)}/${firmware.id}`, () => {
+        deleted = true
+        return new HttpResponse(null, { status: 204 })
+      }),
+    )
+    const { api } = createApi()
+
+    await api.service.delete(projectId, firmware.id)
+    expect(deleted).toBe(true)
+    expect((await rejection(api.service.get(projectId, firmware.id))).status).toBe(404)
+  })
+
+  it('has no relations for assets of real projects, since the scenarios are not connected yet', async () => {
+    server.use(http.get(assetsOf(ecu.id), () => HttpResponse.json([firmware])))
+    const { api } = createApi()
+
+    expect(await api.service.relations(projectId, firmware.id)).toEqual({ damageScenarios: [], threatScenarios: [] })
+  })
+
+  it('rejects with the status and detail of the backend', async () => {
+    server.use(
+      http.post(assetsOf(ecu.id), () =>
+        HttpResponse.json({ status: 422, title: 'Unprocessable Entity', detail: 'name must not be blank' }, { status: 422 }),
+      ),
+    )
+    const { api } = createApi()
+
+    const error = await rejection(api.create(projectId, ecu.id, { name: 'x', properties: [] }))
+    expect([error.status, error.message]).toEqual([422, 'name must not be blank'])
+  })
+})
