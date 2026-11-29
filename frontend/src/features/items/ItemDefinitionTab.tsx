@@ -16,26 +16,33 @@ import { LIFECYCLE_PHASES, SCOPE_TYPES } from './itemOptions'
 // The React Flow diagram only exists for the headlamp example so far.
 const EXAMPLE_DIAGRAM_ITEM = 'i-01'
 
+// Required fields are marked * (needed before the item definition is complete), the others are optional.
 const TEXT_FIELDS = [
-  { key: 'boundary', label: 'ui:boundary', placeholder: 'ui:boundaryPlaceholder' },
-  { key: 'functions', label: 'ui:functions', placeholder: 'ui:functionsPlaceholder' },
-  { key: 'operational_environment', label: 'ui:operationalEnvironment', placeholder: 'ui:environmentPlaceholder' },
+  { key: 'boundary', label: 'ui:boundary', placeholder: 'ui:boundaryPlaceholder', required: true },
+  { key: 'functions', label: 'ui:functions', placeholder: 'ui:functionsPlaceholder', required: true },
+  { key: 'operational_environment', label: 'ui:operationalEnvironment', placeholder: 'ui:environmentPlaceholder', required: true },
+  { key: 'item_definition_wp_09_01', label: 'ui:itemDefinitionText', placeholder: 'ui:itemDefinitionTextPlaceholder', required: false },
+  { key: 'cybersecurity_specs_wp_10_01', label: 'ui:cybersecuritySpecs', placeholder: 'ui:cybersecuritySpecsPlaceholder', required: false },
+  { key: 'architectural_design', label: 'ui:architecturalDesign', placeholder: 'ui:architecturalDesignPlaceholder', required: false },
 ] as const
 
-type FormValues = Pick<ItemDefinition, 'name' | 'scope_type'> & Record<'lifecycle_phase' | (typeof TEXT_FIELDS)[number]['key'], string>
+type TextField = (typeof TEXT_FIELDS)[number]['key']
+
+type FormValues = Pick<ItemDefinition, 'name' | 'scope_type'> & Record<'lifecycle_phase' | TextField, string>
 
 function toValues(item: ItemDefinition): FormValues {
   return {
     name: item.name,
     scope_type: item.scope_type,
     lifecycle_phase: item.lifecycle_phase ?? '',
-    boundary: item.boundary ?? '',
-    functions: item.functions ?? '',
-    operational_environment: item.operational_environment ?? '',
+    ...(Object.fromEntries(TEXT_FIELDS.map(({ key }) => [key, item[key] ?? ''])) as Record<TextField, string>),
   }
 }
 
-/** Definition tab of an item (interactive wireframe): name, scope type, lifecycle phase, boundary, functions, environment, files. */
+/**
+ * Definition tab of an item (interactive wireframe): name, scope type, lifecycle phase, boundary, functions, environment, the
+ * unstructured item definition, cybersecurity specifications, architectural design and files.
+ */
 export function ItemDefinitionTab() {
   const { projectId = '', entityId = '' } = useParams()
   const { data: item } = useItem(projectId, entityId)
@@ -81,9 +88,7 @@ function DefinitionForm({ item }: { item: ItemDefinition }) {
         name,
         scope_type: values.scope_type,
         lifecycle_phase: values.lifecycle_phase || null,
-        boundary: values.boundary || null,
-        functions: values.functions || null,
-        operational_environment: values.operational_environment || null,
+        ...Object.fromEntries(TEXT_FIELDS.map(({ key }) => [key, values[key] || null])),
       },
       {
         onSuccess: (updated) => {
@@ -152,7 +157,7 @@ function DefinitionForm({ item }: { item: ItemDefinition }) {
           </div>
           {TEXT_FIELDS.map((field) => (
             <div key={field.key} className="grid gap-2">
-              <Label htmlFor={`${id}-${field.key}`}>{t(field.label)} *</Label>
+              <Label htmlFor={`${id}-${field.key}`}>{t(field.label)}{field.required && ' *'}</Label>
               <Textarea
                 id={`${id}-${field.key}`}
                 value={values[field.key]}

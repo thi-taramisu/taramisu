@@ -241,6 +241,32 @@ describe('item page', () => {
     await waitFor(async () => expect((await api.items.get('headlamp', 'i-01')).lifecycle_phase).toBeNull())
   })
 
+  it('edits the optional fields, which are not marked as required', async () => {
+    const { user, api } = renderApp(`${project}/items/i-01`)
+
+    const specs = await screen.findByLabelText('Cybersecurity specifications (WP-10-01)')
+    const unstructured = screen.getByLabelText('Item definition (unstructured, WP-09-01)')
+    expect(screen.getByLabelText('Architectural design')).toHaveValue('')
+    expect(screen.getByLabelText('Boundary *')).toBeInTheDocument()
+
+    await user.type(unstructured, 'Imported definition')
+    await user.type(specs, 'Lamp ECU specification v2')
+    await user.type(screen.getByLabelText('Architectural design'), 'Lamp ECU on CAN')
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+
+    expect(await screen.findByText('Saved.')).toBeInTheDocument()
+    const saved = await api.items.get('headlamp', 'i-01')
+    expect([saved.item_definition_wp_09_01, saved.cybersecurity_specs_wp_10_01, saved.architectural_design]).toEqual([
+      'Imported definition',
+      'Lamp ECU specification v2',
+      'Lamp ECU on CAN',
+    ])
+
+    await user.clear(specs)
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(async () => expect((await api.items.get('headlamp', 'i-01')).cybersecurity_specs_wp_10_01).toBeNull())
+  })
+
   it('keeps a lifecycle phase that is not one of the offered phases', async () => {
     const api = createMockItemApi()
     await api.items.update('headlamp', 'i-01', { lifecycle_phase: 'Production' })
