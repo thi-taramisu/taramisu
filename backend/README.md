@@ -135,8 +135,15 @@ The API writes JSON log lines to stderr; `LOG_LEVEL` sets the minimum level (`de
 - In the Compose stack, set `LOG_LEVEL` in `iam/.env`.
 
 What is logged and what is stored as audit history is described in [Audit and logging](../docs/internal/architecture/audit.md).
-At start and once a day, the API deletes the audit history of a deleted project after `AUDIT_RETENTION_AFTER_DELETE` (default `8760h`,
-one year); in the Compose stack, set it in `iam/.env`.
+Deleting a project only marks it and hides it from all members. At start and once a day, the API deletes projects for good
+that were marked more than `PROJECT_DELETE_GRACE_PERIOD` ago (default `720h`, 30 days), and the audit history of a deleted
+project after `AUDIT_RETENTION_AFTER_DELETE` (default `8760h`, one year). In the Compose stack, set both in `iam/.env`.
+Until the grace period ends, operators can restore a project with `cmd/restore-project`
+([deployment guide](../deploy/README.md#restoring-a-deleted-project)).
+
+Changes of a record can send its version as `If-Match`; an outdated one is rejected with `412`. With `REQUIRE_IF_MATCH=true`
+(default `false`; in the Compose stack in `iam/.env`), a change without it is rejected with `428`
+([conflicting edits](../docs/internal/architecture/backend/backend-architecture.md#conflicting-edits)).
 
 ## Checks
 
@@ -158,6 +165,11 @@ After editing `db/schema.sql` or `db/queries/`, generate the corresponding Atlas
 make migrate-diff name=my_change
 make sqlc
 ```
+
+PostgreSQL extensions are the exception: Atlas without login rejects `CREATE EXTENSION` in `db/schema.sql` and ignores
+extensions when it compares, so they are created only in a hand-written migration (`pg_trgm` and `unaccent` for the search,
+in `20261123212752_search_extensions.sql`). `db/schema.sql` must not use objects that need them, such as trigram indexes,
+because the drift check builds it in a database without extensions. Queries in `db/queries/` may use their functions.
 
 CI verifies that migrations and generated Go models are in sync with `db/schema.sql` and `db/queries/`:
 
@@ -237,6 +249,7 @@ fails. Missing or empty domain coverage fails the check. The raw profile still c
 ```text
 cmd/api/                       entrypoint
 cmd/openapi/                   offline OpenAPI JSON export (stdout)
+cmd/restore-project/           operator command: restore a deleted project
 db/                            schema, Atlas migrations, sqlc queries
 internal/db/                   sqlc-generated query code
 internal/httpapi/              router, OpenAPI
