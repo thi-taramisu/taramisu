@@ -51,6 +51,35 @@ describe('createItemApi', () => {
     expect(await api.items.get(projectId, ecu.id)).toEqual(ecu)
   })
 
+  it('reads every page of a project with more items than one page holds', async () => {
+    const all = Array.from({ length: 150 }, (_, index) => ({ ...ecu, id: `item-${index}`, name: `Item ${index}` }))
+    const pages: string[] = []
+    server.use(
+      http.get(items, ({ request }) => {
+        const query = new URL(request.url).searchParams
+        const limit = Number(query.get('limit'))
+        const offset = Number(query.get('offset'))
+        pages.push(`${offset}+${limit}`)
+        return HttpResponse.json(all.slice(offset, offset + limit))
+      }),
+    )
+
+    expect(await createApi().items.list(projectId)).toEqual(all)
+    expect(pages).toEqual(['0+100', '100+100'])
+  })
+
+  it('asks for one more page when the last page is exactly full', async () => {
+    const all = Array.from({ length: 100 }, (_, index) => ({ ...ecu, id: `item-${index}` }))
+    server.use(
+      http.get(items, ({ request }) => {
+        const offset = Number(new URL(request.url).searchParams.get('offset'))
+        return HttpResponse.json(all.slice(offset, offset + 100))
+      }),
+    )
+
+    expect(await createApi().items.list(projectId)).toHaveLength(100)
+  })
+
   it('treats a null list as empty', async () => {
     server.use(http.get(items, () => HttpResponse.json(null)))
     expect(await createApi().items.list(projectId)).toEqual([])
