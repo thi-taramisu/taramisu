@@ -81,6 +81,11 @@ The paths in the spec are complete (`/api/v1/me`, `/health/live`): the backend m
 forwards the full URI. So the base URL is only the origin: same origin by default, `VITE_API_BASE_URL` for a backend elsewhere. For
 `npm run dev`, Vite forwards `/api`, `/auth` and `/health` to `VITE_API_PROXY_TARGET` (default `http://localhost`, the Compose proxy).
 
+For login from Vite on port 5173, set `VITE_OIDC_AUTHORITY=http://localhost/auth/application/o/taramisu`
+in the ignored `frontend/.env.development.local` when using the default Compose stack. Use the same public Authentik
+origin as the backend's `OIDC_ISSUER`, rather than issuing tokens through the Vite origin. The callback
+stays on `http://localhost:5173/auth/callback`, which the local provider already allows.
+
 `src/api/` keeps real and mocked data apart:
 
 ```text
@@ -88,9 +93,9 @@ src/api/
   client.ts, schema.d.ts   # REAL: openapi-fetch client, types generated from backend/openapi.json
   queries/backend.ts       # REAL: hooks on the client (health, current user)
   projects.ts              # REAL: ProjectService on /api/v1/projects, with mocked extras (see below)
-  items.ts                 # REAL: ItemService on /api/v1/projects/{project_id}/item-definitions (see below)
+  items.ts, attackPaths.ts  # REAL: item definitions, attack paths and feasibility ratings (see below)
   unwrap.ts                # turns openapi-fetch results into data or an ApiError
-  projectFeatures.ts       # which projects have elements below their items (only the example project so far)
+  projectFeatures.ts       # availability of asset/scenario views (only the example project so far)
   errors.ts                # ApiError, which every service rejects with
   models/                  # domain types of the views; hand-written until their routes are in the spec
   services/                # service interfaces the views use (e.g. ItemService, ProjectService)
@@ -99,23 +104,28 @@ src/api/
   mocks/                   # MOCK: in-memory services and their seed data (mocks/data/)
 ```
 
-`ApiProvider` decides between real and mock services: by default it provides the real client, project and item services and the mock
-asset and scenario services; tests pass mocks through its `api` prop. Once a route is in the spec, implement its service on the client (rejecting
+`ApiProvider` decides between real and mock services: by default it provides the real client, project, item and attack path
+services and the mock
+asset and scenario services; tests pass mocks through its `api` prop. Once a route is in the spec, implement its service on the
+client (rejecting
 with `ApiError` and the HTTP status), derive the model from `components['schemas']` in `schema.d.ts`, and use it as the default in
 `ApiProvider`.
 
-Project fields the backend does not have yet (`favorite`, `archived`, `owner`, `image`) come from `mocks/mockProjectExtras.ts`, kept in
+Project fields the backend does not have yet (`favorite`, `owner`, `image`) come from `mocks/mockProjectExtras.ts`, kept in
 memory by project ID and reset on reload; each is marked with the issue that moves it to the backend. The example project (`headlamp`) is
 served by the mock project and item APIs until it exists in the backend; the real services hand its calls to them
-(`isExampleProject` in `mocks/data/headlamp.ts`). Real items have nothing below them yet: their content is empty, and components ask
-`hasContentBelowItems` (`projectFeatures.ts`) to show the Assets and Risks tabs as placeholders and to offer only items in "+ New".
+(`isExampleProject` in `mocks/data/headlamp.ts`). Real items list their attack paths directly below them. Components ask
+`hasContentBelowItems` (`projectFeatures.ts`) to keep the Assets and Risks tabs as placeholders; "+ New" offers items and attack paths.
+The backend archive timestamp is respected, alongside the temporary local archive controls; restoring
+such a project calls the backend's unarchive endpoint.
 The E2E tests run without a backend and stub `/api/v1/projects` and the item routes with `e2e/support/projectsApi.ts` and
 `e2e/support/itemsApi.ts`. Components never import from `mocks/` except for data that has no service yet (project settings, example
 project).
 
 Whether the current user can change a project comes from `useProjectAccess(projectId).canEdit` in `queries/projects.ts`. Components use it
-instead of checking `archived` or the role themselves: they disable New, hide delete and link actions and show forms disabled. Read-only roles
-can later be added there in one place. The backend rejects writes to archived projects itself (#233), so this only shapes the UI.
+instead of checking `archived` or the role themselves: they disable New, hide delete and link actions and show forms disabled.
+Only Owners and Editors can edit; Viewers and Reviewers are read-only. The backend rejects writes to archived projects itself
+(#233), so this only shapes the UI.
 
 ## Global search
 
@@ -216,3 +226,30 @@ Literal JSX text and user-facing attributes such as labels, titles and placehold
 Tests, mocks, fixtures, stories and palette demos are excluded. For intentional text, put a comment
 such as `{/* i18n-allow-next-line */}` immediately above the line reported in the warning.
 The exception applies only to hardcoded text on that line.
+
+## Attack path API integration (#253)
+
+The attack path adapter builds on the project and item services from #314/#345. Real projects use
+`src/api/attackPaths.ts` for paginated attack path lists, creation, definition edits, deletion and
+attack-potential feasibility ratings (load, replace and delete). The example project stays in memory.
+The adapter uses the OpenAPI spec and generated TypeScript types, maps `display_id` to the view's
+`code`, and normalizes omitted optional fields to null without losing zero scores.
+
+Use **+ New → Attack Path** and select its owning item. Real paths appear directly below that item
+so paths without a threat link remain reachable. Definition and rating writes send the version the
+user actually edited as `If-Match`; a new rating sends `If-None-Match: *`. A stale version keeps the
+form input and shows a conflict message. Viewers and archived projects have no edit actions.
+Deletion asks for confirmation and removes the path's rating and links, while linked threats stay.
+
+Threat scenario CRUD is still a separate integration (#379). Real projects therefore show a notice
+on the Relations tab instead of mock relations or a false empty state; the example retains its
+existing relation controls. Additional rating methods from #283 are not part of the current main
+API and are not exposed yet. The editable step format is an array of objects containing only
+`description` strings. Paths with other step JSON still load and can be renamed and rated; their
+steps are shown as read-only and left out of every save, so no data is lost.
+
+Focused regression checks:
+
+```sh
+npm test -- src/api/attackPaths.test.ts src/features/attack-paths/BackendAttackPaths.test.tsx
+```
