@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { Link, MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Filetree } from './Filetree'
+import type { FiletreeDragProps } from './useFiletreeDrag'
 import type { TreeNode } from '../../api/models/tree'
 
 const project = '/projects/test-project'
@@ -46,6 +47,17 @@ const withUnassigned: TreeNode[] = [
   { type: 'items', id: 'i-02', name: 'Rear lights', children: [], unassigned: [] },
 ]
 const unassignedSection = (item: string) => screen.getByRole('button', { name: new RegExp(`^Unassigned in ${item},`) })
+
+const row = (name: string) => screen.getByRole('link', { name }).closest('[data-filetree-row]')!
+const targets = () => Array.from(document.querySelectorAll('[data-drop="target"] a'), (link) => link.textContent)
+
+function renderDraggable(props: FiletreeDragProps) {
+  return render(
+    <MemoryRouter initialEntries={[project]}>
+      <Filetree projectId="test-project" nodes={withUnassigned} {...props} />
+    </MemoryRouter>,
+  )
+}
 
 afterEach(() => vi.unstubAllGlobals())
 
@@ -247,6 +259,58 @@ describe('Filetree', () => {
       expect(screen.getByRole('link', { name: 'Rear lights' })).toHaveFocus()
       await user.keyboard('{ArrowUp}{ArrowLeft}')
       expect(screen.getByRole('link', { name: 'IT-1 Headlamp' })).toHaveFocus()
+    })
+  })
+
+  describe('drag and drop', () => {
+    it('links an unassigned element by dropping it on a parent of its item', () => {
+      const onLink = vi.fn<NonNullable<FiletreeDragProps['onLink']>>()
+      renderDraggable({ onLink })
+
+      fireEvent.dragStart(row('DS-2 Unsafe cell operation'))
+      expect(row('DS-2 Unsafe cell operation')).toHaveAttribute('data-drop', 'dragged')
+      expect(targets()).toEqual(['AS-1 Long asset name', 'AS-2 Firmware'])
+
+      fireEvent.dragEnter(row('AS-2 Firmware'))
+      expect(row('AS-2 Firmware')).toHaveAttribute('data-drop', 'over')
+      fireEvent.dragOver(row('AS-2 Firmware'))
+      fireEvent.drop(row('AS-2 Firmware'))
+
+      expect(onLink).toHaveBeenCalledWith(
+        expect.objectContaining({ node: expect.objectContaining({ id: 'ds-02' }), item: expect.objectContaining({ id: 'i-01' }), parent: undefined }),
+        expect.objectContaining({ id: 'a-02' }),
+      )
+      expect(targets()).toEqual([])
+    })
+
+    it('passes the parent of a linked position and does not offer parents that are already linked', () => {
+      const onLink = vi.fn<NonNullable<FiletreeDragProps['onLink']>>()
+      renderDraggable({ onLink })
+
+      fireEvent.dragStart(row('TS-1 Firmware tampering'))
+      expect(targets()).toEqual(['DS-1 Loss of light'])
+      fireEvent.drop(row('DS-2 Unsafe cell operation'))
+      fireEvent.drop(row('AS-2 Firmware'))
+      expect(onLink).not.toHaveBeenCalled()
+
+      fireEvent.drop(row('DS-1 Loss of light'))
+      expect(onLink).toHaveBeenCalledWith(
+        expect.objectContaining({ parent: expect.objectContaining({ id: 'ds-02' }) }),
+        expect.objectContaining({ id: 'ds-01' }),
+      )
+    })
+
+    it('ends the drag without a target when it is cancelled', () => {
+      renderDraggable({ onLink: vi.fn<NonNullable<FiletreeDragProps['onLink']>>() })
+      fireEvent.dragStart(row('AP-1 Manipulated firmware'))
+      expect(targets()).toEqual(['TS-1 Firmware tampering', 'TS-2 Replayed command'])
+      fireEvent.dragEnd(row('AP-1 Manipulated firmware'))
+      expect(targets()).toEqual([])
+    })
+
+    it('drags nothing without the callback', () => {
+      renderDraggable({})
+      expect(document.querySelectorAll('[draggable]')).toHaveLength(0)
     })
   })
 

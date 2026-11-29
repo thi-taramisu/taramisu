@@ -15,6 +15,7 @@ import { Filetree } from './Filetree'
 import { NewElementMenu } from './NewElementMenu'
 import { ProjectHeader } from './ProjectHeader'
 import { ResizableSidebar } from './ResizableSidebar'
+import { useTreeLinkToast } from './useTreeLinkToast'
 import { useTranslation } from 'react-i18next'
 
 const ASSISTANT_KEY = 'taramisu.assistant.open'
@@ -47,6 +48,7 @@ export function WorkspaceLayout() {
   const project = useProject(projectId)
   const tree = useProjectTree(projectId, { enabled: Boolean(project.data) })
   const { canEdit } = useProjectAccess(projectId)
+  const linkFromTree = useTreeLinkToast(projectId)
 
   // A deleted or unknown project has no workspace.
   if (isNotFound(project.error)) return <NotFoundPage />
@@ -82,7 +84,11 @@ export function WorkspaceLayout() {
             <NewElementMenu projectId={projectId} projectName={project.data?.name ?? t('search.types.projects')} disabled={!canEdit} />
           </div>
           {tree.data ? (
-            <Filetree nodes={tree.data} projectId={projectId} />
+            <Filetree
+              nodes={tree.data}
+              projectId={projectId}
+              onLink={canEdit ? linkFromTree : undefined}
+            />
           ) : (
             <p className="px-2 py-3 text-sm text-muted-foreground">{tree.isError ? t('ui:loadElementsError') : t('ui:loading')}</p>
           )}

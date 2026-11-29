@@ -1,0 +1,65 @@
+import { createContext, useContext, useState, type DragEvent } from 'react'
+import type { TreeNode } from '../../api/models/tree'
+import { entityTitle } from './entities'
+import { canDrop, isLinkable, type TreeDrag } from './treeDragDrop'
+
+// Drag and drop in the sidebar tree (#349): the dragged position and the drop targets.
+
+/** Linking by dragging (#349); without the callbacks nothing can be dragged, e.g. in a read-only project. */
+export interface FiletreeDragProps {
+  /** The element was dropped on a parent it can be linked to; the link is added and existing links stay. */
+  onLink?: (drag: TreeDrag, target: TreeNode) => void
+}
+
+interface DragState extends FiletreeDragProps {
+  drag?: TreeDrag
+  setDrag: (drag: TreeDrag | undefined) => void
+}
+
+export const DragContext = createContext<DragState>({ setDrag: () => undefined })
+
+/** Drag and drop of one row: the row is dragged as a position and is a drop target for the elements it can be linked to. */
+export function useRowDrag(node: TreeNode, item: TreeNode, parent: TreeNode | undefined) {
+  const { drag, setDrag, onLink } = useContext(DragContext)
+  const [over, setOver] = useState(false)
+  const draggable = isLinkable(node.type) && onLink !== undefined
+  const target = drag !== undefined && onLink !== undefined && canDrop(drag, node, item)
+  const dragged = drag?.node === node && drag.parent === parent
+
+  return {
+    state: (dragged ? 'dragged' : over && target ? 'over' : target ? 'target' : undefined) as keyof typeof rowStates | undefined,
+    props: {
+      draggable: draggable || undefined,
+      onDragStart: draggable ? (event: DragEvent<HTMLElement>) => {
+        event.stopPropagation()
+        // Firefox only starts a drag with data; the drop reads the dragged position from the state instead.
+        event.dataTransfer?.setData('text/plain', entityTitle(node))
+        if (event.dataTransfer) event.dataTransfer.effectAllowed = 'copy'
+        setDrag({ node, item, parent })
+      } : undefined,
+      onDragEnd: draggable ? () => setDrag(undefined) : undefined,
+      // Without preventDefault the browser shows that the row is no drop target.
+      onDragOver: target ? (event: DragEvent<HTMLElement>) => {
+        event.preventDefault()
+        // The cursor shows a plus: the drop adds a link.
+        if (event.dataTransfer) event.dataTransfer.dropEffect = 'copy'
+      } : undefined,
+      onDragEnter: target ? () => setOver(true) : undefined,
+      onDragLeave: target ? (event: DragEvent<HTMLElement>) => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setOver(false)
+      } : undefined,
+      onDrop: target ? (event: DragEvent<HTMLElement>) => {
+        event.preventDefault()
+        setOver(false)
+        setDrag(undefined)
+        onLink(drag, node)
+      } : undefined,
+    },
+  }
+}
+
+export const rowStates = {
+  dragged: 'opacity-50',
+  target: 'bg-primary/5 ring-1 ring-primary/40',
+  over: 'bg-primary/15 ring-2 ring-primary',
+}
