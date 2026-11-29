@@ -129,14 +129,16 @@ These were the open questions in the first draft of this page. The wireframes an
 
 Search is a shared overlay, without its own URL. It is available from the project-list sidebar, project workspace/settings header,
 and Ctrl/Cmd + K on any route. Opening within `/projects/:projectId/*` applies a removable project filter.
-Signed-in example routes with a project slug and routes outside a project start with all accessible projects.
+Signed-in routes outside the live project directory start with all accessible projects.
 Selecting a result closes the overlay and opens `/projects/:projectId` or the existing `entityPath` for that element. Element URLs stay flat.
 Accessible mock projects can open an empty workspace as well as the Headlamp example; unknown projects show the not-found page.
 Settings are available only for the Headlamp example, so other project headers hide the Settings link.
 
 Signed-in search uses `GET /api/v1/search` with project and element-type filters and follows the returned offset for more results.
 The backend enforces project access. Signed-out example sessions search the in-memory stores.
-Result URLs use the same route helpers in both modes. Loading live destination records depends on the CRUD adapters for those pages.
+Result URLs use the same route helpers in both modes. Backend-only records open in a read-only view.
+Search uses individual record endpoints when available. Threat scenarios and direct child-element links without a parent item ID
+use the project export, which records an export in the backend log.
 
 ## Local graph prototype (#184)
 

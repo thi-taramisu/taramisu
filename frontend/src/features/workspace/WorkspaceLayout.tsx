@@ -2,6 +2,8 @@ import { Outlet, useParams, useSearchParams } from 'react-router-dom'
 import { Label } from '@/components/ui/label'
 import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
+import { BackendRecordPage } from './BackendRecordPage'
+import { useAuth } from '../../auth/useAuth'
 import { NotFoundPage } from '../../pages/NotFoundPage'
 import { isNotFound } from '../../api/errors'
 import { useProjectTree } from '../../api/queries/items'
@@ -19,12 +21,16 @@ export function WorkspaceLayout() {
   const { projectId = '' } = useParams()
   const [searchParams, setSearchParams] = useSearchParams()
   const graphView = searchParams.get('view') === 'graph'
+  const { status } = useAuth()
   const project = useProject(projectId)
   const tree = useProjectTree(projectId, { enabled: Boolean(project.data) })
   const { canEdit } = useProjectAccess(projectId)
 
   // Deleted and unknown projects have no workspace.
-  if (isNotFound(project.error)) return <NotFoundPage />
+  if (isNotFound(project.error)) {
+    const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i
+    return status === 'authenticated' && uuid.test(projectId) ? <BackendRecordPage projectId={projectId} /> : <NotFoundPage />
+  }
 
   return (
     <div className="flex h-screen flex-col">

@@ -41,10 +41,10 @@ export function SearchDialog({ sessionId, open, projectId, onOpenChange, returnF
   const [query, setQuery] = useState('')
   const [debouncedQuery, setDebouncedQuery] = useState('')
   const backendSearch = status === 'authenticated'
-  const [projectIds, setProjectIds] = useState(() => {
-    const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i
-    return projectId && (!backendSearch || uuid.test(projectId)) ? [projectId] : []
-  })
+  const [selectedProjects, setProjectIds] = useState<string[]>()
+  const hasRouteProject = projectId && (!backendSearch || projects.data?.some((p) => p.id === projectId))
+  const projectIds = selectedProjects ?? (hasRouteProject ? [projectId] : [])
+  const resolvingProject = backendSearch && projectId && !selectedProjects && projects.isPending
   const [types, setTypes] = useState<SearchType[]>([])
   const [selectedKey, setSelectedKey] = useState<string>()
   const inputRef = useRef<HTMLInputElement>(null)
@@ -66,7 +66,7 @@ export function SearchDialog({ sessionId, open, projectId, onOpenChange, returnF
     queryFn: ({ signal, pageParam }) => api.search.search({ query: debouncedQuery, projectIds, types, offset: pageParam }, { signal }),
     initialPageParam: 0,
     getNextPageParam: (page) => page.nextOffset ?? undefined,
-    enabled: open && !queryHint,
+    enabled: open && !queryHint && !resolvingProject,
     gcTime: 0,
     retry: false,
   })
@@ -84,7 +84,7 @@ export function SearchDialog({ sessionId, open, projectId, onOpenChange, returnF
   function choose(result: SearchResult) {
     if (searching) return
     onOpenChange(false)
-    navigate(searchResultPath(result))
+    navigate(searchResultPath(result), { state: backendSearch && result.item ? { searchItemId: result.item.id } : null })
   }
 
   function changeQuery(value: string, completedType?: SearchType) {

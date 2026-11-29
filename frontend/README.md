@@ -112,9 +112,10 @@ immediately. While typing, previous results stay visible but cannot be opened un
 
 Project and element-type filters can be combined. Toggle a selected type button to remove that type; project chips have a remove button.
 Several types or projects are ORed within that filter; project and type filters
-are ANDed. Opening in a project workspace or its settings starts with that project's filter. Remove its chip to search all accessible
+are ANDed. Opening in a project workspace or its settings starts with that project's filter when it appears in the search directory.
+Remove its chip to search all accessible
 projects. The project list and signed-in example routes such as `/projects/headlamp` start without a project filter.
-A new search session resets the query and filters.
+A new search session resets the query and filters. Signing out closes an open search.
 Results include the project, type and ID. Further matches are available through **Load more results**.
 
 Start with `item:` or type `item` and press Tab to activate the Item filter and keep typing a name or ID.
@@ -130,7 +131,9 @@ picker first and returns focus to its trigger; the global query and selected fil
 Signed-in search uses the authenticated client for `GET /api/v1/search` and loads its project filter choices
 from `GET /api/v1/projects`. Enter a query to search. The server scopes matches to accessible projects and supplies
 the offset for the next page. Signed-out example sessions use the in-memory project and element stores.
-Selecting a match opens its project or element URL. Loading live records on those pages depends on their CRUD adapters.
+Selecting a match opens its project or element URL. Backend-only records open in a read-only view.
+Search uses individual record endpoints when available. Threat scenarios and direct child-element links without a parent item ID
+use the project export, which records an export in the backend log.
 
 ## Sentry
 
