@@ -6,9 +6,11 @@ board](https://whimsical.com/taramisu-concept-MeRaRm6cqUmmG6KBFgjiim), sections 
 
 The additional design reference routes are `/design-system/colors` (all schemes) and `/design-system/colors/:schemeId` (`neutral`, `ocean`,
 `iris`). The project list and workspace link to them. Pages and Filetree navigation render in the browser through React Router.
-Deployment serves the static Vite build with an SPA fallback; see the [frontend README](../../frontend/README.md#client-rendering-and-deployment).
+Deployment serves the static Vite build with an SPA fallback; see the [frontend
+README](../../frontend/README.md#client-rendering-and-deployment).
 
-The interface supports English and German through the header's language selector (#256; [ADR 0004](adr/0004-frontend-internationalization.md)).
+The interface supports English and German through the header's language selector (#256; [ADR
+0004](adr/0004-frontend-internationalization.md)).
 Working navigation, dialogs, forms, validation, and accessibility labels use translations, including controls backed by mock services.
 Stored data, internal design previews, demo diagrams, and unfinished-feature placeholders remain unchanged.
 Switching language keeps the same URLs and entered values. Authentik manages its own language separately.
@@ -31,7 +33,8 @@ tabs. Relations between scenarios are many-to-many (see #43 and PR #29), so an e
 navigation branches do not define ownership.
 
 Assets, damage scenarios, threat scenarios and attack paths each belong to exactly one item through `item_definition_id`, as defined in
-the [data model](architecture/data-model.md) and `backend/db/schema.sql`. In the URL, `projectId` identifies the workspace and access-control
+the [data model](architecture/data-model.md) and `backend/db/schema.sql`. In the URL, `projectId` identifies the workspace and
+access-control
 scope; it does not replace that item ownership. The owning item and breadcrumb context come from entity data. Future API lookups must
 verify that the entity's owning item belongs to the requested project; the current mock routes do not implement authorization guards.
 
@@ -68,8 +71,9 @@ Projects (#248): the list, creating, renaming (Settings, General) and deleting u
 image are mocked in memory until they are connected (#361 archive, #375 favorites). Every project opens its workspace and has its
 settings, and the settings' Back link leads to the workspace.
 
-Items (#250): projects from the backend show their items from `/api/v1/projects/{project_id}/item-definitions` in the tree, without
-elements below them. "+ New" offers only items, and the Assets and Risks tabs are placeholders. The Definition tab edits every field
+Items (#250): projects from the backend show their items from `/api/v1/projects/{project_id}/item-definitions` in the tree,
+with attack paths directly below them (#253). "+ New" offers items and attack paths; Assets and Risks stay placeholders. The
+Definition tab edits every field
 of the item: name, boundary, functions and operational environment (marked * as needed for a complete item definition), scope type,
 lifecycle phase, and the optional unstructured item definition [WP-09-01], cybersecurity specifications [WP-10-01] and architectural
 design. The example project (`headlamp`) keeps its mocked content.
@@ -82,7 +86,8 @@ Items come from the item API in `frontend/src/api/`: the backend's item routes, 
 The tab list per element type is in `frontend/src/features/workspace/entities.ts`.
 
 The damage scenario Relations tab (#185) links assets (with C / I / A) and threat scenarios of the owning item through the mock API. It is
-built from `frontend/src/features/relations/`, which the threat scenario and attack path Relations tabs can reuse. Damage and threat scenarios
+built from `frontend/src/features/relations/`, which the threat scenario and attack path Relations tabs can reuse. Damage and
+threat scenarios
 without a link are not in the tree until the "Unassigned" group exists; threat scenarios stay available in "+ Add Threat Scenario".
 
 The threat scenario page (#194) has the Definition tab (name, cause, elicitation, technical notes, targets) and the Relations tab (damage
@@ -90,7 +95,8 @@ scenarios, attack paths), both on the mock API. Its Risks tab calculates the ris
 risk matrix from the impact of the linked damage scenarios and the most feasible linked attack path. Treatment is still a placeholder.
 
 The attack path page (#195) has the Definition tab (name, analysis approach, partial flag, steps), the Rating tab (attack potential with
-the five factors, total and feasibility) and the Relations tab (threat scenarios), all on the mock API.
+the five factors, total and feasibility) and the Relations tab (threat scenarios). Definition and rating use the backend for real
+projects (#253); Relations stays mocked in the example and shows a pending-integration notice for real projects.
 
 The asset page (#196) has the Definition tab (name, identification source, description and the C / I / A properties with their
 description), the Risks tab (one row per damage scenario × threat scenario of the asset, with the risk calculated as on the threat
@@ -103,7 +109,8 @@ Assets are created in the "New Asset" dialog ("+ New → Asset", or "Add Asset" 
 is required; item and C / I / A properties are optional (the wireframe's "Component / Interface" is not in the data model either), and a
 similar existing asset of the item is pointed out. "Create & open" opens the new asset's Definition tab.
 
-Threat scenarios and attack paths are created in the "New Threat Scenario" and "New Attack Path" dialogs (#332), from "+ New" or from
+In the example project, threat scenarios and attack paths are created in the "New Threat Scenario" and "New Attack Path" dialogs
+(#332), from "+ New" or from
 "Create new …" on a Relations tab (with the item fixed). Both ask for the name, the item and the elements one level up: damage scenarios for
 a threat scenario, threat scenarios for an attack path. On the page of such an element, the dialog starts linked to it. At least one link is
 required, as for damage scenarios, because the tree has no place for unlinked elements yet; for the same reason, only elements that are in
@@ -139,7 +146,8 @@ These were the open questions in the first draft of this page. The wireframes an
 
 Search is a shared overlay, without its own URL. It is available from the project-list sidebar, project workspace/settings header,
 and Ctrl/Cmd + K on any route. Opening within `/projects/:projectId/*` applies a removable project filter; other routes start globally.
-Selecting a result closes the overlay and opens `/projects/:projectId` or the existing `entityPath` for that element. Element URLs stay flat.
+Selecting a result closes the overlay and opens `/projects/:projectId` or the existing `entityPath` for that element. Element URLs
+stay flat.
 Accessible mock projects can open an empty workspace as well as the Headlamp example; unknown projects show the not-found page.
 Every project header links to the project's settings.
 
@@ -173,3 +181,14 @@ The canvas handles pointer updates internally and saves positions when the drag 
 are determined by the default relation layout and remain fixed when nodes move, including across a neighbor.
 Moving a node never changes the source/target entities, arrow direction, or risk of a relation.
 It does not edit relations, calculate risk, persist layout, or connect to a graph backend. It is a local prototype for wireframe review.
+
+### Backend attack paths (#253)
+
+Attack path URLs remain flat: `/projects/:projectId/attack-paths/:entityId` with Definition, Rating
+and Relations child tabs. The API resolves the owning item within the requested project's item list;
+it does not infer ownership from a display ID or fetch another project's content.
+
+Until the threat scenario integration is available, real attack paths are listed directly under their
+item and can be created without a threat link. Definition, attack-potential rating and deletion use the
+backend. Relations explicitly show the pending integration; the example project's existing hierarchy
+and relation controls stay mocked. Writes use the displayed record version to detect conflicting edits.
