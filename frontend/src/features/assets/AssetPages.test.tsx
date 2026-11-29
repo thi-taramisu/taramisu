@@ -88,6 +88,33 @@ describe('delete asset', () => {
   })
 })
 
+/** An asset of a project from the backend: assets are connected there, the damage and threat scenarios not yet (#251). */
+async function renderRealAsset(path = '') {
+  const api = createMockItemApi()
+  const item = await api.items.create('battery-security', { name: 'Battery ECU', scope_type: 'ITEM' })
+  const asset = await api.content.addAsset('battery-security', item.id, { name: 'Cell voltages', properties: ['I'] })
+  return renderApp(`/projects/battery-security/assets/${asset.id}${path}`, api)
+}
+
+describe('asset of a project from the backend', () => {
+  it('shows the properties without what they lead to, since the scenarios are not connected yet', async () => {
+    await renderRealAsset()
+
+    expect(await screen.findByRole('checkbox', { name: /Integrity/ })).toBeChecked()
+    expect(screen.queryByText('Leads to no damage scenario yet.')).not.toBeInTheDocument()
+    expect(screen.getAllByText('Not declared.')).toHaveLength(2)
+  })
+
+  it('shows Relations and Risks as placeholders, without the number of relations', async () => {
+    const { user } = await renderRealAsset('/relations')
+
+    expect(await screen.findByText('Relations: not implemented yet')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Relations' })).toBeInTheDocument()
+    await user.click(screen.getByRole('link', { name: 'Risks' }))
+    expect(await screen.findByText('Risks: not implemented yet')).toBeInTheDocument()
+  })
+})
+
 describe('asset definition', () => {
   it('shows the fields of the data model and the declared properties with their use', async () => {
     renderApp(page)
