@@ -186,6 +186,7 @@
   "attackPathCount_one": "{{count, number}} Angriffspfad",
   "attackPathCount_other": "{{count, number}} Angriffspfade",
   "deleteItemChildren": "Dabei werden auch {{elements}} des Items gelöscht. ",
+  "deleteItemContentUnknown": "Alles unterhalb des Items, etwa seine Assets und Szenarien, wird mit gelöscht. ",
   "omitRequiresRating": "Die Kategorie „{{category}}“ kann nur ausgelassen werden, wenn eine andere Kategorie bewertet ist.",
   "omitRequiresRationale": "Für das Auslassen der Kategorie „{{category}}“ ist eine Begründung erforderlich.",
   "clearCategory": "{{category}} zurücksetzen",
