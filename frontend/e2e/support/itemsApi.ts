@@ -1,12 +1,8 @@
 import type { Page } from '@playwright/test'
+import type { components } from '../../src/api/schema.js'
 
-type ItemBody = { name: string; scope_type: 'ITEM' | 'COMPONENT' } & Record<string, string | null | undefined>
-
-interface ItemDefinition extends ItemBody {
-  id: string
-  tara_project_id: string
-  created_at: string
-}
+type ItemBody = components['schemas']['ItemDefinitionBody']
+type ItemDefinition = components['schemas']['ItemDefinition']
 
 /** Leaves out empty fields, as the backend does. */
 function withoutNulls(item: ItemDefinition) {
@@ -21,6 +17,12 @@ export async function stubItemsApi(page: Page) {
   const items = new Map<string, ItemDefinition>()
   const notFound = { status: 404, json: { status: 404, title: 'Not Found', detail: 'item definition not found' } }
 
+  // The workspace also asks for the attack paths of its real items.
+  await page.route(/\/api\/v1\/item-definitions\/[^/]+\/attack-paths(\?.*)?$/, async (route) => {
+    const itemId = new URL(route.request().url()).pathname.split('/')[4]!
+    return route.fulfill(items.has(itemId) ? { json: [] } : notFound)
+  })
+
   await page.route(/\/api\/v1\/projects\/[^/]+\/item-definitions(\/[^/?]+)?(\?.*)?$/, async (route) => {
     const request = route.request()
     const [, , , , projectId, , itemId] = new URL(request.url()).pathname.split('/')
@@ -31,6 +33,8 @@ export async function stubItemsApi(page: Page) {
       const item: ItemDefinition = {
         ...(request.postDataJSON() as ItemBody),
         id: crypto.randomUUID(),
+        display_id: `IT-${items.size + 1}`,
+        version: 1,
         tara_project_id: projectId,
         created_at: new Date().toISOString(),
       }

@@ -1,0 +1,174 @@
+import { cleanup, screen, within } from '@testing-library/react'
+import { http, HttpResponse } from 'msw'
+import { setupServer } from 'msw/node'
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
+import { createApiClient } from '../../api/client'
+import { createItemApi } from '../../api/items'
+import { createMockItemApi } from '../../api/mocks/mockItemApi'
+import type { components } from '../../api/schema'
+import { renderApp } from '../../test/renderApp'
+
+const server = setupServer()
+const baseUrl = 'http://api.test'
+beforeAll(() => server.listen({ onUnhandledRequest: 'error' }))
+afterEach(() => server.resetHandlers())
+afterAll(() => server.close())
+type Path = components['schemas']['AttackPathBody']
+type Rating = components['schemas']['AttackFeasibilityRatingBody']
+
+async function setup({ readOnly = false, steps }: { readOnly?: boolean; steps?: unknown } = {}) {
+  const api = createMockItemApi()
+  const project = await api.projects.create({ name: 'Backend project' })
+  const originalGet = api.projects.get
+  if (readOnly) api.projects.get = async (id) => ({ ...await originalGet(id), role: 'VIEWER' })
+  const item = { id: 'item-1', name: 'ECU', tara_project_id: project.id, display_id: 'IT-1', version: 1, scope_type: 'ITEM', created_at: '2026-11-29T10:00:00Z' }
+  let paths: Path[] = [{ id: 'path-1', display_id: 'AP-100', item_definition_id: item.id, title: 'Diagnostic exploit', version: 2, is_partial_early_stage: true, ...(steps !== undefined && { attack_steps_and_weaknesses: steps }) }]
+  let rating: Rating | null = null
+  const patches: object[] = []
+  const pathsUrl = `${baseUrl}/api/v1/item-definitions/${item.id}/attack-paths`
+  const memberUrl = `${pathsUrl}/:id`
+  const ratingUrl = `${pathsUrl}/:id/feasibility-rating`
+  server.use(
+    http.get(`${baseUrl}/api/v1/projects/${project.id}/item-definitions`, () => HttpResponse.json([item])),
+    http.get(`${baseUrl}/api/v1/projects/${project.id}/item-definitions/${item.id}`, () => HttpResponse.json(item)),
+    http.get(pathsUrl, () => HttpResponse.json(paths)),
+    http.get(memberUrl, ({ params }) => {
+      const path = paths.find((entry) => entry.id === params.id)
+      return path ? HttpResponse.json(path) : HttpResponse.json({ detail: 'not found' }, { status: 404 })
+    }),
+    http.post(pathsUrl, async ({ request }) => {
+      const body = await request.json() as { title: string }
+      const path: Path = { ...paths[0]!, id: 'created-path', display_id: 'AP-101', version: 1, title: body.title }
+      paths.push(path)
+      return HttpResponse.json(path, { status: 201 })
+    }),
+    http.patch(memberUrl, async ({ request, params }) => {
+      const path = paths.find((entry) => entry.id === params.id)!
+      expect(request.headers.get('If-Match')).toBe(`"${path.version}"`)
+      const body = await request.json() as object
+      patches.push(body)
+      Object.assign(path, body, { version: path.version + 1 })
+      return HttpResponse.json(path)
+    }),
+    http.delete(memberUrl, ({ request, params }) => {
+      expect(request.headers.get('If-Match')).toBe('"2"')
+      paths = paths.filter((entry) => entry.id !== params.id)
+      return new HttpResponse(null, { status: 204 })
+    }),
+    http.get(ratingUrl, () => rating ? HttpResponse.json(rating) : HttpResponse.json({ detail: 'unrated' }, { status: 404 })),
+    http.put(ratingUrl, async ({ request }) => {
+      expect(request.headers.get('If-Match')).toBe(rating ? `"${rating.version}"` : null)
+      expect(request.headers.get('If-None-Match')).toBe(rating ? null : '*')
+      rating = { id: 'rating-1', attack_path_id: 'path-1', ...await request.json() as object, version: (rating?.version ?? 0) + 1 }
+      return HttpResponse.json(rating)
+    }),
+    http.delete(ratingUrl, ({ request }) => {
+      expect(request.headers.get('If-Match')).toBe(`"${rating!.version}"`)
+      rating = null
+      return new HttpResponse(null, { status: 204 })
+    }),
+  )
+  const real = createItemApi(createApiClient({ baseUrl }), api)
+  Object.assign(api, { items: real.items, content: real.content, attackPaths: real.attackPaths })
+  const page = `/projects/${project.id}/attack-paths/path-1`
+  return { api, page, patches, pathsUrl, memberUrl, getRating: () => rating, project, item }
+}
+
+describe('backend attack path workspace', () => {
+  it('creates and opens a standalone path in the selected item', async () => {
+    const { api, page } = await setup()
+    const { user } = renderApp(page, api)
+    await screen.findByRole('heading', { name: 'Diagnostic exploit, Attack Path AP-100' })
+    await user.click(screen.getByRole('button', { name: /New/ }))
+    await user.click(screen.getByRole('menuitem', { name: 'Attack Path' }))
+    const dialog = await screen.findByRole('dialog')
+    await user.type(within(dialog).getByLabelText(/Name/), 'New exploit')
+    await user.click(within(dialog).getByRole('button', { name: 'Create & open' }))
+    expect(await screen.findByRole('heading', { name: 'New exploit, Attack Path AP-101' })).toBeInTheDocument()
+    expect(screen.getByTestId('location')).toHaveTextContent('/attack-paths/created-path')
+    expect(await screen.findByRole('link', { name: /AP-101 New exploit/ })).toBeInTheDocument()
+  })
+
+  it('persists definition edits across remounts and uses the new version for another save', async () => {
+    const { api, page } = await setup()
+    let { user } = renderApp(page, api)
+    await user.clear(await screen.findByLabelText(/Name/))
+    await user.type(screen.getByLabelText(/Name/), 'Edited exploit')
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    await screen.findByText('Saved.')
+    await user.type(screen.getByLabelText(/Name/), ' again')
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    await screen.findByText('Saved.')
+    cleanup()
+    ;({ user } = renderApp(page, api))
+    expect(await screen.findByLabelText(/Name/)).toHaveValue('Edited exploit again')
+    expect(await screen.findByRole('link', { name: /AP-100 Edited exploit again/ })).toBeInTheDocument()
+  })
+
+  it('keeps steps in an unsupported format read-only and leaves them out of the save', async () => {
+    const { api, page, patches } = await setup({ steps: { legacy: 'steps' } })
+    const { user } = renderApp(page, api)
+    expect(await screen.findByRole('note')).toHaveTextContent('format this view cannot edit')
+    expect(screen.queryByRole('button', { name: /Add step/i })).not.toBeInTheDocument()
+    await user.type(screen.getByLabelText(/Name/), ' v2')
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    await screen.findByText('Saved.')
+    expect(patches).toEqual([expect.not.objectContaining({ attack_steps_and_weaknesses: expect.anything() })])
+    expect(patches[0]).toMatchObject({ title: 'Diagnostic exploit v2' })
+  })
+
+  it('keeps unsaved input and explains a stale-version rejection', async () => {
+    const { api, page, memberUrl } = await setup()
+    server.use(http.patch(memberUrl, () => HttpResponse.json({ detail: 'changed' }, { status: 412 })))
+    const { user } = renderApp(page, api)
+    await user.type(await screen.findByLabelText(/Name/), ' edited')
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('This record has changed')
+    expect(screen.getByLabelText(/Name/)).toHaveValue('Diagnostic exploit edited')
+  })
+
+  it('creates, replaces, clears and deletes a rating without losing zero-valued factors', async () => {
+    const { api, page, getRating } = await setup()
+    const { user } = renderApp(`${page}/rating`, api)
+    for (const name of ['Elapsed Time', 'Specialist Expertise', 'Knowledge of the Item', 'Window of Opportunity', 'Equipment']) {
+      const group = within(await screen.findByRole('radiogroup', { name }))
+      await user.click(group.getAllByRole('radio')[0]!)
+    }
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    await screen.findByText('Saved.')
+    expect(getRating()).toMatchObject({ version: 1, ap_total_score: 0, feasibility_rating: 'HIGH' })
+    await user.click(screen.getByRole('button', { name: 'Clear Elapsed Time' }))
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    await screen.findByText('Saved.')
+    expect(getRating()).not.toHaveProperty('ap_total_score')
+    await user.click(screen.getByRole('button', { name: 'Delete rating' }))
+    const dialog = await screen.findByRole('alertdialog')
+    await user.click(within(dialog).getByRole('button', { name: 'Delete rating' }))
+    expect(await screen.findByText('5 of 5 factors open')).toBeInTheDocument()
+    expect(getRating()).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Delete rating' })).not.toBeInTheDocument()
+  })
+
+  it('keeps the confirmation open after a deletion error and retries without leaving stale tree entries', async () => {
+    const { api, page, memberUrl, item, project } = await setup()
+    server.use(http.delete(memberUrl, () => HttpResponse.json({ detail: 'failed' }, { status: 500 }), { once: true }))
+    const { user } = renderApp(page, api)
+    await user.click(await screen.findByRole('button', { name: 'Delete attack path' }))
+    const dialog = await screen.findByRole('alertdialog')
+    await user.click(within(dialog).getByRole('button', { name: 'Delete attack path' }))
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('could not be deleted')
+    await user.click(within(dialog).getByRole('button', { name: 'Delete attack path' }))
+    expect(await screen.findByRole('heading', { name: item.name })).toBeInTheDocument()
+    expect(screen.getByTestId('location')).toHaveTextContent(`/projects/${project.id}/items/${item.id}`)
+    expect(screen.queryByRole('link', { name: /AP-100 Diagnostic exploit/ })).not.toBeInTheDocument()
+  })
+
+  it('shows viewers disabled forms without save, delete or create actions', async () => {
+    const { api, page } = await setup({ readOnly: true })
+    renderApp(page, api)
+    expect(await screen.findByLabelText(/Name/)).toBeDisabled()
+    expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Delete attack path' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /New/ })).toBeDisabled()
+  })
+})
