@@ -94,6 +94,38 @@ describe('createAssetApi', () => {
     expect(listItems).toHaveBeenCalledOnce()
   })
 
+  it('looks the item up once when several calls ask for the same unknown asset at the same time', async () => {
+    let assetLists = 0
+    server.use(
+      http.get(assetsOf(ecu.id), () => {
+        assetLists += 1
+        return HttpResponse.json([firmware])
+      }),
+      http.get(`${assetsOf(ecu.id)}/${firmware.id}`, () => HttpResponse.json(firmware)),
+      http.get(propertiesOf(ecu.id, firmware.id), () => HttpResponse.json([])),
+    )
+    const { api, listItems } = createApi()
+
+    // As the asset page after a reload: the asset and its relations are loaded together.
+    await Promise.all([api.service.get(projectId, firmware.id), api.service.relations(projectId, firmware.id)])
+    expect(listItems).toHaveBeenCalledOnce()
+    expect(assetLists).toBe(1)
+  })
+
+  it('looks the item up again after a failed lookup', async () => {
+    let failing = true
+    server.use(
+      http.get(assetsOf(ecu.id), () => (failing ? HttpResponse.json({ status: 503 }, { status: 503 }) : HttpResponse.json([firmware]))),
+      http.get(`${assetsOf(ecu.id)}/${firmware.id}`, () => HttpResponse.json(firmware)),
+      http.get(propertiesOf(ecu.id, firmware.id), () => HttpResponse.json([])),
+    )
+    const { api } = createApi()
+
+    expect((await rejection(api.service.get(projectId, firmware.id))).status).toBe(503)
+    failing = false
+    expect((await api.service.get(projectId, firmware.id)).name).toBe('Firmware')
+  })
+
   it('rejects an asset that is in none of the items of the project with 404', async () => {
     server.use(http.get(assetsOf(ecu.id), () => HttpResponse.json([])))
     const { api } = createApi()

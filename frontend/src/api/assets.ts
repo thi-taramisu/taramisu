@@ -78,15 +78,26 @@ export function createAssetApi(client: ApiClient, listItems: (projectId: string)
     }
   }
 
-  async function itemIdOf(projectId: string, assetId: string) {
-    const known = itemOf.get(key(projectId, assetId))
-    if (known) return known
+  async function findItem(projectId: string, assetId: string) {
     for (const item of await listItems(projectId)) {
       await rawAssets(projectId, item.id)
       const found = itemOf.get(key(projectId, assetId))
       if (found) return found
     }
     throw new ApiError(404, 'Asset not found.')
+  }
+
+  // Lookups in progress, so the queries of one asset page (asset, relations) share one walk through the items.
+  const lookups = new Map<string, Promise<string>>()
+
+  async function itemIdOf(projectId: string, assetId: string) {
+    const known = itemOf.get(key(projectId, assetId))
+    if (known) return known
+    const running = lookups.get(key(projectId, assetId))
+    if (running) return running
+    const lookup = findItem(projectId, assetId).finally(() => lookups.delete(key(projectId, assetId)))
+    lookups.set(key(projectId, assetId), lookup)
+    return lookup
   }
 
   async function get(projectId: string, assetId: string) {
