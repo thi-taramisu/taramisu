@@ -20,6 +20,7 @@ import {
 import {
   addThreatDamageLink,
   linkedThreatScenarios,
+  nextCode,
   removeThreatDamageLink,
   renameNodes,
   run,
@@ -147,6 +148,8 @@ export function createMockItemApi(projects: ProjectService = createMockProjectAp
       create: (projectId, body) =>
         run(() => {
           const item: ItemDefinition = {
+            display_id: nextCode('IT', [...db.values()].map((entry) => entry.item.display_id)),
+            version: 1,
             lifecycle_phase: null,
             item_definition_wp_09_01: null,
             cybersecurity_specs_wp_10_01: null,

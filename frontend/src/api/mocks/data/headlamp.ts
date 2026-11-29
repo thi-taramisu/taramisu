@@ -57,6 +57,8 @@ export function isExampleProject(projectId: string) {
 }
 
 export const headlampItem: ItemDefinition = {
+  display_id: 'IT-1',
+  version: 1,
   id: 'i-01',
   tara_project_id: exampleProject.id,
   name: 'Headlamp system',
