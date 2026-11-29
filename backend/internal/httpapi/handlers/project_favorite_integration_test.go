@@ -9,8 +9,10 @@ import (
 	"os"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/thi-taramisu/taramisu/backend/internal/auth/authtest"
 	"github.com/thi-taramisu/taramisu/backend/internal/db"
@@ -151,14 +153,28 @@ func TestProjectFavoritesPostgres(t *testing.T) {
 		t.Fatalf("bob still lists favourites without access: %v", ids)
 	}
 
-	// Deleting the project deletes its favourites, but not the users or other projects.
+	// A deleted project is hidden from the favourites. They are kept for a restore and go when the
+	// project is deleted for good, without touching the users or other projects.
 	call(alice, http.MethodPut, favorite, "", http.StatusNoContent)
 	call(alice, http.MethodPut, "/api/v1/projects/"+other.ID+"/favorite", "", http.StatusNoContent)
 	call(alice, http.MethodDelete, path, "", http.StatusNoContent)
-	if n := storedFavorites(project.ID); n != 0 {
-		t.Fatalf("favourites after deleting the project = %d, want 0", n)
-	}
 	if ids := favoriteIDs(alice); len(ids) != 1 || ids[0] != other.ID {
 		t.Fatalf("alice's favourites after delete = %v, want only %s", ids, other.ID)
+	}
+	if n := storedFavorites(project.ID); n == 0 {
+		t.Fatal("deleting the project removed its favourites before the grace period ended")
+	}
+	var projectID pgtype.UUID
+	if err := projectID.Scan(project.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := queries.PurgeDeletedTaraProject(ctx, db.PurgeDeletedTaraProjectParams{ID: projectID, Cutoff: pgtype.Timestamptz{Time: time.Now().Add(time.Hour), Valid: true}}); err != nil {
+		t.Fatal(err)
+	}
+	if n := storedFavorites(project.ID); n != 0 {
+		t.Fatalf("favourites after deleting the project for good = %d, want 0", n)
+	}
+	if ids := favoriteIDs(alice); len(ids) != 1 || ids[0] != other.ID {
+		t.Fatalf("alice's favourites after purge = %v, want only %s", ids, other.ID)
 	}
 }

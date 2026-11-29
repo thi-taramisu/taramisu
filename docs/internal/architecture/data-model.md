@@ -288,8 +288,8 @@ erDiagram
 * **Project role rules (#211 / #212):** The [project roles specification](iam/project-roles.md) defines
   one role per user or group and project, with the enum ordered by rank (`VIEWER`, `EDITOR`, `OWNER`).
   Group membership comes from the signed Authentik access token; no local membership table is stored.
-* **Personal favourites (`PROJECT_FAVORITE`, #232):** One row per user and project. Deleting the user or the project
-  deletes the favourite; deleting a favourite never touches the project. See
+* **Personal favourites (`PROJECT_FAVORITE`, #232):** One row per user and project. Deleting the user or deleting the
+  project for good deletes the favourite; deleting a favourite never touches the project. See
   [project roles, favourites](iam/project-roles.md#favourites).
 
 ### 2.2 Separation of Assets and Cybersecurity Properties (`[RQ-15-02]`, `[WP-15-02]`)

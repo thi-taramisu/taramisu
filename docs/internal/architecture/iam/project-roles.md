@@ -174,7 +174,9 @@ permission instead of a place in the order (see [Open questions](#open-questions
 - Losing access through a group cannot remove the favourite, because group membership is not stored in the database. The
   favourite stays hidden, since the project list and project requests only return projects the caller has a role in, and
   shows up again if access is granted again.
-- Deleting the project or the user deletes the favourite (`ON DELETE CASCADE`); deleting a favourite never changes the project.
+- A deleted project is hidden from the favourites like from every list; its favourites are kept, so a restore brings
+  them back. Deleting the project for good after the grace period, or deleting the user, deletes the favourite
+  (`ON DELETE CASCADE`); deleting a favourite never changes the project.
 
 ## When changes take effect
 
