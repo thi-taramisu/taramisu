@@ -7,7 +7,7 @@ import { CreateAttackPathDialog } from '../attack-paths/CreateAttackPathDialog'
 import { CreateDamageScenarioDialog } from '../damage-scenarios/CreateDamageScenarioDialog'
 import { CreateItemDialog } from '../items/CreateItemDialog'
 import { CreateThreatScenarioDialog } from '../threat-scenarios/CreateThreatScenarioDialog'
-import { isExampleProject } from '../../api/mocks/data/headlamp'
+import { hasContentBelowItems } from '../../api/projectFeatures'
 import { useTranslation } from 'react-i18next'
 
 interface NewElementMenuProps {
@@ -20,8 +20,7 @@ interface NewElementMenuProps {
 /** "+ New" button above the element tree (Add Items wireframes). */
 export function NewElementMenu({ projectId, projectName, disabled = false }: NewElementMenuProps) {
   const { t } = useTranslation()
-  // Real projects only have items so far (#250); everything below them is still mocked in the example project.
-  const canCreateBelowItems = isExampleProject(projectId)
+  const canCreateBelowItems = hasContentBelowItems(projectId)
   const [itemDialogOpen, setItemDialogOpen] = useState(false)
   const [assetDialog, setAssetDialog] = useState({ open: false, key: 0 })
   const [damageScenarioDialog, setDamageScenarioDialog] = useState({ open: false, key: 0 })
