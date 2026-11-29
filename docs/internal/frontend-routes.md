@@ -69,8 +69,10 @@ image are mocked in memory until they are connected (#361 archive, #375 favorite
 settings, and the settings' Back link leads to the workspace.
 
 Items (#250): projects from the backend show their items from `/api/v1/projects/{project_id}/item-definitions` in the tree, without
-elements below them. "+ New" offers only items, the Definition tab edits the item, and the Assets and Risks tabs are
-placeholders. The example project (`headlamp`) keeps its mocked content.
+elements below them. "+ New" offers only items, and the Assets and Risks tabs are placeholders. The Definition tab edits every field
+of the item: name, boundary, functions and operational environment (marked * as needed for a complete item definition), scope type,
+lifecycle phase, and the optional unstructured item definition [WP-09-01], cybersecurity specifications [WP-10-01] and architectural
+design. The example project (`headlamp`) keeps its mocked content.
 
 Implemented with content: the item pages (#94): "+ New → Item" dialog, delete confirmation, and the Definition, Assets and Risks tabs.
 The local graph prototype (#184) adds a relation view for every element via `?view=graph`, with
