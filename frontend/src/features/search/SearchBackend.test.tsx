@@ -3,11 +3,13 @@ import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { setupServer } from 'msw/node'
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterAll, afterEach, beforeAll, expect, it } from 'vitest'
 import { ApiProvider } from '../../api/ApiProvider'
 import { createApiClient } from '../../api/client'
 import { AuthContext, defaultAuthContext } from '../../auth/useAuth'
+import App from '../../App'
+import { SearchProvider } from './SearchProvider'
 import { SearchDialog } from './SearchDialog'
 
 const baseUrl = 'http://api.test'
@@ -18,19 +20,15 @@ beforeAll(() => server.listen({ onUnhandledRequest: 'error' }))
 afterEach(() => server.resetHandlers())
 afterAll(() => server.close())
 
-function Destination() {
-  return <output>{useLocation().pathname}</output>
-}
-
 function renderSearch(projectId: string) {
   const user = userEvent.setup()
   render(
     <AuthContext.Provider value={{ ...defaultAuthContext, status: 'authenticated' }}>
       <ApiProvider api={{ client: createApiClient({ baseUrl }) }}>
-        <QueryClientProvider client={new QueryClient()}>
+        <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
           <MemoryRouter><Routes>
             <Route path="/" element={<SearchDialog sessionId={1} open projectId={projectId} onOpenChange={() => {}} returnFocus={() => {}} />} />
-            <Route path="*" element={<Destination />} />
+            <Route path="*" element={<App />} />
           </Routes></MemoryRouter>
         </QueryClientProvider>
       </ApiProvider>
@@ -39,9 +37,20 @@ function renderSearch(projectId: string) {
   return user
 }
 
-it.each(['projects', 'assets'])('opens the backend %s result from a later page', async (type) => {
+it.each(['projects', 'items', 'assets', 'attack-paths', 'damage-scenarios', 'threat-scenarios'])('opens the backend %s result from a later page', async (type) => {
   const id = type === 'projects' ? project.id : '36b33ebb-085c-4093-a20d-2b109132de61'
   server.use(
+    http.get(baseUrl + '/api/v1/projects/' + project.id, () => HttpResponse.json({ ...project, name: 'Live project' })),
+    http.get(baseUrl + '/api/v1/projects/' + project.id + '/item-definitions/' + (type === 'items' ? id : 'parent'),
+      () => HttpResponse.json({ id: type === 'items' ? id : 'parent', name: 'Live item' })),
+    http.get(baseUrl + '/api/v1/item-definitions/parent/' + type + '/' + id,
+      () => HttpResponse.json({ id, name: 'Live element', title: 'Live element' })),
+    http.get(baseUrl + '/api/v1/projects/' + project.id + '/export', () => {
+      expect(type).toBe('threat-scenarios')
+      return HttpResponse.json({ project, items: [{ id: 'unrelated' }, {
+        id: 'parent', threat_scenarios: [{ id, title: 'Live element' }],
+      }] })
+    }),
     http.get(baseUrl + '/api/v1/projects', () => HttpResponse.json([project])),
     http.get(baseUrl + '/api/v1/search', ({ request }) => {
       const params = new URL(request.url).searchParams
@@ -50,7 +59,7 @@ it.each(['projects', 'assets'])('opens the backend %s result from a later page',
       const next = params.get('offset') === '1'
       return HttpResponse.json({
         total: 2, next_offset: next ? null : 1,
-        results: [{ project, type, id: next ? id : 'first', name: next ? 'Battery match' : 'Battery first', display_id: null }],
+        results: [{ project, type, item: { id: 'parent', name: 'Parent' }, id: next ? id : 'first', name: next ? 'Battery match' : 'Battery first', display_id: null }],
       })
     }),
   )
@@ -59,13 +68,14 @@ it.each(['projects', 'assets'])('opens the backend %s result from a later page',
   await user.type(screen.getByRole('combobox'), 'Battery')
   await user.click(await screen.findByRole('button', { name: /load more/i }))
   await user.click(await screen.findByRole('option', { name: /Battery match/ }))
-  const path = '/projects/' + project.id
-  expect(await screen.findByText(type === 'projects' ? path : path + '/assets/' + id)).toBeInTheDocument()
+  const name = type === 'projects' ? 'Live project' : type === 'items' ? 'Live item' : 'Live element'
+  expect(await screen.findByRole('heading', { name })).toBeInTheDocument()
 })
 
 it('searches from an example workspace even when the project directory fails', async () => {
   let searches = 0
   server.use(
+    http.get(baseUrl + '/api/v1/projects/' + project.id, () => HttpResponse.json(project)),
     http.get(baseUrl + '/api/v1/projects', () => new HttpResponse(null, { status: 500 })),
     http.get(baseUrl + '/api/v1/search', ({ request }) => {
       const params = new URL(request.url).searchParams
@@ -75,7 +85,7 @@ it('searches from an example workspace even when the project directory fails', a
       return HttpResponse.json({ results: [{ ...project, project, type: 'projects', display_id: null }], total: 1, next_offset: null })
     }),
   )
-  const user = renderSearch('headlamp')
+  const user = renderSearch('07e5803a-42d6-48f7-be7a-80b391a4cf41')
   await screen.findByText('Enter a name, title, or display ID to search.')
   await screen.findByText('Project filters could not be loaded.')
   const input = screen.getByRole('combobox')
@@ -91,5 +101,39 @@ it('searches from an example workspace even when the project directory fails', a
   const error = await screen.findByText('Search could not be loaded. Please try again.')
   await user.click(within(error.parentElement!).getByRole('button', { name: 'Retry' }))
   await user.click(await screen.findByRole('option', { name: /Battery/ }))
-  expect(await screen.findByText('/projects/' + project.id)).toBeInTheDocument()
+  expect(await screen.findByRole('heading', { name: project.name })).toBeInTheDocument()
+})
+
+it('searches across live projects when the workspace UUID belongs only to a mock project', async () => {
+  server.use(
+    http.get(baseUrl + '/api/v1/projects', () => HttpResponse.json([project])),
+    http.get(baseUrl + '/api/v1/search', ({ request }) => {
+      expect(new URL(request.url).searchParams.has('project_id')).toBe(false)
+      return HttpResponse.json({ results: [{ ...project, project, type: 'projects', display_id: null }], total: 1, next_offset: null })
+    }),
+  )
+  const user = renderSearch('07e5803a-42d6-48f7-be7a-80b391a4cf41')
+  await user.type(screen.getByRole('combobox'), 'Battery')
+  expect(await screen.findByRole('option', { name: /Battery/ })).toBeInTheDocument()
+})
+
+it('closes the search session when authentication expires', async () => {
+  server.use(http.get(baseUrl + '/api/v1/projects', () => HttpResponse.json([])))
+  const user = userEvent.setup()
+  const client = createApiClient({ baseUrl })
+  const queries = new QueryClient()
+  function app(status: 'authenticated' | 'unauthenticated') {
+    return <AuthContext.Provider value={{ ...defaultAuthContext, status }}>
+      <ApiProvider api={{ client }}>
+        <QueryClientProvider client={queries}>
+          <MemoryRouter><SearchProvider><main /></SearchProvider></MemoryRouter>
+        </QueryClientProvider>
+      </ApiProvider>
+    </AuthContext.Provider>
+  }
+  const view = render(app('authenticated'))
+  await user.keyboard('{Control>}k{/Control}')
+  await screen.findByRole('combobox')
+  view.rerender(app('unauthenticated'))
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
 })
