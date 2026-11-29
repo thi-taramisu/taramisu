@@ -23,6 +23,8 @@ test('creates, edits and deletes an item of a project from the backend', async (
 
   await page.getByLabel(/Boundary/).fill('Brake ECU and its CAN interface')
   await page.getByLabel(/Functions/).fill('Braking on driver request')
+  await page.getByLabel('Scope type').selectOption('COMPONENT')
+  await page.getByLabel('Architectural design').fill('Brake ECU on the chassis CAN')
   await page.getByRole('button', { name: 'Save' }).click()
   await expect(page.getByText('Saved.')).toBeVisible()
 
@@ -30,6 +32,8 @@ test('creates, edits and deletes an item of a project from the backend', async (
   await page.reload()
   await expect(page.getByLabel(/Boundary/)).toHaveValue('Brake ECU and its CAN interface')
   await expect(page.getByLabel(/Functions/)).toHaveValue('Braking on driver request')
+  await expect(page.getByLabel('Scope type')).toHaveValue('COMPONENT')
+  await expect(page.getByLabel('Architectural design')).toHaveValue('Brake ECU on the chassis CAN')
   await page.getByRole('link', { name: 'Assets' }).click()
   await expect(page.getByText('Assets: not implemented yet')).toBeVisible()
 
