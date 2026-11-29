@@ -170,7 +170,7 @@ function FiletreeUnassigned({ item, nodes, projectId, selectedPath, search, onKe
 }
 
 /** Disclosure navigation: native Tab/Enter/Space, with optional arrow-key navigation. */
-export function Filetree({ nodes, projectId, onLink, onDelete }: { nodes: readonly TreeNode[]; projectId: string } & FiletreeDragProps) {
+export function Filetree({ nodes, projectId, onLink, onDelete, canLinkTo }: { nodes: readonly TreeNode[]; projectId: string } & FiletreeDragProps) {
   const { t } = useTranslation()
   const [drag, setDrag] = useState<TreeDrag>()
   const [preview, setPreview] = useState<TreeDrag>()
@@ -227,7 +227,7 @@ export function Filetree({ nodes, projectId, onLink, onDelete }: { nodes: readon
   if (nodes.length === 0) return <p className="px-2 py-3 text-sm text-muted-foreground">{t('ui:noElements')}</p>
 
   return (
-    <DragContext.Provider value={{ drag, setDrag, onLink, onDelete, renderPreview, clearPreview: () => setPreview(undefined) }}>
+    <DragContext.Provider value={{ drag, setDrag, onLink, onDelete, canLinkTo, renderPreview, clearPreview: () => setPreview(undefined) }}>
       <ul ref={root} className="space-y-[3px]">
         {nodes.map((node) => (
           <FiletreeBranch key={`${node.type}/${node.id}`} node={node} projectId={projectId} selectedPath={selectedPath} search={search} onKeyDown={handleKeyDown} />

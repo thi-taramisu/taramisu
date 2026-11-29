@@ -360,6 +360,12 @@ describe('Filetree', () => {
       expect(preview.querySelector('svg')).toBeInTheDocument()
     })
 
+    it('offers no target that canLinkTo rules out', () => {
+      renderDraggable({ onLink: vi.fn<NonNullable<FiletreeDragProps['onLink']>>(), canLinkTo: (target) => target.id !== 'a-02' })
+      fireEvent.dragStart(row('DS-2 Unsafe cell operation'))
+      expect(targets()).toEqual(['AS-1 Long asset name'])
+    })
+
     it('ends the drag without a target when it is cancelled', () => {
       renderDraggable({ onLink: vi.fn<NonNullable<FiletreeDragProps['onLink']>>() })
       fireEvent.dragStart(row('AP-1 Manipulated firmware'))

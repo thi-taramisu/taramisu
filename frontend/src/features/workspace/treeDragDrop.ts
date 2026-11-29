@@ -46,11 +46,12 @@ export function isDeletable(type: EntityType) {
 
 /**
  * Whether the dragged element can be linked to the target: a parent of its type in the same item that is not linked
- * yet.
+ * yet. `canLinkTo` rules out targets the tree cannot tell apart, e.g. assets without C / I / A properties.
  */
-export function canDrop(drag: TreeDrag, target: TreeNode, targetItem: TreeNode) {
+export function canDrop(drag: TreeDrag, target: TreeNode, targetItem: TreeNode, canLinkTo: (target: TreeNode) => boolean = () => true) {
   return isLinkable(drag.node.type)
     && target.type === PARENT_TYPES[drag.node.type]
     && targetItem.id === drag.item.id
     && !linkedParentIds(drag.item, drag.node).has(target.id)
+    && canLinkTo(target)
 }

@@ -8,8 +8,9 @@ import { NotFoundPage } from '../../pages/NotFoundPage'
 import { AssistantPanel } from '../assistant/AssistantPanel'
 import { useAssistantEnabled } from '../../api/queries/assistant'
 import { isNotFound } from '../../api/errors'
+import { canShowElements } from '../../api/projectFeatures'
 import type { EntityType, TreeNode } from '../../api/models/tree'
-import { useProjectTree } from '../../api/queries/items'
+import { useAssetsWithoutProperties, useProjectTree } from '../../api/queries/items'
 import { useProject, useProjectAccess } from '../../api/queries/projects'
 import { DeleteItemDialog } from '../items/DeleteItemDialog'
 import { ArchivedProjectBanner } from '../projects/ArchivedProjectBanner'
@@ -52,6 +53,9 @@ export function WorkspaceLayout() {
   const tree = useProjectTree(projectId, { enabled: Boolean(project.data) })
   const { canEdit } = useProjectAccess(projectId)
   const linkFromTree = useTreeLinkToast(projectId)
+  // Loaded up front, so the drag can rule them out as targets; until they are loaded the link request checks it.
+  // Only where the project shows assets, as elsewhere the loaded list would add a count to the Assets tab.
+  const withoutProperties = useAssetsWithoutProperties(projectId, tree.data?.map((item) => item.id) ?? [], { enabled: canEdit && canShowElements(projectId, 'assets') })
   const [deleting, setDeleting] = useState<TreeNode>()
   const { pathname } = useLocation()
   const navigate = useNavigate()
@@ -101,6 +105,7 @@ export function WorkspaceLayout() {
               projectId={projectId}
               onLink={canEdit ? linkFromTree : undefined}
               onDelete={canEdit ? setDeleting : undefined}
+              canLinkTo={(target) => target.type !== 'assets' || !withoutProperties.has(target.id)}
             />
           ) : (
             <p className="px-2 py-3 text-sm text-muted-foreground">{tree.isError ? t('ui:loadElementsError') : t('ui:loading')}</p>

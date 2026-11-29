@@ -11,6 +11,8 @@ export interface FiletreeDragProps {
   onLink?: (drag: TreeDrag, target: TreeNode) => void
   /** An element was dropped on the delete zone; only items so far (`isDeletable`). */
   onDelete?: (item: TreeNode) => void
+  /** Rules out link targets beyond the tree's rules, e.g. assets without C / I / A properties. */
+  canLinkTo?: (target: TreeNode) => boolean
 }
 
 interface DragState extends FiletreeDragProps {
@@ -25,10 +27,10 @@ export const DragContext = createContext<DragState>({ setDrag: () => undefined, 
 
 /** Drag and drop of one row: the row is dragged as a position and is a drop target for the elements it can be linked to. */
 export function useRowDrag(node: TreeNode, item: TreeNode, parent: TreeNode | undefined) {
-  const { drag, setDrag, onLink, onDelete, renderPreview, clearPreview } = useContext(DragContext)
+  const { drag, setDrag, onLink, onDelete, canLinkTo, renderPreview, clearPreview } = useContext(DragContext)
   const [over, setOver] = useState(false)
   const draggable = (isLinkable(node.type) && onLink !== undefined) || (isDeletable(node.type) && onDelete !== undefined)
-  const target = drag !== undefined && onLink !== undefined && canDrop(drag, node, item)
+  const target = drag !== undefined && onLink !== undefined && canDrop(drag, node, item, canLinkTo)
   const dragged = drag?.node === node && drag.parent === parent
 
   return {

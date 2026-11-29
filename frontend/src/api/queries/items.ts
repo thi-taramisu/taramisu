@@ -91,6 +91,15 @@ export function useItemAssets(projectId: string, itemId: string, { enabled = tru
   return useQuery({ enabled, queryKey: keys.assets(projectId, itemId), queryFn: () => api.content.assets(projectId, itemId) })
 }
 
+/** Ids of the assets without C / I / A properties in the given items; no damage scenario can be linked to them. */
+export function useAssetsWithoutProperties(projectId: string, itemIds: readonly string[], { enabled = true } = {}) {
+  const api = useApi()
+  return useQueries({
+    queries: itemIds.map((itemId) => ({ queryKey: keys.assets(projectId, itemId), queryFn: () => api.content.assets(projectId, itemId), enabled })),
+    combine: (results) => new Set(results.flatMap((result) => result.data ?? []).filter((asset) => asset.properties.length === 0).map((asset) => asset.id)),
+  })
+}
+
 export function useItemRisks(projectId: string, itemId: string) {
   const api = useApi()
   return useQuery({ queryKey: keys.risks(projectId, itemId), queryFn: () => api.content.risks(projectId, itemId) })

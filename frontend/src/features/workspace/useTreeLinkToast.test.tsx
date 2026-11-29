@@ -77,6 +77,23 @@ describe('linking by drag and drop in the tree', () => {
     expect(row(/ Glare$/)).not.toHaveAttribute('data-drop', 'target')
   })
 
+  it('offers no asset without C / I / A properties as a target', async () => {
+    const { api, ds } = await withUnassignedDamageScenario()
+    const assets = api.content.assets
+    api.content.assets = async (projectId, itemId) => (await assets(projectId, itemId)).map((a) => (a.id === 'a-02' ? { ...a, properties: [] } : a))
+    renderApp(project, api)
+    await within(tree()).findByRole('link', { name: / Glare$/ })
+
+    await waitFor(() => {
+      fireEvent.dragStart(row(/ Glare$/))
+      expect(row('AS-2 Body control ECU firmware')).not.toHaveAttribute('data-drop', 'target')
+    })
+    expect(row('AS-3 Camera image data')).toHaveAttribute('data-drop', 'target')
+    fireEvent.drop(row('AS-2 Body control ECU firmware'))
+
+    expect((await api.damageScenarios.relations('headlamp', ds.id)).assets).toEqual([])
+  })
+
   it('gives each of several quick drops its own toast and undo', async () => {
     const { api, ds } = await withUnassignedDamageScenario()
     const other = await api.damageScenarios.create('headlamp', { item_definition_id: 'i-01', title: 'Dazzle', asset_properties: [] })

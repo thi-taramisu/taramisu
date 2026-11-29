@@ -35,6 +35,11 @@ describe('tree drag and drop rules', () => {
     expect(canDrop({ node: item, item }, asset, item)).toBe(false)
   })
 
+  it('leaves targets out that canLinkTo rules out', () => {
+    expect(canDrop({ node: ds2, item }, asset, item, (target) => target.id !== 'a-01')).toBe(false)
+    expect(canDrop({ node: ds2, item }, asset2, item, (target) => target.id !== 'a-01')).toBe(true)
+  })
+
   it('offers only items for deleting so far', () => {
     expect(isDeletable('items')).toBe(true)
     expect(['assets', 'damage-scenarios', 'threat-scenarios', 'attack-paths'].map((type) => isDeletable(type as TreeNode['type']))).toEqual([false, false, false, false])
