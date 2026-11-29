@@ -1,0 +1,51 @@
+import { expect, test } from '@playwright/test'
+import { stubAssetsApi } from './support/assetsApi.ts'
+import { stubItemsApi } from './support/itemsApi.ts'
+import { stubProjectsApi } from './support/projectsApi.ts'
+
+test('creates, edits and deletes an asset of a project from the backend', async ({ page }) => {
+  await stubProjectsApi(page)
+  await stubItemsApi(page)
+  await stubAssetsApi(page)
+  await page.goto('/projects')
+  await page.getByRole('button', { name: 'Create Project', exact: true }).click()
+  await page.getByRole('dialog').getByLabel('Project name').fill('Brake system')
+  await page.getByRole('dialog').getByRole('button', { name: 'Create', exact: true }).click()
+  await page.getByRole('link', { name: 'Brake system', exact: true }).click()
+
+  const tree = page.getByRole('navigation', { name: 'Project elements' })
+  await tree.getByRole('button', { name: 'New' }).click()
+  await page.getByRole('menuitem', { name: 'Item' }).click()
+  await page.getByRole('dialog', { name: 'New Item' }).getByLabel(/Name/).fill('Brake controller')
+  await page.getByRole('dialog', { name: 'New Item' }).getByRole('button', { name: 'Create & open' }).click()
+
+  await page.getByRole('link', { name: 'Assets (0)' }).click()
+  await page.getByRole('button', { name: 'Add Asset' }).click()
+  const dialog = page.getByRole('dialog', { name: 'New Asset' })
+  await dialog.getByLabel(/Name/).fill('Brake pressure signal')
+  await dialog.getByRole('checkbox', { name: 'Integrity' }).check()
+  await dialog.getByRole('button', { name: 'Create & open' }).click()
+  await expect(page.getByRole('heading', { name: 'Brake pressure signal' })).toBeVisible()
+  await expect(tree.getByRole('link', { name: 'Brake pressure signal' })).toBeVisible()
+
+  await page.getByLabel(/Name/).fill('Brake pressure')
+  await page.getByLabel('Identification Source').selectOption('CATALOGUE')
+  await page.getByRole('checkbox', { name: /Availability/ }).check()
+  await page.getByLabel('Availability description').fill('No braking without the signal')
+  await page.getByRole('button', { name: 'Save' }).click()
+  await expect(page.getByText('Saved.')).toBeVisible()
+
+  // The values come back from the (stubbed) backend after a reload.
+  await page.reload()
+  await expect(page.getByLabel(/Name/)).toHaveValue('Brake pressure')
+  await expect(page.getByLabel('Identification Source')).toHaveValue('CATALOGUE')
+  await expect(page.getByRole('checkbox', { name: /Integrity/ })).toBeChecked()
+  await expect(page.getByLabel('Availability description')).toHaveValue('No braking without the signal')
+  await page.getByRole('link', { name: 'Relations' }).click()
+  await expect(page.getByText('Relations: not implemented yet')).toBeVisible()
+
+  await page.getByRole('button', { name: 'Delete asset' }).click()
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Delete asset' }).click()
+  await expect(page.getByRole('link', { name: 'Assets (0)' })).toBeVisible()
+  await expect(tree.getByRole('link', { name: 'Brake pressure' })).toHaveCount(0)
+})
