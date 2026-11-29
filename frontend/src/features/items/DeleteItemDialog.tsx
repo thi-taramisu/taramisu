@@ -15,6 +15,7 @@ import {
 } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
 import type { ItemDefinition } from '../../api/models/item'
+import { hasContentBelowItems } from '../../api/projectFeatures'
 import type { TreeNode } from '../../api/models/tree'
 import { useDeleteItem, useItemChildren } from '../../api/queries/items'
 
@@ -33,6 +34,8 @@ export function DeleteItemDialog({ item }: { item: ItemDefinition }) {
   const children = useItemChildren(projectId, item.id, { enabled: open })
   const deleteItem = useDeleteItem(projectId, item.id)
 
+  // Projects from the backend can have elements below the item that the frontend does not load yet; they are deleted too.
+  const knowsContent = hasContentBelowItems(projectId)
   const below = children.data ?? []
   const assets = below.filter((node) => node.type === 'assets').length
   const others = countBelow(below) - assets
@@ -60,9 +63,11 @@ export function DeleteItemDialog({ item }: { item: ItemDefinition }) {
         <AlertDialogHeader>
           <AlertDialogTitle>{t('ui:deleteItemTitle', { name: item.name })}</AlertDialogTitle>
           <AlertDialogDescription>
-            {assets + others > 0
-              ? t('ui:deleteItemChildren', { assets: t('ui:assetCount', { count: assets }), elements: t('ui:elementCount', { count: others }) })
-              : ''}
+            {!knowsContent
+              ? t('ui:deleteItemContentUnknown')
+              : assets + others > 0
+                ? t('ui:deleteItemChildren', { assets: t('ui:assetCount', { count: assets }), elements: t('ui:elementCount', { count: others }) })
+                : ''}
             {t('ui:cannotUndo')}
           </AlertDialogDescription>
         </AlertDialogHeader>
