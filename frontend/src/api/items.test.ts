@@ -14,6 +14,8 @@ const server = setupServer()
 
 // As the backend sends it: empty optional fields are left out.
 const ecu: ItemDefinition = {
+  display_id: 'IT-1',
+  version: 1,
   id: '0b7e1d2c-3a4f-4b5c-8d6e-7f8a9b0c1d2e',
   tara_project_id: projectId,
   name: 'Battery ECU',
@@ -147,7 +149,11 @@ describe('createItemApi', () => {
     expect((await rejection(api.items.delete(projectId, ecu.id))).status).toBe(409)
   })
 
-  it('has nothing below the items of real projects, without asking the backend', async () => {
+  it('loads real attack paths while other item content stays unavailable', async () => {
+    server.use(
+      http.get(`${items}/:itemId`, () => HttpResponse.json(ecu)),
+      http.get(`${baseUrl}/api/v1/item-definitions/${ecu.id}/attack-paths`, () => HttpResponse.json([])),
+    )
     const api = createApi()
 
     expect(await api.content.children(projectId, ecu.id)).toEqual([])
