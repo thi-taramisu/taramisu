@@ -51,6 +51,43 @@ describe('asset page', () => {
   })
 })
 
+describe('delete asset', () => {
+  it('names the asset and what is deleted with it, and keeps it on cancel', async () => {
+    const { user, api } = renderApp(page)
+
+    await user.click(await screen.findByRole('button', { name: 'Delete asset' }))
+    const dialog = screen.getByRole('alertdialog', { name: 'Delete "Headlamp on/off command"?' })
+    expect(dialog).toHaveTextContent('links to damage and threat scenarios are deleted with it; the scenarios themselves remain.')
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+    expect((await api.assets.get('headlamp', 'a-01')).name).toBe('Headlamp on/off command')
+  })
+
+  it('deletes the asset, removes it from the tree and returns to its item', async () => {
+    const { user, api } = renderApp(page)
+
+    await user.click(await screen.findByRole('button', { name: 'Delete asset' }))
+    await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Delete asset' }))
+
+    await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent(new RegExp(`^${project}/items/i-01$`)))
+    await waitFor(() => expect(within(tree()).queryByRole('link', { name: /Headlamp on\/off command/ })).not.toBeInTheDocument())
+    await expect(api.assets.get('headlamp', 'a-01')).rejects.toMatchObject({ status: 404 })
+  })
+
+  it('keeps the dialog open and shows an error when deleting fails', async () => {
+    const api = createMockItemApi()
+    api.assets.delete = fail
+    const { user } = renderApp(page, api)
+
+    await user.click(await screen.findByRole('button', { name: 'Delete asset' }))
+    const dialog = screen.getByRole('alertdialog')
+    await user.click(within(dialog).getByRole('button', { name: 'Delete asset' }))
+
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('The asset could not be deleted.')
+  })
+})
+
 describe('asset definition', () => {
   it('shows the fields of the data model and the declared properties with their use', async () => {
     renderApp(page)

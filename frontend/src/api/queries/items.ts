@@ -173,6 +173,26 @@ export function useUpdateAsset(projectId: string, assetId: string) {
   return useSessionMutation({ mutationFn: (body: PatchAssetBody) => api.assets.update(projectId, assetId, body), onSuccess: invalidate })
 }
 
+/**
+ * Deletes an asset. Its own queries are left out of the refresh: refetching them would end in a 404 while its
+ * page is still mounted. If the page is opened again, the refetch shows the not-found state.
+ */
+export function useDeleteAsset(projectId: string, assetId: string) {
+  const api = useApi()
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: () => api.assets.delete(projectId, assetId),
+    onSuccess: () => {
+      const own = keys.asset(projectId, assetId)
+      void queryClient.invalidateQueries({ queryKey: ['search'] })
+      return queryClient.invalidateQueries({
+        queryKey: keys.project(projectId),
+        predicate: (query) => !own.every((part, index) => query.queryKey[index] === part),
+      })
+    },
+  })
+}
+
 export function useAssetRelations(projectId: string, assetId: string) {
   const api = useApi()
   return useQuery({ queryKey: keys.assetRelations(projectId, assetId), queryFn: () => api.assets.relations(projectId, assetId) })
