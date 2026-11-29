@@ -97,6 +97,7 @@ src/api/
   projects.ts              # REAL: ProjectService on /api/v1/projects, with mocked extras (see below)
   items.ts                 # REAL: ItemService on /api/v1/projects/{project_id}/item-definitions (see below)
   unwrap.ts                # turns openapi-fetch results into data or an ApiError
+  projectFeatures.ts       # which projects have elements below their items (only the example project so far)
   errors.ts                # ApiError, which every service rejects with
   models/                  # domain types of the views; hand-written until their routes are in the spec
   services/                # service interfaces the views use (e.g. ItemService, ProjectService)
@@ -114,8 +115,8 @@ with `ApiError` and the HTTP status), derive the model from `components['schemas
 Project fields the backend does not have yet (`favorite`, `archived`, `owner`, `image`) come from `mocks/mockProjectExtras.ts`, kept in
 memory by project ID and reset on reload; each is marked with the issue that moves it to the backend. The example project (`headlamp`) is
 served by the mock project and item APIs until it exists in the backend; the real services hand its calls to them
-(`isExampleProject` in `mocks/data/headlamp.ts`). Real items have nothing below them yet: their content is empty, the Assets and Risks tabs
-are placeholders (`features/workspace/ExampleProjectOnly.tsx`) and "+ New" offers only items. The E2E tests run without a backend and stub
+(`isExampleProject` in `mocks/data/headlamp.ts`). Real items have nothing below them yet: their content is empty, and components ask
+`hasContentBelowItems` (`projectFeatures.ts`) to show the Assets and Risks tabs as placeholders and to offer only items in "+ New". The E2E tests run without a backend and stub
 `/api/v1/projects` and the item routes with `e2e/support/projectsApi.ts` and `e2e/support/itemsApi.ts`. Components never import from
 `mocks/` except for data that has no service yet (project settings, example project).
 
