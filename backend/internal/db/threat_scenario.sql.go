@@ -18,22 +18,40 @@ WITH display AS (
     ON CONFLICT (tara_project_id, element_type) DO UPDATE SET last_number = display_id_counter.last_number + 1
     RETURNING tara_project_id, last_number
 )
-INSERT INTO threat_scenario (item_definition_id, tara_project_id, display_number, title)
-SELECT $1, display.tara_project_id, display.last_number, $2
+INSERT INTO threat_scenario (
+    item_definition_id, tara_project_id, display_number, title, cause_of_compromise, elicitation_method,
+    technical_notes, aggregated_attack_feasibility, max_risk_score
+)
+SELECT $1, display.tara_project_id, display.last_number, $2,
+    $3, $4, $5,
+    $6, $7
 FROM display
-RETURNING id, item_definition_id, tara_project_id, display_number, title, cause_of_compromise, elicitation_method, technical_notes, aggregated_attack_feasibility, max_risk_score
+RETURNING id, item_definition_id, tara_project_id, display_number, title, cause_of_compromise, elicitation_method, technical_notes, aggregated_attack_feasibility, max_risk_score, version
 `
 
 type CreateThreatScenarioParams struct {
-	ItemDefinitionID pgtype.UUID
-	Title            string
+	ItemDefinitionID            pgtype.UUID
+	Title                       string
+	CauseOfCompromise           *string
+	ElicitationMethod           *ElicitationMethod
+	TechnicalNotes              *string
+	AggregatedAttackFeasibility *AttackFeasibility
+	MaxRiskScore                *int32
 }
 
-// Threat scenarios have no API yet; tests create them with this query, which assigns the next
-// display number of the project's threat scenarios (see CreateItemDefinition). Returns no row if the
-// item definition does not exist.
+// Threat scenarios have no API yet; the project import and tests create them with this query, which
+// assigns the next display number of the project's threat scenarios (see CreateItemDefinition). Returns
+// no row if the item definition does not exist.
 func (q *Queries) CreateThreatScenario(ctx context.Context, arg CreateThreatScenarioParams) (ThreatScenario, error) {
-	row := q.db.QueryRow(ctx, createThreatScenario, arg.ItemDefinitionID, arg.Title)
+	row := q.db.QueryRow(ctx, createThreatScenario,
+		arg.ItemDefinitionID,
+		arg.Title,
+		arg.CauseOfCompromise,
+		arg.ElicitationMethod,
+		arg.TechnicalNotes,
+		arg.AggregatedAttackFeasibility,
+		arg.MaxRiskScore,
+	)
 	var i ThreatScenario
 	err := row.Scan(
 		&i.ID,
@@ -46,6 +64,7 @@ func (q *Queries) CreateThreatScenario(ctx context.Context, arg CreateThreatScen
 		&i.TechnicalNotes,
 		&i.AggregatedAttackFeasibility,
 		&i.MaxRiskScore,
+		&i.Version,
 	)
 	return i, err
 }

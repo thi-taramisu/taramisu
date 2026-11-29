@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/thi-taramisu/taramisu/backend/internal/auth/authtest"
 	"github.com/thi-taramisu/taramisu/backend/internal/db"
@@ -40,7 +39,6 @@ type fakeProjects struct {
 	handlers.ThreatPropertyLinkStore
 	project   db.TaraProject
 	found     bool
-	deleteErr error
 	audit     auditRecorder
 	deletedBy db.Actor
 	// role is the caller's role returned by GetProjectRole; empty means no role.
@@ -48,6 +46,9 @@ type fakeProjects struct {
 	roleQuery  db.GetProjectRoleParams
 	listQuery  db.ListTaraProjectsParams
 	createdFor pgtype.UUID
+	// imported and importErr are what ImportProject received and the error it returns.
+	imported  db.ProjectImport
+	importErr error
 }
 
 func newFakeProjects(found bool) *fakeProjects {
@@ -80,6 +81,12 @@ func (f *fakeProjects) CreateTaraProject(_ context.Context, a db.CreateTaraProje
 	return db.CreateTaraProjectRow{ID: p.ID, Name: a.Name, Description: a.Description, CreatedAt: p.CreatedAt}, nil
 }
 
+func (f *fakeProjects) ImportProject(_ context.Context, actor db.Actor, in db.ProjectImport) (db.CreateTaraProjectRow, error) {
+	f.imported, f.createdFor = in, actor.UserID
+	p := f.project
+	return db.CreateTaraProjectRow{ID: p.ID, Name: in.Name, Description: in.Description, CreatedAt: p.CreatedAt}, f.importErr
+}
+
 func (f *fakeProjects) GetTaraProjectForUpdate(ctx context.Context, id pgtype.UUID) (db.TaraProject, error) {
 	return f.GetTaraProject(ctx, id)
 }
@@ -89,6 +96,11 @@ func (f *fakeProjects) GetTaraProject(context.Context, pgtype.UUID) (db.TaraProj
 		return db.TaraProject{}, pgx.ErrNoRows
 	}
 	return f.project, nil
+}
+
+func (f *fakeProjects) ExportProject(ctx context.Context, id pgtype.UUID) (db.ProjectExport, error) {
+	p, err := f.GetTaraProject(ctx, id)
+	return db.ProjectExport{Project: p}, err
 }
 
 func (f *fakeProjects) ListTaraProjects(_ context.Context, a db.ListTaraProjectsParams) ([]db.ListTaraProjectsRow, error) {
@@ -123,11 +135,8 @@ func (f *fakeProjects) UpdateTaraProject(_ context.Context, a db.UpdateTaraProje
 	return p, nil
 }
 
-func (f *fakeProjects) DeleteTaraProject(_ context.Context, actor db.Actor, _ pgtype.UUID) error {
+func (f *fakeProjects) DeleteTaraProject(_ context.Context, actor db.Actor, _ pgtype.UUID, _ db.VersionCheck) error {
 	f.deletedBy = actor
-	if f.deleteErr != nil {
-		return f.deleteErr
-	}
 	if !f.found {
 		return db.ErrProjectNotFound
 	}
@@ -177,19 +186,6 @@ func TestTaraProjectRoutes(t *testing.T) {
 				t.Fatalf("status = %d, want %d: %s", rr.Code, tc.code, rr.Body.String())
 			}
 		})
-	}
-}
-
-func TestTaraProjectDeleteWithItemDefinitions(t *testing.T) {
-	manager, bearer := authtest.NewManagerAndToken(t)
-	store := newFakeProjects(true)
-	store.deleteErr = &pgconn.PgError{Code: "23503"}
-	req := httptest.NewRequest(http.MethodDelete, "/api/v1/projects/"+projectID, http.NoBody)
-	req.Header.Set("Authorization", bearer)
-	rr := httptest.NewRecorder()
-	httpapi.New(store, manager).ServeHTTP(rr, req)
-	if rr.Code != http.StatusConflict {
-		t.Fatalf("status = %d, want %d: %s", rr.Code, http.StatusConflict, rr.Body.String())
 	}
 }
 

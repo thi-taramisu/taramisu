@@ -83,6 +83,14 @@ func TestSearchPostgres(t *testing.T) {
 	seedAsset(t, ctx, tx, headlamp, "Port abc")
 	replay := seedAttackPath(t, ctx, tx, headlamp, "Replay via OBD")
 
+	// alice's project for the ranking of names: the scores tie or favour the wrong match.
+	ranking := createProject(alice, "Ranking checks")
+	sensors := seedItem(t, ctx, tx, ranking, "Sensor cluster")
+	absBrake := seedAsset(t, ctx, tx, sensors, "ABS brake")
+	brake := seedAsset(t, ctx, tx, sensors, "Brake")
+	lamInterface := seedAsset(t, ctx, tx, sensors, "Lam interface")
+	headlamps := seedAsset(t, ctx, tx, sensors, "Headlamps")
+
 	// bob's project, shared with the team group as Viewer.
 	brakes := createProject(bob, "Brake System")
 	brakeItem := seedItem(t, ctx, tx, brakes, "Brake controller")
@@ -220,6 +228,23 @@ func TestSearchPostgres(t *testing.T) {
 		}
 	})
 
+	t.Run("exact names, then substrings, then similar names", func(t *testing.T) {
+		for _, tc := range []struct {
+			query string
+			want  []string
+		}{
+			// Both have word similarity 1; the exact name comes first although "ABS brake" sorts before it.
+			{"brake", []string{brake, absBrake}},
+			// "Lam interface" is more similar (0.6) than "Headlamps" (0.4), but only "Headlamps" contains the query.
+			{"lamp", []string{headlamps, lamInterface}},
+		} {
+			page := search(t, alice, q(tc.query, "project_id", ranking, "type", "assets"))
+			if got := ids(page); strings.Join(got, ",") != strings.Join(tc.want, ",") {
+				t.Errorf("%q = %v, want %v", tc.query, got, tc.want)
+			}
+		}
+	})
+
 	t.Run("wildcards are literal", func(t *testing.T) {
 		if page := search(t, alice, q("a_c")); len(page.Results) != 1 || page.Results[0].ID != literal {
 			t.Errorf("a_c = %v", ids(page))
@@ -283,6 +308,31 @@ func TestSearchPostgres(t *testing.T) {
 		}
 		if len(seen) != 11 {
 			t.Errorf("pages returned %d of 11 results", len(seen))
+		}
+	})
+
+	t.Run("deleted projects", func(t *testing.T) {
+		deleted := createProject(alice, "Spoofed deleted")
+		deletedItem := seedItem(t, ctx, tx, deleted, "Spoofed camera frames deleted")
+		deletedThreat := seedThreatScenario(t, ctx, tx, deletedItem, "Spoofed camera frames")
+		req := httptest.NewRequest(http.MethodDelete, "/api/v1/projects/"+deleted, http.NoBody)
+		req.Header.Set("Authorization", alice)
+		rr := httptest.NewRecorder()
+		handler.ServeHTTP(rr, req)
+		if rr.Code != http.StatusNoContent {
+			t.Fatalf("delete project: %d %s", rr.Code, rr.Body)
+		}
+		page := search(t, alice, q("spoofed"))
+		if !contains(page, spoofed) {
+			t.Errorf("own threat scenario missing: %v", ids(page))
+		}
+		for _, hidden := range []string{deleted, deletedItem, deletedThreat} {
+			if contains(page, hidden) {
+				t.Errorf("result %s from a deleted project: %v", hidden, ids(page))
+			}
+		}
+		if page := search(t, alice, q("spoofed", "project_id", deleted)); len(page.Results) != 0 || page.Total != 0 {
+			t.Errorf("explicit deleted project returned %v", ids(page))
 		}
 	})
 }

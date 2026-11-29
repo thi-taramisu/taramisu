@@ -19,6 +19,21 @@ erDiagram
     %% ==========================================
     %% 2. PROJECT & PREREQUISITES (15.1, 15.3.1)
     %% ==========================================
+    TARA_PROJECT ||--o{ ATTACHMENT : "owns"
+    IAM_USER ||--o{ ATTACHMENT : "uploads"
+    ATTACHMENT {
+        uuid id PK
+        uuid project_id FK
+        text file_name
+        text content_type
+        bigint size_bytes
+        text sha256
+        uuid s3_object_key UK
+        boolean delete_pending
+        uuid uploaded_by FK
+        timestamptz created_at
+    }
+
     TARA_PROJECT ||--o{ ITEM_DEFINITION : "contains (0..N)"
     TARA_PROJECT ||--o{ DISPLAY_ID_COUNTER : "counts display IDs per element type"
     ITEM_DEFINITION ||--o{ ASSET : "contains (15.3.1)"
@@ -93,6 +108,7 @@ erDiagram
         string name "Top-level project name, e.g., Vehicle Platform X"
         text description "Project description"
         timestamp created_at
+        timestamp deleted_at "Set when the project is deleted; hidden from then on, removed after the grace period"
     }
 
     DISPLAY_ID_COUNTER {
@@ -250,6 +266,11 @@ erDiagram
   those fields. `cybersecurity_specs_wp_10_01` supplies supporting information per **15.6.1.1 NOTE**.
   Deleting an item cascades through its assets, damage scenarios, threat scenarios, attack paths, and
   their dependent properties, links, ratings, risk values, and treatment decisions.
+  Deleting a project sets `deleted_at` and hides the project; after a grace period the row is deleted, which cascades
+  through its role assignments and items ([project roles](iam/project-roles.md#deleting-a-project)).
+* **Versions:** Every editable table has a `version` column that every update raises. A change can send the version it is based
+  on, so that it is rejected if the record has changed in the meantime
+  ([conflicting edits](backend/backend-architecture.md#conflicting-edits)).
 * **Decoupled Authentication (`IAM_USER`, `IAM_GROUP`):** User authentication and profile management are handled
   externally by Authentik. Following strict separation of concerns, no redundant user-specific
   metadata (such as emails or display names) is stored in the application database; it stores only immutable external
@@ -339,10 +360,11 @@ erDiagram
   get consecutive numbers, and a rolled-back creation also rolls back the counter. The counter never
   decreases, so the number of a deleted element is not reused.
 * **Lock order:** An item creation locks the project (`FOR KEY SHARE`) before the counter row, the order in
-  which a project deletion locks the project and then removes its counters, so it waits for a concurrent
-  deletion instead of deadlocking with it. Element creations take no explicit project lock, because a project
-  with items cannot be deleted. The first creation of a type in a project waits for a deletion through the
-  new counter row's foreign key, but cannot deadlock with it, because the deletion does not see that row.
+  which the purge of a deleted project locks the project and then removes it with its content and counters,
+  so it waits for a concurrent purge instead of deadlocking with it. Element creations take no explicit
+  project lock: if the counter row exists, they do not wait, and the purge deletes the new element with its
+  item. The first creation of a type in a project waits for a purge through the new counter row's foreign key,
+  but cannot deadlock with it, because the purge does not see that row.
   No code creates several element types in one transaction yet; such code must take the counter rows in a
   fixed order, for example the order of `display_id_type`, so that two such transactions cannot deadlock.
 * **Uniqueness:** Elements of an item repeat the item's `tara_project_id` and refer to the item with the
@@ -375,3 +397,13 @@ erDiagram
 | **`ATTACK_FEASIBILITY_RATING`** | **15.7** (`[RQ-15-10]`, `[RC-15-11a]`, `[RC-15-12]`, `[WP-15-06]`) | $1:1$ table to `ATTACK_PATH`. Evaluates the 5 numerical Attack Potential core factors (`ap_elapsed_time`, `ap_specialist_expertise`, `ap_knowledge_of_item`, `ap_window_of_opportunity`, `ap_equipment`), `ap_total_score`, and resulting `feasibility_rating`. |
 | **`RISK_VALUE`** | **15.8** (`[RQ-15-15]`, `[RQ-15-16]`, **15.8.2 NOTE 1**, `[WP-15-07]`) | Stores the granular risk score (`1` to `5`) for each combination of `THREAT_SCENARIO` and associated `IMPACT_RATING` (S, F, O, P). |
 | **`RISK_TREATMENT_DECISION`** | **15.9** (`[RQ-15-17]`, **15.9.2 NOTE**, `[WP-15-08]`) | Stores the treatment decision (`AVOIDING \| REDUCING \| SHARING \| RETAINING`), rationale, and Cybersecurity Claim flag (`is_cybersecurity_claim`) for a `THREAT_SCENARIO`. |
+
+Attachments belong to a project and inherit its direct and group roles. Metadata lives in PostgreSQL; bytes live in
+private S3-compatible storage (SeaweedFS), keyed by a random UUID. Permanent project deletion sets the attachment's
+`project_id` to null, preserving its object key for cleanup. Uploader deletion remains restricted while attachments exist.
+The `delete_pending` flag records individual file deletion intent; the cleanup query also selects attachments whose
+project no longer exists. Updating a project without deleting its row does not queue its files for cleanup.
+
+The API retries pending deletions at startup and every minute. It removes the S3 object before removing its metadata;
+failed attempts retain their metadata until a retry succeeds. Pending attachments and files of deleted projects cannot
+be downloaded through the project API.

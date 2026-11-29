@@ -19,6 +19,7 @@ import (
 	"github.com/thi-taramisu/taramisu/backend/internal/db"
 	"github.com/thi-taramisu/taramisu/backend/internal/httpapi"
 	"github.com/thi-taramisu/taramisu/backend/internal/logging"
+	"github.com/thi-taramisu/taramisu/backend/internal/storage"
 )
 
 // HTTP draining, pool closure, and Sentry flushing together stay below the API's
@@ -80,10 +81,11 @@ func run(logLevel *slog.LevelVar) error {
 	}
 	defer closePool(pool, poolCloseTimeout)
 	queries := db.NewStore(pool)
-	// Deferred after closePool, so the cleanup is cancelled before the pool closes, also when run returns early.
+	// Deferred after closePool, so the cleanups are cancelled before the pool closes, also when run returns early.
 	purgeCtx, stopPurge := context.WithCancel(ctx)
 	defer stopPurge()
-	go purgeAuditEvents(purgeCtx, queries, cfg.AuditRetentionAfterDelete, auditCleanupInterval, auditCleanupRetry)
+	go runCleanup(purgeCtx, "deleted projects", purgeDeletedProjects(queries, cfg.ProjectDeleteGracePeriod), cleanupInterval, cleanupRetry)
+	go runCleanup(purgeCtx, "audit retention", purgeAuditEvents(queries, cfg.AuditRetentionAfterDelete), cleanupInterval, cleanupRetry)
 	iam, err := auth.New(ctx, auth.Config{
 		Issuer:   cfg.OIDCIssuer,
 		ClientID: cfg.OIDCClientID,
@@ -92,7 +94,12 @@ func run(logLevel *slog.LevelVar) error {
 	if err != nil {
 		return fmt.Errorf("configure authentication: %w", err)
 	}
-	var opts []httpapi.Option
+	files := httpapi.NewAttachments(queries.Queries, storage.New(cfg.S3))
+	cleanupCtx, stopCleanup := context.WithCancel(ctx)
+	cleanupDone := make(chan struct{})
+	go func() { defer close(cleanupDone); files.RunCleanup(cleanupCtx) }()
+	defer func() { stopCleanup(); <-cleanupDone }()
+	opts := []httpapi.Option{httpapi.WithAttachments(files)}
 	if cfg.AuthentikURL != "" && cfg.AuthentikToken != "" {
 		directory, err := auth.NewDirectoryResolver(auth.DirectoryConfig{
 			BaseURL: cfg.AuthentikURL,
@@ -105,6 +112,11 @@ func run(logLevel *slog.LevelVar) error {
 		opts = append(opts, httpapi.WithDirectory(directory))
 	} else {
 		slog.Warn("AUTHENTIK_API_URL or AUTHENTIK_API_TOKEN not set: member names are hidden and adding members is disabled")
+	}
+	if cfg.RequireIfMatch {
+		opts = append(opts, httpapi.WithRequiredIfMatch())
+	} else {
+		slog.Info("REQUIRE_IF_MATCH is off: changes without If-Match are not checked for conflicting edits")
 	}
 	handler := httpapi.New(queries, iam, opts...)
 	if os.Getenv("SENTRY_DSN") != "" {
