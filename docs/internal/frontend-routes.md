@@ -179,3 +179,10 @@ Shared elements can appear below several parents. Breadcrumbs list every availab
 their own occurrence. The optional `hierarchy` query parameter stores the sequence of element types and technical IDs; labels and
 relations are still read from the current tree. Tab and graph switches preserve the selection. A missing path falls back to the
 first available path, or the existing unavailable state when no path remains.
+
+Graph node ID links (#390) open the element definition in the current project. They remove `view` and `graphMode` while
+preserving other query parameters. Both modes link the ID, or the name when no ID exists. Links support
+keyboard activation; clicking elsewhere on the node retains inspection, and dragging does not navigate.
+
+Double-clicking the node background navigates to that element with `view=graph` and preserves the current graph mode and filters.
+The node becomes the graph focus; this does not replace the ID link to the definition or single-click inspection.
