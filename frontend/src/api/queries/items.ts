@@ -152,13 +152,16 @@ export function useDeleteItem(projectId: string, itemId: string) {
   })
 }
 
-/** Creates an asset in the given item; the item is part of the call, so one dialog can create in any item. */
+/**
+ * Creates an asset in the given item; the item is part of the call, so one dialog can create in any item. The views
+ * are refreshed after a failure too: the backend creates the asset before its properties, so it can exist anyway.
+ */
 export function useCreateAsset(projectId: string) {
   const api = useApi()
   const invalidate = useInvalidateProject(projectId)
   return useSessionMutation({
     mutationFn: ({ itemId, asset }: { itemId: string; asset: NewAsset }) => api.content.addAsset(projectId, itemId, asset),
-    onSuccess: invalidate,
+    onSettled: invalidate,
   })
 }
 
@@ -167,10 +170,11 @@ export function useAsset(projectId: string, assetId: string) {
   return useQuery({ queryKey: keys.asset(projectId, assetId), queryFn: () => api.assets.get(projectId, assetId) })
 }
 
+/** Refreshes the views after a failure too: the backend saves the fields and each property separately, so part can be saved. */
 export function useUpdateAsset(projectId: string, assetId: string) {
   const api = useApi()
   const invalidate = useInvalidateProject(projectId)
-  return useSessionMutation({ mutationFn: (body: PatchAssetBody) => api.assets.update(projectId, assetId, body), onSuccess: invalidate })
+  return useSessionMutation({ mutationFn: (body: PatchAssetBody) => api.assets.update(projectId, assetId, body), onSettled: invalidate })
 }
 
 /**
@@ -180,7 +184,7 @@ export function useUpdateAsset(projectId: string, assetId: string) {
 export function useDeleteAsset(projectId: string, assetId: string) {
   const api = useApi()
   const queryClient = useQueryClient()
-  return useMutation({
+  return useSessionMutation({
     mutationFn: () => api.assets.delete(projectId, assetId),
     onSuccess: () => {
       const own = keys.asset(projectId, assetId)

@@ -216,6 +216,25 @@ describe('asset definition', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent('The asset could not be saved. Please try again.')
   })
+
+  it('shows what was saved before a later request of the save failed', async () => {
+    const api = createMockItemApi()
+    const update = api.assets.update
+    // As the real service: the name is saved, then adding a property fails.
+    api.assets.update = async (projectId, assetId, { name }) => {
+      await update(projectId, assetId, { name })
+      throw new ApiError(500, 'Server error')
+    }
+    const { user } = renderApp(page, api)
+
+    const name = await screen.findByLabelText(/Name/)
+    await user.clear(name)
+    await user.type(name, 'Low beam command')
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('The asset could not be saved. Please try again.')
+    expect(await within(tree()).findByRole('link', { name: /AS-1 Low beam command/ })).toBeInTheDocument()
+  })
 })
 
 describe('asset risks', () => {
