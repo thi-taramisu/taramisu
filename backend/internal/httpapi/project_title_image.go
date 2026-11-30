@@ -158,20 +158,28 @@ func (h *Attachments) uploadTitleImage(w http.ResponseWriter, r *http.Request, p
 	key := uuid.New()
 	contentType := "image/" + format
 	hash := sha256.Sum256(data)
-	cleanup := func(parent context.Context) {
-		ctx, cancel := context.WithTimeout(context.WithoutCancel(parent), 10*time.Second)
-		defer cancel()
-		if err := h.objects.Delete(ctx, key.String()); err != nil {
-			slog.Error("cleanup failed title image upload", "key", key.String(), "error", err)
-		}
+	id := pgtype.UUID{Bytes: key, Valid: true}
+	// Record the upload before writing the object, so that cleanup finds an object whose upload fails
+	// or is interrupted (the same order as attachment uploads).
+	if _, err := h.queries.CreateProjectTitleImageUpload(r.Context(), db.CreateProjectTitleImageUploadParams{
+		ID: id, ContentType: contentType, SizeBytes: int64(len(data)), Sha256: hex.EncodeToString(hash[:]),
+	}); err != nil {
+		attachmentError(w, 503, "database unavailable")
+		return
 	}
 	if err := h.objects.Put(r.Context(), key.String(), contentType, int64(len(data)), bytes.NewReader(data)); err != nil {
-		cleanup(r.Context())
+		slog.Error("title image storage operation failed", "error", err)
 		attachmentError(w, 503, "storage unavailable")
 		return
 	}
-	if _, err := h.queries.ReplaceProjectTitleImage(r.Context(), db.ReplaceProjectTitleImageParams{ProjectID: project, ID: pgtype.UUID{Bytes: key, Valid: true}, ContentType: contentType, SizeBytes: int64(len(data)), Sha256: hex.EncodeToString(hash[:])}); err != nil {
-		cleanup(r.Context())
+	_, err = h.queries.ReplaceProjectTitleImage(r.Context(), db.ReplaceProjectTitleImageParams{ProjectID: project, ID: id})
+	if errors.Is(err, pgx.ErrNoRows) {
+		attachmentError(w, 404, "project or upload no longer available")
+		return
+	}
+	if err != nil {
+		// An ambiguous database response may have committed. Never delete the object here; cleanup
+		// deletes it after the grace period if no project refers to it.
 		attachmentError(w, 503, "database unavailable")
 		return
 	}

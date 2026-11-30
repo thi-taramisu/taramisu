@@ -34,7 +34,8 @@ It validates the complete Compose configuration before starting any containers. 
 are used by `make run` and `make test`; they are not loaded for container commands.
 
 Startup first verifies a password-authenticated query to the Authentik database, then waits for server and worker health.
-It applies the built-in and custom blueprints before starting the API.
+It waits until Authentik has applied its own blueprints, which would otherwise reset values that ours set,
+then applies the built-in and custom blueprints before starting the API.
 The API waits for backend migrations, Authentik health, and storage bucket initialization. The script additionally checks `/health/ready`
 before starting frontend and proxy.
 It validates and reloads nginx so configuration changes and rebuilt API containers take effect on repeat starts.
@@ -79,6 +80,8 @@ with the project name (for example `taramisu_proxy`); no externally created netw
 | `app-db` | yes | API, db, migrate, dev-db, pgAdmin | application database |
 | `iam-db` | yes | Authentik server, worker, and database | IAM database |
 | `storage` | yes | API, storage, storage-config, storage-init | private object storage |
+| `llm` | yes | API, LLM service | API sends model requests to the LLM service |
+| `llm-egress` | no | LLM service | internet access to the model API (SAIA); separate from `edge`, so the proxy cannot reach the service that holds the key |
 | `dev-app` | no | db, pgAdmin | only from `compose.dev.yaml`, so these services can publish ports locally |
 | `dev-iam` | no | Authentik server | only from `compose.dev.yaml`, separate from `dev-app` so Authentik cannot reach the application database |
 
@@ -207,6 +210,7 @@ make -C deploy test-stack
 Requires a running stack (`make -C deploy up`); the runner does not start one.
 It obtains an access token through the OIDC PKCE flow against Authentik via NGINX (`/auth/`), checks its claims,
 and temporarily scales `api` to 2 replicas.
+It checks that the login page shows the title from `iam/blueprints/branding.yaml`.
 It verifies direct token acceptance and rejection on each replica's container IP
 and that sequential requests through NGINX reach both replicas.
 Under continuous load, it verifies that no request fails while a replica is stopped (`docker stop`, SIGTERM)
@@ -238,6 +242,26 @@ Failover mechanics in `proxy/nginx.conf`, which the runner reads its timings fro
 > so every checkout and worktree talks to the same running stack.
 > Bind mounts such as the proxy's `nginx.conf` point to the checkout that last recreated the container;
 > run `make -C deploy up` from your main checkout when you finish in a worktree.
+
+## Restoring a deleted project
+
+Deleting a project in the application only hides it; the API deletes it for good after `PROJECT_DELETE_GRACE_PERIOD`
+(default 30 days, set in `iam/.env`). Until the API has done that, which it does at start and once a day, an operator can
+restore the project with its content and members. The command is part of the API image since this feature. Run from the
+repository root; on the VM that is `/opt/taramisu`, as root with `sudo -u taramisu` in front, because only the `taramisu`
+user may use Docker there:
+
+```bash
+docker compose --env-file iam/.env -f deploy/compose.yaml run --rm --no-deps --entrypoint /restore-project api \
+  -project <project id> -actor <user id> -operator <your name>
+```
+
+- Deleted projects that can still be restored: `SELECT id, name, deleted_at FROM tara_project WHERE deleted_at IS NOT NULL;`
+- The actor is the `iam_user.id` recorded for the `project.restored` event, for example the Owner who asked for the
+  restore: `actor_user_id` of the project's latest `project.deleted` event in `audit_event`
+  ([Audit and logging](../docs/internal/architecture/audit.md#who-may-read-the-history)).
+- The operator is your own name or user name (letters, digits, `.`, `_`, `@`, `-`). The event records it, because the
+  actor alone does not show who ran the restore.
 
 ## Database password mismatch
 

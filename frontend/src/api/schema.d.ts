@@ -442,6 +442,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Import a TARA project
+         * @description Creates a new project from a document in the format of the project export, so an exported project can be imported again. The caller becomes the first Owner. The import is complete or not at all; a document that breaks a reference or a rule is rejected with 422 and the place in the document. Every record gets a new ID: an id is only the key that other records use to refer to it. Fields that the server sets itself are optional and ignored.
+         */
+        post: operations["import-tara-project"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{id}": {
         parameters: {
             query?: never;
@@ -454,7 +474,10 @@ export interface paths {
         /** Replace a TARA project */
         put: operations["replace-tara-project"];
         post?: never;
-        /** Delete a TARA project */
+        /**
+         * Delete a TARA project
+         * @description Owner only. The project disappears for all members at once, with all its content, and is deleted permanently after a grace period (30 days by default). Until then, an operator can restore it.
+         */
         delete: operations["delete-tara-project"];
         options?: never;
         head?: never;
@@ -473,6 +496,26 @@ export interface paths {
         put?: never;
         /** Archive a TARA project (idempotent) */
         post: operations["archive-tara-project"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{id}/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export a TARA project
+         * @description Returns the project with all item definitions and everything below them as one JSON document. Members and uploaded files are not included.
+         */
+        get: operations["export-tara-project"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -618,42 +661,6 @@ export interface paths {
         patch: operations["update-item-definition"];
         trace?: never;
     };
-    "/api/v1/projects/{project_id}/item-definitions/{item_id}/attachments": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** List item attachments */
-        get: operations["list-item-attachments"];
-        put?: never;
-        /** Upload one multipart file (field file), up to 10 MiB; PDF, PNG, JPEG, GIF, WebP or plain text */
-        post: operations["upload-item-attachment"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/projects/{project_id}/item-definitions/{item_id}/attachments/{attachment_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Download an attachment */
-        get: operations["download-item-attachment"];
-        put?: never;
-        post?: never;
-        /** Delete an attachment */
-        delete: operations["delete-item-attachment"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/projects/{project_id}/title-image": {
         parameters: {
             query?: never;
@@ -668,6 +675,26 @@ export interface paths {
         post?: never;
         /** Project title image (PNG or JPEG, up to 5 MiB and 20 million pixels) */
         delete: operations["delete-project-title-image"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Search projects and elements
+         * @description Finds projects and elements by name or title, tolerating small typos, and elements by display ID (`TS-12`, `ts12`, `TS-012`; `TS-1` also finds IDs whose number starts with 1, such as `TS-10`). Only projects the caller has a role in are searched.
+         */
+        get: operations["search"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -789,6 +816,11 @@ export interface components {
     schemas: {
         Asset: {
             description: string | null;
+            /**
+             * @description Readable ID, unique within the project and never reused; assigned on creation
+             * @example AS-1
+             */
+            readonly display_id: string;
             /** Format: uuid */
             id: string;
             /** @enum {string|null} */
@@ -796,6 +828,11 @@ export interface components {
             /** Format: uuid */
             item_definition_id: string;
             name: string;
+            /**
+             * Format: int32
+             * @description Raised by every change; send it as If-Match to change or delete the asset.
+             */
+            version: number;
         };
         AssetBody: {
             description?: string | null;
@@ -811,6 +848,11 @@ export interface components {
             id: string;
             /** @enum {string} */
             property_type: "CONFIDENTIALITY" | "INTEGRITY" | "AVAILABILITY";
+            /**
+             * Format: int32
+             * @description Raised by every change; send it as If-Match to change or delete the cybersecurity property.
+             */
+            version: number;
         };
         AssetCybersecurityPropertyBody: {
             description?: string | null;
@@ -828,8 +870,6 @@ export interface components {
             file_name: string;
             /** Format: uuid */
             id: string;
-            /** Format: uuid */
-            item_definition_id?: string;
             /** Format: uuid */
             project_id: string;
             sha256: string;
@@ -858,17 +898,32 @@ export interface components {
             /** Format: uuid */
             id: string;
             rationale?: string;
+            /**
+             * Format: int32
+             * @description Raised by every change; send it as If-Match to change or delete the rating.
+             */
+            version: number;
         };
         AttackPathBody: {
             /** @enum {string} */
             analysis_approach?: "TOP_DOWN" | "BOTTOM_UP";
             attack_steps_and_weaknesses?: unknown;
+            /**
+             * @description Readable ID, unique within the project and never reused; assigned on creation
+             * @example AP-1
+             */
+            readonly display_id: string;
             /** Format: uuid */
             id: string;
             is_partial_early_stage: boolean;
             /** Format: uuid */
             item_definition_id: string;
             title: string;
+            /**
+             * Format: int32
+             * @description Raised by every change; send it as If-Match to change or delete the attack path.
+             */
+            version: number;
         };
         AttackPathInputBody: {
             /** @enum {string} */
@@ -915,6 +970,11 @@ export interface components {
             damage_scenario_id: string;
             /** Format: uuid */
             id: string;
+            /**
+             * Format: int32
+             * @description Raised by every change; send it as If-Match to change or delete the link.
+             */
+            version: number;
         };
         DamagePropertyLinkBody: {
             /** Format: uuid */
@@ -924,6 +984,11 @@ export interface components {
             damage_scenario_id: string;
         };
         DamageScenarioBody: {
+            /**
+             * @description Readable ID, unique within the project and never reused; assigned on creation
+             * @example DS-1
+             */
+            readonly display_id: string;
             functionality_adverse_relation?: string;
             /** Format: uuid */
             id: string;
@@ -931,6 +996,11 @@ export interface components {
             item_definition_id: string;
             road_user_harm_description?: string;
             title: string;
+            /**
+             * Format: int32
+             * @description Raised by every change; send it as If-Match to change or delete the damage scenario.
+             */
+            version: number;
         };
         DamageScenarioFields: {
             functionality_adverse_relation?: string;
@@ -1024,6 +1094,11 @@ export interface components {
             /** @enum {string} */
             rating_value?: "SEVERE" | "MAJOR" | "MODERATE" | "NEGLIGIBLE" | "OMITTED";
             reused_from_functional_safety: boolean;
+            /**
+             * Format: int32
+             * @description Raised by every change; send it as If-Match to change or delete the impact rating.
+             */
+            version: number;
         };
         ImpactRatingFields: {
             /** @enum {string} */
@@ -1042,6 +1117,11 @@ export interface components {
             /** Format: date-time */
             created_at: string;
             cybersecurity_specs_wp_10_01?: string | null;
+            /**
+             * @description Readable ID, unique within the project and never reused; assigned on creation
+             * @example IT-1
+             */
+            readonly display_id: string;
             functions?: string | null;
             /** Format: uuid */
             id: string;
@@ -1053,6 +1133,11 @@ export interface components {
             scope_type: "ITEM" | "COMPONENT";
             /** Format: uuid */
             tara_project_id: string;
+            /**
+             * Format: int32
+             * @description Raised by every change; send it as If-Match to change or delete the item definition.
+             */
+            version: number;
         };
         ItemDefinitionBody: {
             architectural_design?: string | null;
@@ -1094,6 +1179,416 @@ export interface components {
             /** Format: int32 */
             risk_score?: number;
         };
+        ProjectExportAsset: {
+            cybersecurity_properties: components["schemas"]["AssetCybersecurityProperty"][] | null;
+            description: string | null;
+            /**
+             * @description Readable ID, unique within the project and never reused; assigned on creation
+             * @example AS-1
+             */
+            readonly display_id: string;
+            /** Format: uuid */
+            id: string;
+            /** @enum {string|null} */
+            identification_source: "ITEM_DEF" | "IMPACT_RATING" | "THREAT_DERIVED" | "CATALOGUE" | null;
+            /** Format: uuid */
+            item_definition_id: string;
+            name: string;
+            /**
+             * Format: int32
+             * @description Raised by every change; send it as If-Match to change or delete the asset.
+             */
+            version: number;
+        };
+        ProjectExportAttackPath: {
+            /** @enum {string} */
+            analysis_approach?: "TOP_DOWN" | "BOTTOM_UP";
+            attack_steps_and_weaknesses?: unknown;
+            /**
+             * @description Readable ID, unique within the project and never reused; assigned on creation
+             * @example AP-1
+             */
+            readonly display_id: string;
+            feasibility_rating?: components["schemas"]["AttackFeasibilityRatingBody"];
+            /** Format: uuid */
+            id: string;
+            is_partial_early_stage: boolean;
+            /** Format: uuid */
+            item_definition_id: string;
+            title: string;
+            /**
+             * Format: int32
+             * @description Raised by every change; send it as If-Match to change or delete the attack path.
+             */
+            version: number;
+        };
+        ProjectExportBody: {
+            /** Format: date-time */
+            exported_at: string;
+            /**
+             * Format: int64
+             * @example 1
+             */
+            format_version: number;
+            items: components["schemas"]["ProjectExportItem"][] | null;
+            project: components["schemas"]["ProjectExportInfo"];
+        };
+        ProjectExportDamageScenario: {
+            asset_property_links: components["schemas"]["DamagePropertyLink"][] | null;
+            /**
+             * @description Readable ID, unique within the project and never reused; assigned on creation
+             * @example DS-1
+             */
+            readonly display_id: string;
+            functionality_adverse_relation?: string;
+            /** Format: uuid */
+            id: string;
+            impact_ratings: components["schemas"]["ImpactRatingBody"][] | null;
+            /** Format: uuid */
+            item_definition_id: string;
+            road_user_harm_description?: string;
+            title: string;
+            /**
+             * Format: int32
+             * @description Raised by every change; send it as If-Match to change or delete the damage scenario.
+             */
+            version: number;
+        };
+        ProjectExportInfo: {
+            /** Format: date-time */
+            created_at: string;
+            description: string | null;
+            /** Format: uuid */
+            id: string;
+            name: string;
+        };
+        ProjectExportItem: {
+            architectural_design?: string | null;
+            assets: components["schemas"]["ProjectExportAsset"][] | null;
+            attack_paths: components["schemas"]["ProjectExportAttackPath"][] | null;
+            boundary?: string | null;
+            /** Format: date-time */
+            created_at: string;
+            cybersecurity_specs_wp_10_01?: string | null;
+            damage_scenarios: components["schemas"]["ProjectExportDamageScenario"][] | null;
+            /**
+             * @description Readable ID, unique within the project and never reused; assigned on creation
+             * @example IT-1
+             */
+            readonly display_id: string;
+            functions?: string | null;
+            /** Format: uuid */
+            id: string;
+            item_definition_wp_09_01?: string | null;
+            lifecycle_phase?: string | null;
+            name: string;
+            operational_environment?: string | null;
+            /** @enum {string} */
+            scope_type: "ITEM" | "COMPONENT";
+            /** Format: uuid */
+            tara_project_id: string;
+            threat_scenarios: components["schemas"]["ProjectExportThreatScenario"][] | null;
+            /**
+             * Format: int32
+             * @description Raised by every change; send it as If-Match to change or delete the item definition.
+             */
+            version: number;
+        };
+        ProjectExportThreatScenario: {
+            /** @enum {string|null} */
+            aggregated_attack_feasibility: "HIGH" | "MEDIUM" | "LOW" | "VERY_LOW" | null;
+            asset_property_links: components["schemas"]["ThreatPropertyLink"][] | null;
+            attack_path_links: components["schemas"]["ThreatAttackPathLinkBody"][] | null;
+            cause_of_compromise: string | null;
+            damage_scenario_links: components["schemas"]["ThreatDamageLinkBody"][] | null;
+            /**
+             * @description Readable ID, unique within the project and never reused; assigned on creation
+             * @example TS-1
+             */
+            readonly display_id: string;
+            /** @enum {string|null} */
+            elicitation_method: "GROUP_DISCUSSION" | "MALICIOUS_USE_CASE" | "EVITA" | "TVRA" | "PASTA" | "STRIDE" | "OTHER" | null;
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            item_definition_id: string;
+            /** Format: int32 */
+            max_risk_score: number | null;
+            risk_treatment_decisions: components["schemas"]["RiskTreatmentDecision"][] | null;
+            risk_values: components["schemas"]["RiskValue"][] | null;
+            technical_notes: string | null;
+            title: string;
+        };
+        ProjectImportAsset: {
+            cybersecurity_properties?: components["schemas"]["ProjectImportAssetProperty"][] | null;
+            description?: string | null;
+            /** @description Ignored: the import numbers the elements of the new project from 1. */
+            display_id?: string;
+            /** @description Ignored: the position in the document tells where the record belongs. */
+            id?: string;
+            /** @enum {string|null} */
+            identification_source?: "ITEM_DEF" | "IMPACT_RATING" | "THREAT_DERIVED" | "CATALOGUE" | null;
+            /** @description Ignored: the position in the document tells where the record belongs. */
+            item_definition_id?: string;
+            name: string;
+            /**
+             * Format: int32
+             * @description Ignored: imported records start at version 1.
+             */
+            version?: number;
+        };
+        ProjectImportAssetProperty: {
+            /** @description Ignored: the position in the document tells where the record belongs. */
+            asset_id?: string;
+            description?: string | null;
+            /** @description Key of this record in the document, for example the UUID of an export. Only needed if another record refers to it. The import gives the record a new ID. */
+            id?: string;
+            /** @enum {string} */
+            property_type: "CONFIDENTIALITY" | "INTEGRITY" | "AVAILABILITY";
+            /**
+             * Format: int32
+             * @description Ignored: imported records start at version 1.
+             */
+            version?: number;
+        };
+        ProjectImportAttackPath: {
+            /** @enum {string} */
+            analysis_approach?: "TOP_DOWN" | "BOTTOM_UP";
+            attack_steps_and_weaknesses?: unknown;
+            /** @description Ignored: the import numbers the elements of the new project from 1. */
+            display_id?: string;
+            feasibility_rating?: components["schemas"]["ProjectImportFeasibilityRating"];
+            /** @description Key of this record in the document, for example the UUID of an export. Only needed if another record refers to it. The import gives the record a new ID. */
+            id?: string;
+            is_partial_early_stage?: boolean;
+            /** @description Ignored: the position in the document tells where the record belongs. */
+            item_definition_id?: string;
+            title: string;
+            /**
+             * Format: int32
+             * @description Ignored: imported records start at version 1.
+             */
+            version?: number;
+        };
+        ProjectImportBody: {
+            /**
+             * Format: date-time
+             * @description Ignored.
+             */
+            exported_at?: string;
+            /**
+             * Format: int64
+             * @description Version of this document format. The server accepts only the version it writes on export.
+             * @example 1
+             */
+            format_version: number;
+            items?: components["schemas"]["ProjectImportItem"][] | null;
+            project: components["schemas"]["ProjectImportInfo"];
+        };
+        ProjectImportDamageLink: {
+            /** @description The id of a cybersecurity property of this item. */
+            asset_cybersecurity_property_id: string;
+            compromise_mechanism_note?: string | null;
+            /** @description Ignored: the position in the document tells where the record belongs. */
+            damage_scenario_id?: string;
+            /** @description Ignored: the position in the document tells where the record belongs. */
+            id?: string;
+            /**
+             * Format: int32
+             * @description Ignored: imported records start at version 1.
+             */
+            version?: number;
+        };
+        ProjectImportDamageScenario: {
+            asset_property_links?: components["schemas"]["ProjectImportDamageLink"][] | null;
+            /** @description Ignored: the import numbers the elements of the new project from 1. */
+            display_id?: string;
+            functionality_adverse_relation?: string;
+            /** @description Key of this record in the document, for example the UUID of an export. Only needed if another record refers to it. The import gives the record a new ID. */
+            id?: string;
+            impact_ratings?: components["schemas"]["ProjectImportImpactRating"][] | null;
+            /** @description Ignored: the position in the document tells where the record belongs. */
+            item_definition_id?: string;
+            road_user_harm_description?: string;
+            title: string;
+            /**
+             * Format: int32
+             * @description Ignored: imported records start at version 1.
+             */
+            version?: number;
+        };
+        ProjectImportFeasibilityRating: {
+            /** Format: int32 */
+            ap_elapsed_time?: number;
+            /** Format: int32 */
+            ap_equipment?: number;
+            /** Format: int32 */
+            ap_knowledge_of_item?: number;
+            /** Format: int32 */
+            ap_specialist_expertise?: number;
+            /** Format: int32 */
+            ap_total_score?: number;
+            /** Format: int32 */
+            ap_window_of_opportunity?: number;
+            /** @description Ignored: the position in the document tells where the record belongs. */
+            attack_path_id?: string;
+            /** @enum {string} */
+            feasibility_rating?: "HIGH" | "MEDIUM" | "LOW" | "VERY_LOW";
+            /** @description Ignored: the position in the document tells where the record belongs. */
+            id?: string;
+            rationale?: string;
+            /**
+             * Format: int32
+             * @description Ignored: imported records start at version 1.
+             */
+            version?: number;
+        };
+        ProjectImportImpactRating: {
+            /** @description Ignored: the position in the document tells where the record belongs. */
+            damage_scenario_id?: string;
+            /** @description Key of this record in the document, for example the UUID of an export. Only needed if another record refers to it. The import gives the record a new ID. */
+            id?: string;
+            /** @enum {string} */
+            impact_category: "SAFETY" | "FINANCIAL" | "OPERATIONAL" | "PRIVACY";
+            is_omitted_by_pm_15_07?: boolean;
+            omission_or_rating_rationale?: string;
+            /** @enum {string} */
+            rating_value?: "SEVERE" | "MAJOR" | "MODERATE" | "NEGLIGIBLE" | "OMITTED";
+            reused_from_functional_safety?: boolean;
+            /**
+             * Format: int32
+             * @description Ignored: imported records start at version 1.
+             */
+            version?: number;
+        };
+        ProjectImportInfo: {
+            /**
+             * Format: date-time
+             * @description Ignored.
+             */
+            created_at?: string;
+            description?: string | null;
+            /** @description Ignored: the position in the document tells where the record belongs. */
+            id?: string;
+            name: string;
+        };
+        ProjectImportItem: {
+            architectural_design?: string | null;
+            assets?: components["schemas"]["ProjectImportAsset"][] | null;
+            attack_paths?: components["schemas"]["ProjectImportAttackPath"][] | null;
+            boundary?: string | null;
+            /**
+             * Format: date-time
+             * @description Ignored.
+             */
+            created_at?: string;
+            cybersecurity_specs_wp_10_01?: string | null;
+            damage_scenarios?: components["schemas"]["ProjectImportDamageScenario"][] | null;
+            /** @description Ignored: the import numbers the elements of the new project from 1. */
+            display_id?: string;
+            functions?: string | null;
+            /** @description Ignored: the position in the document tells where the record belongs. */
+            id?: string;
+            item_definition_wp_09_01?: string | null;
+            lifecycle_phase?: string | null;
+            name: string;
+            operational_environment?: string | null;
+            /** @enum {string} */
+            scope_type: "ITEM" | "COMPONENT";
+            /** @description Ignored: the position in the document tells where the record belongs. */
+            tara_project_id?: string;
+            threat_scenarios?: components["schemas"]["ProjectImportThreatScenario"][] | null;
+            /**
+             * Format: int32
+             * @description Ignored: imported records start at version 1.
+             */
+            version?: number;
+        };
+        ProjectImportRiskValue: {
+            /** @enum {string} */
+            determination_method: "RISK_MATRIX" | "RISK_FORMULA";
+            /** @description Key of this record in the document, for example the UUID of an export. Only needed if another record refers to it. The import gives the record a new ID. */
+            id?: string;
+            /** @description The id of an impact rating of this item. */
+            impact_rating_id: string;
+            /** Format: int32 */
+            risk_score: number;
+            /** @description Ignored: the position in the document tells where the record belongs. */
+            threat_scenario_id?: string;
+            /**
+             * Format: int32
+             * @description Ignored: imported records start at version 1.
+             */
+            version?: number;
+        };
+        ProjectImportThreatAttackLink: {
+            /** @description The id of an attack path of this item. */
+            attack_path_id: string;
+            /** @description Ignored: the position in the document tells where the record belongs. */
+            id?: string;
+            /** @description Ignored: the position in the document tells where the record belongs. */
+            threat_scenario_id?: string;
+        };
+        ProjectImportThreatDamageLink: {
+            /** @description The id of a damage scenario of this item. */
+            damage_scenario_id: string;
+            /** @description Ignored: the position in the document tells where the record belongs. */
+            id?: string;
+            /** @description Ignored: the position in the document tells where the record belongs. */
+            threat_scenario_id?: string;
+        };
+        ProjectImportThreatPropertyLink: {
+            /** @description The id of a cybersecurity property of this item. */
+            asset_cybersecurity_property_id: string;
+            /** @description Ignored: the position in the document tells where the record belongs. */
+            id?: string;
+            /** @description Ignored: the position in the document tells where the record belongs. */
+            threat_scenario_id?: string;
+            /**
+             * Format: int32
+             * @description Ignored: imported records start at version 1.
+             */
+            version?: number;
+        };
+        ProjectImportThreatScenario: {
+            /** @enum {string|null} */
+            aggregated_attack_feasibility?: "HIGH" | "MEDIUM" | "LOW" | "VERY_LOW" | null;
+            asset_property_links?: components["schemas"]["ProjectImportThreatPropertyLink"][] | null;
+            attack_path_links?: components["schemas"]["ProjectImportThreatAttackLink"][] | null;
+            cause_of_compromise?: string | null;
+            damage_scenario_links?: components["schemas"]["ProjectImportThreatDamageLink"][] | null;
+            /** @description Ignored: the import numbers the elements of the new project from 1. */
+            display_id?: string;
+            /** @enum {string|null} */
+            elicitation_method?: "GROUP_DISCUSSION" | "MALICIOUS_USE_CASE" | "EVITA" | "TVRA" | "PASTA" | "STRIDE" | "OTHER" | null;
+            /** @description Ignored: the position in the document tells where the record belongs. */
+            id?: string;
+            /** @description Ignored: the position in the document tells where the record belongs. */
+            item_definition_id?: string;
+            /** Format: int32 */
+            max_risk_score?: number | null;
+            risk_treatment_decisions?: components["schemas"]["ProjectImportTreatmentDecision"][] | null;
+            risk_values?: components["schemas"]["ProjectImportRiskValue"][] | null;
+            technical_notes?: string | null;
+            title: string;
+        };
+        ProjectImportTreatmentDecision: {
+            decision_rationale?: string | null;
+            /** @description Ignored: the position in the document tells where the record belongs. */
+            id?: string;
+            is_cybersecurity_claim?: boolean;
+            /** @description The id of a risk value of the same threat scenario. */
+            risk_value_id?: string | null;
+            /** @description Ignored: the position in the document tells where the record belongs. */
+            threat_scenario_id?: string;
+            /** @enum {string} */
+            treatment_option: "AVOIDING" | "REDUCING" | "SHARING" | "RETAINING";
+            /**
+             * Format: int32
+             * @description Ignored: imported records start at version 1.
+             */
+            version?: number;
+        };
         ProjectMember: {
             /** Format: date-time */
             assigned_at: string;
@@ -1108,6 +1603,11 @@ export interface components {
             type: "user" | "group";
             /** Format: uuid */
             user_id?: string;
+            /**
+             * Format: int32
+             * @description Raised by every role change; send it as If-Match to change or remove the member.
+             */
+            version: number;
         };
         ProjectTitleImageResponse: {
             url: string;
@@ -1131,6 +1631,11 @@ export interface components {
             threat_scenario_id: string;
             /** @enum {string} */
             treatment_option: "AVOIDING" | "REDUCING" | "SHARING" | "RETAINING";
+            /**
+             * Format: int32
+             * @description Raised by every change; send it as If-Match to change or delete the decision.
+             */
+            version: number;
         };
         RiskTreatmentDecisionBody: {
             decision_rationale?: string | null;
@@ -1151,6 +1656,11 @@ export interface components {
             risk_score: number;
             /** Format: uuid */
             threat_scenario_id: string;
+            /**
+             * Format: int32
+             * @description Raised by every change; send it as If-Match to change or delete the risk value.
+             */
+            version: number;
         };
         RiskValueBody: {
             /** @enum {string} */
@@ -1159,6 +1669,40 @@ export interface components {
             impact_rating_id: string;
             /** Format: int32 */
             risk_score: number;
+        };
+        SearchPage: {
+            /**
+             * Format: int64
+             * @description Offset of the next page, or null on the last page
+             */
+            next_offset: number | null;
+            results: components["schemas"]["SearchResult"][];
+            /**
+             * Format: int64
+             * @description Number of all matches; 0 for a page past the last match
+             */
+            total: number;
+        };
+        SearchRef: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+        };
+        SearchResult: {
+            /**
+             * @description Display ID of the element; null for projects
+             * @example TS-12
+             */
+            display_id: string | null;
+            /** Format: uuid */
+            id: string;
+            /** @description Item of the element; omitted for projects and items */
+            item?: components["schemas"]["SearchRef"];
+            /** @description Name or title */
+            name: string;
+            project: components["schemas"]["SearchRef"];
+            /** @enum {string} */
+            type: "projects" | "items" | "assets" | "damage-scenarios" | "threat-scenarios" | "attack-paths";
         };
         StatusOutputBody: {
             status: string;
@@ -1179,6 +1723,11 @@ export interface components {
             role: "VIEWER" | "EDITOR" | "OWNER";
             /** @description Authenticated download endpoint for the project title image */
             title_image_url?: string;
+            /**
+             * Format: int32
+             * @description Raised by every change of the settings; send it as If-Match to change or delete the project.
+             */
+            version: number;
         };
         ThreatAttackPathLinkBody: {
             /** Format: uuid */
@@ -1203,6 +1752,11 @@ export interface components {
             id: string;
             /** Format: uuid */
             threat_scenario_id: string;
+            /**
+             * Format: int32
+             * @description Raised by every change; send it as If-Match to change or delete the link.
+             */
+            version: number;
         };
         ThreatPropertyLinkBody: {
             /** Format: uuid */
@@ -1398,6 +1952,7 @@ export interface operations {
             /** @description Created */
             201: {
                 headers: {
+                    ETag?: string;
                     Location?: string;
                     [name: string]: unknown;
                 };
@@ -1569,6 +2124,7 @@ export interface operations {
             /** @description Created */
             201: {
                 headers: {
+                    ETag?: string;
                     Location?: string;
                     [name: string]: unknown;
                 };
@@ -1657,6 +2213,7 @@ export interface operations {
             /** @description OK */
             200: {
                 headers: {
+                    ETag?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -1731,7 +2288,10 @@ export interface operations {
     "replace-asset-cybersecurity-property": {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Version the change is based on, as an entity tag in quotes: the ETag header, or the version field in quotes, for example "3" for version 3. If it is outdated, the change is rejected with 412. Without it, the change is rejected with 428 where the server requires it (REQUIRE_IF_MATCH); otherwise it is not checked. */
+                "If-Match"?: string;
+            };
             path: {
                 item_definition_id: string;
                 asset_id: string;
@@ -1748,6 +2308,7 @@ export interface operations {
             /** @description OK */
             200: {
                 headers: {
+                    ETag?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -1790,8 +2351,28 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ErrorModel"];
                 };
             };
+            /** @description Precondition Failed */
+            412: {
+                headers: {
+                    /** @description Current version of the record, to reload it and send with the next change. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
             /** @description Unprocessable Entity */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Precondition Required */
+            428: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -1822,7 +2403,10 @@ export interface operations {
     "delete-asset-cybersecurity-property": {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Version the change is based on, as an entity tag in quotes: the ETag header, or the version field in quotes, for example "3" for version 3. If it is outdated, the change is rejected with 412. Without it, the change is rejected with 428 where the server requires it (REQUIRE_IF_MATCH); otherwise it is not checked. */
+                "If-Match"?: string;
+            };
             path: {
                 item_definition_id: string;
                 asset_id: string;
@@ -1875,8 +2459,28 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ErrorModel"];
                 };
             };
+            /** @description Precondition Failed */
+            412: {
+                headers: {
+                    /** @description Current version of the record, to reload it and send with the next change. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
             /** @description Unprocessable Entity */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Precondition Required */
+            428: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -1907,7 +2511,10 @@ export interface operations {
     "update-asset-cybersecurity-property": {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Version the change is based on, as an entity tag in quotes: the ETag header, or the version field in quotes, for example "3" for version 3. If it is outdated, the change is rejected with 412. Without it, the change is rejected with 428 where the server requires it (REQUIRE_IF_MATCH); otherwise it is not checked. */
+                "If-Match"?: string;
+            };
             path: {
                 item_definition_id: string;
                 asset_id: string;
@@ -1924,6 +2531,7 @@ export interface operations {
             /** @description OK */
             200: {
                 headers: {
+                    ETag?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -1966,8 +2574,28 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ErrorModel"];
                 };
             };
+            /** @description Precondition Failed */
+            412: {
+                headers: {
+                    /** @description Current version of the record, to reload it and send with the next change. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
             /** @description Unprocessable Entity */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Precondition Required */
+            428: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -2010,6 +2638,7 @@ export interface operations {
             /** @description OK */
             200: {
                 headers: {
+                    ETag?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -2066,7 +2695,10 @@ export interface operations {
     "replace-asset": {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Version the change is based on, as an entity tag in quotes: the ETag header, or the version field in quotes, for example "3" for version 3. If it is outdated, the change is rejected with 412. Without it, the change is rejected with 428 where the server requires it (REQUIRE_IF_MATCH); otherwise it is not checked. */
+                "If-Match"?: string;
+            };
             path: {
                 item_definition_id: string;
                 id: string;
@@ -2082,6 +2714,7 @@ export interface operations {
             /** @description OK */
             200: {
                 headers: {
+                    ETag?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -2124,8 +2757,28 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ErrorModel"];
                 };
             };
+            /** @description Precondition Failed */
+            412: {
+                headers: {
+                    /** @description Current version of the record, to reload it and send with the next change. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
             /** @description Unprocessable Entity */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Precondition Required */
+            428: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -2147,7 +2800,10 @@ export interface operations {
     "delete-asset": {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Version the change is based on, as an entity tag in quotes: the ETag header, or the version field in quotes, for example "3" for version 3. If it is outdated, the change is rejected with 412. Without it, the change is rejected with 428 where the server requires it (REQUIRE_IF_MATCH); otherwise it is not checked. */
+                "If-Match"?: string;
+            };
             path: {
                 item_definition_id: string;
                 id: string;
@@ -2199,8 +2855,28 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ErrorModel"];
                 };
             };
+            /** @description Precondition Failed */
+            412: {
+                headers: {
+                    /** @description Current version of the record, to reload it and send with the next change. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
             /** @description Unprocessable Entity */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Precondition Required */
+            428: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -2222,7 +2898,10 @@ export interface operations {
     "update-asset": {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Version the change is based on, as an entity tag in quotes: the ETag header, or the version field in quotes, for example "3" for version 3. If it is outdated, the change is rejected with 412. Without it, the change is rejected with 428 where the server requires it (REQUIRE_IF_MATCH); otherwise it is not checked. */
+                "If-Match"?: string;
+            };
             path: {
                 item_definition_id: string;
                 id: string;
@@ -2238,6 +2917,7 @@ export interface operations {
             /** @description OK */
             200: {
                 headers: {
+                    ETag?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -2280,8 +2960,28 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ErrorModel"];
                 };
             };
+            /** @description Precondition Failed */
+            412: {
+                headers: {
+                    /** @description Current version of the record, to reload it and send with the next change. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
             /** @description Unprocessable Entity */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Precondition Required */
+            428: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -2388,6 +3088,7 @@ export interface operations {
             /** @description Created */
             201: {
                 headers: {
+                    ETag?: string;
                     Location?: string;
                     [name: string]: unknown;
                 };
@@ -2457,6 +3158,7 @@ export interface operations {
             /** @description OK */
             200: {
                 headers: {
+                    ETag?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -2513,7 +3215,12 @@ export interface operations {
     "replace-attack-feasibility-rating": {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Version the change is based on, as an entity tag in quotes: the ETag header, or the version field in quotes, for example "3" for version 3. If it is outdated, the change is rejected with 412. Without it, the change is rejected with 428 where the server requires it (REQUIRE_IF_MATCH); otherwise it is not checked. */
+                "If-Match"?: string;
+                /** @description * to create the record only if it does not exist yet; if it does, the change is rejected with 412. Use If-Match to replace an existing record. */
+                "If-None-Match"?: string;
+            };
             path: {
                 item_definition_id: string;
                 attack_path_id: string;
@@ -2529,6 +3236,7 @@ export interface operations {
             /** @description OK */
             200: {
                 headers: {
+                    ETag?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -2562,8 +3270,28 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ErrorModel"];
                 };
             };
+            /** @description Precondition Failed */
+            412: {
+                headers: {
+                    /** @description Current version of the record, to reload it and send with the next change. Missing if the record does not exist yet. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
             /** @description Unprocessable Entity */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Precondition Required */
+            428: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -2585,7 +3313,10 @@ export interface operations {
     "delete-attack-feasibility-rating": {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Version the change is based on, as an entity tag in quotes: the ETag header, or the version field in quotes, for example "3" for version 3. If it is outdated, the change is rejected with 412. Without it, the change is rejected with 428 where the server requires it (REQUIRE_IF_MATCH); otherwise it is not checked. */
+                "If-Match"?: string;
+            };
             path: {
                 item_definition_id: string;
                 attack_path_id: string;
@@ -2628,8 +3359,28 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ErrorModel"];
                 };
             };
+            /** @description Precondition Failed */
+            412: {
+                headers: {
+                    /** @description Current version of the record, to reload it and send with the next change. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
             /** @description Unprocessable Entity */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Precondition Required */
+            428: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -2651,7 +3402,10 @@ export interface operations {
     "update-attack-feasibility-rating": {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Version the change is based on, as an entity tag in quotes: the ETag header, or the version field in quotes, for example "3" for version 3. If it is outdated, the change is rejected with 412. Without it, the change is rejected with 428 where the server requires it (REQUIRE_IF_MATCH); otherwise it is not checked. */
+                "If-Match"?: string;
+            };
             path: {
                 item_definition_id: string;
                 attack_path_id: string;
@@ -2667,6 +3421,7 @@ export interface operations {
             /** @description OK */
             200: {
                 headers: {
+                    ETag?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -2700,8 +3455,28 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ErrorModel"];
                 };
             };
+            /** @description Precondition Failed */
+            412: {
+                headers: {
+                    /** @description Current version of the record, to reload it and send with the next change. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
             /** @description Unprocessable Entity */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Precondition Required */
+            428: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -2735,6 +3510,7 @@ export interface operations {
             /** @description OK */
             200: {
                 headers: {
+                    ETag?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -2791,7 +3567,10 @@ export interface operations {
     "replace-attack-path": {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Version the change is based on, as an entity tag in quotes: the ETag header, or the version field in quotes, for example "3" for version 3. If it is outdated, the change is rejected with 412. Without it, the change is rejected with 428 where the server requires it (REQUIRE_IF_MATCH); otherwise it is not checked. */
+                "If-Match"?: string;
+            };
             path: {
                 item_definition_id: string;
                 id: string;
@@ -2807,6 +3586,7 @@ export interface operations {
             /** @description OK */
             200: {
                 headers: {
+                    ETag?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -2840,8 +3620,28 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ErrorModel"];
                 };
             };
+            /** @description Precondition Failed */
+            412: {
+                headers: {
+                    /** @description Current version of the record, to reload it and send with the next change. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
             /** @description Unprocessable Entity */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Precondition Required */
+            428: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -2863,7 +3663,10 @@ export interface operations {
     "delete-attack-path": {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Version the change is based on, as an entity tag in quotes: the ETag header, or the version field in quotes, for example "3" for version 3. If it is outdated, the change is rejected with 412. Without it, the change is rejected with 428 where the server requires it (REQUIRE_IF_MATCH); otherwise it is not checked. */
+                "If-Match"?: string;
+            };
             path: {
                 item_definition_id: string;
                 id: string;
@@ -2906,8 +3709,28 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ErrorModel"];
                 };
             };
+            /** @description Precondition Failed */
+            412: {
+                headers: {
+                    /** @description Current version of the record, to reload it and send with the next change. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
             /** @description Unprocessable Entity */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Precondition Required */
+            428: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -2929,7 +3752,10 @@ export interface operations {
     "update-attack-path": {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Version the change is based on, as an entity tag in quotes: the ETag header, or the version field in quotes, for example "3" for version 3. If it is outdated, the change is rejected with 412. Without it, the change is rejected with 428 where the server requires it (REQUIRE_IF_MATCH); otherwise it is not checked. */
+                "If-Match"?: string;
+            };
             path: {
                 item_definition_id: string;
                 id: string;
@@ -2945,6 +3771,7 @@ export interface operations {
             /** @description OK */
             200: {
                 headers: {
+                    ETag?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -2978,8 +3805,28 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ErrorModel"];
                 };
             };
+            /** @description Precondition Failed */
+            412: {
+                headers: {
+                    /** @description Current version of the record, to reload it and send with the next change. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
             /** @description Unprocessable Entity */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Precondition Required */
+            428: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -3104,6 +3951,7 @@ export interface operations {
             /** @description Created */
             201: {
                 headers: {
+                    ETag?: string;
                     Location?: string;
                     [name: string]: unknown;
                 };
@@ -3191,6 +4039,7 @@ export interface operations {
             /** @description OK */
             200: {
                 headers: {
+                    ETag?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -3265,7 +4114,10 @@ export interface operations {
     "replace-damage-scenario-asset-property": {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Version the change is based on, as an entity tag in quotes: the ETag header, or the version field in quotes, for example "3" for version 3. If it is outdated, the change is rejected with 412. Without it, the change is rejected with 428 where the server requires it (REQUIRE_IF_MATCH); otherwise it is not checked. */
+                "If-Match"?: string;
+            };
             path: {
                 item_definition_id: string;
                 id: string;
@@ -3281,6 +4133,7 @@ export interface operations {
             /** @description OK */
             200: {
                 headers: {
+                    ETag?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -3323,8 +4176,28 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ErrorModel"];
                 };
             };
+            /** @description Precondition Failed */
+            412: {
+                headers: {
+                    /** @description Current version of the record, to reload it and send with the next change. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
             /** @description Unprocessable Entity */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Precondition Required */
+            428: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -3355,7 +4228,10 @@ export interface operations {
     "delete-damage-scenario-asset-property": {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Version the change is based on, as an entity tag in quotes: the ETag header, or the version field in quotes, for example "3" for version 3. If it is outdated, the change is rejected with 412. Without it, the change is rejected with 428 where the server requires it (REQUIRE_IF_MATCH); otherwise it is not checked. */
+                "If-Match"?: string;
+            };
             path: {
                 item_definition_id: string;
                 id: string;
@@ -3407,8 +4283,28 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ErrorModel"];
                 };
             };
+            /** @description Precondition Failed */
+            412: {
+                headers: {
+                    /** @description Current version of the record, to reload it and send with the next change. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
             /** @description Unprocessable Entity */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Precondition Required */
+            428: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -3439,7 +4335,10 @@ export interface operations {
     "update-damage-scenario-asset-property": {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Version the change is based on, as an entity tag in quotes: the ETag header, or the version field in quotes, for example "3" for version 3. If it is outdated, the change is rejected with 412. Without it, the change is rejected with 428 where the server requires it (REQUIRE_IF_MATCH); otherwise it is not checked. */
+                "If-Match"?: string;
+            };
             path: {
                 item_definition_id: string;
                 id: string;
@@ -3455,6 +4354,7 @@ export interface operations {
             /** @description OK */
             200: {
                 headers: {
+                    ETag?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -3497,8 +4397,28 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ErrorModel"];
                 };
             };
+            /** @description Precondition Failed */
+            412: {
+                headers: {
+                    /** @description Current version of the record, to reload it and send with the next change. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
             /** @description Unprocessable Entity */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Precondition Required */
+            428: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -3614,6 +4534,7 @@ export interface operations {
             /** @description Created */
             201: {
                 headers: {
+                    ETag?: string;
                     Location?: string;
                     [name: string]: unknown;
                 };
@@ -3758,6 +4679,7 @@ export interface operations {
             /** @description Created */
             201: {
                 headers: {
+                    ETag?: string;
                     Location?: string;
                     [name: string]: unknown;
                 };
@@ -3828,6 +4750,7 @@ export interface operations {
             /** @description OK */
             200: {
                 headers: {
+                    ETag?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -3884,7 +4807,10 @@ export interface operations {
     "replace-impact-rating": {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Version the change is based on, as an entity tag in quotes: the ETag header, or the version field in quotes, for example "3" for version 3. If it is outdated, the change is rejected with 412. Without it, the change is rejected with 428 where the server requires it (REQUIRE_IF_MATCH); otherwise it is not checked. */
+                "If-Match"?: string;
+            };
             path: {
                 item_definition_id: string;
                 damage_scenario_id: string;
@@ -3901,6 +4827,7 @@ export interface operations {
             /** @description OK */
             200: {
                 headers: {
+                    ETag?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -3934,8 +4861,28 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ErrorModel"];
                 };
             };
+            /** @description Precondition Failed */
+            412: {
+                headers: {
+                    /** @description Current version of the record, to reload it and send with the next change. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
             /** @description Unprocessable Entity */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Precondition Required */
+            428: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -3957,7 +4904,10 @@ export interface operations {
     "delete-impact-rating": {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Version the change is based on, as an entity tag in quotes: the ETag header, or the version field in quotes, for example "3" for version 3. If it is outdated, the change is rejected with 412. Without it, the change is rejected with 428 where the server requires it (REQUIRE_IF_MATCH); otherwise it is not checked. */
+                "If-Match"?: string;
+            };
             path: {
                 item_definition_id: string;
                 damage_scenario_id: string;
@@ -4001,8 +4951,28 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ErrorModel"];
                 };
             };
+            /** @description Precondition Failed */
+            412: {
+                headers: {
+                    /** @description Current version of the record, to reload it and send with the next change. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
             /** @description Unprocessable Entity */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Precondition Required */
+            428: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -4024,7 +4994,10 @@ export interface operations {
     "update-impact-rating": {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Version the change is based on, as an entity tag in quotes: the ETag header, or the version field in quotes, for example "3" for version 3. If it is outdated, the change is rejected with 412. Without it, the change is rejected with 428 where the server requires it (REQUIRE_IF_MATCH); otherwise it is not checked. */
+                "If-Match"?: string;
+            };
             path: {
                 item_definition_id: string;
                 damage_scenario_id: string;
@@ -4041,6 +5014,7 @@ export interface operations {
             /** @description OK */
             200: {
                 headers: {
+                    ETag?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -4074,8 +5048,28 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ErrorModel"];
                 };
             };
+            /** @description Precondition Failed */
+            412: {
+                headers: {
+                    /** @description Current version of the record, to reload it and send with the next change. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
             /** @description Unprocessable Entity */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Precondition Required */
+            428: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -4109,6 +5103,7 @@ export interface operations {
             /** @description OK */
             200: {
                 headers: {
+                    ETag?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -4165,7 +5160,10 @@ export interface operations {
     "replace-damage-scenario": {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Version the change is based on, as an entity tag in quotes: the ETag header, or the version field in quotes, for example "3" for version 3. If it is outdated, the change is rejected with 412. Without it, the change is rejected with 428 where the server requires it (REQUIRE_IF_MATCH); otherwise it is not checked. */
+                "If-Match"?: string;
+            };
             path: {
                 item_definition_id: string;
                 id: string;
@@ -4181,6 +5179,7 @@ export interface operations {
             /** @description OK */
             200: {
                 headers: {
+                    ETag?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -4214,8 +5213,28 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ErrorModel"];
                 };
             };
+            /** @description Precondition Failed */
+            412: {
+                headers: {
+                    /** @description Current version of the record, to reload it and send with the next change. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
             /** @description Unprocessable Entity */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Precondition Required */
+            428: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -4237,7 +5256,10 @@ export interface operations {
     "delete-damage-scenario": {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Version the change is based on, as an entity tag in quotes: the ETag header, or the version field in quotes, for example "3" for version 3. If it is outdated, the change is rejected with 412. Without it, the change is rejected with 428 where the server requires it (REQUIRE_IF_MATCH); otherwise it is not checked. */
+                "If-Match"?: string;
+            };
             path: {
                 item_definition_id: string;
                 id: string;
@@ -4280,8 +5302,28 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ErrorModel"];
                 };
             };
+            /** @description Precondition Failed */
+            412: {
+                headers: {
+                    /** @description Current version of the record, to reload it and send with the next change. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
             /** @description Unprocessable Entity */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Precondition Required */
+            428: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -4303,7 +5345,10 @@ export interface operations {
     "update-damage-scenario": {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Version the change is based on, as an entity tag in quotes: the ETag header, or the version field in quotes, for example "3" for version 3. If it is outdated, the change is rejected with 412. Without it, the change is rejected with 428 where the server requires it (REQUIRE_IF_MATCH); otherwise it is not checked. */
+                "If-Match"?: string;
+            };
             path: {
                 item_definition_id: string;
                 id: string;
@@ -4319,6 +5364,7 @@ export interface operations {
             /** @description OK */
             200: {
                 headers: {
+                    ETag?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -4352,8 +5398,28 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ErrorModel"];
                 };
             };
+            /** @description Precondition Failed */
+            412: {
+                headers: {
+                    /** @description Current version of the record, to reload it and send with the next change. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
             /** @description Unprocessable Entity */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Precondition Required */
+            428: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -4894,6 +5960,7 @@ export interface operations {
             /** @description Created */
             201: {
                 headers: {
+                    ETag?: string;
                     Location?: string;
                     [name: string]: unknown;
                 };
@@ -4981,6 +6048,7 @@ export interface operations {
             /** @description OK */
             200: {
                 headers: {
+                    ETag?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -5055,7 +6123,10 @@ export interface operations {
     "replace-threat-scenario-asset-property": {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Version the change is based on, as an entity tag in quotes: the ETag header, or the version field in quotes, for example "3" for version 3. If it is outdated, the change is rejected with 412. Without it, the change is rejected with 428 where the server requires it (REQUIRE_IF_MATCH); otherwise it is not checked. */
+                "If-Match"?: string;
+            };
             path: {
                 item_definition_id: string;
                 id: string;
@@ -5071,6 +6142,7 @@ export interface operations {
             /** @description OK */
             200: {
                 headers: {
+                    ETag?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -5113,8 +6185,28 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ErrorModel"];
                 };
             };
+            /** @description Precondition Failed */
+            412: {
+                headers: {
+                    /** @description Current version of the record, to reload it and send with the next change. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
             /** @description Unprocessable Entity */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Precondition Required */
+            428: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -5145,7 +6237,10 @@ export interface operations {
     "delete-threat-scenario-asset-property": {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Version the change is based on, as an entity tag in quotes: the ETag header, or the version field in quotes, for example "3" for version 3. If it is outdated, the change is rejected with 412. Without it, the change is rejected with 428 where the server requires it (REQUIRE_IF_MATCH); otherwise it is not checked. */
+                "If-Match"?: string;
+            };
             path: {
                 item_definition_id: string;
                 id: string;
@@ -5197,8 +6292,28 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ErrorModel"];
                 };
             };
+            /** @description Precondition Failed */
+            412: {
+                headers: {
+                    /** @description Current version of the record, to reload it and send with the next change. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
             /** @description Unprocessable Entity */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Precondition Required */
+            428: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -5229,7 +6344,10 @@ export interface operations {
     "update-threat-scenario-asset-property": {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Version the change is based on, as an entity tag in quotes: the ETag header, or the version field in quotes, for example "3" for version 3. If it is outdated, the change is rejected with 412. Without it, the change is rejected with 428 where the server requires it (REQUIRE_IF_MATCH); otherwise it is not checked. */
+                "If-Match"?: string;
+            };
             path: {
                 item_definition_id: string;
                 id: string;
@@ -5245,6 +6363,7 @@ export interface operations {
             /** @description OK */
             200: {
                 headers: {
+                    ETag?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -5287,8 +6406,28 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ErrorModel"];
                 };
             };
+            /** @description Precondition Failed */
+            412: {
+                headers: {
+                    /** @description Current version of the record, to reload it and send with the next change. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
             /** @description Unprocessable Entity */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Precondition Required */
+            428: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -5393,6 +6532,41 @@ export interface operations {
             /** @description Created */
             201: {
                 headers: {
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaraProjectBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "import-tara-project": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProjectImportBody"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    ETag?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -5424,6 +6598,7 @@ export interface operations {
             /** @description OK */
             200: {
                 headers: {
+                    ETag?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -5471,7 +6646,10 @@ export interface operations {
     "replace-tara-project": {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Version the change is based on, as an entity tag in quotes: the ETag header, or the version field in quotes, for example "3" for version 3. If it is outdated, the change is rejected with 412. Without it, the change is rejected with 428 where the server requires it (REQUIRE_IF_MATCH); otherwise it is not checked. */
+                "If-Match"?: string;
+            };
             path: {
                 id: string;
             };
@@ -5486,6 +6664,7 @@ export interface operations {
             /** @description OK */
             200: {
                 headers: {
+                    ETag?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -5519,8 +6698,28 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ErrorModel"];
                 };
             };
+            /** @description Precondition Failed */
+            412: {
+                headers: {
+                    /** @description Current version of the record, to reload it and send with the next change. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
             /** @description Unprocessable Entity */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Precondition Required */
+            428: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -5542,7 +6741,10 @@ export interface operations {
     "delete-tara-project": {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Version the change is based on, as an entity tag in quotes: the ETag header, or the version field in quotes, for example "3" for version 3. If it is outdated, the change is rejected with 412. Without it, the change is rejected with 428 where the server requires it (REQUIRE_IF_MATCH); otherwise it is not checked. */
+                "If-Match"?: string;
+            };
             path: {
                 id: string;
             };
@@ -5575,8 +6777,28 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ErrorModel"];
                 };
             };
+            /** @description Precondition Failed */
+            412: {
+                headers: {
+                    /** @description Current version of the record, to reload it and send with the next change. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
             /** @description Unprocessable Entity */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Precondition Required */
+            428: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -5598,7 +6820,10 @@ export interface operations {
     "update-tara-project": {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Version the change is based on, as an entity tag in quotes: the ETag header, or the version field in quotes, for example "3" for version 3. If it is outdated, the change is rejected with 412. Without it, the change is rejected with 428 where the server requires it (REQUIRE_IF_MATCH); otherwise it is not checked. */
+                "If-Match"?: string;
+            };
             path: {
                 id: string;
             };
@@ -5613,6 +6838,7 @@ export interface operations {
             /** @description OK */
             200: {
                 headers: {
+                    ETag?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -5646,8 +6872,28 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ErrorModel"];
                 };
             };
+            /** @description Precondition Failed */
+            412: {
+                headers: {
+                    /** @description Current version of the record, to reload it and send with the next change. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
             /** @description Unprocessable Entity */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Precondition Required */
+            428: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -5680,10 +6926,70 @@ export interface operations {
             /** @description OK */
             200: {
                 headers: {
+                    ETag?: string;
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["TaraProjectBody"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "export-tara-project": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "Content-Disposition"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectExportBody"];
                 };
             };
             /** @description Forbidden */
@@ -5800,6 +7106,7 @@ export interface operations {
             /** @description Created */
             201: {
                 headers: {
+                    ETag?: string;
                     Location?: string;
                     [name: string]: unknown;
                 };
@@ -5848,7 +7155,10 @@ export interface operations {
     "remove-project-member": {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Version the change is based on, as an entity tag in quotes: the ETag header, or the version field in quotes, for example "3" for version 3. If it is outdated, the change is rejected with 412. Without it, the change is rejected with 428 where the server requires it (REQUIRE_IF_MATCH); otherwise it is not checked. */
+                "If-Match"?: string;
+            };
             path: {
                 id: string;
                 member_id: string;
@@ -5882,8 +7192,28 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ErrorModel"];
                 };
             };
+            /** @description Precondition Failed */
+            412: {
+                headers: {
+                    /** @description Current version of the record, to reload it and send with the next change. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
             /** @description Unprocessable Entity */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Precondition Required */
+            428: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -5905,7 +7235,10 @@ export interface operations {
     "update-project-member": {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Version the change is based on, as an entity tag in quotes: the ETag header, or the version field in quotes, for example "3" for version 3. If it is outdated, the change is rejected with 412. Without it, the change is rejected with 428 where the server requires it (REQUIRE_IF_MATCH); otherwise it is not checked. */
+                "If-Match"?: string;
+            };
             path: {
                 id: string;
                 member_id: string;
@@ -5921,6 +7254,7 @@ export interface operations {
             /** @description OK */
             200: {
                 headers: {
+                    ETag?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -5945,8 +7279,28 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ErrorModel"];
                 };
             };
+            /** @description Precondition Failed */
+            412: {
+                headers: {
+                    /** @description Current version of the record, to reload it and send with the next change. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
             /** @description Unprocessable Entity */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Precondition Required */
+            428: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -5979,6 +7333,7 @@ export interface operations {
             /** @description OK */
             200: {
                 headers: {
+                    ETag?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -6081,7 +7436,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Database or storage unavailable */
+            /** @description Database unavailable */
             503: {
                 headers: {
                     [name: string]: unknown;
@@ -6145,6 +7500,13 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description Project is archived */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description File exceeds 10 MiB */
             413: {
                 headers: {
@@ -6166,7 +7528,14 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Database or storage unavailable */
+            /** @description Storage operation failed */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Database unavailable */
             503: {
                 headers: {
                     [name: string]: unknown;
@@ -6240,7 +7609,14 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Database or storage unavailable */
+            /** @description Storage operation failed */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Database unavailable */
             503: {
                 headers: {
                     [name: string]: unknown;
@@ -6303,6 +7679,13 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description Project is archived */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Invalid project ID */
             422: {
                 headers: {
@@ -6310,7 +7693,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Database or storage unavailable */
+            /** @description Database unavailable */
             503: {
                 headers: {
                     [name: string]: unknown;
@@ -6425,6 +7808,7 @@ export interface operations {
             /** @description Created */
             201: {
                 headers: {
+                    ETag?: string;
                     Location?: string;
                     [name: string]: unknown;
                 };
@@ -6512,6 +7896,7 @@ export interface operations {
             /** @description OK */
             200: {
                 headers: {
+                    ETag?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -6586,7 +7971,10 @@ export interface operations {
     "replace-item-definition": {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Version the change is based on, as an entity tag in quotes: the ETag header, or the version field in quotes, for example "3" for version 3. If it is outdated, the change is rejected with 412. Without it, the change is rejected with 428 where the server requires it (REQUIRE_IF_MATCH); otherwise it is not checked. */
+                "If-Match"?: string;
+            };
             path: {
                 project_id: string;
                 item_id: string;
@@ -6602,6 +7990,7 @@ export interface operations {
             /** @description OK */
             200: {
                 headers: {
+                    ETag?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -6644,8 +8033,28 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ErrorModel"];
                 };
             };
+            /** @description Precondition Failed */
+            412: {
+                headers: {
+                    /** @description Current version of the record, to reload it and send with the next change. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
             /** @description Unprocessable Entity */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Precondition Required */
+            428: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -6676,7 +8085,10 @@ export interface operations {
     "delete-item-definition": {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Version the change is based on, as an entity tag in quotes: the ETag header, or the version field in quotes, for example "3" for version 3. If it is outdated, the change is rejected with 412. Without it, the change is rejected with 428 where the server requires it (REQUIRE_IF_MATCH); otherwise it is not checked. */
+                "If-Match"?: string;
+            };
             path: {
                 project_id: string;
                 item_id: string;
@@ -6728,8 +8140,28 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ErrorModel"];
                 };
             };
+            /** @description Precondition Failed */
+            412: {
+                headers: {
+                    /** @description Current version of the record, to reload it and send with the next change. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
             /** @description Unprocessable Entity */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Precondition Required */
+            428: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -6760,7 +8192,10 @@ export interface operations {
     "update-item-definition": {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Version the change is based on, as an entity tag in quotes: the ETag header, or the version field in quotes, for example "3" for version 3. If it is outdated, the change is rejected with 412. Without it, the change is rejected with 428 where the server requires it (REQUIRE_IF_MATCH); otherwise it is not checked. */
+                "If-Match"?: string;
+            };
             path: {
                 project_id: string;
                 item_id: string;
@@ -6776,6 +8211,7 @@ export interface operations {
             /** @description OK */
             200: {
                 headers: {
+                    ETag?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -6818,8 +8254,28 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ErrorModel"];
                 };
             };
+            /** @description Precondition Failed */
+            412: {
+                headers: {
+                    /** @description Current version of the record, to reload it and send with the next change. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
             /** @description Unprocessable Entity */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Precondition Required */
+            428: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -6844,306 +8300,6 @@ export interface operations {
                 content: {
                     "application/problem+json": components["schemas"]["ErrorModel"];
                 };
-            };
-        };
-    };
-    "list-item-attachments": {
-        parameters: {
-            query?: {
-                limit?: number;
-                offset?: number;
-            };
-            header?: never;
-            path: {
-                project_id: string;
-                item_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Attachments (limit 1–100, offset >= 0) */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AttachmentMetadata"][];
-                };
-            };
-            /** @description Invalid request */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Authentication required */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Insufficient project role */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Not found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Invalid project or item ID */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Database or storage unavailable */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    "upload-item-attachment": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                project_id: string;
-                item_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "multipart/form-data": {
-                    /** Format: binary */
-                    file: string;
-                };
-            };
-        };
-        responses: {
-            /** @description Created */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AttachmentMetadata"];
-                };
-            };
-            /** @description Invalid request */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Authentication required */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Insufficient project role */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Not found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description File exceeds 10 MiB */
-            413: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Unsupported file type */
-            415: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Invalid project or item ID */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Database or storage unavailable */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    "download-item-attachment": {
-        parameters: {
-            query?: never;
-            header?: {
-                "If-None-Match"?: string;
-            };
-            path: {
-                project_id: string;
-                item_id: string;
-                attachment_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description File bytes; ETag is quoted SHA-256; Cache-Control: private, no-cache */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/octet-stream": string;
-                };
-            };
-            /** @description Unchanged; authorization revalidated */
-            304: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Invalid request */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Authentication required */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Insufficient project role */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Not found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Invalid project or item ID */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Database or storage unavailable */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    "delete-item-attachment": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                project_id: string;
-                item_id: string;
-                attachment_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Deletion accepted; attachment is hidden and cleanup will retry automatically */
-            202: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Deleted */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Invalid request */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Authentication required */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Insufficient project role */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Not found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Invalid project or item ID */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Database or storage unavailable */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
             };
         };
     };
@@ -7359,6 +8515,62 @@ export interface operations {
             };
         };
     };
+    search: {
+        parameters: {
+            query: {
+                /** @description Name, title, or display ID to search for */
+                q: string;
+                /** @description Only search these projects; projects without a role return nothing */
+                project_id?: string[];
+                /** @description Only return these result types */
+                type?: ("projects" | "items" | "assets" | "damage-scenarios" | "threat-scenarios" | "attack-paths")[];
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SearchPage"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
     "list-risk-treatment-decisions": {
         parameters: {
             query?: {
@@ -7456,6 +8668,7 @@ export interface operations {
             /** @description Created */
             201: {
                 headers: {
+                    ETag?: string;
                     Location?: string;
                     [name: string]: unknown;
                 };
@@ -7534,6 +8747,7 @@ export interface operations {
             /** @description OK */
             200: {
                 headers: {
+                    ETag?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -7599,7 +8813,10 @@ export interface operations {
     "replace-risk-treatment-decision": {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Version the change is based on, as an entity tag in quotes: the ETag header, or the version field in quotes, for example "3" for version 3. If it is outdated, the change is rejected with 412. Without it, the change is rejected with 428 where the server requires it (REQUIRE_IF_MATCH); otherwise it is not checked. */
+                "If-Match"?: string;
+            };
             path: {
                 threat_scenario_id: string;
                 id: string;
@@ -7615,6 +8832,7 @@ export interface operations {
             /** @description OK */
             200: {
                 headers: {
+                    ETag?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -7657,8 +8875,28 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ErrorModel"];
                 };
             };
+            /** @description Precondition Failed */
+            412: {
+                headers: {
+                    /** @description Current version of the record, to reload it and send with the next change. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
             /** @description Unprocessable Entity */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Precondition Required */
+            428: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -7680,7 +8918,10 @@ export interface operations {
     "delete-risk-treatment-decision": {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Version the change is based on, as an entity tag in quotes: the ETag header, or the version field in quotes, for example "3" for version 3. If it is outdated, the change is rejected with 412. Without it, the change is rejected with 428 where the server requires it (REQUIRE_IF_MATCH); otherwise it is not checked. */
+                "If-Match"?: string;
+            };
             path: {
                 threat_scenario_id: string;
                 id: string;
@@ -7732,8 +8973,28 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ErrorModel"];
                 };
             };
+            /** @description Precondition Failed */
+            412: {
+                headers: {
+                    /** @description Current version of the record, to reload it and send with the next change. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
             /** @description Unprocessable Entity */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Precondition Required */
+            428: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -7755,7 +9016,10 @@ export interface operations {
     "update-risk-treatment-decision": {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Version the change is based on, as an entity tag in quotes: the ETag header, or the version field in quotes, for example "3" for version 3. If it is outdated, the change is rejected with 412. Without it, the change is rejected with 428 where the server requires it (REQUIRE_IF_MATCH); otherwise it is not checked. */
+                "If-Match"?: string;
+            };
             path: {
                 threat_scenario_id: string;
                 id: string;
@@ -7771,6 +9035,7 @@ export interface operations {
             /** @description OK */
             200: {
                 headers: {
+                    ETag?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -7813,8 +9078,28 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ErrorModel"];
                 };
             };
+            /** @description Precondition Failed */
+            412: {
+                headers: {
+                    /** @description Current version of the record, to reload it and send with the next change. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
             /** @description Unprocessable Entity */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Precondition Required */
+            428: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -7930,6 +9215,7 @@ export interface operations {
             /** @description Created */
             201: {
                 headers: {
+                    ETag?: string;
                     Location?: string;
                     [name: string]: unknown;
                 };
@@ -8008,6 +9294,7 @@ export interface operations {
             /** @description OK */
             200: {
                 headers: {
+                    ETag?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -8073,7 +9360,10 @@ export interface operations {
     "replace-risk-value": {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Version the change is based on, as an entity tag in quotes: the ETag header, or the version field in quotes, for example "3" for version 3. If it is outdated, the change is rejected with 412. Without it, the change is rejected with 428 where the server requires it (REQUIRE_IF_MATCH); otherwise it is not checked. */
+                "If-Match"?: string;
+            };
             path: {
                 threat_scenario_id: string;
                 id: string;
@@ -8089,6 +9379,7 @@ export interface operations {
             /** @description OK */
             200: {
                 headers: {
+                    ETag?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -8131,8 +9422,28 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ErrorModel"];
                 };
             };
+            /** @description Precondition Failed */
+            412: {
+                headers: {
+                    /** @description Current version of the record, to reload it and send with the next change. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
             /** @description Unprocessable Entity */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Precondition Required */
+            428: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -8154,7 +9465,10 @@ export interface operations {
     "delete-risk-value": {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Version the change is based on, as an entity tag in quotes: the ETag header, or the version field in quotes, for example "3" for version 3. If it is outdated, the change is rejected with 412. Without it, the change is rejected with 428 where the server requires it (REQUIRE_IF_MATCH); otherwise it is not checked. */
+                "If-Match"?: string;
+            };
             path: {
                 threat_scenario_id: string;
                 id: string;
@@ -8206,8 +9520,28 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ErrorModel"];
                 };
             };
+            /** @description Precondition Failed */
+            412: {
+                headers: {
+                    /** @description Current version of the record, to reload it and send with the next change. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
             /** @description Unprocessable Entity */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Precondition Required */
+            428: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -8229,7 +9563,10 @@ export interface operations {
     "update-risk-value": {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Version the change is based on, as an entity tag in quotes: the ETag header, or the version field in quotes, for example "3" for version 3. If it is outdated, the change is rejected with 412. Without it, the change is rejected with 428 where the server requires it (REQUIRE_IF_MATCH); otherwise it is not checked. */
+                "If-Match"?: string;
+            };
             path: {
                 threat_scenario_id: string;
                 id: string;
@@ -8245,6 +9582,7 @@ export interface operations {
             /** @description OK */
             200: {
                 headers: {
+                    ETag?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -8287,8 +9625,28 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ErrorModel"];
                 };
             };
+            /** @description Precondition Failed */
+            412: {
+                headers: {
+                    /** @description Current version of the record, to reload it and send with the next change. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
             /** @description Unprocessable Entity */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Precondition Required */
+            428: {
                 headers: {
                     [name: string]: unknown;
                 };

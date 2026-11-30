@@ -12,9 +12,11 @@ import (
 )
 
 const clearProjectTitleImage = `-- name: ClearProjectTitleImage :execrows
-UPDATE tara_project SET title_image_id = NULL WHERE id = $1
+UPDATE tara_project SET version = tara_project.version + 1, title_image_id = NULL
+WHERE id = $1 AND title_image_id IS NOT NULL
 `
 
+// Removing an image that is not there changes nothing, so it keeps the version.
 func (q *Queries) ClearProjectTitleImage(ctx context.Context, id pgtype.UUID) (int64, error) {
 	result, err := q.db.Exec(ctx, clearProjectTitleImage, id)
 	if err != nil {
@@ -23,9 +25,44 @@ func (q *Queries) ClearProjectTitleImage(ctx context.Context, id pgtype.UUID) (i
 	return result.RowsAffected(), nil
 }
 
+const createProjectTitleImageUpload = `-- name: CreateProjectTitleImageUpload :one
+INSERT INTO project_title_image (id, content_type, size_bytes, sha256)
+VALUES ($1, $2, $3, $4)
+RETURNING id, content_type, size_bytes, sha256, pending, created_at
+`
+
+type CreateProjectTitleImageUploadParams struct {
+	ID          pgtype.UUID
+	ContentType string
+	SizeBytes   int64
+	Sha256      string
+}
+
+// Records an upload before its object is written, so that cleanup finds the object if the upload
+// does not finish.
+func (q *Queries) CreateProjectTitleImageUpload(ctx context.Context, arg CreateProjectTitleImageUploadParams) (ProjectTitleImage, error) {
+	row := q.db.QueryRow(ctx, createProjectTitleImageUpload,
+		arg.ID,
+		arg.ContentType,
+		arg.SizeBytes,
+		arg.Sha256,
+	)
+	var i ProjectTitleImage
+	err := row.Scan(
+		&i.ID,
+		&i.ContentType,
+		&i.SizeBytes,
+		&i.Sha256,
+		&i.Pending,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
 const deleteOrphanedProjectTitleImage = `-- name: DeleteOrphanedProjectTitleImage :exec
 DELETE FROM project_title_image image WHERE image.id = $1
 AND NOT EXISTS (SELECT 1 FROM tara_project p WHERE p.title_image_id = image.id)
+AND (NOT image.pending OR image.created_at < now() - interval '10 minutes')
 `
 
 func (q *Queries) DeleteOrphanedProjectTitleImage(ctx context.Context, id pgtype.UUID) error {
@@ -34,7 +71,7 @@ func (q *Queries) DeleteOrphanedProjectTitleImage(ctx context.Context, id pgtype
 }
 
 const getProjectTitleImage = `-- name: GetProjectTitleImage :one
-SELECT image.id, image.content_type, image.size_bytes, image.sha256 FROM project_title_image image
+SELECT image.id, image.content_type, image.size_bytes, image.sha256, image.pending, image.created_at FROM project_title_image image
 JOIN tara_project p ON p.title_image_id = image.id WHERE p.id = $1
 `
 
@@ -46,16 +83,21 @@ func (q *Queries) GetProjectTitleImage(ctx context.Context, id pgtype.UUID) (Pro
 		&i.ContentType,
 		&i.SizeBytes,
 		&i.Sha256,
+		&i.Pending,
+		&i.CreatedAt,
 	)
 	return i, err
 }
 
 const listOrphanedProjectTitleImages = `-- name: ListOrphanedProjectTitleImages :many
-SELECT image.id, image.content_type, image.size_bytes, image.sha256 FROM project_title_image image
+SELECT image.id, image.content_type, image.size_bytes, image.sha256, image.pending, image.created_at FROM project_title_image image
 WHERE NOT EXISTS (SELECT 1 FROM tara_project p WHERE p.title_image_id = image.id)
+AND (NOT image.pending OR image.created_at < now() - interval '10 minutes')
 AND image.id > $1 ORDER BY image.id LIMIT 100
 `
 
+// Images no project refers to: replaced, removed, or of deleted projects, and uploads that did not
+// finish within the grace period.
 func (q *Queries) ListOrphanedProjectTitleImages(ctx context.Context, id pgtype.UUID) ([]ProjectTitleImage, error) {
 	rows, err := q.db.Query(ctx, listOrphanedProjectTitleImages, id)
 	if err != nil {
@@ -70,6 +112,8 @@ func (q *Queries) ListOrphanedProjectTitleImages(ctx context.Context, id pgtype.
 			&i.ContentType,
 			&i.SizeBytes,
 			&i.Sha256,
+			&i.Pending,
+			&i.CreatedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -83,24 +127,22 @@ func (q *Queries) ListOrphanedProjectTitleImages(ctx context.Context, id pgtype.
 
 const replaceProjectTitleImage = `-- name: ReplaceProjectTitleImage :one
 WITH locked AS (
-    SELECT p.id FROM tara_project p WHERE p.id = $1 FOR UPDATE
+    SELECT p.id FROM tara_project p WHERE p.id = $1 AND p.deleted_at IS NULL FOR UPDATE
 ), image AS (
-    INSERT INTO project_title_image (id, content_type, size_bytes, sha256)
-    SELECT $2, $3, $4, $5 FROM locked
-    RETURNING id, content_type, size_bytes, sha256
+    UPDATE project_title_image AS upload SET pending = false
+    WHERE upload.id = $2 AND upload.pending AND upload.created_at > now() - interval '10 minutes'
+      AND EXISTS (SELECT 1 FROM locked)
+    RETURNING upload.id, upload.content_type, upload.size_bytes, upload.sha256, upload.pending, upload.created_at
 ), changed AS (
-    UPDATE tara_project SET title_image_id = image.id FROM image
+    UPDATE tara_project SET version = tara_project.version + 1, title_image_id = image.id FROM image
     WHERE tara_project.id = $1 RETURNING title_image_id
 )
-SELECT image.id, image.content_type, image.size_bytes, image.sha256 FROM image JOIN changed ON changed.title_image_id = image.id
+SELECT image.id, image.content_type, image.size_bytes, image.sha256, image.pending, image.created_at FROM image JOIN changed ON changed.title_image_id = image.id
 `
 
 type ReplaceProjectTitleImageParams struct {
-	ProjectID   pgtype.UUID
-	ID          pgtype.UUID
-	ContentType string
-	SizeBytes   int64
-	Sha256      string
+	ProjectID pgtype.UUID
+	ID        pgtype.UUID
 }
 
 type ReplaceProjectTitleImageRow struct {
@@ -108,22 +150,22 @@ type ReplaceProjectTitleImageRow struct {
 	ContentType string
 	SizeBytes   int64
 	Sha256      string
+	Pending     bool
+	CreatedAt   pgtype.Timestamptz
 }
 
+// Publishes an uploaded image as the project's title image. Returns no row if the project is gone
+// or the upload is older than the grace period, after which cleanup may delete its object.
 func (q *Queries) ReplaceProjectTitleImage(ctx context.Context, arg ReplaceProjectTitleImageParams) (ReplaceProjectTitleImageRow, error) {
-	row := q.db.QueryRow(ctx, replaceProjectTitleImage,
-		arg.ProjectID,
-		arg.ID,
-		arg.ContentType,
-		arg.SizeBytes,
-		arg.Sha256,
-	)
+	row := q.db.QueryRow(ctx, replaceProjectTitleImage, arg.ProjectID, arg.ID)
 	var i ReplaceProjectTitleImageRow
 	err := row.Scan(
 		&i.ID,
 		&i.ContentType,
 		&i.SizeBytes,
 		&i.Sha256,
+		&i.Pending,
+		&i.CreatedAt,
 	)
 	return i, err
 }

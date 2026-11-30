@@ -68,7 +68,7 @@ func TestAttachmentsIntegration(t *testing.T) {
 		}
 	}()
 	objects := storage.New(cfg)
-	for _, scenario := range []string{"title-images", "flow", "item-flow", "insert-failure", "put-failure", "cancelled-upload", "delete-db-failure", "delete-storage-failure", "delete-marker-failure", "delete-restart", "delete-replicas", "cleanup-batch", "delete-project-storage-failure", "delete-project-db-failure"} {
+	for _, scenario := range []string{"title-images", "flow", "insert-failure", "put-failure", "cancelled-upload", "complete-failure", "complete-ambiguous", "upload-restart", "upload-project-deleted", "upload-project-deleted-before-intent", "delete-db-failure", "delete-storage-failure", "delete-marker-failure", "delete-restart", "delete-replicas", "cleanup-batch", "delete-project-storage-failure", "delete-project-db-failure"} {
 		t.Run(scenario, func(t *testing.T) {
 			ctx := context.Background()
 			tx, e := pool.Begin(ctx)
@@ -87,7 +87,7 @@ func TestAttachmentsIntegration(t *testing.T) {
 			exec("INSERT INTO iam_user(id,external_iam_sub) VALUES($1,$1::uuid::text),($2,$2::uuid::text)", user, other)
 			exec("INSERT INTO project_role_assignment(tara_project_id,user_id,project_role) VALUES($1,$2,'OWNER')", project, user)
 			tracked := &trackedObjects{ObjectStore: objects}
-			database := &deleteFailureDB{DBTX: tx}
+			database := &deleteFailureDB{TxStarter: tx}
 			h := NewAttachments(db.New(database), tracked)
 			fixture := authtest.NewFixture(t, db.New(database))
 			mux := New(db.NewStore(database), fixture.Manager, WithAttachments(h))
@@ -100,6 +100,7 @@ func TestAttachmentsIntegration(t *testing.T) {
 				exec(`INSERT INTO attachment(id,project_id,file_name,content_type,size_bytes,sha256,s3_object_key,uploaded_by,delete_pending)
                       SELECT lpad(to_hex(n),32,'0')::uuid,$1,'pending','text/plain',1,repeat('a',64),gen_random_uuid(),$2,true
                       FROM generate_series(1,105) n`, project, user)
+				exec("UPDATE attachment SET created_at=now()-interval '11 minutes' WHERE project_id=$1", project)
 				if e = tx.QueryRow(ctx, "SELECT s3_object_key::text FROM attachment WHERE project_id=$1 ORDER BY id LIMIT 1", project).Scan(&tracked.failKey); e != nil {
 					t.Fatal(e)
 				}
@@ -167,129 +168,34 @@ func TestAttachmentsIntegration(t *testing.T) {
 				}
 			}
 			data := []byte("attachment content\n")
-			if scenario == "item-flow" {
-				item, sibling, foreignItem, foreignProject := uuid.NewString(), uuid.NewString(), uuid.NewString(), uuid.NewString()
-				exec("INSERT INTO tara_project(id,name) VALUES($1,'other attachment project')", foreignProject)
-				exec(`INSERT INTO item_definition(id,tara_project_id,name,scope_type)
-					VALUES($1,$3,'item','ITEM'),($2,$3,'sibling','ITEM'),($4,$5,'foreign item','ITEM')`,
-					item, sibling, project, foreignItem, foreignProject)
-				itemPath := func(id string) string {
-					return "/api/v1/projects/" + project + "/item-definitions/" + id
-				}
-				items := itemPath(item) + "/attachments"
-				check(request("GET", items, "", nil, ""), 401)
-				check(request("POST", items, other, data, ""), 404)
-				check(request("GET", itemPath("invalid")+"/attachments", user, nil, ""), 422)
-				check(request("GET", itemPath(uuid.NewString())+"/attachments", user, nil, ""), 404)
-				check(request("POST", itemPath(foreignItem)+"/attachments", user, data, ""), 404)
-				check(request("POST", items, user, []byte("<html>unsafe</html>"), ""), 415)
-				check(request("POST", items, user, bytes.Repeat([]byte("x"), maxAttachmentSize+1), ""), 413)
-				if tracked.key != "" {
-					t.Fatal("rejected item uploads reached storage")
-				}
-
-				create := func(target string) (attachmentMetadata, string, string) {
-					t.Helper()
-					w := request("POST", target, user, data, "")
-					check(w, 201)
-					var meta attachmentMetadata
-					if err := json.Unmarshal(w.Body.Bytes(), &meta); err != nil {
-						t.Fatal(err)
-					}
-					if location := w.Header().Get("Location"); location != target+"/"+meta.ID {
-						t.Fatalf("incorrect attachment location: %s", location)
-					}
-					return meta, w.Header().Get("Location"), tracked.key
-				}
-				projectMeta, projectLocation, projectKey := create(base)
-				exec("UPDATE project_role_assignment SET project_role='EDITOR' WHERE tara_project_id=$1", project)
-				first, firstLocation, firstKey := create(items)
-				second, secondLocation, secondKey := create(items)
-				if projectMeta.ItemID != "" || first.ItemID != item || second.ItemID != item {
-					t.Fatal("incorrect attachment scope in metadata")
-				}
-				check(request("GET", base+"/"+first.ID, user, nil, ""), 404)
-				check(request("DELETE", base+"/"+first.ID, user, nil, ""), 404)
-				check(request("GET", items+"/"+projectMeta.ID, user, nil, ""), 404)
-				check(request("GET", itemPath(sibling)+"/attachments/"+first.ID, user, nil, ""), 404)
-				check(request("DELETE", itemPath(sibling)+"/attachments/"+first.ID, user, nil, ""), 404)
-
-				exec("UPDATE project_role_assignment SET project_role='VIEWER' WHERE tara_project_id=$1", project)
-				check(request("POST", items, user, data, ""), 403)
-				check(request("DELETE", firstLocation, user, nil, ""), 403)
-				check(request("GET", firstLocation, other, nil, ""), 404)
-				download := request("GET", firstLocation, user, nil, "")
-				check(download, 200)
-				if !bytes.Equal(download.Body.Bytes(), data) {
-					t.Fatal("item attachment download changed the file")
-				}
-				for target, expected := range map[string][]attachmentMetadata{
-					items: {first, second}, base: {projectMeta}, itemPath(sibling) + "/attachments": {},
-				} {
-					list := request("GET", target, user, nil, "")
-					check(list, 200)
-					var entries []attachmentMetadata
-					if err := json.Unmarshal(list.Body.Bytes(), &entries); err != nil || len(entries) != len(expected) {
-						t.Fatalf("incorrect listing for %s: %s (%v)", target, list.Body.String(), err)
-					}
-					ids := make(map[string]bool, len(expected))
-					for _, want := range expected {
-						ids[want.ID] = true
-					}
-					for _, entry := range entries {
-						if !ids[entry.ID] {
-							t.Fatalf("unexpected attachment %s in %s", entry.ID, target)
-						}
-						delete(ids, entry.ID)
-					}
-				}
-
-				requireDeleted := func(key string) {
-					t.Helper()
-					if body, err := objects.Get(ctx, key); err == nil {
-						_ = body.Close()
-						t.Fatalf("object %s still exists", key)
-					}
-				}
-				exec("UPDATE project_role_assignment SET project_role='EDITOR' WHERE tara_project_id=$1", project)
-				check(request("DELETE", firstLocation, user, nil, ""), 204)
-				requireDeleted(firstKey)
-				check(request("GET", firstLocation, user, nil, ""), 404)
-				check(request("DELETE", itemPath(item), user, nil, ""), 204)
-				check(request("GET", secondLocation, user, nil, ""), 404)
-				check(request("GET", base+"/"+second.ID, user, nil, ""), 404)
-				check(request("GET", projectLocation, user, nil, ""), 200)
-
-				tracked.failDelete = true
-				if err := h.cleanupPending(ctx); err != nil {
-					t.Fatal(err)
-				}
-				var queuedKey string
-				if err := tx.QueryRow(ctx, "SELECT s3_object_key::text FROM attachment WHERE id=$1 AND project_id IS NULL AND item_definition_id IS NULL", second.ID).Scan(&queuedKey); err != nil || queuedKey != secondKey {
-					t.Fatalf("item deletion lost the pending storage key: %q %v", queuedKey, err)
-				}
-				exec("UPDATE project_role_assignment SET project_role='OWNER' WHERE tara_project_id=$1", project)
-				check(request("DELETE", itemPath(sibling), user, nil, ""), 204)
-				check(request("DELETE", "/api/v1/projects/"+project, user, nil, ""), 204)
-				if err := NewAttachments(db.New(database), objects).cleanupPending(ctx); err != nil {
-					t.Fatal(err)
-				}
-				requireDeleted(secondKey)
-				requireDeleted(projectKey)
-				var count int
-				if err := tx.QueryRow(ctx, "SELECT count(*) FROM attachment WHERE id IN ($1,$2,$3)", first.ID, second.ID, projectMeta.ID).Scan(&count); err != nil || count != 0 {
-					t.Fatalf("attachment metadata was not removed: %d %v", count, err)
+			if scenario == "upload-project-deleted-before-intent" {
+				database.beforeCreate = func() { exec("DELETE FROM tara_project WHERE id=$1", project) }
+				check(request("POST", base, user, data, ""), 404)
+				if tracked.key != "" || tracked.deletes != 0 {
+					t.Fatal("storage touched after project disappeared")
 				}
 				return
 			}
-			if scenario != "flow" && !strings.HasPrefix(scenario, "delete-") {
-				if scenario == "insert-failure" {
-					tracked.afterPut = func() { _ = tx.Rollback(ctx) }
+			if scenario == "upload-project-deleted" {
+				tracked.afterPut = func() { exec("DELETE FROM tara_project WHERE id=$1", project) }
+				check(request("POST", base, user, data, ""), 404)
+				var orphaned bool
+				if e = tx.QueryRow(ctx, "SELECT project_id IS NULL AND delete_pending FROM attachment WHERE s3_object_key=$1", tracked.key).Scan(&orphaned); e != nil || !orphaned {
+					t.Fatalf("lost cleanup intent: %v %v", orphaned, e)
 				}
-				tracked.failPut = scenario == "put-failure"
-				check(request("POST", base, user, data, ""), 503)
-				if tracked.key == "" || tracked.deletes != 1 {
-					t.Fatal("failed insert did not clean up object")
+				if e = h.cleanupPending(ctx); e != nil {
+					t.Fatal(e)
+				}
+				if tracked.deletes != 0 {
+					t.Fatal("fresh orphan bypassed upload grace")
+				}
+				exec("UPDATE attachment SET created_at=now()-interval '11 minutes' WHERE s3_object_key=$1", tracked.key)
+				if e = h.cleanupPending(ctx); e != nil {
+					t.Fatal(e)
+				}
+				var count int
+				if e = tx.QueryRow(ctx, "SELECT count(*) FROM attachment WHERE s3_object_key=$1", tracked.key).Scan(&count); e != nil || count != 0 {
+					t.Fatalf("orphan not cleaned: %d %v", count, e)
 				}
 				if body, e := objects.Get(ctx, tracked.key); e == nil {
 					_ = body.Close()
@@ -297,6 +203,110 @@ func TestAttachmentsIntegration(t *testing.T) {
 				}
 				return
 			}
+			if scenario != "flow" && !strings.HasPrefix(scenario, "delete-") {
+				database.failInsert = scenario == "insert-failure"
+				database.failComplete = scenario == "complete-failure" || scenario == "upload-restart"
+				database.ambiguousComplete = scenario == "complete-ambiguous"
+				tracked.failPut = scenario == "put-failure"
+				tracked.beforePut = func() {
+					var pending bool
+					if e = tx.QueryRow(ctx, "SELECT delete_pending FROM attachment WHERE s3_object_key=$1", tracked.key).Scan(&pending); e != nil || !pending {
+						t.Fatalf("upload intent missing before storage: %v %v", pending, e)
+					}
+					if e = h.cleanupPending(ctx); e != nil {
+						t.Fatal(e)
+					}
+					if tracked.deletes != 0 {
+						t.Fatal("cleanup touched an active upload")
+					}
+					if scenario == "cancelled-upload" {
+						if e = tx.Commit(ctx); e != nil {
+							t.Fatal(e)
+						}
+						database.TxStarter = pool
+						t.Cleanup(func() {
+							_, _ = pool.Exec(ctx, "DELETE FROM attachment WHERE project_id=$1", project)
+							_, _ = pool.Exec(ctx, "DELETE FROM tara_project WHERE id=$1", project)
+							_, _ = pool.Exec(ctx, "DELETE FROM iam_user WHERE id=$1 OR id=$2", user, other)
+						})
+					}
+				}
+				status := 503
+				if scenario == "put-failure" {
+					status = 500
+				}
+				check(request("POST", base, user, data, ""), status)
+				if tracked.deletes != 0 {
+					t.Fatal("error path deleted an object")
+				}
+				if scenario == "insert-failure" {
+					if tracked.key != "" {
+						t.Fatal("storage touched before intent persisted")
+					}
+					return
+				}
+				if scenario == "complete-ambiguous" {
+					exec("UPDATE attachment SET created_at=now()-interval '11 minutes' WHERE project_id=$1", project)
+					if e = h.cleanupPending(ctx); e != nil {
+						t.Fatal(e)
+					}
+					if tracked.deletes != 0 {
+						t.Fatal("ambiguous success deleted a visible object")
+					}
+					listed := request("GET", base, user, nil, "")
+					check(listed, 200)
+					if listed.Body.String() == "[]\n" {
+						t.Fatal("committed attachment hidden")
+					}
+					body, e := objects.Get(ctx, tracked.key)
+					if e != nil {
+						t.Fatal(e)
+					}
+					_ = body.Close()
+					return
+				}
+				listed := request("GET", base, user, nil, "")
+				check(listed, 200)
+				if listed.Body.String() != "[]\n" {
+					t.Fatal("pending upload visible")
+				}
+				if _, e = database.Exec(ctx, "UPDATE attachment SET created_at=now()-interval '11 minutes' WHERE project_id=$1", project); e != nil {
+					t.Fatal(e)
+				}
+				cleanupDB := database.TxStarter
+				if scenario == "upload-restart" {
+					if e = tx.Commit(ctx); e != nil {
+						t.Fatal(e)
+					}
+					cleanupDB = pool
+					t.Cleanup(func() {
+						_, _ = pool.Exec(ctx, "DELETE FROM tara_project WHERE id=$1", project)
+						_, _ = pool.Exec(ctx, "DELETE FROM iam_user WHERE id=$1 OR id=$2", user, other)
+					})
+				}
+				restarted := NewAttachments(db.New(cleanupDB), tracked)
+				tracked.failDelete = true
+				if e = restarted.cleanupPending(ctx); e != nil {
+					t.Fatal(e)
+				}
+				var count int
+				if e = cleanupDB.QueryRow(ctx, "SELECT count(*) FROM attachment WHERE project_id=$1", project).Scan(&count); e != nil || count != 1 {
+					t.Fatalf("lost durable intent: %d %v", count, e)
+				}
+				tracked.failDelete = false
+				if e = restarted.cleanupPending(ctx); e != nil {
+					t.Fatal(e)
+				}
+				if e = cleanupDB.QueryRow(ctx, "SELECT count(*) FROM attachment WHERE project_id=$1", project).Scan(&count); e != nil || count != 0 {
+					t.Fatalf("intent not cleaned: %d %v", count, e)
+				}
+				if body, e := objects.Get(ctx, tracked.key); e == nil {
+					_ = body.Close()
+					t.Fatal("orphaned object")
+				}
+				return
+			}
+
 			check(request("GET", base, "", nil, ""), 401)
 			check(request("POST", base, other, data, ""), 404)
 			check(request("GET", base, other, nil, ""), 404)
@@ -351,7 +361,7 @@ func TestAttachmentsIntegration(t *testing.T) {
 				t.Fatal("incorrect pagination")
 			}
 			tracked.failGet = true
-			check(request("GET", location, user, nil, ""), 503)
+			check(request("GET", location, user, nil, ""), 500)
 			tracked.failGet = false
 			for _, tag := range []string{etag, "W/" + etag, `"other", ` + etag, "*"} {
 				w = request("GET", location, user, nil, tag)
@@ -367,7 +377,7 @@ func TestAttachmentsIntegration(t *testing.T) {
 				if e = tx.Commit(ctx); e != nil {
 					t.Fatal(e)
 				}
-				database.DBTX = pool
+				database.TxStarter = pool
 				t.Cleanup(func() {
 					if _, e := pool.Exec(ctx, "DELETE FROM attachment WHERE id=$1", meta.ID); e != nil {
 						t.Error(e)
@@ -394,9 +404,17 @@ func TestAttachmentsIntegration(t *testing.T) {
 				}
 				switch scenario {
 				case "delete-project-storage-failure", "delete-project-db-failure":
-					// Permanent project deletion queues the file without contacting S3.
+					// Deleting a project hides it; the purge after the grace period queues the file
+					// without contacting S3.
 					check(request("DELETE", "/api/v1/projects/"+project, other, nil, ""), 404)
 					check(request("DELETE", "/api/v1/projects/"+project, user, nil, ""), 204)
+					id, err := parseUUID(project)
+					if err != nil {
+						t.Fatal(err)
+					}
+					if _, err := db.New(pool).PurgeDeletedTaraProject(ctx, db.PurgeDeletedTaraProjectParams{ID: id, Cutoff: pgtype.Timestamptz{Time: time.Now().Add(time.Hour), Valid: true}}); err != nil {
+						t.Fatalf("purge project: %v", err)
+					}
 					if tracked.deletes != 0 {
 						t.Fatal("project deletion contacted storage before cleanup")
 					}
@@ -422,6 +440,9 @@ func TestAttachmentsIntegration(t *testing.T) {
 				}
 				check(request("GET", location, user, nil, ""), 404)
 				check(request("GET", location, user, nil, etag), 404)
+				if _, e = pool.Exec(ctx, "UPDATE attachment SET created_at=now()-interval '11 minutes' WHERE id=$1", meta.ID); e != nil {
+					t.Fatal(e)
+				}
 				// The retry loop also tolerates a still-failing dependency.
 				if scenario != "delete-restart" && scenario != "delete-replicas" {
 					if e = h.cleanupPending(ctx); e != nil {
@@ -447,7 +468,7 @@ func TestAttachmentsIntegration(t *testing.T) {
 				// the successful metadata delete, exercising startup retry and shutdown.
 				workerCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
 				defer cancel()
-				recoveredDB := &deleteFailureDB{DBTX: pool, afterDelete: cancel}
+				recoveredDB := &deleteFailureDB{TxStarter: pool, afterDelete: cancel}
 				restarted := NewAttachments(db.New(recoveredDB), storage.New(cfg))
 				if scenario == "delete-replicas" {
 					results := make(chan error, 2)
@@ -521,11 +542,15 @@ type trackedObjects struct {
 	deletes    int
 	failPut    bool
 	failGet    bool
+	beforePut  func()
 	afterPut   func()
 }
 
 func (s *trackedObjects) Put(ctx context.Context, key, kind string, size int64, r io.ReadSeeker) error {
 	s.key = key
+	if s.beforePut != nil {
+		s.beforePut()
+	}
 	err := s.ObjectStore.Put(ctx, key, kind, size, r)
 	if err == nil && s.afterPut != nil {
 		s.afterPut()
@@ -585,7 +610,7 @@ func TestRejectMalformedAttachmentUploads(t *testing.T) {
 			r := httptest.NewRequest(http.MethodPost, "/", bytes.NewReader(body))
 			r.Header.Set("Content-Type", writer.FormDataContentType())
 			w := httptest.NewRecorder()
-			(&Attachments{}).upload(w, r, pgtype.UUID{}, pgtype.UUID{}, pgtype.UUID{})
+			(&Attachments{}).upload(w, r, pgtype.UUID{}, pgtype.UUID{})
 			if w.Code != 400 {
 				t.Fatalf("got %d: %s", w.Code, w.Body.String())
 			}
@@ -595,7 +620,7 @@ func TestRejectMalformedAttachmentUploads(t *testing.T) {
 		r := httptest.NewRequest(http.MethodPost, "/", strings.NewReader("not multipart"))
 		r.Header.Set("Content-Type", contentType)
 		w := httptest.NewRecorder()
-		(&Attachments{}).upload(w, r, pgtype.UUID{}, pgtype.UUID{}, pgtype.UUID{})
+		(&Attachments{}).upload(w, r, pgtype.UUID{}, pgtype.UUID{})
 		if w.Code != 400 {
 			t.Fatalf("got %d for %s", w.Code, contentType)
 		}
@@ -627,7 +652,7 @@ func TestRejectUnsupportedDeclaredAttachmentType(t *testing.T) {
 		r := httptest.NewRequest(http.MethodPost, "/", &body)
 		r.Header.Set("Content-Type", writer.FormDataContentType())
 		w := httptest.NewRecorder()
-		(&Attachments{}).upload(w, r, pgtype.UUID{}, pgtype.UUID{}, pgtype.UUID{})
+		(&Attachments{}).upload(w, r, pgtype.UUID{}, pgtype.UUID{})
 		if w.Code != http.StatusUnsupportedMediaType {
 			t.Fatalf("%s: got %d", declared, w.Code)
 		}
@@ -636,14 +661,11 @@ func TestRejectUnsupportedDeclaredAttachmentType(t *testing.T) {
 
 // Inject deletion failures while all other SQL still uses PostgreSQL.
 type deleteFailureDB struct {
-	db.DBTX
-	fail, failMark bool
-	afterDelete    func()
-}
-
-// Begin lets db.Store run its audited transactions on the wrapped connection.
-func (d *deleteFailureDB) Begin(ctx context.Context) (pgx.Tx, error) {
-	return d.DBTX.(db.TxStarter).Begin(ctx)
+	beforeCreate func()
+	db.TxStarter
+	fail, failMark                              bool
+	failInsert, failComplete, ambiguousComplete bool
+	afterDelete                                 func()
 }
 
 func (d *deleteFailureDB) Exec(ctx context.Context, sql string, args ...any) (pgconn.CommandTag, error) {
@@ -653,9 +675,38 @@ func (d *deleteFailureDB) Exec(ctx context.Context, sql string, args ...any) (pg
 	if d.failMark && strings.Contains(sql, "UPDATE attachment SET delete_pending") {
 		return pgconn.CommandTag{}, errors.New("injected marker failure")
 	}
-	tag, err := d.DBTX.Exec(ctx, sql, args...)
+	tag, err := d.TxStarter.Exec(ctx, sql, args...)
 	if err == nil && d.afterDelete != nil && strings.Contains(sql, "DELETE FROM attachment") {
 		d.afterDelete()
 	}
 	return tag, err
+}
+
+// Simulate a lost response after PostgreSQL has applied the update.
+type attachmentErrorRow struct{ row pgx.Row }
+
+func (r attachmentErrorRow) Scan(dest ...any) error {
+	if r.row != nil {
+		if err := r.row.Scan(dest...); err != nil {
+			return err
+		}
+	}
+	return errors.New("injected attachment database failure")
+}
+func (d *deleteFailureDB) QueryRow(ctx context.Context, sql string, args ...any) pgx.Row {
+	if d.beforeCreate != nil && strings.Contains(sql, "-- name: CreateAttachment") {
+		d.beforeCreate()
+	}
+	if d.failInsert && strings.Contains(sql, "-- name: CreateAttachment") {
+		return attachmentErrorRow{}
+	}
+	if strings.Contains(sql, "-- name: CompleteAttachmentUpload") {
+		if d.failComplete {
+			return attachmentErrorRow{}
+		}
+		if d.ambiguousComplete {
+			return attachmentErrorRow{row: d.TxStarter.QueryRow(ctx, sql, args...)}
+		}
+	}
+	return d.TxStarter.QueryRow(ctx, sql, args...)
 }
