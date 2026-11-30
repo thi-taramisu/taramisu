@@ -1,3 +1,4 @@
+import { ApiError } from '../../api/errors'
 import { useTranslation } from 'react-i18next'
 import { useId, useState, type FormEvent } from 'react'
 import { useParams } from 'react-router-dom'
@@ -68,6 +69,7 @@ function DefinitionForm({ projectId, scenario }: { projectId: string; scenario: 
     update.mutate(
       {
         title,
+        expectedVersion: scenario.version,
         functionality_adverse_relation: values.functionality_adverse_relation || null,
         road_user_harm_description: values.road_user_harm_description || null,
       },
@@ -121,7 +123,7 @@ function DefinitionForm({ projectId, scenario }: { projectId: string; scenario: 
             {update.isSuccess && !dirty && t('ui:saved')}
           </output>
           {update.isError && (
-            <p role="alert" className="text-sm text-destructive">{t('ui:saveDamageError')}</p>
+            <p role="alert" className="text-sm text-destructive">{t(update.error instanceof ApiError && update.error.status === 412 ? 'ui:concurrentChange' : 'ui:saveDamageError')}</p>
           )}
         </div>
       )}

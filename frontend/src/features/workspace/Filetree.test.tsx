@@ -83,7 +83,7 @@ describe('Filetree', () => {
     expect(asset).toHaveAttribute('aria-current', 'page')
     expect(screen.getByRole('link', { name: 'IT-1 Headlamp' })).not.toHaveAttribute('aria-current')
     const damage = screen.getByRole('link', { name: 'DS-1 Loss of light' })
-    expect(damage).toHaveAttribute('href', `${project}/damage-scenarios/ds-01?view=graph&filter=open`)
+    expect(damage).toHaveAttribute('href', `${project}/damage-scenarios/ds-01?view=graph&filter=open&itemId=i-01`)
 
     await user.click(damage)
     expect(damage).toHaveAttribute('aria-current', 'page')

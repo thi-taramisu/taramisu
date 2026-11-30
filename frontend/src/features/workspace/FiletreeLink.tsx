@@ -5,6 +5,7 @@ import type { TreeNode } from '../../api/models/tree'
 import { entityPath, formatEntityId } from './entities'
 
 interface FiletreeLinkProps {
+  itemId?: string
   node: TreeNode
   projectId: string
   search: string
@@ -12,8 +13,11 @@ interface FiletreeLinkProps {
   onKeyDown: KeyboardEventHandler<HTMLAnchorElement>
 }
 
-export function FiletreeLink({ node, projectId, search, icon: Icon, onKeyDown }: FiletreeLinkProps) {
+export function FiletreeLink({ node, projectId, search, icon: Icon, onKeyDown, itemId }: FiletreeLinkProps) {
   const { t } = useTranslation()
+  const params = new URLSearchParams(search)
+  if (node.type === 'damage-scenarios' && itemId) params.set('itemId', itemId)
+  else params.delete('itemId')
   const displayCode = formatEntityId(node.code)
   const label = useRef<HTMLSpanElement>(null)
   const animation = useRef<Animation | null>(null)
@@ -53,7 +57,7 @@ export function FiletreeLink({ node, projectId, search, icon: Icon, onKeyDown }:
 
   return (
     <NavLink
-      to={{ pathname: entityPath(projectId, node.type, node.id), search }}
+      to={{ pathname: entityPath(projectId, node.type, node.id), search: params.toString() }}
       title={`${t(`entities.${node.type}`)}: ${node.name}`}
       onKeyDown={onKeyDown}
       onMouseEnter={() => updateScrolling('hovered', true)}

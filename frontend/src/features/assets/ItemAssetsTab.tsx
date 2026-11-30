@@ -80,8 +80,8 @@ export function ItemAssetsTab() {
               <TableCell>
                 <CiaProperties properties={asset.properties} />
               </TableCell>
-              <TableCell>{asset.damageScenarios}</TableCell>
-              <TableCell>{asset.threatScenarios}</TableCell>
+              <TableCell>{asset.damageScenarios ?? '—'}</TableCell>
+              <TableCell>{asset.threatScenarios ?? '—'}</TableCell>
               <TableCell>{asset.maxRisk !== null && <RiskBadge value={asset.maxRisk} prefix="" />}</TableCell>
             </TableRow>
           ))}

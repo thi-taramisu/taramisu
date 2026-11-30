@@ -63,7 +63,7 @@ export function EntityPage({ type, name, code, actions, tabLabels = {}, tabCount
             {tabs.map((tab) => (
               <NavLink
                 key={tab.path}
-                to={tab.path}
+                to={{ pathname: tab.path, search: searchParams.toString() }}
                 end
                 className={({ isActive }) =>
                   `-mb-px inline-flex items-center gap-1.5 border-b-2 pb-2 text-sm ${isActive ? 'border-primary font-medium' : 'border-transparent text-muted-foreground'}`
