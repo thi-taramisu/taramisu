@@ -79,9 +79,12 @@ function MemberList({ projectId, owner }: { projectId: string; owner: boolean })
   }
   const write = useMutation({
     mutationFn: (operation: () => Promise<unknown>) => operation(),
+    onError: async (error) => {
+      if (error instanceof ApiError && error.status === 412) await list.refetch()
+    },
   })
   async function remove(member: Member) {
-    await api.remove(member.id)
+    await api.remove(member)
     setCheckingRemoval(true)
     await refresh()
     if (!cache.getQueryState(detailsKey)?.error && !cache.getQueryState(queryKey)?.error) setCheckingRemoval(false)
@@ -133,7 +136,7 @@ function MemberList({ projectId, owner }: { projectId: string; owner: boolean })
                   onChange={(event) => {
                     const role = event.currentTarget.value as ProjectRole
                     write.mutate(async () => {
-                      await api.update(member.id, role)
+                      await api.update(member, role)
                       await refresh()
                     })
                   }}

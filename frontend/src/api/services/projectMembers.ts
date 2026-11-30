@@ -20,14 +20,17 @@ const assignment = '/api/v1/projects/{id}/members/{member_id}'
 
 export function projectMembers(client: ApiClient, id: string) {
   const params = { path: { id } }
-  const memberParams = (member_id: string) => ({ path: { id, member_id } })
+  const memberParams = (member: Member) => ({
+    path: { id, member_id: member.id },
+    header: { 'If-Match': `"${member.version}"` },
+  })
   return {
     currentUser: () => result(client.GET('/api/v1/me')),
     list: async () => await result(client.GET(collection, { params })) ?? [],
     groups: async () => await result(client.GET('/api/v1/groups')) ?? [],
     add: (body: NewMember) => result(client.POST(collection, { params, body })),
-    update: (member_id: string, role: Member['role']) =>
-      result(client.PATCH(assignment, { params: memberParams(member_id), body: { role } })),
-    remove: (member_id: string) => result(client.DELETE(assignment, { params: memberParams(member_id) })),
+    update: (member: Member, role: Member['role']) =>
+      result(client.PATCH(assignment, { params: memberParams(member), body: { role } })),
+    remove: (member: Member) => result(client.DELETE(assignment, { params: memberParams(member) })),
   }
 }
