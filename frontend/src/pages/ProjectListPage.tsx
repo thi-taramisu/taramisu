@@ -16,7 +16,6 @@ import { ProjectCard } from '@/features/projects/ProjectCard'
 import { CreateProjectDialog } from '@/features/projects/CreateProjectDialog'
 import { ArchiveProjectDialog } from '@/features/projects/ArchiveProjectDialog'
 import { DeleteProjectDialog } from '@/features/projects/DeleteProjectDialog'
-import { changeError } from '@/features/projects/changeError'
 import { exampleProject } from '@/api/mocks/data/headlamp'
 import { isUnauthorized } from '@/api/errors'
 import { SignInPrompt } from '@/auth/SignInPrompt'
@@ -119,7 +118,7 @@ export function ProjectListPage() {
               </div>
             )}
             {actionFailed && (
-              <p role="alert" className="text-sm text-destructive">{t(changeError(failedMutation?.error))}</p>
+              <p role="alert" className="text-sm text-destructive">{t('ui:theChangeCouldNotBeSavedPleaseTryAgain')}</p>
             )}
             {activeView === 'projects' ? (
               <>

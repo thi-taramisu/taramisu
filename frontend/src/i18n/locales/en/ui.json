@@ -254,7 +254,7 @@
   "removeLinkWithTargets": "The link and any threat scenario targets that depend on it are removed.",
   "linkedElementStays": "The element stays in the project.",
   "onlyLinkRemoved": "Only this link is removed.",
-  "deleteProjectFullWarning": "This will permanently delete the project, including all of its items, their content, and its stored files. Everything will be permanently lost and cannot be restored.",
+  "deleteProjectFullWarning": "This will delete the project, including all of its items, their content, and its stored files. All members lose access at once. After a grace period it is deleted for good; until then, only an administrator can restore it.",
   "confirmProjectName": "To confirm, type \"{{name}}\" in the box below",
   "deleteNamed": "Delete {{name}}",
   "pathUnavailable": "Path unavailable",
@@ -482,7 +482,6 @@
   "theProjectCouldNotBeLoaded": "The project could not be loaded.",
   "theProjectCouldNotBeSavedPleaseTryAgain": "The project could not be saved. Please try again.",
   "onlyOwnersCanChangeTheProject": "Only owners can change the project.",
-  "theProjectStillContainsItemDefinitionsSoItCannotBeDeletedYet": "The project still contains item definitions, so it cannot be deleted yet.",
   "assetPage": {
     "propertiesLoadError": "The properties could not be loaded.",
     "loadingProperties": "Loading properties…",
