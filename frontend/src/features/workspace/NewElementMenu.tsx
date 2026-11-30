@@ -41,12 +41,15 @@ export function NewElementMenu({ projectId, projectName, disabled = false }: New
         <DropdownMenuContent align="end" className="min-w-44">
           <DropdownMenuItem onSelect={() => setItemDialogOpen(true)}>{t('entities.items')}</DropdownMenuItem>
           {canCreateBelowItems && (
+            <DropdownMenuItem onSelect={() => setAssetDialog(({ key }) => ({ open: true, key: key + 1 }))}>{t('entities.assets')}</DropdownMenuItem>
+          )}
+          {/* A new key per opening starts from the current item and asset. */}
+          <DropdownMenuItem onSelect={() => setDamageScenarioDialog(({ key }) => ({ open: true, key: key + 1 }))}>
+            {t('entities.damage-scenarios')}
+          </DropdownMenuItem>
+          {canCreateBelowItems && (
             <>
               {/* A new key per opening, so the dialogs start from the item and element of the current page. */}
-              <DropdownMenuItem onSelect={() => setAssetDialog(({ key }) => ({ open: true, key: key + 1 }))}>{t('entities.assets')}</DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => setDamageScenarioDialog(({ key }) => ({ open: true, key: key + 1 }))}>
-                {t('entities.damage-scenarios')}
-              </DropdownMenuItem>
               <DropdownMenuItem onSelect={() => setThreatScenarioDialog(({ key }) => ({ open: true, key: key + 1 }))}>
                 {t('entities.threat-scenarios')}
               </DropdownMenuItem>

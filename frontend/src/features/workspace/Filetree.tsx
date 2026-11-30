@@ -25,6 +25,7 @@ function containsRoute(nodes: readonly TreeNode[], projectId: string, selectedPa
 }
 
 interface BranchProps {
+  itemId?: string
   node: TreeNode
   projectId: string
   selectedPath: string
@@ -32,10 +33,11 @@ interface BranchProps {
   onKeyDown: (event: KeyboardEvent<HTMLElement>) => void
 }
 
-function FiletreeBranch({ node, projectId, selectedPath, search, onKeyDown }: BranchProps) {
+function FiletreeBranch({ node, projectId, selectedPath, search, onKeyDown, itemId: parentItemId }: BranchProps) {
   const { t } = useTranslation()
   const [branch, setBranch] = useState({ selectedPath, expanded: true })
   const hasChildren = Boolean(node.children?.length)
+  const itemId = node.type === 'items' ? node.id : parentItemId
   const Icon = icons[node.type]
 
   // Reveal a newly selected entity; tab switches must preserve manual collapse choices.
@@ -61,13 +63,13 @@ function FiletreeBranch({ node, projectId, selectedPath, search, onKeyDown }: Br
               </Button>
             </CollapsibleTrigger>
           ) : <span aria-hidden="true" className="w-6 shrink-0" />}
-          <FiletreeLink node={node} projectId={projectId} search={search} icon={Icon} onKeyDown={onKeyDown} />
+          <FiletreeLink itemId={itemId} node={node} projectId={projectId} search={search} icon={Icon} onKeyDown={onKeyDown} />
         </div>
         {hasChildren && (
           <CollapsibleContent asChild forceMount hidden={!expanded}>
             <ul className="mt-[3px] ml-3 space-y-[3px] border-l border-sidebar-border pl-1">
               {node.children?.map((child) => (
-                <FiletreeBranch key={`${child.type}/${child.id}`} node={child} projectId={projectId} selectedPath={selectedPath} search={search} onKeyDown={onKeyDown} />
+                <FiletreeBranch itemId={itemId} key={`${child.type}/${child.id}`} node={child} projectId={projectId} selectedPath={selectedPath} search={search} onKeyDown={onKeyDown} />
               ))}
             </ul>
           </CollapsibleContent>
