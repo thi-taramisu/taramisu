@@ -145,3 +145,22 @@ func TestUnreachableModelAPIReturns502(t *testing.T) {
 		t.Errorf("status = %d, want 502", rec.Code)
 	}
 }
+
+func TestParseUpstream(t *testing.T) {
+	for _, raw := range []string{"https://chat-ai.academiccloud.de", "https://chat-ai.academiccloud.de/", "http://proxy:8080/saia"} {
+		if _, err := parseUpstream(raw); err != nil {
+			t.Errorf("parseUpstream(%q) error = %v", raw, err)
+		}
+	}
+	// The service forwards /v1/... paths as they are, so a base URL with /v1 would call /v1/v1/chat/completions.
+	for _, raw := range []string{"https://chat-ai.academiccloud.de/v1", "https://chat-ai.academiccloud.de/v1/", "http://proxy:8080/saia/v1"} {
+		if _, err := parseUpstream(raw); err == nil || !strings.Contains(err.Error(), "/v1") {
+			t.Errorf("parseUpstream(%q) error = %v, want one about /v1", raw, err)
+		}
+	}
+	for _, raw := range []string{"chat-ai.academiccloud.de", "ftp://chat-ai.academiccloud.de", "https://", "http://%zz"} {
+		if _, err := parseUpstream(raw); err == nil {
+			t.Errorf("parseUpstream(%q) accepted an invalid URL", raw)
+		}
+	}
+}
