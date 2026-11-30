@@ -166,6 +166,11 @@ func otlpPayload(g generation) map[string]any {
 		attrs["langfuse.observation.usage_details"] = jsonString(map[string]int{
 			"input": resp.Usage.PromptTokens, "output": resp.Usage.CompletionTokens,
 		})
+	default:
+		// A 200 that is no chat completion, for example one cut off at maxTracedResponseBytes. Without this the
+		// span would look like a call that answered nothing.
+		attrs["langfuse.observation.level"] = "WARNING"
+		attrs["langfuse.observation.status_message"] = "response not parsed"
 	}
 
 	return map[string]any{"resourceSpans": []any{map[string]any{

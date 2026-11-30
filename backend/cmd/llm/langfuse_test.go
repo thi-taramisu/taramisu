@@ -233,6 +233,26 @@ func TestReportsModelErrorAsErrorLevel(t *testing.T) {
 	}
 }
 
+func TestReportsUnreadableAnswerAsWarning(t *testing.T) {
+	var lf fakeLangfuse
+	tracing := lf.start(t)
+	var seen string
+	// Cut off in the middle, like a response longer than maxTracedResponseBytes.
+	upstream := modelAPI(t, http.StatusOK, `{"choices":[{"message":{"role":"assistant","content":"Demo EC`, &seen)
+
+	newHandler(upstream, "service-key", tracing).ServeHTTP(httptest.NewRecorder(), chatRequest(testTraceID))
+	tracing.wait()
+
+	span := lf.onlySpan(t)
+	if span.Status.Code != 1 || span.attr("langfuse.observation.level") != "WARNING" ||
+		span.attr("langfuse.observation.status_message") != "response not parsed" {
+		t.Errorf("span = %+v, want status OK and level WARNING with \"response not parsed\"", span)
+	}
+	if output := span.attr("langfuse.observation.output"); output != "" {
+		t.Errorf("observation output = %q, want none", output)
+	}
+}
+
 func TestDoesNotReportModelList(t *testing.T) {
 	var lf fakeLangfuse
 	tracing := lf.start(t)
