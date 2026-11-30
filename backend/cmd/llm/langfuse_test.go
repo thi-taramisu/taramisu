@@ -1,6 +1,8 @@
 package main
 
 import (
+	"compress/gzip"
+	"context"
 	"encoding/json"
 	"io"
 	"net/http"
@@ -9,6 +11,8 @@ import (
 	"strings"
 	"sync"
 	"testing"
+
+	"github.com/thi-taramisu/taramisu/backend/internal/llm"
 )
 
 // otlpSpan is the part of an OTLP span the tests look at.
@@ -140,6 +144,52 @@ func TestReportsChatCompletionToLangfuse(t *testing.T) {
 	}
 	if input := span.attr("langfuse.observation.input"); !strings.Contains(input, "Which items?") {
 		t.Errorf("observation input = %q, want the request messages", input)
+	}
+}
+
+// The API's client accepts gzip. A model API that compresses its responses must still give a complete trace,
+// and the API must still get the answer.
+func TestReportsCompressedChatCompletionToLangfuse(t *testing.T) {
+	const answer = `{"model":"qwen-served","choices":[{"message":{"role":"assistant","content":"One item."}}],
+		"usage":{"prompt_tokens":120,"completion_tokens":15}}`
+	compressed := false
+	modelAPI := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		if !strings.Contains(r.Header.Get("Accept-Encoding"), "gzip") {
+			_, _ = io.WriteString(w, answer)
+			return
+		}
+		compressed = true
+		w.Header().Set("Content-Encoding", "gzip")
+		gz := gzip.NewWriter(w)
+		_, _ = io.WriteString(gz, answer)
+		_ = gz.Close()
+	}))
+	t.Cleanup(modelAPI.Close)
+	upstream, _ := url.Parse(modelAPI.URL)
+	var lf fakeLangfuse
+	tracing := lf.start(t)
+	service := httptest.NewServer(newHandler(upstream, "service-key", tracing))
+	t.Cleanup(service.Close)
+
+	completion, err := llm.NewHTTPClient(service.URL).Complete(context.Background(), llm.Request{
+		Model: "qwen", TraceID: testTraceID, Messages: []llm.Message{{Role: "user", Content: "Which items?"}},
+	})
+	service.Close() // the handler reports after the response has gone out
+	tracing.wait()
+
+	if err != nil || completion.Message.Content != "One item." {
+		t.Fatalf("API got %+v, %v; want the answer", completion, err)
+	}
+	if !compressed {
+		t.Fatal("model API was not asked for gzip, so the test did not cover a compressed response")
+	}
+	span := lf.onlySpan(t)
+	if got := span.attr("langfuse.observation.output"); got != "One item." {
+		t.Errorf("observation output = %q, want the answer", got)
+	}
+	if got := span.attr("langfuse.observation.usage_details"); got != `{"input":120,"output":15}` {
+		t.Errorf("usage = %q, want the token counts", got)
 	}
 }
 
