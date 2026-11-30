@@ -65,6 +65,13 @@ var ErrRateLimited = errors.New("model rate limit reached")
 // ErrUnavailable means the LLM service or the model API could not answer, for example without an API key.
 var ErrUnavailable = errors.New("model unavailable")
 
+// ErrRejected means the model API refused this request, for example because the conversation is too long
+// for the model. Sending the same request again does not help.
+var ErrRejected = errors.New("model rejected the request")
+
+// ErrResponseTooLarge means the model's response is larger than maxResponseBytes.
+var ErrResponseTooLarge = errors.New("model response too large")
+
 // HTTPClient calls the LLM service over HTTP.
 type HTTPClient struct {
 	baseURL string
@@ -74,7 +81,7 @@ type HTTPClient struct {
 // requestTimeout bounds one model call; the tool loop makes several.
 const requestTimeout = 60 * time.Second
 
-// maxResponseBytes bounds how much of a model response is read.
+// maxResponseBytes bounds the size of a model response.
 const maxResponseBytes = 1 << 20
 
 // NewHTTPClient returns a client for the LLM service at baseURL, for example http://llm:8080.
@@ -99,12 +106,27 @@ func (c *HTTPClient) Complete(ctx context.Context, req Request) (Message, error)
 	}
 	defer func() { _ = resp.Body.Close() }()
 
-	switch {
-	case resp.StatusCode == http.StatusTooManyRequests:
+	// The body of an error may echo parts of the request, so only the status is reported.
+	switch status := resp.StatusCode; {
+	case status == http.StatusOK:
+	case status == http.StatusTooManyRequests:
 		return Message{}, ErrRateLimited
-	case resp.StatusCode != http.StatusOK:
-		// The body may echo parts of the request, so only the status is reported.
-		return Message{}, fmt.Errorf("%w: LLM service answered %d", ErrUnavailable, resp.StatusCode)
+	case status == http.StatusUnauthorized || status == http.StatusForbidden:
+		// The service's API key is wrong; no request can succeed until it is fixed.
+		return Message{}, fmt.Errorf("%w: LLM service answered %d", ErrUnavailable, status)
+	case status >= 400 && status < 500:
+		return Message{}, fmt.Errorf("%w: LLM service answered %d", ErrRejected, status)
+	default:
+		return Message{}, fmt.Errorf("%w: LLM service answered %d", ErrUnavailable, status)
+	}
+
+	// One byte more than the limit shows whether the response was cut off.
+	raw, err := io.ReadAll(io.LimitReader(resp.Body, maxResponseBytes+1))
+	if err != nil {
+		return Message{}, fmt.Errorf("%w: reading the response: %w", ErrUnavailable, err)
+	}
+	if len(raw) > maxResponseBytes {
+		return Message{}, fmt.Errorf("%w: over %d bytes", ErrResponseTooLarge, maxResponseBytes)
 	}
 
 	var completion struct {
@@ -112,7 +134,7 @@ func (c *HTTPClient) Complete(ctx context.Context, req Request) (Message, error)
 			Message Message `json:"message"`
 		} `json:"choices"`
 	}
-	if err := json.NewDecoder(io.LimitReader(resp.Body, maxResponseBytes)).Decode(&completion); err != nil {
+	if err := json.Unmarshal(raw, &completion); err != nil {
 		return Message{}, fmt.Errorf("%w: invalid response: %w", ErrUnavailable, err)
 	}
 	if len(completion.Choices) == 0 {

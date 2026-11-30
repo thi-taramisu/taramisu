@@ -865,9 +865,10 @@ export interface components {
             name: string;
         };
         AssistantInputBody: {
-            messages: components["schemas"]["AssistantMessage"][] | null;
+            messages: components["schemas"]["AssistantMessage"][];
         };
         AssistantMessage: {
+            /** @description A user message has at most 4000 characters. */
             content: string;
             /** @enum {string} */
             role: "user" | "assistant";
@@ -7430,15 +7431,6 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ErrorModel"];
-                };
-            };
-            /** @description Conflict */
-            409: {
                 headers: {
                     [name: string]: unknown;
                 };

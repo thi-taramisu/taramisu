@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 )
 
@@ -51,6 +52,11 @@ func TestCompleteMapsErrors(t *testing.T) {
 		{"rate limit", http.StatusTooManyRequests, ``, ErrRateLimited},
 		{"service not configured", http.StatusServiceUnavailable, `assistant is not configured`, ErrUnavailable},
 		{"model API down", http.StatusBadGateway, ``, ErrUnavailable},
+		{"wrong API key", http.StatusUnauthorized, ``, ErrUnavailable},
+		{"conversation too long for the model", http.StatusBadRequest, `context length exceeded`, ErrRejected},
+		{"request too large for the service", http.StatusRequestEntityTooLarge, ``, ErrRejected},
+		{"response over the limit", http.StatusOK,
+			`{"choices":[{"message":{"role":"assistant","content":"` + strings.Repeat("x", maxResponseBytes) + `"}}]}`, ErrResponseTooLarge},
 		{"invalid JSON", http.StatusOK, `not json`, ErrUnavailable},
 		{"no choices", http.StatusOK, `{"choices":[]}`, ErrUnavailable},
 	}

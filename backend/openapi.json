@@ -180,10 +180,7 @@
             },
             "maxItems": 20,
             "minItems": 1,
-            "type": [
-              "array",
-              "null"
-            ]
+            "type": "array"
           }
         },
         "required": [
@@ -195,7 +192,8 @@
         "additionalProperties": false,
         "properties": {
           "content": {
-            "maxLength": 4000,
+            "description": "A user message has at most 4000 characters.",
+            "maxLength": 100000,
             "minLength": 1,
             "type": "string"
           },
@@ -11786,16 +11784,6 @@
             },
             "description": "Not Found"
           },
-          "409": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorModel"
-                }
-              }
-            },
-            "description": "Conflict"
-          },
           "422": {
             "content": {
               "application/problem+json": {
@@ -11856,7 +11844,7 @@
         "tags": [
           "Assistant"
         ],
-        "x-taramisu-allow-archived": false,
+        "x-taramisu-allow-archived": true,
         "x-taramisu-permission": "read"
       }
     },

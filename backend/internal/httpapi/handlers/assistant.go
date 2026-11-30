@@ -17,10 +17,12 @@ import (
 	"log/slog"
 	"net/http"
 	"strconv"
+	"unicode/utf8"
 
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/thi-taramisu/taramisu/backend/internal/llm"
+	"github.com/thi-taramisu/taramisu/backend/internal/logging"
 )
 
 // maxToolRounds bounds the model calls per question, so a model that keeps asking for tools stops.
@@ -28,6 +30,10 @@ const maxToolRounds = 5
 
 // maxToolItems bounds how many records a list tool sends to the model.
 const maxToolItems = 100
+
+// maxQuestionLength bounds a user message in characters. The schema allows more per message, because the
+// conversation also carries the assistant's earlier answers, which can be longer than a question.
+const maxQuestionLength = 4000
 
 const assistantSystemPrompt = `You are the assistant of Taramisu, a tool for threat analysis and risk assessment (TARA)
 according to ISO/SAE 21434. Answer questions about the current project. Use the tools to read project data and
@@ -49,7 +55,7 @@ func NewAssistant(access ProjectAccessStore, routes http.Handler, client llm.Cli
 
 type AssistantMessage struct {
 	Role    string `json:"role" enum:"user,assistant"`
-	Content string `json:"content" minLength:"1" maxLength:"4000"`
+	Content string `json:"content" minLength:"1" maxLength:"100000" doc:"A user message has at most 4000 characters."`
 }
 
 type AssistantInput struct {
@@ -58,8 +64,9 @@ type AssistantInput struct {
 	// It is hidden because the operation's security scheme already documents it.
 	Authorization string `header:"Authorization" hidden:"true"`
 	Body          struct {
-		// Messages is the conversation so far; the last one is the new question.
-		Messages []AssistantMessage `json:"messages" minItems:"1" maxItems:"20"`
+		// Messages is the conversation so far; the last one is the new question. Without nullable:"false" the
+		// schema would accept null and skip minItems.
+		Messages []AssistantMessage `json:"messages" minItems:"1" maxItems:"20" nullable:"false"`
 	}
 }
 
@@ -78,7 +85,7 @@ func (h *Assistant) Register(api huma.API) {
 		Description: "Read-only. The assistant reads the project through tools and answers; nothing is stored.",
 		Tags:        []string{"Assistant"}, Security: []map[string][]string{{"bearer": {}}},
 		Errors: []int{401, 422, 429, 500, 502, 503},
-	}, InProject(h.access, ScopeProject("project_id"), PermRead), h.Ask)
+	}, InProject(h.access, ScopeProject("project_id"), PermRead).AllowArchived(), h.Ask) // POST, but it only reads
 }
 
 func (h *Assistant) Ask(ctx context.Context, in *AssistantInput) (*AssistantOutput, error) {
@@ -87,6 +94,11 @@ func (h *Assistant) Ask(ctx context.Context, in *AssistantInput) (*AssistantOutp
 	}
 	if last := in.Body.Messages[len(in.Body.Messages)-1]; last.Role != "user" {
 		return nil, huma.Error422UnprocessableEntity("the last message must be from the user")
+	}
+	for _, m := range in.Body.Messages {
+		if m.Role == "user" && utf8.RuneCountInString(m.Content) > maxQuestionLength {
+			return nil, huma.Error422UnprocessableEntity(fmt.Sprintf("a user message has at most %d characters", maxQuestionLength))
+		}
 	}
 
 	messages := []llm.Message{{Role: "system", Content: assistantSystemPrompt}}
@@ -135,6 +147,8 @@ func (h *Assistant) route(authorization, path string) func(context.Context) (any
 			return nil, err
 		}
 		req.Header.Set("Authorization", authorization)
+		// The route logs under the ID of the question, so its log lines can be traced back to it.
+		req.Header.Set(logging.RequestIDHeader, logging.RequestID(ctx))
 		res := &routeResponse{header: http.Header{}}
 		h.routes.ServeHTTP(res, req)
 
@@ -203,13 +217,16 @@ func runToolLoop(ctx context.Context, client llm.Client, model string, messages 
 	}
 
 	toolsUsed := []string{}
-	for range maxToolRounds {
+	for round := range maxToolRounds {
 		reply, err := client.Complete(ctx, llm.Request{Model: model, Messages: messages, Tools: definitions})
 		if err != nil {
 			return "", nil, err
 		}
 		if len(reply.ToolCalls) == 0 {
 			return reply.Content, toolsUsed, nil
+		}
+		if round == maxToolRounds-1 {
+			break // no model call is left to read the results, so the tools do not run
 		}
 		messages = append(messages, reply)
 		for _, call := range reply.ToolCalls {
@@ -252,6 +269,12 @@ func assistantError(err error) error {
 	case errors.Is(err, llm.ErrUnavailable):
 		slog.Warn("assistant model unavailable", "error", err)
 		return huma.Error503ServiceUnavailable("the assistant is unavailable")
+	case errors.Is(err, llm.ErrRejected):
+		slog.Error("assistant model rejected the request", "error", err)
+		return huma.Error502BadGateway("the assistant could not process the request")
+	case errors.Is(err, llm.ErrResponseTooLarge):
+		slog.Error("assistant model response too large", "error", err)
+		return huma.Error502BadGateway("the assistant's answer was too large")
 	case errors.Is(err, errToolRoundsExceeded):
 		return huma.Error502BadGateway("the assistant did not finish its answer")
 	default:
