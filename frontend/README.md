@@ -92,6 +92,7 @@ src/api/
   models/                  # domain types of the views; hand-written until their routes are in the spec
   services/                # service interfaces the views use (e.g. ItemService, ProjectService)
   queries/items.ts, queries/projects.ts # TanStack Query hooks on the services
+  queries/session.ts       # ends the cached data with the session; `useSessionMutation` for all mutations
   ApiProvider.tsx          # provides the client and the service implementations
   mocks/                   # MOCK: in-memory services and their seed data (mocks/data/)
 ```
@@ -110,6 +111,10 @@ that has no service yet (project settings, example project).
 Whether the current user can change a project comes from `useProjectAccess(projectId).canEdit` in `queries/projects.ts`. Components use it
 instead of checking `archived` or the role themselves: they disable New, hide delete and link actions and show forms disabled. Read-only roles
 can later be added there in one place. The backend rejects writes to archived projects itself (#233), so this only shapes the UI.
+
+When the session ends, `useResetQueriesOnSignOut` (in `App`) cancels and resets all queries, so the ended session's data is not shown
+again. Mutations use `useSessionMutation` instead of `useMutation`: its callbacks, which write responses into the cache or undo optimistic
+changes, are skipped when the session ended while the request ran.
 
 ## Global search
 
