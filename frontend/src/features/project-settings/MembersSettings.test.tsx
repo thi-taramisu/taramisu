@@ -9,8 +9,8 @@ import type { Member } from '@/api/services/projectMembers'
 
 const project = 'f600ef8a-b578-4310-92ba-bf5aef6bba65'
 const path = `/api/v1/projects/${project}/members`
-const owner: Member = { id: 'owner', user_id: 'me', email: 'alex@example.com', role: 'OWNER', type: 'user', assigned_at: '2026-11-27T10:00:00Z' }
-const group: Member = { id: 'assignment', group_id: 'group', name: 'Team', role: 'OWNER', type: 'group', assigned_at: owner.assigned_at }
+const owner: Member = { id: 'owner', version: 1, user_id: 'me', email: 'alex@example.com', role: 'OWNER', type: 'user', assigned_at: '2026-11-27T10:00:00Z' }
+const group: Member = { id: 'assignment', version: 3, group_id: 'group', name: 'Team', role: 'OWNER', type: 'group', assigned_at: owner.assigned_at }
 
 function open(role: Member['role'], respond?: (req: Request) => Promise<Response>, userId: string | null = 'me') {
   sessionStorage.setItem('taramisu.oidc.session', JSON.stringify({ tokens: { accessToken: 'test', expiresAt: Date.now() + 60000 }, userId }))
@@ -60,10 +60,10 @@ it('changes and removes the selected assignment by its membership ID', async () 
   const writes: string[] = []
   const { user } = open('OWNER', async (req) => {
     if (req.method === 'GET') return Response.json(members)
-    writes.push(`${req.method} ${new URL(req.url).pathname}`)
+    writes.push(`${req.method} ${new URL(req.url).pathname} ${req.headers.get('If-Match')}`)
     if (req.method === 'PATCH') {
       const { role } = await req.json()
-      members = [owner, { ...group, role }]
+      members = [owner, { ...group, role, version: 4 }]
       return Response.json(members[1])
     }
     members = [owner]
@@ -74,7 +74,7 @@ it('changes and removes the selected assignment by its membership ID', async () 
   await user.click(screen.getByLabelText('Remove Group · Team'))
   await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Remove' }))
   await vi.waitFor(() => expect(screen.queryByRole('cell', { name: 'Group · Team' })).toBeNull())
-  expect(writes).toEqual([`PATCH ${path}/assignment`, `DELETE ${path}/assignment`])
+  expect(writes).toEqual([`PATCH ${path}/assignment "3"`, `DELETE ${path}/assignment "4"`])
 })
 
 it('keeps the email form open when the directory rejects the user', async () => {
@@ -217,4 +217,19 @@ it.each(['Escape', 'Close'])('allows %s to dismiss Add member after a background
   else await user.click(dialog.getByRole('button', { name: 'Close' }))
   expect(await screen.findByRole('button', { name: 'Retry' })).toBeVisible()
   expect(screen.queryByRole('dialog')).toBeNull()
+})
+
+it('shows a stale role change error and reloads the current assignment without repeating the write', async () => {
+  let writes = 0
+  const { user } = open('OWNER', async (req) => {
+    if (req.method === 'PATCH') {
+      writes++
+      return Response.json({ detail: 'Assignment changed' }, { status: 412 })
+    }
+    return Response.json([owner, writes ? { ...group, version: 4, role: 'VIEWER' } : group])
+  })
+  await user.selectOptions(await screen.findByLabelText('Role for Group · Team'), 'EDITOR')
+  expect(await screen.findByRole('alert')).toHaveTextContent('Assignment changed')
+  expect(screen.getByLabelText('Role for Group · Team')).toHaveValue('VIEWER')
+  expect(writes).toBe(1)
 })
