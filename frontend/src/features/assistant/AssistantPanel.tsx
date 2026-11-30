@@ -8,33 +8,24 @@ import { useAuth } from '@/auth/useAuth'
 import { AssistantMarkdown } from './AssistantMarkdown'
 import { AssistantError, useAskAssistant, useRealProjects, type AssistantMessage } from '../../api/queries/assistant'
 
-const PROJECT_KEY = 'taramisu.assistant.project'
 // The backend accepts at most 20 messages; older ones are dropped from the request, not from the view.
 const MAX_HISTORY = 20
 const SUGGESTIONS = ['What is this project about?', 'Which item definitions are there?']
 
 type ChatEntry = AssistantMessage & { toolsUsed?: string[] }
 
-function loadProjectId(): string {
-  try {
-    return localStorage.getItem(PROJECT_KEY) ?? ''
-  } catch {
-    return ''
-  }
-}
-
 function errorText(error: Error): string {
   if (error instanceof AssistantError) {
     if (error.status === 429) return 'The assistant is busy. Try again in a few seconds.'
-    if (error.status === 503) return 'The assistant is not available. Is LLM_API_KEY set for the LLM service?'
+    if (error.status === 503) return 'The assistant is not available right now.'
   }
   return error.message
 }
 
 /**
  * Collapsible chat with the AI assistant (prototype, #229). The workspace still shows mock data, so the panel asks
- * about a real project: the one remembered from earlier, otherwise the first. Once the workspace shows real projects,
- * it passes its project instead. The conversation lives only in this component; the server stores nothing.
+ * about the user's first real project and names it in its header. Once the workspace shows real projects, it passes
+ * its project instead. The conversation lives only in this component; the server stores nothing.
  */
 export function AssistantPanel({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { status, user, signIn } = useAuth()
@@ -42,14 +33,13 @@ export function AssistantPanel({ open, onClose }: { open: boolean; onClose: () =
   const signedIn = status === 'authenticated'
   const projects = useRealProjects(user?.sub, open && signedIn)
   const ask = useAskAssistant()
-  const [projectId] = useState(loadProjectId)
   const [messages, setMessages] = useState<ChatEntry[]>([])
   const [draft, setDraft] = useState('')
   const bottomRef = useRef<HTMLDivElement>(null)
 
-  // A remembered project that no longer exists (or none yet) falls back to the first project.
   const projectList = projects.data ?? []
-  const activeProjectId = projectList.some((p) => p.id === projectId) ? projectId : (projectList[0]?.id ?? '')
+  const activeProject = projectList.at(0)
+  const activeProjectId = activeProject?.id ?? ''
 
   // Keep the newest message in view; scrolling is cheap, so it simply runs after every render.
   useEffect(() => {
@@ -95,6 +85,8 @@ export function AssistantPanel({ open, onClose }: { open: boolean; onClose: () =
       <div className="flex items-center gap-2 border-b px-3 py-2">
         <Bot className="size-5 text-primary" aria-hidden />
         <span className="font-medium">Assistant</span>
+        {/* The workspace may show another project, so the panel says which one it reads. */}
+        {activeProject && <span className="min-w-0 truncate text-xs text-muted-foreground" title={activeProject.name}>{activeProject.name}</span>}
         <Button size="icon-sm" variant="ghost" className="ml-auto" aria-label="New conversation" onClick={() => { setMessages([]); ask.reset() }}>
           <Plus />
         </Button>

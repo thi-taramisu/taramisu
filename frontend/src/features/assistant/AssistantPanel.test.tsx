@@ -18,7 +18,6 @@ const server = setupServer()
 
 beforeAll(() => server.listen({ onUnhandledRequest: 'error' }))
 beforeEach(() => {
-  localStorage.clear()
   server.use(http.get(`${baseUrl}/api/v1/projects`, () => HttpResponse.json([projectA, projectB])))
 })
 afterEach(() => server.resetHandlers())
@@ -66,6 +65,7 @@ describe('AssistantPanel', () => {
     await user.type(screen.getByRole('textbox', { name: 'Message to the assistant' }), 'Which items?{Enter}')
 
     expect(await screen.findByText('Demo ECU has one item.')).toBeInTheDocument()
+    expect(screen.getByText('Demo ECU')).toBeInTheDocument()
     expect(screen.getByText('Read: list_item_definitions')).toBeInTheDocument()
     expect(screen.getByText('Which items?')).toBeInTheDocument()
     expect(requests).toEqual([{ projectId: projectA.id, body: { messages: [{ role: 'user', content: 'Which items?' }] } }])
@@ -97,26 +97,8 @@ describe('AssistantPanel', () => {
     })
   })
 
-  it('asks about the remembered project without a project picker', async () => {
-    localStorage.setItem('taramisu.assistant.project', projectB.id)
-    const projectIds: string[] = []
-    server.use(
-      http.post(`${baseUrl}/api/v1/projects/:projectId/assistant`, ({ params }) => {
-        projectIds.push(String(params.projectId))
-        return HttpResponse.json({ answer: 'ok', tools_used: [] })
-      }),
-    )
-    const user = renderPanel()
-    await waitUntilReady()
-
-    expect(screen.queryByRole('combobox')).not.toBeInTheDocument()
-    await user.type(screen.getByRole('textbox', { name: 'Message to the assistant' }), 'Hi{Enter}')
-    await screen.findByText('ok')
-    expect(projectIds).toEqual([projectB.id])
-  })
-
   it.each([
-    [503, 'The assistant is not available. Is LLM_API_KEY set for the LLM service?'],
+    [503, 'The assistant is not available right now.'],
     [429, 'The assistant is busy. Try again in a few seconds.'],
   ])('explains a %i response', async (status, text) => {
     server.use(
