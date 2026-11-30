@@ -136,12 +136,22 @@ func testProjectTitleImages(t *testing.T, mux http.Handler, fixture *authtest.Fi
 	}
 	check(request("PUT", path, owner, data), 200)
 	last := objects.key
+	// A deleted project can still be restored, so its image stays until the project is deleted for good.
 	check(request("DELETE", base, owner, nil), 204)
+	if err := h.cleanupTitleImages(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	stream, err := objects.Get(context.Background(), last)
+	if err != nil {
+		t.Fatalf("image of a restorable project removed: %v", err)
+	}
+	_ = stream.Close()
+	exec("DELETE FROM tara_project WHERE id=$1", project)
 	if err := h.cleanupTitleImages(context.Background()); err != nil {
 		t.Fatal(err)
 	}
 	if stream, err := objects.Get(context.Background(), last); err == nil {
 		_ = stream.Close()
-		t.Fatal("deleted project's object survived cleanup")
+		t.Fatal("permanently deleted project's object survived cleanup")
 	}
 }
