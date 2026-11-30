@@ -1,6 +1,6 @@
 services:
   proxy:
-    image: nginx:1.28-alpine
+    image: nginx:1.31-alpine
     ports:
       # Local: only this machine. The server sets PROXY_BIND=0.0.0.0 in iam/.env (taramisu-ctl.sh).
       - "${PROXY_BIND:-127.0.0.1}:80:80"
