@@ -52,6 +52,7 @@ SELECT attack_path_id, ap_elapsed_time, ap_specialist_expertise, ap_knowledge_of
     END::attack_feasibility, rationale, rating_method, cvss_attack_vector, cvss_attack_complexity, cvss_privileges_required, cvss_user_interaction, cvss_scope, attack_vector FROM scored
 -- Each attack path has at most one rating. Replace all fields on an existing row.
 ON CONFLICT (attack_path_id) DO UPDATE SET
+    version = attack_feasibility_rating.version + 1,
     ap_elapsed_time = EXCLUDED.ap_elapsed_time,
     ap_specialist_expertise = EXCLUDED.ap_specialist_expertise,
     ap_knowledge_of_item = EXCLUDED.ap_knowledge_of_item,
@@ -104,7 +105,8 @@ WITH proposed AS (
         * CASE cvss_user_interaction WHEN 'NONE' THEN 0.85 ELSE 0.62 END AS cvss_score FROM proposed
 )
 UPDATE attack_feasibility_rating AS target
-SET ap_elapsed_time = scored.ap_elapsed_time,
+SET version = target.version + 1,
+    ap_elapsed_time = scored.ap_elapsed_time,
     ap_specialist_expertise = scored.ap_specialist_expertise,
     ap_knowledge_of_item = scored.ap_knowledge_of_item,
     ap_window_of_opportunity = scored.ap_window_of_opportunity,

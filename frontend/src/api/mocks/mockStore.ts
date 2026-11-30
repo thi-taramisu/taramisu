@@ -1,5 +1,5 @@
 import { ApiError } from '../errors'
-import type { CiaProperty, ItemAsset } from '../models/asset'
+import type { CiaProperty, IdentificationSource, ItemAsset } from '../models/asset'
 import type { AttackFeasibilityRating, AttackPath } from '../models/attackPath'
 import type { DamageScenario, DamageScenarioAssetProperty, ImpactRating } from '../models/damageScenario'
 import type { ItemDefinition } from '../models/item'
@@ -9,10 +9,18 @@ import type { EntityRef, TreeNode } from '../models/tree'
 
 // MOCK: stored data of the in-memory item API and the helpers its services share.
 
+/** Asset row of the item views with the fields only the asset page shows. */
+export interface StoredAsset extends ItemAsset {
+  description: string | null
+  identification_source: IdentificationSource | null
+  /** Context per declared property [WP-15-02]; `properties` says which ones are declared. */
+  propertyDescriptions: Partial<Record<CiaProperty, string | null>>
+}
+
 export interface StoredItem {
   item: ItemDefinition
   children: TreeNode[]
-  assets: ItemAsset[]
+  assets: StoredAsset[]
   risks: RiskGroup[]
   damageScenarios: DamageScenario[]
   damageScenarioLinks: (DamageScenarioAssetProperty & { damage_scenario_id: string })[]
@@ -72,16 +80,35 @@ export function linkedThreatScenarios(entry: StoredItem, damageScenarioId: strin
   )
 }
 
+function attackPathNode(path: AttackPath): TreeNode {
+  return { type: 'attack-paths', id: path.id, code: path.code, name: path.title }
+}
+
 function threatScenarioNode(entry: StoredItem, threat: ThreatScenario): TreeNode {
-  const paths: TreeNode[] = entry.attackPaths
+  const paths = entry.attackPaths
     .filter((path) => entry.threatAttackPathLinks.some((link) => link.threat_scenario_id === threat.id && link.attack_path_id === path.id))
-    .map((path) => ({ type: 'attack-paths', id: path.id, code: path.code, name: path.title }))
+    .map(attackPathNode)
   return { type: 'threat-scenarios', id: threat.id, code: threat.code, name: threat.title, children: paths.length ? paths : undefined }
 }
 
 function damageScenarioNode(entry: StoredItem, scenario: DamageScenario): TreeNode {
   const threats = linkedThreatScenarios(entry, scenario.id).map((threat) => threatScenarioNode(entry, threat))
   return { type: 'damage-scenarios', id: scenario.id, code: scenario.code, name: scenario.title, children: threats.length ? threats : undefined }
+}
+
+/**
+ * Elements without a link upwards, with the elements below them. Derived from the links on every call,
+ * so an element leaves "Unassigned" as soon as it is linked and comes back when its last link is removed.
+ */
+export function unassignedNodes(entry: StoredItem): TreeNode[] {
+  const damageScenarios = entry.damageScenarios.filter((ds) => !entry.damageScenarioLinks.some((link) => link.damage_scenario_id === ds.id))
+  const threats = entry.threatScenarios.filter((threat) => !entry.threatDamageLinks.some((link) => link.threat_scenario_id === threat.id))
+  const paths = entry.attackPaths.filter((path) => !entry.threatAttackPathLinks.some((link) => link.attack_path_id === path.id))
+  return [
+    ...damageScenarios.map((ds) => damageScenarioNode(entry, ds)),
+    ...threats.map((threat) => threatScenarioNode(entry, threat)),
+    ...paths.map(attackPathNode),
+  ]
 }
 
 /** True if the loss of the asset property leads to a damage scenario linked to the threat scenario. */

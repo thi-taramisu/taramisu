@@ -74,9 +74,11 @@ type AttackFeasibilityRatingBody struct {
 	ApTotalScore          *int32                `json:"ap_total_score,omitempty"`
 	FeasibilityRating     *db.AttackFeasibility `json:"feasibility_rating,omitempty" enum:"HIGH,MEDIUM,LOW,VERY_LOW"`
 	Rationale             *string               `json:"rationale,omitempty"`
+	Version               int32                 `json:"version" doc:"Raised by every change; send it as If-Match to change or delete the rating."`
 }
 
 type AttackFeasibilityRatingOutput struct {
+	ETag string `header:"ETag" doc:"Version of the record, to send as If-Match with the next change."`
 	Body AttackFeasibilityRatingBody
 }
 
@@ -88,6 +90,7 @@ type FeasibilityRatingPath struct {
 // FeasibilityRatingUpdateInput distinguishes omitted PATCH fields from explicit null:
 // Set=false keeps the stored value; Set=true with Value=nil clears it.
 type FeasibilityRatingUpdateInput struct {
+	IfMatch
 	FeasibilityRatingPath
 	Body struct {
 		RatingMethod           Optional[string]               `json:"rating_method,omitempty" enum:"ATTACK_POTENTIAL,CVSS,ATTACK_VECTOR"`
@@ -112,6 +115,7 @@ type FeasibilityRatingUpdateInput struct {
 // become NULL, so clients must include all inputs required by their chosen method.
 type FeasibilityRatingInput struct {
 	FeasibilityRatingPath
+	UpsertPrecondition
 	Body struct {
 		RatingMethod           Optional[string]      `json:"rating_method,omitempty" enum:"ATTACK_POTENTIAL,CVSS,ATTACK_VECTOR"`
 		CvssAttackVector       *string               `json:"cvss_attack_vector,omitempty" enum:"NETWORK,ADJACENT,LOCAL,PHYSICAL"`
@@ -189,6 +193,9 @@ func (h *AttackFeasibilityRating) Upsert(ctx context.Context, in *FeasibilityRat
 			return db.Change{}, err
 		}
 		created := errors.Is(err, pgx.ErrNoRows)
+		if err := in.checkUpsert(!created, before.Version); err != nil {
+			return db.Change{}, err
+		}
 		r, err = h.store.UpsertAttackFeasibilityRating(ctx, db.UpsertAttackFeasibilityRatingParams{
 			AttackPathID:           id,
 			RatingMethod:           in.Body.RatingMethod.Value,
@@ -214,7 +221,9 @@ func (h *AttackFeasibilityRating) Upsert(ctx context.Context, in *FeasibilityRat
 		if created {
 			return db.Created(db.TargetAttackFeasibilityRating, projectIDFromContext(ctx), r.ID, toRatingBody(r)), nil
 		}
-		return db.Updated(db.TargetAttackFeasibilityRating, projectIDFromContext(ctx), r.ID, toRatingBody(before), toRatingBody(r)), nil
+		var change db.Change
+		change, r = updated(db.TargetAttackFeasibilityRating, projectIDFromContext(ctx), r.ID, before, r, toRatingBody)
+		return change, nil
 	})
 	if err != nil {
 		return nil, mapRatingError(err)
@@ -239,6 +248,9 @@ func (h *AttackFeasibilityRating) Update(ctx context.Context, in *FeasibilityRat
 	err = audit(ctx, h.store, func(ctx context.Context) (db.Change, error) {
 		before, err := h.store.GetAttackFeasibilityRatingForUpdate(ctx, id)
 		if err != nil {
+			return db.Change{}, err
+		}
+		if err := in.check(before.Version); err != nil {
 			return db.Change{}, err
 		}
 		r, err = h.store.UpdateAttackFeasibilityRating(ctx, db.UpdateAttackFeasibilityRatingParams{
@@ -278,7 +290,9 @@ func (h *AttackFeasibilityRating) Update(ctx context.Context, in *FeasibilityRat
 		if err != nil {
 			return db.Change{}, err
 		}
-		return db.Updated(db.TargetAttackFeasibilityRating, projectIDFromContext(ctx), r.ID, toRatingBody(before), toRatingBody(r)), nil
+		var change db.Change
+		change, r = updated(db.TargetAttackFeasibilityRating, projectIDFromContext(ctx), r.ID, before, r, toRatingBody)
+		return change, nil
 	})
 	if err != nil {
 		return nil, mapRatingError(err)
@@ -286,14 +300,17 @@ func (h *AttackFeasibilityRating) Update(ctx context.Context, in *FeasibilityRat
 	return toRatingOutput(r), nil
 }
 
-func (h *AttackFeasibilityRating) Delete(ctx context.Context, in *FeasibilityRatingPath) (*struct{}, error) {
-	id, _, err := h.ratingPath(ctx, in)
+func (h *AttackFeasibilityRating) Delete(ctx context.Context, in *DeleteFeasibilityRatingInput) (*struct{}, error) {
+	id, _, err := h.ratingPath(ctx, &in.FeasibilityRatingPath)
 	if err != nil {
 		return nil, err
 	}
 	err = audit(ctx, h.store, func(ctx context.Context) (db.Change, error) {
 		before, err := h.store.GetAttackFeasibilityRatingForDelete(ctx, id)
 		if err != nil {
+			return db.Change{}, err
+		}
+		if err := in.check(before.Version); err != nil {
 			return db.Change{}, err
 		}
 		n, err := h.store.DeleteAttackFeasibilityRating(ctx, id)
@@ -330,6 +347,7 @@ func mapRatingError(err error) error {
 // calculated by the write query rather than any client-supplied rating.
 func toRatingBody(r db.AttackFeasibilityRating) AttackFeasibilityRatingBody {
 	out := AttackFeasibilityRatingBody{
+		Version:                r.Version,
 		ID:                     r.ID.String(),
 		RatingMethod:           r.RatingMethod,
 		CvssAttackVector:       r.CvssAttackVector,
@@ -353,5 +371,11 @@ func toRatingBody(r db.AttackFeasibilityRating) AttackFeasibilityRatingBody {
 }
 
 func toRatingOutput(r db.AttackFeasibilityRating) *AttackFeasibilityRatingOutput {
-	return &AttackFeasibilityRatingOutput{Body: toRatingBody(r)}
+	return &AttackFeasibilityRatingOutput{ETag: etag(r.Version), Body: toRatingBody(r)}
+}
+
+// DeleteFeasibilityRatingInput identifies the record to delete and the version the deletion is based on.
+type DeleteFeasibilityRatingInput struct {
+	FeasibilityRatingPath
+	IfMatch
 }

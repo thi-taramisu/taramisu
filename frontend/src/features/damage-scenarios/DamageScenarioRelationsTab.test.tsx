@@ -104,7 +104,7 @@ describe('damage scenario relations', () => {
 
   it('adds an asset with all its properties and offers only assets with properties', async () => {
     const api = createMockItemApi()
-    await api.content.addAsset('headlamp', 'i-01', { name: 'Unrated asset', component: 'ECU', properties: [] })
+    await api.content.addAsset('headlamp', 'i-01', { name: 'Unrated asset', properties: [] })
     const { user } = renderApp(page, api)
 
     await user.click((await findSection('Assets')).getByRole('button', { name: 'Add Asset' }))
@@ -166,14 +166,17 @@ describe('damage scenario relations', () => {
     expect((await api.damageScenarios.relations('headlamp', 'ds-01')).assets[0].linkedProperties).toEqual(['I'])
   })
 
-  it('removes the last asset link, keeps the page open and takes the damage scenario out of the tree', async () => {
+  it('removes the last asset link, keeps the page open and moves the damage scenario to "Unassigned"', async () => {
     const { user, api } = renderApp(page)
 
     await remove(user, 'Assets', A01)
 
     expect(await section('Assets').findByText('No assets linked yet.')).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Headlamp turns off while driving at night, Damage Scenario DS-1' })).toBeInTheDocument()
-    await waitFor(() => expect(within(tree()).queryByRole('link', { name: /DS-1/ })).not.toBeInTheDocument())
+    const unassigned = within(await within(tree()).findByRole('list', { name: 'Damage Scenarios in Headlamp system' }))
+    expect(unassigned.getByRole('link', { name: /DS-1/ })).toHaveAttribute('aria-current', 'page')
+    expect(unassigned.getByRole('link', { name: /TS-1/ })).toBeInTheDocument()
+    expect(within(tree()).getAllByRole('link', { name: /DS-1/ })).toHaveLength(1)
     expect(await api.damageScenarios.get('headlamp', 'ds-01')).toMatchObject({ code: 'DS-1' })
   })
 

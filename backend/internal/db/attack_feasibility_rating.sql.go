@@ -40,7 +40,7 @@ func (q *Queries) DeleteAttackFeasibilityRating(ctx context.Context, attackPathI
 }
 
 const getAttackFeasibilityRating = `-- name: GetAttackFeasibilityRating :one
-SELECT id, attack_path_id, rating_method, cvss_attack_vector, cvss_attack_complexity, cvss_privileges_required, cvss_user_interaction, cvss_scope, attack_vector, ap_elapsed_time, ap_specialist_expertise, ap_knowledge_of_item, ap_window_of_opportunity, ap_equipment, ap_total_score, feasibility_rating, rationale FROM attack_feasibility_rating WHERE attack_path_id = $1
+SELECT id, attack_path_id, rating_method, cvss_attack_vector, cvss_attack_complexity, cvss_privileges_required, cvss_user_interaction, cvss_scope, attack_vector, ap_elapsed_time, ap_specialist_expertise, ap_knowledge_of_item, ap_window_of_opportunity, ap_equipment, ap_total_score, feasibility_rating, rationale, version FROM attack_feasibility_rating WHERE attack_path_id = $1
 `
 
 func (q *Queries) GetAttackFeasibilityRating(ctx context.Context, attackPathID pgtype.UUID) (AttackFeasibilityRating, error) {
@@ -64,12 +64,13 @@ func (q *Queries) GetAttackFeasibilityRating(ctx context.Context, attackPathID p
 		&i.ApTotalScore,
 		&i.FeasibilityRating,
 		&i.Rationale,
+		&i.Version,
 	)
 	return i, err
 }
 
 const getAttackFeasibilityRatingForDelete = `-- name: GetAttackFeasibilityRatingForDelete :one
-SELECT id, attack_path_id, rating_method, cvss_attack_vector, cvss_attack_complexity, cvss_privileges_required, cvss_user_interaction, cvss_scope, attack_vector, ap_elapsed_time, ap_specialist_expertise, ap_knowledge_of_item, ap_window_of_opportunity, ap_equipment, ap_total_score, feasibility_rating, rationale FROM attack_feasibility_rating WHERE attack_path_id = $1
+SELECT id, attack_path_id, rating_method, cvss_attack_vector, cvss_attack_complexity, cvss_privileges_required, cvss_user_interaction, cvss_scope, attack_vector, ap_elapsed_time, ap_specialist_expertise, ap_knowledge_of_item, ap_window_of_opportunity, ap_equipment, ap_total_score, feasibility_rating, rationale, version FROM attack_feasibility_rating WHERE attack_path_id = $1
 FOR UPDATE
 `
 
@@ -94,12 +95,13 @@ func (q *Queries) GetAttackFeasibilityRatingForDelete(ctx context.Context, attac
 		&i.ApTotalScore,
 		&i.FeasibilityRating,
 		&i.Rationale,
+		&i.Version,
 	)
 	return i, err
 }
 
 const getAttackFeasibilityRatingForUpdate = `-- name: GetAttackFeasibilityRatingForUpdate :one
-SELECT id, attack_path_id, rating_method, cvss_attack_vector, cvss_attack_complexity, cvss_privileges_required, cvss_user_interaction, cvss_scope, attack_vector, ap_elapsed_time, ap_specialist_expertise, ap_knowledge_of_item, ap_window_of_opportunity, ap_equipment, ap_total_score, feasibility_rating, rationale FROM attack_feasibility_rating WHERE attack_path_id = $1
+SELECT id, attack_path_id, rating_method, cvss_attack_vector, cvss_attack_complexity, cvss_privileges_required, cvss_user_interaction, cvss_scope, attack_vector, ap_elapsed_time, ap_specialist_expertise, ap_knowledge_of_item, ap_window_of_opportunity, ap_equipment, ap_total_score, feasibility_rating, rationale, version FROM attack_feasibility_rating WHERE attack_path_id = $1
 FOR NO KEY UPDATE
 `
 
@@ -124,6 +126,7 @@ func (q *Queries) GetAttackFeasibilityRatingForUpdate(ctx context.Context, attac
 		&i.ApTotalScore,
 		&i.FeasibilityRating,
 		&i.Rationale,
+		&i.Version,
 	)
 	return i, err
 }
@@ -178,7 +181,8 @@ WITH proposed AS (
         * CASE cvss_user_interaction WHEN 'NONE' THEN 0.85 ELSE 0.62 END AS cvss_score FROM proposed
 )
 UPDATE attack_feasibility_rating AS target
-SET ap_elapsed_time = scored.ap_elapsed_time,
+SET version = target.version + 1,
+    ap_elapsed_time = scored.ap_elapsed_time,
     ap_specialist_expertise = scored.ap_specialist_expertise,
     ap_knowledge_of_item = scored.ap_knowledge_of_item,
     ap_window_of_opportunity = scored.ap_window_of_opportunity,
@@ -203,7 +207,7 @@ SET ap_elapsed_time = scored.ap_elapsed_time,
     attack_vector = scored.attack_vector
 FROM scored
 WHERE target.attack_path_id = scored.attack_path_id
-RETURNING target.id, target.attack_path_id, target.rating_method, target.cvss_attack_vector, target.cvss_attack_complexity, target.cvss_privileges_required, target.cvss_user_interaction, target.cvss_scope, target.attack_vector, target.ap_elapsed_time, target.ap_specialist_expertise, target.ap_knowledge_of_item, target.ap_window_of_opportunity, target.ap_equipment, target.ap_total_score, target.feasibility_rating, target.rationale
+RETURNING target.id, target.attack_path_id, target.rating_method, target.cvss_attack_vector, target.cvss_attack_complexity, target.cvss_privileges_required, target.cvss_user_interaction, target.cvss_scope, target.attack_vector, target.ap_elapsed_time, target.ap_specialist_expertise, target.ap_knowledge_of_item, target.ap_window_of_opportunity, target.ap_equipment, target.ap_total_score, target.feasibility_rating, target.rationale, target.version
 `
 
 type UpdateAttackFeasibilityRatingParams struct {
@@ -295,6 +299,7 @@ func (q *Queries) UpdateAttackFeasibilityRating(ctx context.Context, arg UpdateA
 		&i.ApTotalScore,
 		&i.FeasibilityRating,
 		&i.Rationale,
+		&i.Version,
 	)
 	return i, err
 }
@@ -342,6 +347,7 @@ SELECT attack_path_id, ap_elapsed_time, ap_specialist_expertise, ap_knowledge_of
         WHEN 'ADJACENT' THEN 'MEDIUM' WHEN 'LOCAL' THEN 'LOW' ELSE 'VERY_LOW' END
     END::attack_feasibility, rationale, rating_method, cvss_attack_vector, cvss_attack_complexity, cvss_privileges_required, cvss_user_interaction, cvss_scope, attack_vector FROM scored
 ON CONFLICT (attack_path_id) DO UPDATE SET
+    version = attack_feasibility_rating.version + 1,
     ap_elapsed_time = EXCLUDED.ap_elapsed_time,
     ap_specialist_expertise = EXCLUDED.ap_specialist_expertise,
     ap_knowledge_of_item = EXCLUDED.ap_knowledge_of_item,
@@ -357,7 +363,7 @@ ON CONFLICT (attack_path_id) DO UPDATE SET
     cvss_user_interaction = EXCLUDED.cvss_user_interaction,
     cvss_scope = EXCLUDED.cvss_scope,
     attack_vector = EXCLUDED.attack_vector
-RETURNING id, attack_path_id, rating_method, cvss_attack_vector, cvss_attack_complexity, cvss_privileges_required, cvss_user_interaction, cvss_scope, attack_vector, ap_elapsed_time, ap_specialist_expertise, ap_knowledge_of_item, ap_window_of_opportunity, ap_equipment, ap_total_score, feasibility_rating, rationale
+RETURNING id, attack_path_id, rating_method, cvss_attack_vector, cvss_attack_complexity, cvss_privileges_required, cvss_user_interaction, cvss_scope, attack_vector, ap_elapsed_time, ap_specialist_expertise, ap_knowledge_of_item, ap_window_of_opportunity, ap_equipment, ap_total_score, feasibility_rating, rationale, version
 `
 
 type UpsertAttackFeasibilityRatingParams struct {
@@ -425,6 +431,7 @@ func (q *Queries) UpsertAttackFeasibilityRating(ctx context.Context, arg UpsertA
 		&i.ApTotalScore,
 		&i.FeasibilityRating,
 		&i.Rationale,
+		&i.Version,
 	)
 	return i, err
 }

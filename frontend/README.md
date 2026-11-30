@@ -33,11 +33,11 @@ src/
   features/workspace/          # project workspace: layout with element tree, "+ New" menu, element pages with tabs, example data
   features/graph/              # local relation graph prototype, normal/minimal modes (#184)
   features/items/              # item pages: create/delete dialogs, tabs
-  features/assets/             # item assets tab: table and dialog built with shadcn/ui
+  features/assets/             # item assets tab, "New Asset" dialog and asset pages: Definition with C / I / A, Risks and Relations tabs
   features/damage-scenarios/   # damage scenario pages: create dialog, Definition, Impact and Relations tabs
   features/threat-scenarios/   # threat scenario pages: create dialog, Definition with targets, Risks and Relations tabs
   features/attack-paths/       # attack path pages: create dialog, Definition with steps, Rating and Relations tabs
-  features/relations/          # shared Relations tab parts: section with linked elements, "+ Add …" dialog
+  features/relations/          # shared Relations tab parts: section with linked elements, "+ Add …" dialog, read-only section
   features/search/             # global Spotlight overlay, project/type filters and keyboard navigation
   features/project-settings/   # project settings sections
   features/design-system/      # colour scheme data and reusable palette previews
@@ -55,13 +55,20 @@ entity independently expandable, highlights the active entity on its subpages, a
 Entries show the element name only; the code (e.g. `A-01`) stays in the accessible names of tree links and toggles, so screen readers
 can tell same-named elements apart. The element's page header shows its ID as `#` plus the number (e.g. `A-01` → `#01`) next to the type.
 Branches start expanded; navigating to a hidden descendant reveals its ancestors. Use Tab to reach links and disclosure buttons, Enter to
-follow links, and Enter/Space to toggle branches. Arrow Up/Down and Home/End move between visible links; Arrow Right expands a branch or
-moves to its first child, and Arrow Left collapses it or moves to its parent. Overflowing labels scroll on hover or keyboard focus and reset
-on leave; reduced-motion preferences disable the animation.
+follow links, and Enter/Space to toggle branches. Arrow Up/Down and Home/End move between visible links and "Unassigned" toggles; Arrow
+Right expands a branch or moves to its first child, and Arrow Left collapses it or moves to its parent. Overflowing labels scroll on hover
+or keyboard focus and reset on leave; reduced-motion preferences disable the animation.
+
+An item with elements that have no link upwards yet ends with an "Unassigned" section (Flexible Definition wireframe) that counts them:
+damage scenarios without an asset, threat scenarios without a damage scenario and attack paths without a threat scenario, grouped by type.
+Items without such elements have no section. The mock API derives the section from the links (`ItemContentService.unassigned`), so an
+element moves to its linked positions as soon as it is linked and back once its last link is removed. Damage scenarios created without
+assets start there.
 
 Element detail pages show breadcrumbs from the first matching path in the current project tree (relations can have several parents).
 Segments display the element code and name, or just the name when no code exists (including items). Parent links preserve query
 parameters; long labels wrap without shortening. If the path cannot be loaded, the breadcrumb shows "Path unavailable".
+Elements in an "Unassigned" section get an "Unassigned" step after their item, as in the tree; it has no page, so it is not a link.
 
 ## API client
 
@@ -136,6 +143,25 @@ The real search endpoint, generated API types, pagination contract and membershi
 The mock scopes results to the projects returned by its project service, including when a caller supplies other project IDs. This models
 access restrictions for development; production authorization must be enforced by the backend. Replace the service in `ApiProvider`
 when that contract is available; do not fetch unauthorized project data and filter it in the component.
+
+## Sentry
+
+For the Vite dev server, copy `.env.example` to `.env.local` and set `VITE_SENTRY_DSN` from the frontend Sentry project.
+An empty DSN disables reporting. `VITE_SENTRY_ENVIRONMENT` defaults to the Vite mode when unset or empty;
+`VITE_SENTRY_RELEASE` is optional. The SDK captures browser exceptions, unhandled rejections, and React render errors.
+Never put a Sentry auth token in a `VITE_` variable.
+
+For the full **Compose stack**, put `VITE_SENTRY_DSN` and the shared `SENTRY_ENVIRONMENT` in **`iam/.env`**,
+then rebuild with `make -C deploy up`. Compose does not read `frontend/.env.local` automatically. Backend and frontend
+Compose settings default to `production`; set `SENTRY_ENVIRONMENT=development` for a development stack.
+Vite embeds these values during the build; changing container runtime variables cannot update a built image.
+
+The **GHCR publishing workflow** passes the repository Actions variable `VITE_SENTRY_DSN` into the frontend build,
+uses `SENTRY_ENVIRONMENT` (default `production`), and records the Git commit as the frontend release.
+Configure those repository variables before publishing. A deployment using a prebuilt GHCR image must use the
+same environment name for its runtime backend; changing frontend settings requires publishing a new image.
+
+Source-map uploads are not configured; production stack traces may reference bundled code.
 
 ## UI components
 

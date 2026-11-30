@@ -34,7 +34,7 @@ describe('Entity breadcrumbs', () => {
   it('shows a newly created item by name while keeping its UUID in parent navigation', async () => {
     const api = createMockItemApi()
     const item = await api.items.create('headlamp', { name: 'New headlamp', scope_type: 'ITEM' })
-    const asset = await api.content.addAsset('headlamp', item.id, { name: 'Firmware', component: 'ECU', properties: ['I'] })
+    const asset = await api.content.addAsset('headlamp', item.id, { name: 'Firmware', properties: ['I'] })
     const user = userEvent.setup()
     renderPage(`assets/${asset.id}`, api)
     await breadcrumbs().findByText(`${formatEntityId(asset.code)} Firmware`)
@@ -77,6 +77,30 @@ describe('Entity breadcrumbs', () => {
     expect(await breadcrumbs().findByText(`AS-1 ${longName.trim()}`)).toHaveAttribute('aria-current', 'page')
     expect(breadcrumbs().getByRole('link', { name: 'AS-2 New parent' })).toBeInTheDocument()
     expect(breadcrumbs().getAllByRole('listitem')).toHaveLength(3)
+  })
+
+  it('shows the "Unassigned" section of the item as a step without a link', async () => {
+    renderPage('threat-scenarios/ts-02')
+    await breadcrumbs().findByText('TS-2 Replayed headlamp command on the CAN bus')
+    const steps = breadcrumbs().getAllByRole('listitem')
+    expect(steps.map((step) => step.textContent)).toEqual(['Headlamp system', '/Unassigned', '/TS-2 Replayed headlamp command on the CAN bus'])
+    expect(within(steps[1]).queryByRole('link')).not.toBeInTheDocument()
+    expect(breadcrumbs().getAllByRole('link')).toHaveLength(1)
+  })
+
+  it('keeps the "Unassigned" step for elements below an unassigned one and drops it once that is linked', async () => {
+    const api = createMockItemApi()
+    await api.damageScenarios.unlinkAsset('headlamp', 'ds-01', 'a-01')
+    const queryClient = renderPage('threat-scenarios/ts-01', api)
+    await breadcrumbs().findByText('Unassigned')
+    expect(breadcrumbs().getAllByRole('listitem').map((step) => step.textContent)).toEqual([
+      'Headlamp system', '/Unassigned', '/DS-1 Headlamp turns off while driving at night', '/TS-1 Spoofed headlamp command on the CAN bus',
+    ])
+
+    await api.damageScenarios.linkAsset('headlamp', 'ds-01', 'a-01', ['I'])
+    await act(async () => { await queryClient.invalidateQueries({ queryKey: ['projects', 'headlamp'] }) })
+    expect(await breadcrumbs().findByRole('link', { name: 'AS-1 Headlamp on/off command' })).toBeInTheDocument()
+    expect(breadcrumbs().queryByText('Unassigned')).not.toBeInTheDocument()
   })
 
   it('supports native Tab/Enter navigation and hides separators from assistive technology', async () => {

@@ -1,6 +1,7 @@
-import { useMutation, useQuery, useQueryClient, type QueryKey } from '@tanstack/react-query'
+import { useMutation, useQueries, useQuery, useQueryClient, type QueryKey } from '@tanstack/react-query'
 import { useApi } from '../ApiProvider'
-import type { CiaProperty, NewAsset } from '../models/asset'
+import { isNotFound } from '../errors'
+import type { CiaProperty, NewAsset, PatchAssetBody } from '../models/asset'
 import type { AttackFeasibilityRatingBody, AttackPathBody, PatchAttackPathBody } from '../models/attackPath'
 import type { DamageScenarioBody, ImpactRatingBody, PatchDamageScenarioBody } from '../models/damageScenario'
 import type { ItemDefinitionBody, PatchItemDefinitionBody } from '../models/item'
@@ -14,9 +15,12 @@ const keys = {
   tree: (projectId: string) => ['projects', projectId, 'tree'] as const,
   item: (projectId: string, itemId: string) => ['projects', projectId, 'items', itemId] as const,
   children: (projectId: string, itemId: string) => ['projects', projectId, 'items', itemId, 'children'] as const,
+  unassigned: (projectId: string, itemId: string) => ['projects', projectId, 'items', itemId, 'unassigned'] as const,
   assets: (projectId: string, itemId: string) => ['projects', projectId, 'items', itemId, 'assets'] as const,
   risks: (projectId: string, itemId: string) => ['projects', projectId, 'items', itemId, 'risks'] as const,
   threatScenarios: (projectId: string, itemId: string) => ['projects', projectId, 'items', itemId, 'threat-scenarios'] as const,
+  asset: (projectId: string, id: string) => ['projects', projectId, 'assets', id] as const,
+  assetRelations: (projectId: string, id: string) => ['projects', projectId, 'assets', id, 'relations'] as const,
   damageScenario: (projectId: string, id: string) => ['projects', projectId, 'damage-scenarios', id] as const,
   impactRatings: (projectId: string, id: string) => ['projects', projectId, 'damage-scenarios', id, 'impact'] as const,
   damageScenarioRelations: (projectId: string, id: string) => ['projects', projectId, 'damage-scenarios', id, 'relations'] as const,
@@ -30,7 +34,7 @@ const keys = {
   attackPathRelations: (projectId: string, id: string) => ['projects', projectId, 'attack-paths', id, 'relations'] as const,
 }
 
-/** Sidebar tree: the items of the project with the elements below them. */
+/** Sidebar tree: the items of the project with the elements below them and their unassigned elements. */
 export function useProjectTree(projectId: string, { enabled = true } = {}) {
   const api = useApi()
   return useQuery({
@@ -39,13 +43,18 @@ export function useProjectTree(projectId: string, { enabled = true } = {}) {
     queryFn: async (): Promise<TreeNode[]> => {
       const items = await api.items.list(projectId)
       return Promise.all(
-        items.map(async (item) => ({
-          type: 'items' as const,
-          id: item.id,
-          name: item.name,
+        items.map(async (item) => {
           // One item failing (e.g. deleted meanwhile) must not hide the whole tree.
-          children: await api.content.children(projectId, item.id).catch(() => []),
-        })),
+          const [children, unassigned] = await Promise.all([
+            api.content.children(projectId, item.id).catch(() => []),
+            // Other failures must not look like "nothing unassigned", which would hide the unlinked elements.
+            api.content.unassigned(projectId, item.id).catch((error: unknown) => {
+              if (isNotFound(error)) return []
+              throw error
+            }),
+          ])
+          return { type: 'items' as const, id: item.id, name: item.name, children, unassigned }
+        }),
       )
     },
   })
@@ -58,6 +67,16 @@ export function useItemChildren(projectId: string, itemId: string, { enabled = t
     enabled,
     queryKey: keys.children(projectId, itemId),
     queryFn: () => api.content.children(projectId, itemId),
+  })
+}
+
+/** The unassigned elements of one item. Unlike the tree, a failed request is an error and not an empty list. */
+export function useItemUnassigned(projectId: string, itemId: string, { enabled = true } = {}) {
+  const api = useApi()
+  return useQuery({
+    enabled,
+    queryKey: keys.unassigned(projectId, itemId),
+    queryFn: () => api.content.unassigned(projectId, itemId),
   })
 }
 
@@ -132,10 +151,43 @@ export function useDeleteItem(projectId: string, itemId: string) {
   })
 }
 
-export function useAddAsset(projectId: string, itemId: string) {
+/** Creates an asset in the given item; the item is part of the call, so one dialog can create in any item. */
+export function useCreateAsset(projectId: string) {
   const api = useApi()
   const invalidate = useInvalidateProject(projectId)
-  return useMutation({ mutationFn: (asset: NewAsset) => api.content.addAsset(projectId, itemId, asset), onSuccess: invalidate })
+  return useMutation({
+    mutationFn: ({ itemId, asset }: { itemId: string; asset: NewAsset }) => api.content.addAsset(projectId, itemId, asset),
+    onSuccess: invalidate,
+  })
+}
+
+export function useAsset(projectId: string, assetId: string) {
+  const api = useApi()
+  return useQuery({ queryKey: keys.asset(projectId, assetId), queryFn: () => api.assets.get(projectId, assetId) })
+}
+
+export function useUpdateAsset(projectId: string, assetId: string) {
+  const api = useApi()
+  const invalidate = useInvalidateProject(projectId)
+  return useMutation({ mutationFn: (body: PatchAssetBody) => api.assets.update(projectId, assetId, body), onSuccess: invalidate })
+}
+
+export function useAssetRelations(projectId: string, assetId: string) {
+  const api = useApi()
+  return useQuery({ queryKey: keys.assetRelations(projectId, assetId), queryFn: () => api.assets.relations(projectId, assetId) })
+}
+
+/** Links a damage scenario with the given properties of the asset or changes them; no properties remove the link. */
+export function useSetAssetDamageLink(projectId: string, assetId: string) {
+  const api = useApi()
+  const invalidate = useInvalidateProject(projectId)
+  return useMutation({
+    mutationFn: ({ damageScenarioId, properties }: { damageScenarioId: string; properties: CiaProperty[] }) =>
+      properties.length > 0
+        ? api.damageScenarios.linkAsset(projectId, damageScenarioId, assetId, properties)
+        : api.damageScenarios.unlinkAsset(projectId, damageScenarioId, assetId),
+    onSuccess: invalidate,
+  })
 }
 
 export function useDamageScenario(projectId: string, damageScenarioId: string) {
@@ -284,6 +336,17 @@ export function useThreatScenarioRisks(projectId: string, threatScenarioId: stri
   return useQuery({
     queryKey: keys.threatScenarioRisks(projectId, threatScenarioId),
     queryFn: () => api.threatScenarios.risks(projectId, threatScenarioId),
+  })
+}
+
+/** Risks of several threat scenarios, e.g. all that reach an asset; shares the cache with the threat scenario's Risks tab. */
+export function useThreatScenariosRisks(projectId: string, threatScenarioIds: string[]) {
+  const api = useApi()
+  return useQueries({
+    queries: threatScenarioIds.map((id) => ({
+      queryKey: keys.threatScenarioRisks(projectId, id),
+      queryFn: () => api.threatScenarios.risks(projectId, id),
+    })),
   })
 }
 
