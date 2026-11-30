@@ -255,7 +255,10 @@ func runToolLoop(ctx context.Context, client llm.Client, model string, messages 
 			if err != nil {
 				return toolLoopResult{}, err
 			}
-			result.toolsUsed = append(result.toolsUsed, call.Function.Name)
+			// A tool the model made up was not run, so it is not listed as used.
+			if _, known := tools[call.Function.Name]; known {
+				result.toolsUsed = append(result.toolsUsed, call.Function.Name)
+			}
 			messages = append(messages, llm.Message{Role: "tool", ToolCallID: call.ID, Content: output})
 		}
 	}

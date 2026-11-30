@@ -15,18 +15,21 @@ const SUGGESTIONS = ['What is this project about?', 'Which item definitions are 
 type Usage = { input_tokens: number; output_tokens: number }
 type ChatEntry = AssistantMessage & { toolsUsed?: string[]; usage?: Usage }
 
-// Plain names for the backend's tools, so the panel does not show function names.
+// Plain names for the backend's tools, so the panel does not show function names. A tool without a name here
+// is shown as UNKNOWN_TOOL_LABEL.
 const TOOL_LABELS: Record<string, string> = {
   get_project: 'project',
   list_item_definitions: 'item definitions',
 }
+
+const UNKNOWN_TOOL_LABEL = 'project data'
 
 const numberFormat = new Intl.NumberFormat('en')
 
 /** "Read: project, item definitions · 1,240 tokens in / 180 out"; parts without data are left out. */
 function answerDetails(entry: ChatEntry): string {
   const parts: string[] = []
-  const read = [...new Set((entry.toolsUsed ?? []).map((name) => TOOL_LABELS[name] ?? name))]
+  const read = [...new Set((entry.toolsUsed ?? []).map((name) => TOOL_LABELS[name] ?? UNKNOWN_TOOL_LABEL))]
   if (read.length) parts.push(`Read: ${read.join(', ')}`)
   if (entry.usage && (entry.usage.input_tokens || entry.usage.output_tokens)) {
     parts.push(`${numberFormat.format(entry.usage.input_tokens)} tokens in / ${numberFormat.format(entry.usage.output_tokens)} out`)

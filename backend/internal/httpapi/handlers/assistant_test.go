@@ -270,6 +270,13 @@ func TestAssistantReportsUnknownToolToModel(t *testing.T) {
 	if result.Role != "tool" || !strings.Contains(result.Content, "unknown tool") {
 		t.Errorf("tool result = %+v, want an unknown tool error for the model", result)
 	}
+	// Nothing was read, so the answer must not claim a tool was used.
+	var out struct {
+		ToolsUsed []string `json:"tools_used"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &out); err != nil || out.ToolsUsed == nil || len(out.ToolsUsed) != 0 {
+		t.Errorf("tools_used = %v (error %v), want an empty list", out.ToolsUsed, err)
+	}
 }
 
 func TestAssistantStopsAfterMaxToolRounds(t *testing.T) {

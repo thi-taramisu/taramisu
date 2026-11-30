@@ -76,6 +76,21 @@ describe('AssistantPanel', () => {
     expect(requests).toEqual([{ projectId: projectA.id, body: { messages: [{ role: 'user', content: 'Which items?' }] } }])
   })
 
+  it('shows a tool without a plain name as project data, not by its function name', async () => {
+    server.use(
+      http.post(`${baseUrl}/api/v1/projects/:projectId/assistant`, () =>
+        HttpResponse.json({ answer: 'ok', tools_used: ['get_project', 'list_risks'], usage: { input_tokens: 0, output_tokens: 0 } }),
+      ),
+    )
+    const user = renderPanel()
+    await waitUntilReady()
+
+    await user.type(screen.getByRole('textbox', { name: 'Message to the assistant' }), 'Hi{Enter}')
+
+    expect(await screen.findByText('Read: project, project data')).toBeInTheDocument()
+    expect(screen.queryByText(/list_risks/)).not.toBeInTheDocument()
+  })
+
   it('sends the conversation so far with a follow-up question', async () => {
     const bodies: unknown[] = []
     server.use(
