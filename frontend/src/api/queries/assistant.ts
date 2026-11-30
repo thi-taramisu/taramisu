@@ -7,11 +7,14 @@ import type { components } from '../schema'
 export type AssistantMessage = components['schemas']['AssistantMessage']
 export type AssistantAnswer = components['schemas']['AssistantOutputBody']
 
-/** Projects of the signed-in user from the real backend, `GET /api/v1/projects`. */
-export function useRealProjects(enabled: boolean) {
+/**
+ * Projects of the signed-in user from the real backend, `GET /api/v1/projects`. The user is part of the key, so a
+ * list cached for one account is never used for another.
+ */
+export function useRealProjects(userId: string | undefined, enabled: boolean) {
   const { client } = useApi()
   return useQuery({
-    queryKey: ['assistant', 'projects'],
+    queryKey: ['assistant', 'projects', userId ?? null],
     enabled,
     queryFn: async () => {
       const { data, error } = await client.GET('/api/v1/projects')

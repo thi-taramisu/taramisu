@@ -37,10 +37,10 @@ function errorText(error: Error): string {
  * it passes its project instead. The conversation lives only in this component; the server stores nothing.
  */
 export function AssistantPanel({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const { status, signIn } = useAuth()
+  const { status, user, signIn } = useAuth()
   const { pathname } = useLocation()
   const signedIn = status === 'authenticated'
-  const projects = useRealProjects(open && signedIn)
+  const projects = useRealProjects(user?.sub, open && signedIn)
   const ask = useAskAssistant()
   const [projectId] = useState(loadProjectId)
   const [messages, setMessages] = useState<ChatEntry[]>([])
@@ -59,7 +59,8 @@ export function AssistantPanel({ open, onClose }: { open: boolean; onClose: () =
   function submit(text: string) {
     const content = text.trim()
     if (!content || !activeProjectId || ask.isPending) return
-    const history = [...messages, { role: 'user' as const, content }]
+    const question: ChatEntry = { role: 'user', content }
+    const history = [...messages, question]
     setMessages(history)
     setDraft('')
     ask.mutate(
@@ -67,11 +68,19 @@ export function AssistantPanel({ open, onClose }: { open: boolean; onClose: () =
       {
         onSuccess: (answer) =>
           setMessages((current) => [...current, { role: 'assistant', content: answer.answer, toolsUsed: answer.tools_used ?? [] }]),
+        // An unanswered question would be sent again with the next one. It goes back to the input instead,
+        // unless the user has already typed something new.
+        onError: () => {
+          setMessages((current) => current.filter((m) => m !== question))
+          setDraft((current) => current || content)
+        },
       },
     )
   }
 
   function onKeyDown(e: KeyboardEvent<HTMLTextAreaElement>) {
+    // Enter confirms an open IME composition (Japanese, Chinese, Korean); it must not send the message.
+    if (e.nativeEvent.isComposing) return
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault()
       submit(draft)

@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { setupServer } from 'msw/node'
@@ -25,10 +25,10 @@ afterEach(() => server.resetHandlers())
 afterAll(() => server.close())
 
 const signedIn: AuthContextValue = { ...defaultAuthContext, status: 'authenticated', accessToken: 'token' }
+const account = (sub: string): AuthContextValue => ({ ...signedIn, user: { sub, name: sub, email: `${sub}@example.test` } })
 
-function renderPanel(onClose = () => {}, auth = signedIn) {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  render(
+function panel(queryClient: QueryClient, auth: AuthContextValue, onClose = () => {}) {
+  return (
     <QueryClientProvider client={queryClient}>
       <AuthContext.Provider value={auth}>
         <ApiProvider api={{ client: createApiClient({ baseUrl }), ...createMockItemApi() }}>
@@ -37,8 +37,12 @@ function renderPanel(onClose = () => {}, auth = signedIn) {
           </MemoryRouter>
         </ApiProvider>
       </AuthContext.Provider>
-    </QueryClientProvider>,
+    </QueryClientProvider>
   )
+}
+
+function renderPanel(onClose = () => {}, auth = signedIn) {
+  render(panel(new QueryClient({ defaultOptions: { queries: { retry: false } } }), auth, onClose))
   return userEvent.setup()
 }
 
@@ -126,6 +130,73 @@ describe('AssistantPanel', () => {
     await user.type(screen.getByRole('textbox', { name: 'Message to the assistant' }), 'Hi{Enter}')
 
     expect(await screen.findByRole('alert')).toHaveTextContent(text)
+  })
+
+  it('puts a question that failed back into the input and does not send it twice', async () => {
+    const bodies: unknown[] = []
+    server.use(
+      http.post(`${baseUrl}/api/v1/projects/:projectId/assistant`, async ({ request }) => {
+        bodies.push(await request.json())
+        if (bodies.length === 1) return HttpResponse.json({ title: 'Error', status: 503, detail: 'from server' }, { status: 503 })
+        return HttpResponse.json({ answer: 'ok', tools_used: [] })
+      }),
+    )
+    const user = renderPanel()
+    await waitUntilReady()
+    const input = screen.getByRole('textbox', { name: 'Message to the assistant' })
+
+    await user.type(input, 'Which items?{Enter}')
+    await screen.findByRole('alert')
+
+    expect(input).toHaveValue('Which items?')
+    await user.click(screen.getByRole('button', { name: 'Send' }))
+    await screen.findByText('ok')
+    expect(bodies[1]).toEqual({ messages: [{ role: 'user', content: 'Which items?' }] })
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('does not send while an IME composition is open', async () => {
+    let requests = 0
+    server.use(
+      http.post(`${baseUrl}/api/v1/projects/:projectId/assistant`, () => {
+        requests++
+        return HttpResponse.json({ answer: 'ok', tools_used: [] })
+      }),
+    )
+    const user = renderPanel()
+    await waitUntilReady()
+    const input = screen.getByRole('textbox', { name: 'Message to the assistant' })
+    await user.type(input, 'こんにちは')
+
+    fireEvent.keyDown(input, { key: 'Enter', isComposing: true })
+    expect(input).toHaveValue('こんにちは')
+    expect(requests).toBe(0)
+
+    fireEvent.keyDown(input, { key: 'Enter' })
+    await screen.findByText('ok')
+    expect(requests).toBe(1)
+  })
+
+  it('loads the projects again for another user instead of using the cached list', async () => {
+    const projectIds: string[] = []
+    server.use(
+      http.get(`${baseUrl}/api/v1/projects`, () => HttpResponse.json([projectA])),
+      http.post(`${baseUrl}/api/v1/projects/:projectId/assistant`, ({ params }) => {
+        projectIds.push(String(params.projectId))
+        return HttpResponse.json({ answer: 'ok', tools_used: [] })
+      }),
+    )
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const { rerender } = render(panel(queryClient, account('alice')))
+    await waitUntilReady()
+
+    server.use(http.get(`${baseUrl}/api/v1/projects`, () => HttpResponse.json([projectB])))
+    rerender(panel(queryClient, account('bob')))
+    await waitUntilReady()
+    await userEvent.setup().type(screen.getByRole('textbox', { name: 'Message to the assistant' }), 'Hi{Enter}')
+
+    await screen.findByText('ok')
+    expect(projectIds).toEqual([projectB.id])
   })
 
   it('cannot send without a project', async () => {
