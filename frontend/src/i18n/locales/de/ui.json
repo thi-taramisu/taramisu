@@ -254,7 +254,7 @@
   "removeLinkWithTargets": "Die Verknüpfung und alle davon abhängigen Ziele der Bedrohungsszenarien werden entfernt.",
   "linkedElementStays": "Das Element bleibt im Projekt.",
   "onlyLinkRemoved": "Nur diese Verknüpfung wird entfernt.",
-  "deleteProjectFullWarning": "Das Projekt wird mit allen Items, deren Inhalten und gespeicherten Dateien dauerhaft gelöscht. Alles geht unwiderruflich verloren und kann nicht wiederhergestellt werden.",
+  "deleteProjectFullWarning": "Das Projekt wird mit allen Items, deren Inhalten und gespeicherten Dateien gelöscht. Alle Mitglieder verlieren sofort den Zugriff. Nach einer Frist wird es endgültig gelöscht; bis dahin kann nur ein Administrator es wiederherstellen.",
   "confirmProjectName": "Gib zur Bestätigung „{{name}}“ in das Feld unten ein",
   "deleteNamed": "{{name}} löschen",
   "pathUnavailable": "Pfad nicht verfügbar",
@@ -482,7 +482,6 @@
   "theProjectCouldNotBeLoaded": "Das Projekt konnte nicht geladen werden.",
   "theProjectCouldNotBeSavedPleaseTryAgain": "Das Projekt konnte nicht gespeichert werden. Bitte versuchen Sie es erneut.",
   "onlyOwnersCanChangeTheProject": "Nur Eigentümer können das Projekt ändern.",
-  "theProjectStillContainsItemDefinitionsSoItCannotBeDeletedYet": "Das Projekt enthält noch Item-Definitionen und kann daher noch nicht gelöscht werden.",
   "assetPage": {
     "propertiesLoadError": "Die Eigenschaften konnten nicht geladen werden.",
     "loadingProperties": "Eigenschaften werden geladen…",
