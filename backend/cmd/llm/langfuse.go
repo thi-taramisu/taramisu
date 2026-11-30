@@ -2,7 +2,7 @@ package main
 
 // Optional tracing to a self-hosted Langfuse (https://langfuse.com). When LANGFUSE_HOST and both keys are set, the
 // service reports every chat completion as a Langfuse generation: request messages, the model's reply, token usage,
-// duration and errors. The API sends the same X-Trace-Id with all model calls of one question, so they form one
+// duration and errors. The API sends the same llm.TraceHeader with all model calls of one question, so they form one
 // trace. Reports are sent in the background and never delay or fail the model request.
 //
 // Langfuse v4 takes traces through its OpenTelemetry endpoint, so each model call is sent as one OTLP/HTTP JSON span
@@ -22,19 +22,14 @@ import (
 	"net/http"
 	"net/url"
 	"os"
-	"regexp"
 	"slices"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/thi-taramisu/taramisu/backend/internal/llm"
 )
-
-// traceHeader carries the trace ID from the API; it is removed before the request goes to the model API.
-const traceHeader = "X-Trace-Id"
-
-// traceIDPattern is an OpenTelemetry trace ID: 32 lowercase hex characters.
-var traceIDPattern = regexp.MustCompile(`^[0-9a-f]{32}$`)
 
 const langfuseTimeout = 5 * time.Second
 
@@ -224,10 +219,10 @@ func lastUserMessage(messages []json.RawMessage) string {
 
 // traceIDFrom returns the API's trace ID, or a new one for a request without a valid ID.
 func traceIDFrom(r *http.Request) string {
-	if id := r.Header.Get(traceHeader); traceIDPattern.MatchString(id) {
+	if id := r.Header.Get(llm.TraceHeader); llm.IsTraceID(id) {
 		return id
 	}
-	return randomHex(16)
+	return llm.NewTraceID()
 }
 
 func randomHex(n int) string {

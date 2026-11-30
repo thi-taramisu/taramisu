@@ -22,6 +22,8 @@ import (
 	"os/signal"
 	"syscall"
 	"time"
+
+	"github.com/thi-taramisu/taramisu/backend/internal/llm"
 )
 
 const (
@@ -97,7 +99,7 @@ func newHandler(upstream *url.URL, apiKey string, tracing *langfuse) http.Handle
 			r.SetURL(upstream)
 			// Only our key leaves the network; nothing the caller sent is passed on as credentials.
 			r.Out.Header.Del("Cookie")
-			r.Out.Header.Del(traceHeader)
+			r.Out.Header.Del(llm.TraceHeader)
 			// Without the caller's Accept-Encoding, Go's transport asks for gzip itself and unpacks the
 			// response. Otherwise a compressed response would reach the trace as bytes it cannot read.
 			r.Out.Header.Del("Accept-Encoding")

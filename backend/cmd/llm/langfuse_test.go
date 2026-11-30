@@ -79,7 +79,7 @@ func (f *fakeLangfuse) start(t *testing.T) *langfuse {
 func modelAPI(t *testing.T, status int, body string, traceHeaderSeen *string) *url.URL {
 	t.Helper()
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		*traceHeaderSeen = r.Header.Get(traceHeader)
+		*traceHeaderSeen = r.Header.Get(llm.TraceHeader)
 		w.WriteHeader(status)
 		_, _ = io.WriteString(w, body)
 	}))
@@ -91,7 +91,7 @@ func modelAPI(t *testing.T, status int, body string, traceHeaderSeen *string) *u
 func chatRequest(traceID string) *http.Request {
 	req := httptest.NewRequest(http.MethodPost, "/v1/chat/completions", strings.NewReader(
 		`{"model":"qwen","messages":[{"role":"system","content":"You are..."},{"role":"user","content":"Which items?"}]}`))
-	req.Header.Set(traceHeader, traceID)
+	req.Header.Set(llm.TraceHeader, traceID)
 	return req
 }
 
@@ -120,7 +120,7 @@ func TestReportsChatCompletionToLangfuse(t *testing.T) {
 		t.Fatalf("response = %d %s, want the model's answer unchanged", rec.Code, rec.Body)
 	}
 	if seen != "" {
-		t.Errorf("model API got %s %q, want the header removed", traceHeader, seen)
+		t.Errorf("model API got %s %q, want the header removed", llm.TraceHeader, seen)
 	}
 	if len(lf.auth) != 1 || lf.auth[0] != "/api/public/otel/v1/traces pk-test:sk-test" {
 		t.Fatalf("langfuse calls = %v, want one OTLP call with the project keys", lf.auth)
@@ -249,7 +249,7 @@ func TestDoesNotReportModelList(t *testing.T) {
 
 func TestTraceIDFromKeepsValidHeader(t *testing.T) {
 	req := httptest.NewRequest(http.MethodPost, "/", http.NoBody)
-	req.Header.Set(traceHeader, testTraceID)
+	req.Header.Set(llm.TraceHeader, testTraceID)
 	if id := traceIDFrom(req); id != testTraceID {
 		t.Errorf("traceIDFrom() = %q, want the API's ID %q", id, testTraceID)
 	}
@@ -259,8 +259,8 @@ func TestTraceIDFromRejectsInvalidHeader(t *testing.T) {
 	for _, header := range []string{"", "short", "not hex at all!!", strings.Repeat("a", 33),
 		"0123456789ABCDEF0123456789ABCDEF", "01234567-89ab-cdef-0123-456789abcdef"} {
 		req := httptest.NewRequest(http.MethodPost, "/", http.NoBody)
-		req.Header.Set(traceHeader, header)
-		if id := traceIDFrom(req); id == header || !traceIDPattern.MatchString(id) {
+		req.Header.Set(llm.TraceHeader, header)
+		if id := traceIDFrom(req); id == header || !llm.IsTraceID(id) {
 			t.Errorf("traceIDFrom(%q) = %q, want a new valid ID", header, id)
 		}
 	}

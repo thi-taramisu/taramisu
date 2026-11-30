@@ -53,7 +53,7 @@ type Request struct {
 	Messages []Message `json:"messages"`
 	Tools    []Tool    `json:"tools,omitempty"`
 	// TraceID groups the model calls of one question for optional tracing in the LLM service.
-	// It is sent as the X-Trace-Id header, never to the model API.
+	// It is sent as the TraceHeader, never to the model API.
 	TraceID string `json:"-"`
 }
 
@@ -120,7 +120,7 @@ func (c *HTTPClient) Complete(ctx context.Context, req Request) (Completion, err
 	}
 	httpReq.Header.Set("Content-Type", "application/json")
 	if req.TraceID != "" {
-		httpReq.Header.Set("X-Trace-Id", req.TraceID)
+		httpReq.Header.Set(TraceHeader, req.TraceID)
 	}
 
 	resp, err := c.http.Do(httpReq)
