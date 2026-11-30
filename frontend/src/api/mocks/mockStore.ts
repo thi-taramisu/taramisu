@@ -54,7 +54,7 @@ export function findItem(db: Map<string, StoredItem>, projectId: string, itemId:
 }
 
 /** Next display ID such as TS-4, counted over all items of the mock as for the other elements. */
-export function nextCode(prefix: 'TS' | 'AP', codes: string[]) {
+export function nextCode(prefix: 'TS' | 'AP' | 'IT', codes: string[]) {
   return `${prefix}-${Math.max(0, ...codes.map((code) => Number(code.slice(prefix.length + 1)))) + 1}`
 }
 

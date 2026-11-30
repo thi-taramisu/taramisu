@@ -2,6 +2,8 @@ import { useTranslation } from 'react-i18next'
 import { useId, useState, type FormEvent } from 'react'
 import { Eraser } from 'lucide-react'
 import { useParams } from 'react-router-dom'
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog'
+import { useDeleteAttackPathRating } from '../../api/queries/attackPaths'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
@@ -11,6 +13,7 @@ import type { AttackFeasibilityRating } from '../../api/models/attackPath'
 import { useAttackPathRating, useUpdateAttackPathRating } from '../../api/queries/items'
 import { useProjectAccess } from '../../api/queries/projects'
 import { FACTORS, summarize, type Factor, type FactorScores } from './attackFeasibility'
+import { isVersionConflict } from './writeErrors'
 import { FeasibilityBadge } from './FeasibilityBadge'
 
 // The backend supports attack potential only; further methods can be added to this list.
@@ -59,8 +62,12 @@ function RatingForm({ projectId, attackPathId, rating }: { projectId: string; at
   const [values, setValues] = useState(() => toValues(rating))
   // Last saved state; kept here so a failed refetch cannot make the form dirty again.
   const [saved, setSaved] = useState(values)
-  const update = useUpdateAttackPathRating(projectId, attackPathId)
+  const [version, setVersion] = useState(rating?.version)
+  const update = useUpdateAttackPathRating(projectId, attackPathId, version)
   const { canEdit } = useProjectAccess(projectId)
+  const remove = useDeleteAttackPathRating(projectId, attackPathId, version)
+  const [hasRating, setHasRating] = useState(rating !== null)
+  const [deleteOpen, setDeleteOpen] = useState(false)
   const dirty = JSON.stringify(values) !== JSON.stringify(saved)
   const { open, total, feasibility } = summarize(values.scores)
 
@@ -79,6 +86,8 @@ function RatingForm({ projectId, attackPathId, rating }: { projectId: string; at
         onSuccess: (updated) => {
           setValues((current) => (current === values ? toValues(updated) : current))
           setSaved(toValues(updated))
+          setVersion(updated.version)
+          setHasRating(true)
         },
       },
     )
@@ -87,7 +96,7 @@ function RatingForm({ projectId, attackPathId, rating }: { projectId: string; at
   return (
     <form onSubmit={handleSubmit} noValidate className="@container grid max-w-3xl gap-4">
       {/* Read-only projects show the factors and rationale disabled and no Save. */}
-      <fieldset disabled={!canEdit} className="contents">
+      <fieldset disabled={!canEdit || remove.isPending} className="contents">
         <div className="overflow-hidden rounded-lg border">
           <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b bg-muted/50 px-4 py-2">
             <Label htmlFor={`${id}-method`}>{t('ui:ratingMethod')}</Label>
@@ -135,12 +144,34 @@ function RatingForm({ projectId, attackPathId, rating }: { projectId: string; at
       </fieldset>
       {canEdit && (
         <div className="flex items-center gap-3">
-          <Button type="submit" disabled={!dirty || update.isPending}>{t('ui:save')}</Button>
+          <Button type="submit" disabled={!dirty || update.isPending || remove.isPending}>{t('ui:save')}</Button>
+          {hasRating && (
+            <AlertDialog open={deleteOpen} onOpenChange={(next) => { if (!remove.isPending) { remove.reset(); setDeleteOpen(next) } }}>
+              <AlertDialogTrigger asChild><Button type="button" variant="outline" disabled={update.isPending}>{t('ui:attackPathApi.deleteRating')}</Button></AlertDialogTrigger>
+              <AlertDialogContent>
+                <AlertDialogHeader>
+                  <AlertDialogTitle>{t('ui:attackPathApi.deleteRatingTitle')}</AlertDialogTitle>
+                  <AlertDialogDescription>{t('ui:attackPathApi.deleteRatingDescription')}</AlertDialogDescription>
+                </AlertDialogHeader>
+                {remove.isError && <p role="alert" className="text-sm text-destructive">{t(isVersionConflict(remove.error) ? 'ui:attackPathApi.conflict' : 'ui:attackPathApi.deleteRatingError')}</p>}
+                <AlertDialogFooter>
+                  <AlertDialogCancel disabled={remove.isPending}>{t('ui:cancel')}</AlertDialogCancel>
+                  <AlertDialogAction variant="destructive" disabled={remove.isPending} onClick={(event) => {
+                    event.preventDefault()
+                    remove.mutate(undefined, { onSuccess: () => {
+                      const empty = toValues(null)
+                      setValues(empty); setSaved(empty); setVersion(undefined); setHasRating(false); setDeleteOpen(false); update.reset()
+                    } })
+                  }}>{t('ui:attackPathApi.deleteRating')}</AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
+          )}
           <output aria-live="polite" className="text-sm text-muted-foreground">
             {update.isSuccess && !dirty && t('ui:saved')}
           </output>
           {update.isError && (
-            <p role="alert" className="text-sm text-destructive">{t('ui:theRatingCouldNotBeSavedPleaseTryAgain')}</p>
+            <p role="alert" className="text-sm text-destructive">{t(isVersionConflict(update.error) ? 'ui:attackPathApi.conflict' : 'ui:theRatingCouldNotBeSavedPleaseTryAgain')}</p>
           )}
         </div>
       )}

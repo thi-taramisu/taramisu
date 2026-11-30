@@ -25,8 +25,10 @@ import { ThreatScenarioPage } from './features/threat-scenarios/ThreatScenarioPa
 import { ThreatScenarioRelationsTab } from './features/threat-scenarios/ThreatScenarioRelationsTab'
 import { ThreatScenarioRisksTab } from './features/threat-scenarios/ThreatScenarioRisksTab'
 import type { EntityType } from './api/models/tree'
+import { useResetQueriesOnSignOut } from './api/queries/session'
 import { ENTITY_TYPES } from './features/workspace/entities'
 import { EntityPage } from './features/workspace/EntityPage'
+import { ExampleProjectOnly } from './features/workspace/ExampleProjectOnly'
 import { Placeholder } from './features/workspace/Placeholder'
 import { WorkspaceLayout } from './features/workspace/WorkspaceLayout'
 import { AuthCallbackPage } from './pages/AuthCallbackPage'
@@ -44,11 +46,11 @@ const PAGES: Partial<Record<EntityType, ReactNode>> = {
   'attack-paths': <AttackPathPage />,
 }
 
-// Tabs that already have content, everything else renders a placeholder.
+// Tabs that already have content, everything else renders a placeholder. Real items only have their definition.
 const TAB_CONTENT: Partial<Record<`${EntityType}/${string}`, ReactNode>> = {
   'items/': <ItemDefinitionTab />,
-  'items/assets': <ItemAssetsTab />,
-  'items/risks': <ItemRisksTab />,
+  'items/assets': <ExampleProjectOnly tab="assets"><ItemAssetsTab /></ExampleProjectOnly>,
+  'items/risks': <ExampleProjectOnly tab="risks"><ItemRisksTab /></ExampleProjectOnly>,
   'assets/': <AssetDefinitionTab />,
   'assets/risks': <AssetRisksTab />,
   'assets/relations': <AssetRelationsTab />,
@@ -66,6 +68,7 @@ const TAB_CONTENT: Partial<Record<`${EntityType}/${string}`, ReactNode>> = {
 // Route concept: docs/internal/frontend-routes.md
 export default function App() {
   const { t } = useTranslation()
+  useResetQueriesOnSignOut()
   return (
     <SearchProvider>
       <Routes>

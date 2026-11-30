@@ -6,17 +6,7 @@ import { CreateElementDialog } from '../workspace/CreateElementDialog'
 import { entityPath } from '../workspace/entities'
 import { ITEM_NAME_MAX_LENGTH, type ScopeType } from '../../api/models/item'
 import { useCreateItem } from '../../api/queries/items'
-
-const SCOPE_TYPES: { value: ScopeType; label: string }[] = [
-  { value: 'ITEM', label: 'ui:itemScope' },
-  { value: 'COMPONENT', label: 'ui:componentScope' },
-]
-
-const LIFECYCLE_PHASES = [
-  { value: 'Concept', label: 'ui:concept' },
-  { value: 'Product development', label: 'ui:productDevelopment' },
-  { value: 'Post-development', label: 'ui:postDevelopment' },
-]
+import { LIFECYCLE_PHASES, SCOPE_TYPES } from './itemOptions'
 
 interface CreateItemDialogProps {
   projectId: string
