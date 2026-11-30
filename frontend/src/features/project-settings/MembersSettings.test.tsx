@@ -121,7 +121,13 @@ it('opens members for the project selected in the backend project list', async (
   expect(screen.getByTestId('location')).toHaveTextContent(`/projects/${project}/settings/members`)
 })
 
-it.each([true, false])('checks remaining access after leaving (access retained: %s)', async (retained) => {
+it.each([
+  { retained: true, detailsStatus: 200, membersStatus: 200 },
+  { retained: false, detailsStatus: 404, membersStatus: 404 },
+  { retained: false, detailsStatus: 503, membersStatus: 404 },
+  { retained: false, detailsStatus: 503, membersStatus: 503 },
+])('checks access after removal (details $detailsStatus, members $membersStatus)', async ({ retained, detailsStatus, membersStatus }) => {
+  let retryDetails = false
   let left = false
   const projectData = { id: project, name: 'Lighting', role: 'VIEWER', created_at: owner.assigned_at }
   sessionStorage.setItem('taramisu.oidc.session', JSON.stringify({ tokens: { accessToken: 'test', expiresAt: Date.now() + 60000 }, userId: 'me' }))
@@ -132,7 +138,10 @@ it.each([true, false])('checks remaining access after leaving (access retained: 
     }
     const pathname = new URL(req.url).pathname
     if (pathname === '/api/v1/projects') return Response.json(retained ? [projectData] : [])
-    if (left && !retained) return Response.json({ detail: 'Project not found' }, { status: 404 })
+    if (left && !retained) {
+      const status = pathname === path ? membersStatus : retryDetails ? 404 : detailsStatus
+      return Response.json({ detail: pathname === path ? 'Member lookup failed' : 'Project lookup failed' }, { status })
+    }
     if (pathname === path) return Response.json(left ? [group] : [{ ...owner, role: 'VIEWER' }, group])
     return Response.json(projectData)
   })
@@ -141,6 +150,11 @@ it.each([true, false])('checks remaining access after leaving (access retained: 
   const { user } = renderApp(route, undefined, projects)
   await user.click(await screen.findByLabelText('Remove alex@example.com'))
   await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Remove' }))
+  if (detailsStatus === 503 && membersStatus === 503) {
+    const projectError = await screen.findByText('Project lookup failed')
+    retryDetails = true
+    await user.click(within(projectError).getByRole('button', { name: 'Retry' }))
+  }
   await vi.waitFor(() => expect(screen.queryByLabelText('Remove alex@example.com')).toBeNull())
   await vi.waitFor(() => expect(screen.getByTestId('location').textContent).toBe(retained ? route : '/projects'))
   expect(Boolean(screen.queryByRole('cell', { name: 'Group · Team' }))).toBe(retained)
@@ -187,4 +201,20 @@ it('disables cached groups after a directory error and reloads them on retry', a
   expect(dialog.getByRole('button', { name: 'Save' })).toBeDisabled()
   await user.click(dialog.getByRole('button', { name: 'Retry' }))
   expect(await dialog.findByRole('option', { name: 'New team' })).toBeInTheDocument()
+})
+
+it.each(['Escape', 'Close'])('allows %s to dismiss Add member after a background refresh fails', async (dismiss) => {
+  let unavailable = false
+  const { user } = open('OWNER', async () => unavailable
+    ? Response.json({ detail: 'Member refresh unavailable' }, { status: 503 })
+    : Response.json([owner]))
+  await user.click(await screen.findByRole('button', { name: 'Add member' }))
+  unavailable = true
+  window.dispatchEvent(new Event('visibilitychange'))
+  const dialog = within(screen.getByRole('dialog'))
+  await vi.waitFor(() => expect(dialog.getByLabelText('Email')).toBeDisabled())
+  if (dismiss === 'Escape') await user.keyboard('{Escape}')
+  else await user.click(dialog.getByRole('button', { name: 'Close' }))
+  expect(await screen.findByRole('button', { name: 'Retry' })).toBeVisible()
+  expect(screen.queryByRole('dialog')).toBeNull()
 })

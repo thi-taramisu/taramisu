@@ -48,7 +48,7 @@ export function AddMemberDialog({ onAdd, disabled }: { onAdd: (member: NewMember
   }
 
   return (
-    <Dialog open={open} onOpenChange={(next) => { if (!busy) { setOpen(next); add.reset(); setGroup(false) } }}>
+    <Dialog open={open} onOpenChange={(next) => { if (!add.isPending) { setOpen(next); add.reset(); setGroup(false) } }}>
       <DialogTrigger asChild>
         <Button disabled={disabled}>
           <Plus aria-hidden="true" />
