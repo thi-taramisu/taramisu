@@ -25,6 +25,7 @@ import {
   run,
   syncLinks,
   titleRef,
+  unassignedNodes,
   validateTitle,
   type StoredItem,
 } from './mockStore'
@@ -194,6 +195,7 @@ export function createMockItemApi(projects: ProjectService = createMockProjectAp
     },
     content: {
       children: (projectId, itemId) => run(() => find(projectId, itemId).children),
+      unassigned: (projectId, itemId) => run(() => unassignedNodes(find(projectId, itemId))),
       assets: (projectId, itemId) =>
         run(() =>
           find(projectId, itemId).assets.map(({ id, code, name, component, properties, damageScenarios, threatScenarios, maxRisk }): ItemAsset => ({
