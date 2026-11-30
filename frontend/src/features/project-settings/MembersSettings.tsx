@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { Navigate, useOutletContext, useParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { CircleX } from 'lucide-react'
@@ -15,6 +15,7 @@ import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { PROJECT_ROLES, type ProjectRole } from './roles'
 import { AddMemberDialog } from './AddMemberDialog'
+import type { MembershipAccessCheck } from '@/pages/ProjectSettingsPage'
 import { RemoveMemberDialog } from './RemoveMemberDialog'
 
 function isLastOwner(member: Member, members: Member[]) {
@@ -56,7 +57,7 @@ function MemberList({ projectId, owner }: { projectId: string; owner: boolean })
   const { client } = useApi()
   const api = projectMembers(client, projectId)
   const cache = useQueryClient()
-  const navigate = useNavigate()
+  const { checkingRemoval, setCheckingRemoval } = useOutletContext<MembershipAccessCheck>()
   const queryKey = ['project-members', user?.sub, projectId]
   const identity = useQuery({
     queryKey: ['membership-current-user', user?.sub],
@@ -81,15 +82,15 @@ function MemberList({ projectId, owner }: { projectId: string; owner: boolean })
   })
   async function remove(member: Member) {
     await api.remove(member.id)
+    setCheckingRemoval(true)
     await refresh()
-    if (isNotFound(cache.getQueryState(detailsKey)?.error)) {
-      void navigate('/projects', { replace: true })
-    }
+    if (!cache.getQueryState(detailsKey)?.error && !cache.getQueryState(queryKey)?.error) setCheckingRemoval(false)
   }
   const loadError = list.isError && <>
     {list.error === savedRefreshError && <output>{t('ui:membersChangeSaved')}</output>}
     <LoadError message={list.error.message || t('ui:membersLoadError')} retry={() => void list.refetch()} />
   </>
+  if (checkingRemoval && isNotFound(list.error)) return <Navigate to="/projects" replace />
   if (list.isPending) return <p>{t('ui:loading')}</p>
   if (!list.data || accessDenied(list.error)) return loadError
   const members = list.data
