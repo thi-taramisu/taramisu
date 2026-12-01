@@ -64,7 +64,8 @@ A treatment decision whose risk value is deleted keeps its threat scenario and l
 same transaction as the change that caused it (`db.Change.Also`). The reference does not come back: if the ratings give
 a risk value for the same impact rating again, for example after an impact was set to `OMITTED` and back, it is a new risk
 value, and the decision has to be linked to it again. This is deliberate: the risk the decision was taken for no longer
-existed in between. Whether a decision should also be flagged for review when the score of its risk value changes is open.
+existed in between. Both this and flagging a decision when its score changes are
+[follow-up decisions](../architecture/risk-calculation.md#follow-up-decisions).
 The foreign key (`ON DELETE SET NULL (risk_value_id)`) only protects direct SQL deletes.
 
 ### Existing data and import

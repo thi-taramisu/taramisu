@@ -61,10 +61,17 @@ If only the score of a risk value changes, the decision keeps its reference.
 A one-time migration replaced the risk values of existing projects with calculated ones. A project import ignores the
 risk values in the file and calculates them from the imported ratings.
 
-## Open questions
+## Follow-up decisions
 
-- Should a treatment decision be flagged for review when the score of its risk value changes?
-- Should a lost reference come back when the same risk value appears again?
-- The Risks tab in the frontend still calculates its own maximum and leaves out damage scenarios that none of the
-  threat's targets lead to. The backend counts every linked damage scenario, as agreed; the frontend should only warn.
-  Switching the tab to the backend's values is a follow-up.
+The behavior above is a cautious default: nothing is changed or linked without a person deciding it. These questions are
+decided later, separately from #360:
+
+- Should a treatment decision be flagged for review when the score of its risk value changes (e.g. from 3 to 5)?
+- Should a treatment decision be linked again automatically when its lost risk value comes back (e.g. an impact set to
+  *omitted* and rated again)?
+
+## Follow-up work
+
+The Risks tab in the frontend still calculates its own risks and leaves damage scenarios that none of the threat's
+targets lead to out of its maximum. The backend counts every linked damage scenario, as agreed; the frontend should only
+warn. Switching the tab to the backend's values is a follow-up.
