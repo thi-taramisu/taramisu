@@ -11,7 +11,7 @@ Go HTTP API for Taramisu.
 
 ## Prerequisites
 
-- Docker Compose v2.23.1+, Go 1.25+, make, OpenSSL and curl
+- Docker Compose v2.23.1+, Go 1.26.10+, make, OpenSSL and curl
 - [Atlas](https://atlasgo.io/getting-started#installation) v1.4.1 — optional locally (Compose runs `arigaio/atlas:1.4.1`)
 - [sqlc](https://docs.sqlc.dev/en/latest/overview/install.html) v1.31.1 — to regenerate or verify `internal/db/` after
   changing `db/queries/` or `db/schema.sql`
