@@ -12,7 +12,7 @@ Go HTTP API for Taramisu.
 ## Prerequisites
 
 - Docker Compose v2.23.1+, Go 1.25+, make, OpenSSL and curl
-- [Atlas](https://atlasgo.io/getting-started#installation) v1.3.0 — optional locally (Compose runs `arigaio/atlas:1.3.0`)
+- [Atlas](https://atlasgo.io/getting-started#installation) v1.4.1 — optional locally (Compose runs `arigaio/atlas:1.4.1`)
 - [sqlc](https://docs.sqlc.dev/en/latest/overview/install.html) v1.31.1 — to regenerate or verify `internal/db/` after
   changing `db/queries/` or `db/schema.sql`
 
@@ -217,7 +217,7 @@ go test -race -v ./...
 ```
 
 This uses the local development database. To use a separate test database, create it first, then apply
-the committed migrations with Atlas 1.3.0 and use the same URL for the tests:
+the committed migrations with Atlas 1.4.1 and use the same URL for the tests:
 
 ```bash
 export TEST_DATABASE_URL='postgres://taramisu:taramisu@localhost:5432/taramisu_test?sslmode=disable'
