@@ -10,7 +10,7 @@ const tree = () => screen.getByRole('navigation', { name: 'Project elements' })
 async function openNewAssetDialog(user: ReturnType<typeof renderApp>['user']) {
   await user.click(await within(tree()).findByRole('button', { name: 'New' }))
   await user.click(screen.getByRole('menuitem', { name: 'Asset' }))
-  return screen.findByRole('dialog', { name: 'New Asset' })
+  return screen.findByRole('dialog', { name: 'New asset' })
 }
 
 describe('create asset', () => {

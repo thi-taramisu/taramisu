@@ -10,17 +10,17 @@ const DS01 = 'DS-1 Headlamp turns off while driving at night'
 const tree = () => screen.getByRole('navigation', { name: 'Project elements' })
 const location = () => screen.getByTestId('location')
 
-/** "Add Damage Scenario" once the damage scenarios are loaded; before, it is disabled and a click does nothing. */
+/** "Add damage scenario" once the damage scenarios are loaded; before, it is disabled and a click does nothing. */
 async function addButton(dialog: HTMLElement) {
-  const button = within(dialog).getByRole('button', { name: 'Add Damage Scenario' })
+  const button = within(dialog).getByRole('button', { name: 'Add damage scenario' })
   await waitFor(() => expect(button).toBeEnabled())
   return button
 }
 
 async function openDialog(user: ReturnType<typeof renderApp>['user']) {
   await user.click(await within(tree()).findByRole('button', { name: 'New' }))
-  await user.click(screen.getByRole('menuitem', { name: 'Threat Scenario' }))
-  return screen.getByRole('dialog', { name: 'New Threat Scenario' })
+  await user.click(screen.getByRole('menuitem', { name: 'Threat scenario' }))
+  return screen.getByRole('dialog', { name: 'New threat scenario' })
 }
 
 describe('create threat scenario', () => {
@@ -51,14 +51,14 @@ describe('create threat scenario', () => {
     await user.type(within(dialog).getByLabelText(/Name/), 'Forged dimming command')
     await user.click(within(dialog).getByRole('button', { name: 'Create & open' }))
 
-    expect(await screen.findByRole('heading', { name: 'Forged dimming command, Threat Scenario TS-4' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Forged dimming command, Threat scenario TS-4' })).toBeInTheDocument()
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(within(tree()).getByRole('link', { name: 'TS-4 Forged dimming command' })).toHaveAttribute('aria-current', 'page')
     const id = location().textContent!.split('/').at(-1)!
     expect((await api.threatScenarios.relations('headlamp', id)).damageScenarios.map((ds) => ds.code)).toEqual(['DS-1'])
   })
 
-  it('links a damage scenario of the item from "Add Damage Scenario"', async () => {
+  it('links a damage scenario of the item from "Add damage scenario"', async () => {
     const { user } = renderApp(`${project}/items/i-01`)
     const dialog = await openDialog(user)
     expect(within(dialog).queryByRole('button', { name: `Remove ${DS01}` })).not.toBeInTheDocument()
@@ -68,7 +68,7 @@ describe('create threat scenario', () => {
     await user.type(within(dialog).getByLabelText(/Name/), 'Forged dimming command')
     await user.click(within(dialog).getByRole('button', { name: 'Create & open' }))
 
-    expect(await screen.findByRole('heading', { name: 'Forged dimming command, Threat Scenario TS-4' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Forged dimming command, Threat scenario TS-4' })).toBeInTheDocument()
   })
 
   it('requires a name and creates it without links in "Unassigned" of the item', async () => {
@@ -83,8 +83,8 @@ describe('create threat scenario', () => {
     expect(within(dialog).getByText('Will appear in "Unassigned" of the item until it is linked.')).toBeInTheDocument()
     await user.click(within(dialog).getByRole('button', { name: 'Create & open' }))
 
-    expect(await screen.findByRole('heading', { name: /^Forged dimming command, Threat Scenario/ })).toBeInTheDocument()
-    const unassigned = within(await within(tree()).findByRole('list', { name: 'Threat Scenarios in Headlamp system' }))
+    expect(await screen.findByRole('heading', { name: /^Forged dimming command, Threat scenario/ })).toBeInTheDocument()
+    const unassigned = within(await within(tree()).findByRole('list', { name: 'Threat scenarios in Headlamp system' }))
     expect(unassigned.getByRole('link', { name: /Forged dimming command/ })).toHaveAttribute('aria-current', 'page')
     expect(await api.content.threatScenarios('headlamp', 'i-01')).toHaveLength(4)
   })
@@ -99,7 +99,7 @@ describe('create threat scenario', () => {
     await user.selectOptions(within(dialog).getByLabelText('Item'), 'Rear lights')
 
     expect(within(dialog).queryByRole('button', { name: `Remove ${DS01}` })).not.toBeInTheDocument()
-    expect(within(dialog).getByRole('button', { name: 'Add Damage Scenario' })).toBeDisabled()
+    expect(within(dialog).getByRole('button', { name: 'Add damage scenario' })).toBeDisabled()
   })
 
   it('keeps the dialog open with the link after "Create & add another"', async () => {
@@ -154,11 +154,11 @@ describe('create threat scenario', () => {
 })
 
 async function createFromRelations(user: ReturnType<typeof renderApp>['user'], name: string) {
-  await user.click(within(await screen.findByRole('region', { name: 'Threat Scenarios' })).getByRole('button', { name: 'Add Threat Scenario' }))
-  const picker = within(await screen.findByRole('dialog', { name: 'Add Threat Scenario' }))
+  await user.click(within(await screen.findByRole('region', { name: 'Threat scenarios' })).getByRole('button', { name: 'Add threat scenario' }))
+  const picker = within(await screen.findByRole('dialog', { name: 'Add threat scenario' }))
   await user.type(picker.getByRole('textbox'), name)
-  await user.click(picker.getByRole('button', { name: `Create "${name}" as new Threat Scenario…` }))
-  return within(await screen.findByRole('dialog', { name: 'New Threat Scenario' }))
+  await user.click(picker.getByRole('button', { name: `Create "${name}" as new threat scenario…` }))
+  return within(await screen.findByRole('dialog', { name: 'New threat scenario' }))
 }
 
 describe('create threat scenario from a Relations tab', () => {
@@ -172,7 +172,7 @@ describe('create threat scenario from a Relations tab', () => {
     expect(await dialog.findByRole('button', { name: `Remove ${DS01}` })).toBeInTheDocument()
     await user.click(dialog.getByRole('button', { name: 'Create & open' }))
 
-    expect(await screen.findByRole('heading', { name: 'Forged dimming command, Threat Scenario TS-4' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Forged dimming command, Threat scenario TS-4' })).toBeInTheDocument()
     expect((await api.damageScenarios.relations('headlamp', 'ds-01')).threatScenarios.map((ts) => ts.code)).toEqual(['TS-1', 'TS-4'])
   })
 
@@ -182,7 +182,7 @@ describe('create threat scenario from a Relations tab', () => {
     api.attackPaths.linkThreatScenario = () => Promise.reject(new ApiError(500, 'Server error'))
     const { user } = renderApp(`${project}/attack-paths/ap-01/relations`, api)
     const dialog = await createFromRelations(user, 'Forged dimming command')
-    await user.click(await addButton(screen.getByRole('dialog', { name: 'New Threat Scenario' })))
+    await user.click(await addButton(screen.getByRole('dialog', { name: 'New threat scenario' })))
     await user.click(await screen.findByRole('menuitem', { name: DS01 }))
 
     await user.click(dialog.getByRole('button', { name: 'Create & open' }))
@@ -191,7 +191,7 @@ describe('create threat scenario from a Relations tab', () => {
     api.attackPaths.linkThreatScenario = linkThreatScenario
     await user.click(dialog.getByRole('button', { name: 'Create & open' }))
 
-    expect(await screen.findByRole('heading', { name: 'Forged dimming command, Threat Scenario TS-4' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Forged dimming command, Threat scenario TS-4' })).toBeInTheDocument()
     expect((await api.attackPaths.relations('headlamp', 'ap-01')).threatScenarios.map((ts) => ts.code)).toEqual(['TS-1', 'TS-4'])
     expect(await api.content.threatScenarios('headlamp', 'i-01')).toHaveLength(4)
   })

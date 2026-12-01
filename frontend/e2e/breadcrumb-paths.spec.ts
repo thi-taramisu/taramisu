@@ -2,8 +2,8 @@ import { expect, test } from '@playwright/test'
 
 test('selects shared hierarchy paths from the tree and breadcrumbs across tabs and history', async ({ page }, testInfo) => {
   await page.goto('/projects/headlamp/damage-scenarios/ds-01/relations')
-  await page.getByRole('region', { name: 'Assets', exact: true }).getByRole('button', { name: 'Add Asset', exact: true }).click()
-  await page.getByRole('dialog', { name: 'Add Asset', exact: true }).getByRole('button', { name: /AS-2 Body control ECU firmware/ }).click()
+  await page.getByRole('region', { name: 'Assets', exact: true }).getByRole('button', { name: 'Add asset', exact: true }).click()
+  await page.getByRole('dialog', { name: 'Add asset', exact: true }).getByRole('button', { name: /AS-2 Body control ECU firmware/ }).click()
   const tree = page.getByRole('navigation', { name: 'Project elements' })
   const occurrences = tree.getByRole('link', { name: /^DS-1 / })
   await expect(occurrences).toHaveCount(2)

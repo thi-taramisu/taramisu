@@ -36,7 +36,7 @@ function Relations({ projectId, path }: { projectId: string; path: AttackPath })
         direction="up"
         title={t('ui:relationThreatsTitle')}
         pluralLabel={t('ui:relationThreatsPlural')}
-        elementLabel={t('entities.threat-scenarios')}
+        elementLabel={t('entitiesInline.threat-scenarios')}
         candidates={itemThreats.data?.filter((threat) => !threatScenarios.some((linked) => linked.id === threat.id)) ?? []}
         candidatesLoading={itemThreats.isPending}
         candidatesError={itemThreats.isLoadingError ? t('ui:loadItemThreatsError') : undefined}

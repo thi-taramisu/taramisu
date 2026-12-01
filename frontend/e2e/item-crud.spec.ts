@@ -6,7 +6,7 @@ test('creates, edits and deletes an item of a project from the backend', async (
   await stubProjectsApi(page)
   await stubItemsApi(page)
   await page.goto('/projects')
-  await page.getByRole('button', { name: 'Create Project', exact: true }).click()
+  await page.getByRole('button', { name: 'Create project', exact: true }).click()
   await page.getByRole('dialog').getByLabel('Project name').fill('Brake system')
   await page.getByRole('dialog').getByRole('button', { name: 'Create', exact: true }).click()
   await page.getByRole('link', { name: 'Brake system', exact: true }).click()
