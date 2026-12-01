@@ -1,14 +1,17 @@
+import type { ReactNode } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { setupServer } from 'msw/node'
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
-import { MemoryRouter } from 'react-router-dom'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { ApiProvider } from '../../api/ApiProvider'
 import { createApiClient } from '../../api/client'
 import { createMockItemApi } from '../../api/mocks/mockItemApi'
 import { AuthContext, defaultAuthContext, type AuthContextValue } from '../../auth/useAuth'
+import { ProjectListPage } from '../../pages/ProjectListPage'
+import { WorkspaceLayout } from '../workspace/WorkspaceLayout'
 import { AssistantPanel } from './AssistantPanel'
 
 const baseUrl = 'http://api.test'
@@ -22,23 +25,21 @@ afterAll(() => server.close())
 
 const signedIn: AuthContextValue = { ...defaultAuthContext, status: 'authenticated', accessToken: 'token' }
 
-function panel(queryClient: QueryClient, auth: AuthContextValue, onClose = () => {}) {
-  return (
-    <QueryClientProvider client={queryClient}>
+function renderAt(path: string, ui: ReactNode, auth: AuthContextValue) {
+  render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <AuthContext.Provider value={auth}>
         <ApiProvider api={{ client: createApiClient({ baseUrl }), ...createMockItemApi() }}>
-          <MemoryRouter initialEntries={['/projects/headlamp']}>
-            <AssistantPanel open onClose={onClose} />
-          </MemoryRouter>
+          <MemoryRouter initialEntries={[path]}>{ui}</MemoryRouter>
         </ApiProvider>
       </AuthContext.Provider>
-    </QueryClientProvider>
+    </QueryClientProvider>,
   )
+  return userEvent.setup()
 }
 
 function renderPanel(onClose = () => {}, auth = signedIn) {
-  render(panel(new QueryClient({ defaultOptions: { queries: { retry: false } } }), auth, onClose))
-  return userEvent.setup()
+  return renderAt('/projects/headlamp', <AssistantPanel open onClose={onClose} />, auth)
 }
 
 describe('AssistantPanel', () => {
@@ -181,5 +182,68 @@ describe('AssistantPanel', () => {
     await user.click(screen.getByRole('button', { name: 'Close assistant' }))
 
     expect(onClose).toHaveBeenCalledOnce()
+  })
+})
+
+// The list page and the workspace share the panel and its open state; both show it only when enabled (#393).
+describe('AssistantPanel on the project list', () => {
+  const pages = (
+    <Routes>
+      <Route path="/projects" element={<ProjectListPage />} />
+      <Route path="/projects/:projectId" element={<WorkspaceLayout />} />
+    </Routes>
+  )
+
+  beforeEach(() => server.use(http.get(assistantUrl, () => HttpResponse.json({ enabled: true }))))
+  afterEach(() => localStorage.clear())
+
+  it('opens from the header and answers a question', async () => {
+    const bodies: unknown[] = []
+    server.use(
+      http.post(assistantUrl, async ({ request }) => {
+        bodies.push(await request.json())
+        return HttpResponse.json({ answer: 'You have two projects.', tools_used: ['list_projects'], usage: { input_tokens: 0, output_tokens: 0 } })
+      }),
+    )
+    const user = renderAt('/projects', pages, signedIn)
+
+    await user.click(await screen.findByRole('button', { name: 'Assistant' }))
+    const panel = screen.getByRole('complementary', { name: 'Assistant' })
+    await user.type(within(panel).getByRole('textbox', { name: 'Message to the assistant' }), 'Which projects do I have?{Enter}')
+
+    expect(await within(panel).findByText('You have two projects.')).toBeInTheDocument()
+    expect(within(panel).getByText('Read: project list')).toBeInTheDocument()
+    expect(bodies).toEqual([{ messages: [{ role: 'user', content: 'Which projects do I have?' }] }])
+  })
+
+  it('stays open when a project is opened', async () => {
+    const user = renderAt('/projects', pages, signedIn)
+
+    await user.click(await screen.findByRole('button', { name: 'Assistant' }))
+    expect(screen.getByRole('complementary', { name: 'Assistant' })).toBeInTheDocument()
+
+    const allProjects = (await screen.findByRole('heading', { name: 'All Projects' })).closest('section')
+    await user.click(await within(allProjects!).findByRole('link', { name: 'Battery Security' }))
+
+    expect(await screen.findByRole('navigation', { name: 'Project elements' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Assistant' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('complementary', { name: 'Assistant' })).toBeInTheDocument()
+  })
+
+  it('hides the assistant when the API reports it as disabled, even if the panel was left open', async () => {
+    localStorage.setItem('taramisu.assistant.open', '1')
+    let statusRead = false
+    server.use(
+      http.get(assistantUrl, () => {
+        statusRead = true
+        return HttpResponse.json({ enabled: false })
+      }),
+    )
+    renderAt('/projects', pages, signedIn)
+
+    expect(await screen.findByRole('heading', { name: 'All Projects' })).toBeInTheDocument()
+    await waitFor(() => expect(statusRead).toBe(true))
+    expect(screen.queryByRole('button', { name: 'Assistant' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('complementary', { name: 'Assistant' })).not.toBeInTheDocument()
   })
 })
