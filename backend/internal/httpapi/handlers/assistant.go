@@ -38,7 +38,9 @@ const maxQuestionLength = 4000
 const assistantSystemPrompt = `You are the assistant of Taramisu, a tool for threat analysis and risk assessment (TARA)
 according to ISO/SAE 21434. Answer questions about the current project. Use the tools to read project data and
 never invent data that the tools did not return. You can only read; if the user asks you to change something,
-explain how to do it in the tool. Answer in the language of the user's last message.`
+explain how to do it in the tool. Never mention tool or function names; when asked what you can do, describe it in
+plain words, for example that you can read the project's name and description and list its item definitions.
+Answer in the language of the user's last message.`
 
 type Assistant struct {
 	access ProjectAccessStore
@@ -75,7 +77,15 @@ type AssistantOutput struct {
 		Answer string `json:"answer"`
 		// ToolsUsed lists the tools the model called, so the user can see where the answer comes from.
 		ToolsUsed []string `json:"tools_used"`
+		// Usage sums the tokens of all model calls for this question, so the cost of a question is visible.
+		Usage AssistantUsage `json:"usage"`
 	}
+}
+
+// AssistantUsage counts tokens as reported by the model API; zero when it reports none.
+type AssistantUsage struct {
+	InputTokens  int `json:"input_tokens"`
+	OutputTokens int `json:"output_tokens"`
 }
 
 func (h *Assistant) Register(api huma.API) {
@@ -106,12 +116,13 @@ func (h *Assistant) Ask(ctx context.Context, in *AssistantInput) (*AssistantOutp
 		messages = append(messages, llm.Message{Role: m.Role, Content: m.Content})
 	}
 	tools := h.tools(projectIDFromContext(ctx), in.Authorization)
-	answer, toolsUsed, err := runToolLoop(ctx, h.client, h.model, messages, tools)
+	result, err := runToolLoop(ctx, h.client, h.model, messages, tools)
 	if err != nil {
 		return nil, assistantError(err)
 	}
 	out := &AssistantOutput{}
-	out.Body.Answer, out.Body.ToolsUsed = answer, toolsUsed
+	out.Body.Answer, out.Body.ToolsUsed = result.answer, result.toolsUsed
+	out.Body.Usage = AssistantUsage{InputTokens: result.usage.InputTokens, OutputTokens: result.usage.OutputTokens}
 	return out, nil
 }
 
@@ -205,9 +216,15 @@ func (e *routeDeniedError) Error() string { return fmt.Sprintf("status %d: %s", 
 
 var errToolRoundsExceeded = errors.New("assistant did not answer within the tool round limit")
 
+// toolLoopResult is the model's answer, the names of the tools it used and the tokens of all model calls.
+type toolLoopResult struct {
+	answer    string
+	toolsUsed []string
+	usage     llm.Usage
+}
+
 // runToolLoop asks the model until it answers without tool calls, running the requested tools in between.
-// It returns the answer and the names of the tools used.
-func runToolLoop(ctx context.Context, client llm.Client, model string, messages []llm.Message, tools map[string]assistantTool) (string, []string, error) {
+func runToolLoop(ctx context.Context, client llm.Client, model string, messages []llm.Message, tools map[string]assistantTool) (toolLoopResult, error) {
 	definitions := make([]llm.Tool, 0, len(tools))
 	for name, tool := range tools {
 		definitions = append(definitions, llm.Tool{Type: "function", Function: llm.Function{
@@ -216,29 +233,36 @@ func runToolLoop(ctx context.Context, client llm.Client, model string, messages 
 		}})
 	}
 
-	toolsUsed := []string{}
+	result := toolLoopResult{toolsUsed: []string{}}
+	traceID := llm.NewTraceID() // one trace for all model calls of this question
 	for round := range maxToolRounds {
-		reply, err := client.Complete(ctx, llm.Request{Model: model, Messages: messages, Tools: definitions})
+		completion, err := client.Complete(ctx, llm.Request{Model: model, Messages: messages, Tools: definitions, TraceID: traceID})
 		if err != nil {
-			return "", nil, err
+			return toolLoopResult{}, err
 		}
+		result.usage = result.usage.Add(completion.Usage)
+		reply := completion.Message
 		if len(reply.ToolCalls) == 0 {
-			return reply.Content, toolsUsed, nil
+			result.answer = reply.Content
+			return result, nil
 		}
 		if round == maxToolRounds-1 {
 			break // no model call is left to read the results, so the tools do not run
 		}
 		messages = append(messages, reply)
 		for _, call := range reply.ToolCalls {
-			result, err := runTool(ctx, tools, call)
+			output, err := runTool(ctx, tools, call)
 			if err != nil {
-				return "", nil, err
+				return toolLoopResult{}, err
 			}
-			toolsUsed = append(toolsUsed, call.Function.Name)
-			messages = append(messages, llm.Message{Role: "tool", ToolCallID: call.ID, Content: result})
+			// A tool the model made up was not run, so it is not listed as used.
+			if _, known := tools[call.Function.Name]; known {
+				result.toolsUsed = append(result.toolsUsed, call.Function.Name)
+			}
+			messages = append(messages, llm.Message{Role: "tool", ToolCallID: call.ID, Content: output})
 		}
 	}
-	return "", nil, errToolRoundsExceeded
+	return toolLoopResult{}, errToolRoundsExceeded
 }
 
 // runTool runs one tool call and returns its result as JSON. An unknown tool is reported to the model,
