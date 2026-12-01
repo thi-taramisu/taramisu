@@ -15,7 +15,7 @@ import urllib.request
 import uuid
 
 ROOT = Path(__file__).resolve().parent.parent
-PYTHON_IMAGE = "python:3.13-alpine"
+PYTHON_IMAGE = "python:3.15-alpine"
 DSN = "https://public@o1.ingest.sentry.io/42"
 
 
