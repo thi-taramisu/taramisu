@@ -736,8 +736,9 @@ class TokenClaimsTest(unittest.TestCase):
         self.assertEqual(STACK.payload.get("email"), "dev@taramisu.localhost")
         self.assertTrue(STACK.payload.get("sub"), "Missing sub claim in JWT")
 
+        # Authentik truncates exp and iat to whole seconds from two clock reads, exp first; a second boundary in between gives 599.
         validity = STACK.payload.get("exp", 0) - STACK.payload.get("iat", 0)
-        self.assertEqual(validity, 600, f"Expected token validity to be 600s (10 min), got {validity}s")
+        self.assertIn(validity, (599, 600), f"Expected token validity to be 600s (10 min), got {validity}s")
 
 
 class ProvisioningTest(unittest.TestCase):
