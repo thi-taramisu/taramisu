@@ -85,9 +85,10 @@ The team that owns the labelled area reviews and merges the PR. Dependabot PRs a
   copies of the same version in the same PR: image tags and tool versions in `.github/workflows/`, image tags in the `deploy/`
   test scripts, the `.nvmrc` files, and version numbers in READMEs.
 * **Language runtimes:** CI tests with the Go version from `backend/go.mod` and the Node.js version from the `.nvmrc` files,
-  while the images build with the tag in the Dockerfile. Keep both on the same release, and raise Node.js together with
-  `@types/node` and the `engines` field. A Go module update can raise the `go` line in `go.mod` above the `golang` image; the
-  image build then fails until the image is updated.
+  while the images build with the tag in the Dockerfile. Keep both on the same release. A `node` image major update is merged
+  only together with the `.nvmrc` files, `@types/node`, and the `engines` field in `docs/docusaurus/package.json`; otherwise
+  close it with `@dependabot ignore this major version`. A Go module update can raise the `go` line in `go.mod` above the
+  `golang` image; the image build then fails until the image is updated.
 * **Stateful services:** CI starts PostgreSQL, Authentik, and SeaweedFS on empty volumes, so it does not test an upgrade of
   existing data. Read the upgrade notes before merging such an update. PostgreSQL major versions are excluded in
   `dependabot.yml`, because a new major version cannot start on an existing data volume.
