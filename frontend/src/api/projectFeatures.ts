@@ -1,10 +1,12 @@
 import { isExampleProject } from './mocks/data/headlamp'
+import type { EntityType } from './models/tree'
 
 /**
- * Whether the frontend can show and create elements below the items of a project (assets, risks, scenarios,
- * attack paths). Only the mocked example project can so far; projects from the backend follow once those
- * routes are connected (#250). Components ask this instead of checking for the example project themselves.
+ * Whether the frontend can show and create elements of one type in a project. Items work everywhere; the elements
+ * below them (assets, scenarios, attack paths) only in the mocked example project so far. Projects from the backend
+ * get each type once its routes are connected, one by one (e.g. threat scenarios #379, damage scenarios #350), by
+ * adding the type here. Components ask this instead of checking for the example project themselves.
  */
-export function hasContentBelowItems(projectId: string) {
-  return isExampleProject(projectId)
+export function canShowElements(projectId: string, type: EntityType) {
+  return type === 'items' || isExampleProject(projectId)
 }

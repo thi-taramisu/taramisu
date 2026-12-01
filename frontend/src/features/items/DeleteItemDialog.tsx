@@ -16,7 +16,7 @@ import {
 } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
 import type { ItemDefinition } from '../../api/models/item'
-import { hasContentBelowItems } from '../../api/projectFeatures'
+import { canShowElements } from '../../api/projectFeatures'
 import type { EntityType, TreeNode } from '../../api/models/tree'
 import { useDeleteItem, useItemChildren, useItemUnassigned } from '../../api/queries/items'
 import { ENTITY_TYPES } from '../workspace/entities'
@@ -63,8 +63,8 @@ export function DeleteItemDialog({ item }: { item: ItemDefinition }) {
   const unassigned = useItemUnassigned(projectId, item.id, { enabled: open })
   const deleteItem = useDeleteItem(projectId, item.id)
 
-  // Projects from the backend can have elements below the item that the frontend does not load yet; they are deleted too.
-  const knowsContent = hasContentBelowItems(projectId)
+  // Projects from the backend can have elements below the item of types the frontend does not load yet; they are deleted too.
+  const knowsContent = (Object.keys(ENTITY_TYPES) as EntityType[]).every((type) => canShowElements(projectId, type))
   const elements = [...collectElements([...(children.data ?? []), ...(unassigned.data ?? [])]).values()]
   const loaded = children.isSuccess && unassigned.isSuccess
 
