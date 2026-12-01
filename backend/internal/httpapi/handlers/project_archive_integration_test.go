@@ -189,7 +189,7 @@ func TestProjectArchivePostgres(t *testing.T) {
 	call(owner, "PATCH", base, `{"name":"Unarchived"}`, 200)
 	call(owner, "PATCH", base+"/item-definitions/"+item, `{"name":"Unarchived item"}`, 200)
 	call(owner, "PATCH", "/api/v1/item-definitions/"+item+"/attack-paths/"+attack, `{"title":"Unarchived attack"}`, 200)
-	call(owner, "PATCH", "/api/v1/threat-scenarios/"+threat+"/risk-values/"+risk, `{"risk_score":4}`, 200)
+	call(owner, "POST", "/api/v1/threat-scenarios/"+threat+"/risk-treatment-decisions", `{"treatment_option":"REDUCING"}`, 201)
 	var unarchived handlers.TaraProjectBody
 	if err := json.Unmarshal(call(owner, "GET", base, "", 200), &unarchived); err != nil {
 		t.Fatal(err)

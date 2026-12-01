@@ -186,8 +186,6 @@ erDiagram
         text cause_of_compromise "Cause of compromise, e.g., Spoofing [RQ-15-03]"
         enum elicitation_method "GROUP_DISCUSSION | MALICIOUS_USE_CASE | EVITA | TVRA | PASTA | STRIDE | OTHER (15.4.2 NOTE 2)"
         text technical_notes "Interdependencies, attackers, tools, surfaces (15.4.2 NOTE 1)"
-        enum aggregated_attack_feasibility "HIGH | MEDIUM | LOW | VERY_LOW (15.8.2 NOTE 2)"
-        int max_risk_score "Overall maximum risk score (1-5) across all granular RISK_VALUEs [RQ-15-16]"
     }
 
     THREAT_SCENARIO_ASSET_PROPERTY {
@@ -236,14 +234,14 @@ erDiagram
         uuid id PK
         uuid threat_scenario_id FK "Assessed Threat Scenario [RQ-15-15]"
         uuid impact_rating_id FK "Specific Impact Rating of associated Damage Scenario (15.8.2 NOTE 1)"
-        int risk_score "Granular integer score between 1 (minimal) and 5 [RQ-15-16], [WP-15-07]"
+        int risk_score "Calculated by the backend: between 1 (minimal) and 5 [RQ-15-16], [WP-15-07]"
         enum determination_method "RISK_MATRIX | RISK_FORMULA (15.8.2 EXAMPLE)"
     }
 
     RISK_TREATMENT_DECISION {
         uuid id PK
         uuid threat_scenario_id FK "Treated Threat Scenario [RQ-15-17]"
-        uuid risk_value_id FK "Nullable: references dominant/specific RISK_VALUE if applicable (15.9.1.1)"
+        uuid risk_value_id FK "Nullable: references dominant/specific RISK_VALUE if applicable (15.9.1.1); cleared when it no longer applies"
         enum treatment_option "AVOIDING | REDUCING | SHARING | RETAINING [RQ-15-17]"
         text decision_rationale "Justification / Security Goal / Contract or Insurance ref [WP-15-08]"
         boolean is_cybersecurity_claim "True if RETAINING or SHARING -> requires Clause 8 monitoring (15.9.2 NOTE)"
@@ -328,13 +326,15 @@ erDiagram
 * **Stage 1 – Granular Risk Calculation per Impact Category (`RISK_VALUE`):** According to **`[RQ-15-15]`** and **15.8.2
   NOTE 1**, if a threat scenario corresponds to multiple damage scenarios and/or has impacts across multiple impact
   categories (*Safety, Financial, Operational, Privacy* per **`[RQ-15-04]`**), a separate risk value (integer 1 to 5 per
-  **`[RQ-15-16]`**) is determined for each associated `IMPACT_RATING` combined with the threat scenario's
-  `aggregated_attack_feasibility` (**15.8.2 NOTE 2**).
-* **Stage 2 – Overall Maximum Risk Aggregation (`THREAT_SCENARIO.max_risk_score`):** For the overall evaluation of a
+  **`[RQ-15-16]`**) is determined for each associated `IMPACT_RATING` combined with the threat scenario's aggregated
+  attack feasibility, the feasibility of its most feasible rated attack path (**15.8.2 NOTE 2**). The backend calculates
+  and stores these records whenever a rating or link they depend on changes.
+* **Stage 2 – Overall Maximum Risk Aggregation (`max_risk_score`):** For the overall evaluation of a
   Threat Scenario, the highest granular risk score across all associated Damage Scenarios and SFOP categories dominates
   (e.g., if Safety Risk = `5` and Operational Risk = `2`, the overall `max_risk_score` of the Threat Scenario is `5`).
-  Storing the granular records in `RISK_VALUE` while maintaining `max_risk_score` on `THREAT_SCENARIO` provides full
-  audit traceability per category alongside an immediate worst-case risk rating for decision-making.
+  The aggregated feasibility and `max_risk_score` are calculated when read (`GET /threat-scenarios/{id}/risks`, export)
+  and not stored on `THREAT_SCENARIO`, so rating changes do not raise its version.
+  See the [risk calculation](../dev-workflow/risk-api.md#risk-calculation) for the matrix and when it runs.
 
 ### 2.6 Risk Treatment Decision (`15.9`)
 
@@ -343,7 +343,8 @@ erDiagram
   `RETAINING`) are selected. Linking `RISK_TREATMENT_DECISION` directly to `THREAT_SCENARIO` (with an optional reference
   `risk_value_id` to the dominant or category-specific `RISK_VALUE`) allows teams to treat the Threat Scenario as a
   whole based on its maximum risk (`max_risk_score`), while still permitting category-specific treatments (e.g.,
-  `SHARING` financial risk via insurance per **15.9.2 EXAMPLE 2**).
+  `SHARING` financial risk via insurance per **15.9.2 EXAMPLE 2**). When the referenced risk value is removed, the
+  decision stays: the backend clears `risk_value_id`, raises the decision's version, and records the change.
 * **Cybersecurity Claims (`is_cybersecurity_claim`):** Captures **15.9.2 NOTE**, requiring rationales for `RETAINING`
   and `SHARING` to be recorded as cybersecurity claims subject to Clause 8 monitoring.
 
@@ -390,7 +391,7 @@ erDiagram
 | **`DAMAGE_SCENARIO`** | **15.3** (`[RQ-15-01]`, `[WP-15-01]`) | Documents adverse consequences (`functionality_adverse_relation`) and harm to the road user (`road_user_harm_description` per **15.3.2 NOTE 1**). |
 | **`DAMAGE_SCENARIO_ASSET_PROPERTY`** | **15.3** (`[RQ-15-02]`, **3.1.2 Note 1**, **15.3.2 NOTE 1**) | $N:M$ join table linking Damage Scenarios to the compromised `ASSET_CYBERSECURITY_PROPERTY` entries. |
 | **`IMPACT_RATING`** | **15.5** (`[RQ-15-04]` to `[PM-15-07]`, `[WP-15-04]`) | Evaluates a Damage Scenario for each category (`SAFETY \| FINANCIAL \| OPERATIONAL \| PRIVACY`) as `SEVERE \| MAJOR \| MODERATE \| NEGLIGIBLE` or `OMITTED` (**`[PM-15-07]`**), including ISO 26262-3 references (**`[RQ-15-06]`**). |
-| **`THREAT_SCENARIO`** | **15.4 & 15.8** (`[RQ-15-03]`, `[WP-15-03]`, **15.8.2 NOTE 2**) | Stores `cause_of_compromise`, `elicitation_method` (e.g., STRIDE, EVITA per **15.4.2 NOTE 2**), `aggregated_attack_feasibility` (max across attack paths), and `max_risk_score` (max across granular risk values). |
+| **`THREAT_SCENARIO`** | **15.4 & 15.8** (`[RQ-15-03]`, `[WP-15-03]`, **15.8.2 NOTE 2**) | Stores `cause_of_compromise` and `elicitation_method` (e.g., STRIDE, EVITA per **15.4.2 NOTE 2**). The aggregated attack feasibility (max across attack paths) and `max_risk_score` (max across granular risk values) are calculated when read. |
 | **`THREAT_SCENARIO_ASSET_PROPERTY`** | **15.4** (`[RQ-15-03]`, **15.4.2 NOTE 1 & EXAMPLE**) | $N:M$ join table allowing a Threat Scenario to target and compromise one or multiple `ASSET_CYBERSECURITY_PROPERTY` entries. |
 | **`THREAT_DAMAGE_LINK`** | **15.4** (**15.4.2 NOTE 3**) | $N:M$ join table connecting Threat Scenarios and Damage Scenarios. |
 | **`ATTACK_PATH`** & **`THREAT_ATTACK_PATH_LINK`** | **15.6** (`[RQ-15-08]`, `[RQ-15-09]`, `[WP-15-05]`) | Stores the attack path metadata (`analysis_approach`, `is_partial_early_stage`, `attack_steps_and_weaknesses`) and links paths to Threat Scenarios ($N:M$). |

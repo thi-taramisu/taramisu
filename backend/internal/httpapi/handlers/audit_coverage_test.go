@@ -26,7 +26,6 @@ var auditedOperations = []string{
 	"replace-attack-feasibility-rating", "update-attack-feasibility-rating", "delete-attack-feasibility-rating",
 	"create-threat-damage-link", "delete-threat-damage-link",
 	"create-threat-attack-path-link", "delete-threat-attack-path-link",
-	"create-risk-value", "replace-risk-value", "update-risk-value", "delete-risk-value",
 	"create-risk-treatment-decision", "replace-risk-treatment-decision", "update-risk-treatment-decision", "delete-risk-treatment-decision",
 }
 

@@ -318,11 +318,15 @@ project check runs before the handler, and SQL restricts records and references 
 
 ## Risk values and treatment decisions
 
-The risk API provides authenticated CRUD under `/api/v1/threat-scenarios/{threat_scenario_id}/risk-values`
-and `/api/v1/threat-scenarios/{threat_scenario_id}/risk-treatment-decisions`.
-It uses the existing schema and shared project authorization: Viewers can read; Editors and Owners can write.
+The backend calculates the risk values (`Store.RecalculateRisks` in `internal/db/risk_calculation.go`) in the
+transaction of every change of an impact rating, a feasibility rating, or a link of a threat scenario, and of the
+deletion of an attack path; before an impact rating or a damage scenario is deleted, it releases the treatment decisions
+of their risk values. These changes take a per-item lock first (`Store.LockRiskInputs`).
+`/api/v1/threat-scenarios/{threat_scenario_id}/risk-values` and `/risks` only read them;
+`/api/v1/threat-scenarios/{threat_scenario_id}/risk-treatment-decisions` provides authenticated CRUD.
+Both use shared project authorization: Viewers can read; Editors and Owners can write.
 Non-members receive 404; members with insufficient roles receive 403. Related records and treatment claims are validated.
-See the [frontend API handoff](../docs/internal/dev-workflow/risk-api.md) for methods, fields, pagination, and errors.
+See the [risk API](../docs/internal/dev-workflow/risk-api.md) for the calculation, methods, fields, pagination, and errors.
 
 ## OpenAPI contract
 

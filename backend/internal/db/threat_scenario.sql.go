@@ -20,23 +20,20 @@ WITH display AS (
 )
 INSERT INTO threat_scenario (
     item_definition_id, tara_project_id, display_number, title, cause_of_compromise, elicitation_method,
-    technical_notes, aggregated_attack_feasibility, max_risk_score
+    technical_notes
 )
 SELECT $1, display.tara_project_id, display.last_number, $2,
-    $3, $4, $5,
-    $6, $7
+    $3, $4, $5
 FROM display
-RETURNING id, item_definition_id, tara_project_id, display_number, title, cause_of_compromise, elicitation_method, technical_notes, aggregated_attack_feasibility, max_risk_score, version
+RETURNING id, item_definition_id, tara_project_id, display_number, title, cause_of_compromise, elicitation_method, technical_notes, version
 `
 
 type CreateThreatScenarioParams struct {
-	ItemDefinitionID            pgtype.UUID
-	Title                       string
-	CauseOfCompromise           *string
-	ElicitationMethod           *ElicitationMethod
-	TechnicalNotes              *string
-	AggregatedAttackFeasibility *AttackFeasibility
-	MaxRiskScore                *int32
+	ItemDefinitionID  pgtype.UUID
+	Title             string
+	CauseOfCompromise *string
+	ElicitationMethod *ElicitationMethod
+	TechnicalNotes    *string
 }
 
 // Threat scenarios have no API yet; the project import and tests create them with this query, which
@@ -49,8 +46,6 @@ func (q *Queries) CreateThreatScenario(ctx context.Context, arg CreateThreatScen
 		arg.CauseOfCompromise,
 		arg.ElicitationMethod,
 		arg.TechnicalNotes,
-		arg.AggregatedAttackFeasibility,
-		arg.MaxRiskScore,
 	)
 	var i ThreatScenario
 	err := row.Scan(
@@ -62,8 +57,6 @@ func (q *Queries) CreateThreatScenario(ctx context.Context, arg CreateThreatScen
 		&i.CauseOfCompromise,
 		&i.ElicitationMethod,
 		&i.TechnicalNotes,
-		&i.AggregatedAttackFeasibility,
-		&i.MaxRiskScore,
 		&i.Version,
 	)
 	return i, err

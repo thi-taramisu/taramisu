@@ -17,6 +17,7 @@ import (
 	"github.com/thi-taramisu/taramisu/backend/internal/auth/authtest"
 	"github.com/thi-taramisu/taramisu/backend/internal/db"
 	"github.com/thi-taramisu/taramisu/backend/internal/httpapi"
+	"github.com/thi-taramisu/taramisu/backend/internal/httpapi/handlers"
 )
 
 // canonicalExport turns an export into a string that is the same for two exports of the same content.
@@ -219,14 +220,16 @@ func TestProjectImportPostgres(t *testing.T) {
 				"name": "ECU", "scope_type": "ITEM",
 				"assets": [{"name": "Firmware", "cybersecurity_properties": [{"id": "p1", "property_type": "INTEGRITY"}]}],
 				"damage_scenarios": [{"id": "d1", "title": "Blinding",
-					"impact_ratings": [{"id": "r1", "impact_category": "SAFETY", "rating_value": "SEVERE"}],
+					"impact_ratings": [{"id": "r1", "impact_category": "SAFETY", "rating_value": "SEVERE"},
+						{"id": "r2", "impact_category": "PRIVACY", "rating_value": "OMITTED", "is_omitted_by_pm_15_07": true}],
 					"asset_property_links": [{"asset_cybersecurity_property_id": "p1"}]}],
-				"attack_paths": [{"id": "a1", "title": "Flash", "feasibility_rating": {"feasibility_rating": "LOW"}}],
+				"attack_paths": [{"id": "a1", "title": "Flash", "feasibility_rating": {"rating_method": "ATTACK_VECTOR", "attack_vector": "LOCAL"}}],
 				"threat_scenarios": [{"title": "Spoofing",
 					"asset_property_links": [{"asset_cybersecurity_property_id": "p1"}],
 					"damage_scenario_links": [{"damage_scenario_id": "d1"}],
 					"attack_path_links": [{"attack_path_id": "a1"}],
-					"risk_values": [{"id": "v1", "impact_rating_id": "r1", "risk_score": 4, "determination_method": "RISK_MATRIX"}],
+					"risk_values": [{"id": "v1", "impact_rating_id": "r1", "risk_score": 4, "determination_method": "RISK_MATRIX"},
+						{"id": "v2", "impact_rating_id": "r2", "risk_score": 1, "determination_method": "RISK_FORMULA"}],
 					"risk_treatment_decisions": [{"risk_value_id": "v1", "treatment_option": "REDUCING"}]}]
 			}]}`)
 		if code != http.StatusCreated {
@@ -245,10 +248,12 @@ func TestProjectImportPostgres(t *testing.T) {
 					FeasibilityRating any `json:"feasibility_rating"`
 				} `json:"attack_paths"`
 				ThreatScenarios []struct {
-					DamageScenarioLinks    []any `json:"damage_scenario_links"`
-					AttackPathLinks        []any `json:"attack_path_links"`
-					RiskValues             []any `json:"risk_values"`
-					RiskTreatmentDecisions []any `json:"risk_treatment_decisions"`
+					DamageScenarioLinks    []any                `json:"damage_scenario_links"`
+					AttackPathLinks        []any                `json:"attack_path_links"`
+					RiskValues             []handlers.RiskValue `json:"risk_values"`
+					RiskTreatmentDecisions []struct {
+						RiskValueID *string `json:"risk_value_id"`
+					} `json:"risk_treatment_decisions"`
 				} `json:"threat_scenarios"`
 			}
 		}
@@ -256,11 +261,18 @@ func TestProjectImportPostgres(t *testing.T) {
 			t.Fatal(err)
 		}
 		item, threat := doc.Items[0], doc.Items[0].ThreatScenarios[0]
-		if len(item.Assets[0].CybersecurityProperties) != 1 || len(item.DamageScenarios[0].ImpactRatings) != 1 ||
+		if len(item.Assets[0].CybersecurityProperties) != 1 || len(item.DamageScenarios[0].ImpactRatings) != 2 ||
 			len(item.DamageScenarios[0].AssetPropertyLinks) != 1 || item.AttackPaths[0].FeasibilityRating == nil ||
 			len(threat.DamageScenarioLinks) != 1 || len(threat.AttackPathLinks) != 1 ||
 			len(threat.RiskValues) != 1 || len(threat.RiskTreatmentDecisions) != 1 {
 			t.Fatalf("the copy misses records: %+v", doc)
+		}
+		// The import calculates the risk values from the imported ratings: SEVERE and the LOW feasibility of
+		// the local attack vector give 3, and the omitted impact gets none. The decision keeps its reference.
+		value := threat.RiskValues[0]
+		if value.RiskScore != 3 || value.DeterminationMethod != db.RiskDeterminationMethodRISKMATRIX ||
+			threat.RiskTreatmentDecisions[0].RiskValueID == nil || *threat.RiskTreatmentDecisions[0].RiskValueID != value.ID {
+			t.Fatalf("calculated risk value = %+v, decision = %+v", value, threat.RiskTreatmentDecisions[0])
 		}
 	})
 

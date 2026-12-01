@@ -26,7 +26,6 @@ var versionedOperations = []string{
 	"replace-attack-feasibility-rating", "update-attack-feasibility-rating", "delete-attack-feasibility-rating",
 	"replace-damage-scenario", "update-damage-scenario", "delete-damage-scenario",
 	"replace-impact-rating", "update-impact-rating", "delete-impact-rating",
-	"replace-risk-value", "update-risk-value", "delete-risk-value",
 	"replace-risk-treatment-decision", "update-risk-treatment-decision", "delete-risk-treatment-decision",
 }
 
