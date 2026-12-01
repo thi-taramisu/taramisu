@@ -142,7 +142,7 @@ func newAPI(queries Queries, manager *auth.Manager, opts ...Option) (*chi.Mux, h
 	handlers.NewImpactRating(queries, queries).Register(api)
 	handlers.NewThreatDamageLink(queries, queries).Register(api)
 	handlers.NewSearch(queries).Register(api)
-	handlers.NewAssistant(queries, selfRouted(mux), o.llm, o.llmModel).Register(api)
+	handlers.NewAssistant(selfRouted(mux), o.llm, o.llmModel).Register(api)
 	handlers.Register(api, huma.Operation{
 		OperationID: "current-user",
 		Method:      http.MethodGet,
