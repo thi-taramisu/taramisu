@@ -26,7 +26,7 @@ test('creates, edits and deletes an asset of a project from the backend', async 
   await dialog.getByRole('checkbox', { name: 'Integrity' }).check()
   await dialog.getByRole('button', { name: 'Create & open' }).click()
   await expect(page.getByRole('heading', { name: 'Brake pressure signal' })).toBeVisible()
-  await expect(tree.getByRole('link', { name: 'Brake pressure signal' })).toBeVisible()
+  await expect(tree.getByRole('link', { name: 'AS-1 Brake pressure signal' })).toBeVisible()
 
   await page.getByLabel(/Name/).fill('Brake pressure')
   await page.getByLabel('Identification Source').selectOption('CATALOGUE')

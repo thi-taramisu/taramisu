@@ -53,8 +53,7 @@ export function createItemApi(client: ApiClient, example: ItemApi): ItemApi {
   const content: ItemContentService = {
     children: async (projectId, itemId) => {
       if (isExampleProject(projectId)) return example.content.children(projectId, itemId)
-      // The display ID follows with `display_id` (#241); until then the tree shows the name only.
-      return (await realAssets.names(projectId, itemId)).map(({ id, name }) => ({ type: 'assets' as const, id, name }))
+      return (await realAssets.names(projectId, itemId)).map(({ id, code, name }) => ({ type: 'assets' as const, id, code, name }))
     },
     // Assets are always linked to their item; real projects have no scenarios that could be unassigned yet.
     unassigned: (projectId, itemId) => (isExampleProject(projectId) ? example.content.unassigned(projectId, itemId) : none()),

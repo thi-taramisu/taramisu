@@ -9,7 +9,7 @@ import { unwrap } from './unwrap'
 
 // REAL: assets on `/api/v1/item-definitions/{item_definition_id}/assets` with their cybersecurity properties
 // as a sub-resource. Relations need the damage and threat scenarios, which are not connected yet, so real
-// assets have none. The display ID (`code`) follows once the backend's `display_id` is in this branch (#241).
+// assets have none. The display ID (`code`, e.g. AS-1) is the backend's `display_id`.
 
 type BackendAsset = components['schemas']['Asset']
 type BackendProperty = components['schemas']['AssetCybersecurityProperty']
@@ -67,7 +67,7 @@ export function createAssetApi(client: ApiClient, listItems: (projectId: string)
     return {
       id: entry.id,
       item_definition_id: itemId,
-      code: '',
+      code: entry.display_id,
       name: entry.name,
       description: entry.description ?? null,
       identification_source: entry.identification_source ?? null,
@@ -146,7 +146,7 @@ export function createAssetApi(client: ApiClient, listItems: (projectId: string)
   return {
     service,
     names: async (projectId, itemId) =>
-      (await rawAssets(projectId, itemId)).map((entry) => ({ id: entry.id, code: '', name: entry.name })),
+      (await rawAssets(projectId, itemId)).map((entry) => ({ id: entry.id, code: entry.display_id, name: entry.name })),
     list: async (projectId, itemId) =>
       Promise.all((await rawAssets(projectId, itemId)).map((entry) => toAsset(itemId, entry))),
     create: async (projectId, itemId, { name, properties: declared }) => {

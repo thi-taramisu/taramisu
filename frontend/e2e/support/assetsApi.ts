@@ -3,6 +3,8 @@ import type { Page } from '@playwright/test'
 interface Asset {
   id: string
   item_definition_id: string
+  display_id: string
+  version: number
   name: string
   description?: string | null
   identification_source?: string | null
@@ -30,6 +32,8 @@ const notFound = (what: string) => ({ status: 404, json: { status: 404, title: '
 export async function stubAssetsApi(page: Page) {
   const assets = new Map<string, Asset>()
   const properties = new Map<string, Property>()
+  // Numbered by the stub and never reused, as in the backend; the tests use one project per stub.
+  let lastNumber = 0
 
   await page.route(/\/api\/v1\/item-definitions\/[^/]+\/assets(\/.*)?(\?.*)?$/, async (route) => {
     const request = route.request()
@@ -39,7 +43,13 @@ export async function stubAssetsApi(page: Page) {
 
     if (!assetId) {
       if (method === 'GET') return route.fulfill({ json: [...assets.values()].filter((a) => a.item_definition_id === itemId).map(withoutNulls) })
-      const asset: Asset = { ...(request.postDataJSON() as Omit<Asset, 'id' | 'item_definition_id'>), id: crypto.randomUUID(), item_definition_id: itemId }
+      const asset: Asset = {
+        ...(request.postDataJSON() as Pick<Asset, 'name' | 'description' | 'identification_source'>),
+        id: crypto.randomUUID(),
+        item_definition_id: itemId,
+        display_id: `AS-${++lastNumber}`,
+        version: 1,
+      }
       assets.set(asset.id, asset)
       return route.fulfill({ status: 201, json: withoutNulls(asset) })
     }
@@ -64,7 +74,7 @@ export async function stubAssetsApi(page: Page) {
       return route.fulfill({ json: withoutNulls(property) })
     }
 
-    if (method === 'PATCH') Object.assign(asset, request.postDataJSON())
+    if (method === 'PATCH') Object.assign(asset, request.postDataJSON(), { version: asset.version + 1 })
     if (method === 'DELETE') {
       assets.delete(assetId)
       for (const [id, property] of properties) if (property.asset_id === assetId) properties.delete(id)

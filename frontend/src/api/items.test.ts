@@ -160,7 +160,7 @@ describe('createItemApi', () => {
 
   it('shows the assets of real items from the backend, in the tree without their properties', async () => {
     const assets = `${baseUrl}/api/v1/item-definitions/${ecu.id}/assets`
-    const firmware = { id: 'a1000000-0000-4000-8000-000000000001', item_definition_id: ecu.id, name: 'Firmware' }
+    const firmware = { id: 'a1000000-0000-4000-8000-000000000001', item_definition_id: ecu.id, display_id: 'AS-1', version: 1, name: 'Firmware' }
     server.use(
       http.get(assets, () => HttpResponse.json([firmware])),
       http.get(`${assets}/${firmware.id}/cybersecurity-properties`, () =>
@@ -172,8 +172,8 @@ describe('createItemApi', () => {
     )
     const api = createApi()
 
-    expect(await api.content.children(projectId, ecu.id)).toEqual([{ type: 'assets', id: firmware.id, name: 'Firmware' }])
-    const row = { id: firmware.id, code: '', name: 'Firmware', component: '', properties: ['I'], damageScenarios: 0, threatScenarios: 0, maxRisk: null }
+    expect(await api.content.children(projectId, ecu.id)).toEqual([{ type: 'assets', id: firmware.id, code: 'AS-1', name: 'Firmware' }])
+    const row = { id: firmware.id, code: 'AS-1', name: 'Firmware', component: '', properties: ['I'], damageScenarios: 0, threatScenarios: 0, maxRisk: null }
     expect(await api.content.assets(projectId, ecu.id)).toEqual([row])
     expect(await api.content.addAsset(projectId, ecu.id, { name: 'Firmware', properties: ['I'] })).toEqual(row)
     expect((await api.assets.get(projectId, firmware.id)).name).toBe('Firmware')

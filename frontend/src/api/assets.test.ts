@@ -21,7 +21,14 @@ const item = (id: string): ItemDefinition => ({
 })
 const ecu = item('0b7e1d2c-3a4f-4b5c-8d6e-7f8a9b0c1d2e')
 const gateway = item('1c8f2e3d-4b5a-4c6d-9e7f-8a9b0c1d2e3f')
-const firmware = { id: 'a1000000-0000-4000-8000-000000000001', item_definition_id: ecu.id, name: 'Firmware', description: 'Signed image' }
+const firmware = {
+  id: 'a1000000-0000-4000-8000-000000000001',
+  item_definition_id: ecu.id,
+  display_id: 'AS-1',
+  version: 1,
+  name: 'Firmware',
+  description: 'Signed image',
+}
 const assetsOf = (itemId: string) => `${baseUrl}/api/v1/item-definitions/${itemId}/assets`
 const propertiesOf = (itemId: string, assetId: string) => `${assetsOf(itemId)}/${assetId}/cybersecurity-properties`
 
@@ -60,7 +67,7 @@ describe('createAssetApi', () => {
       {
         id: firmware.id,
         item_definition_id: ecu.id,
-        code: '',
+        code: 'AS-1',
         name: 'Firmware',
         description: 'Signed image',
         identification_source: null,
@@ -76,7 +83,7 @@ describe('createAssetApi', () => {
     server.use(http.get(assetsOf(ecu.id), () => HttpResponse.json([firmware])))
     const { api } = createApi()
 
-    expect(await api.names(projectId, ecu.id)).toEqual([{ id: firmware.id, code: '', name: 'Firmware' }])
+    expect(await api.names(projectId, ecu.id)).toEqual([{ id: firmware.id, code: 'AS-1', name: 'Firmware' }])
   })
 
   it('finds the item of an asset that was not listed before in the items of the project', async () => {
