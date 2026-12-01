@@ -17,7 +17,6 @@ const server = setupServer()
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
 beforeEach(() => {
   localStorage.clear()
-  server.use(http.get(`${baseUrl}/api/v1/projects`, () => HttpResponse.json([])))
 })
 afterEach(() => server.resetHandlers())
 afterAll(() => server.close())

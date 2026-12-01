@@ -10,7 +10,7 @@ export type AssistantAnswer = components['schemas']['AssistantOutputBody']
 
 /**
  * Whether the assistant is enabled, `GET /api/v1/assistant`. It is behind the backend flag ASSISTANT_ENABLED (#393),
- * so the workspace shows it only when this is true; signed out, loading and errors count as disabled.
+ * so the workspace and the project list show it only when this is true; signed out, loading and errors count as disabled.
  */
 export function useAssistantEnabled(): boolean {
   const { client } = useApi()
