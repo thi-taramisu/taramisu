@@ -108,6 +108,20 @@ Check `docker volume ls` and migrate or explicitly override the volume names bef
 `COMPOSE_PROJECT_NAME` (or Docker Compose `-p`) changes both container/network names and the volume prefixes.
 Use a separate checkout, secrets file, and free host ports as well when running multiple stacks.
 
+## AI assistant (feature flag)
+
+The assistant is off by default, so it can be merged and deployed before it is ready for every user. To turn it on, set
+both in `iam/.env` and restart with `make -C deploy up`:
+
+```sh
+ASSISTANT_ENABLED=true
+LLM_API_KEY=...   # personal SAIA key from https://saia.gwdg.de/keys
+```
+
+With the flag off, the API does not send questions to the LLM service (the assistant endpoint answers 503), and
+`GET /api/v1/assistant` reports `{"enabled": false}`, so the workspace hides the Assistant button and panel.
+With the flag on but no `LLM_API_KEY`, the panel is shown and answers that the assistant is not available.
+
 ## Assistant tracing with Langfuse (optional)
 
 The LLM service can report every model call to a self-hosted [Langfuse](https://langfuse.com): messages, answer, tool calls,

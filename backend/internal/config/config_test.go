@@ -25,6 +25,7 @@ func clearOIDCEnv(t *testing.T) {
 	t.Setenv("AUDIT_RETENTION_AFTER_DELETE", "")
 	t.Setenv("PROJECT_DELETE_GRACE_PERIOD", "")
 	t.Setenv("REQUIRE_IF_MATCH", "")
+	t.Setenv("ASSISTANT_ENABLED", "")
 }
 
 func TestLoadDefaultsHTTPAddr(t *testing.T) {
@@ -453,6 +454,34 @@ func TestLoadRequireIfMatch(t *testing.T) {
 		}
 		if err != nil || cfg.RequireIfMatch != tt.want {
 			t.Errorf("REQUIRE_IF_MATCH=%q: RequireIfMatch = %v, %v; want %v", tt.raw, cfg.RequireIfMatch, err, tt.want)
+		}
+	}
+}
+
+// The assistant stays off until ASSISTANT_ENABLED is set, so it can be merged into main without reaching users (#393).
+func TestLoadAssistantEnabled(t *testing.T) {
+	for _, tt := range []struct {
+		raw       string
+		want      bool
+		wantError bool
+	}{
+		{raw: "", want: false},
+		{raw: "true", want: true},
+		{raw: "false", want: false},
+		{raw: "yes", wantError: true},
+	} {
+		clearOIDCEnv(t)
+		t.Setenv("DATABASE_URL", "postgres://user@localhost:5432/taramisu")
+		t.Setenv("ASSISTANT_ENABLED", tt.raw)
+		cfg, err := Load()
+		if tt.wantError {
+			if err == nil || !strings.Contains(err.Error(), "ASSISTANT_ENABLED") {
+				t.Errorf("ASSISTANT_ENABLED=%q: error = %v, want one naming the variable", tt.raw, err)
+			}
+			continue
+		}
+		if err != nil || cfg.AssistantEnabled != tt.want {
+			t.Errorf("ASSISTANT_ENABLED=%q: AssistantEnabled = %v, %v; want %v", tt.raw, cfg.AssistantEnabled, err, tt.want)
 		}
 	}
 }

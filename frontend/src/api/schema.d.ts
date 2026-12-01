@@ -4,6 +4,26 @@
  */
 
 export interface paths {
+    "/api/v1/assistant": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Report whether the AI assistant is enabled
+         * @description The frontend shows the assistant only when it is enabled (ASSISTANT_ENABLED and LLM_URL).
+         */
+        get: operations["assistant-status"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/groups": {
         parameters: {
             query?: never;
@@ -886,6 +906,9 @@ export interface components {
             answer: string;
             tools_used: string[] | null;
             usage: components["schemas"]["AssistantUsage"];
+        };
+        AssistantStatusOutputBody: {
+            enabled: boolean;
         };
         AssistantUsage: {
             /** Format: int64 */
@@ -1961,6 +1984,35 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    "assistant-status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantStatusOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
     "list-assignable-groups": {
         parameters: {
             query?: never;

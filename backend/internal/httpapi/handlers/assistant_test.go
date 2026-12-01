@@ -350,3 +350,42 @@ func TestAssistantRequiresLogin(t *testing.T) {
 		t.Errorf("status = %d, want 401", w.Code)
 	}
 }
+
+// The frontend shows the assistant only when the API reports it as enabled (#393).
+func TestAssistantStatus(t *testing.T) {
+	for _, tt := range []struct {
+		name  string
+		model llm.Client
+		want  bool
+	}{
+		{name: "enabled with a model client", model: &fakeModel{}, want: true},
+		{name: "disabled without a model client", model: nil, want: false},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			handler, token, _ := assistantAPI(t, db.ProjectRoleVIEWER, tt.model)
+
+			w := request(handler, http.MethodGet, "/api/v1/assistant", "", token)
+
+			if w.Code != http.StatusOK {
+				t.Fatalf("status = %d, body = %s", w.Code, w.Body)
+			}
+			var out struct {
+				Enabled *bool `json:"enabled"`
+			}
+			if err := json.Unmarshal(w.Body.Bytes(), &out); err != nil {
+				t.Fatal(err)
+			}
+			if out.Enabled == nil || *out.Enabled != tt.want {
+				t.Errorf("enabled = %v, want %v (body %s)", out.Enabled, tt.want, w.Body)
+			}
+		})
+	}
+}
+
+func TestAssistantStatusRequiresLogin(t *testing.T) {
+	handler, _, _ := assistantAPI(t, db.ProjectRoleVIEWER, &fakeModel{})
+
+	if w := request(handler, http.MethodGet, "/api/v1/assistant", "", nil); w.Code != http.StatusUnauthorized {
+		t.Errorf("status = %d, want 401", w.Code)
+	}
+}

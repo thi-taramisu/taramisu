@@ -6,6 +6,7 @@ import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
 import { NotFoundPage } from '../../pages/NotFoundPage'
 import { AssistantPanel } from '../assistant/AssistantPanel'
+import { useAssistantEnabled } from '../../api/queries/assistant'
 import { isNotFound } from '../../api/errors'
 import { useProjectTree } from '../../api/queries/items'
 import { useProject, useProjectAccess } from '../../api/queries/projects'
@@ -33,6 +34,7 @@ export function WorkspaceLayout() {
   const [searchParams, setSearchParams] = useSearchParams()
   const graphView = searchParams.get('view') === 'graph'
   const [assistantOpen, setAssistantOpenState] = useState(loadAssistantOpen)
+  const assistantEnabled = useAssistantEnabled()
 
   function setAssistantOpen(open: boolean) {
     setAssistantOpenState(open)
@@ -58,10 +60,12 @@ export function WorkspaceLayout() {
           onCheckedChange={(checked) => setSearchParams(checked ? { view: 'graph' } : {})}
         />
         <Label htmlFor="graph-view">{t('navigation.graph')}</Label>
-        <Button size="sm" variant={assistantOpen ? 'secondary' : 'ghost'} aria-pressed={assistantOpen}
-          onClick={() => setAssistantOpen(!assistantOpen)}>
-          <Bot /> {t('navigation.assistant')}
-        </Button>
+        {assistantEnabled && (
+          <Button size="sm" variant={assistantOpen ? 'secondary' : 'ghost'} aria-pressed={assistantOpen}
+            onClick={() => setAssistantOpen(!assistantOpen)}>
+            <Bot /> {t('navigation.assistant')}
+          </Button>
+        )}
       </ProjectHeader>
       <ArchivedProjectBanner projectId={projectId} />
       {/* Without the project nothing can be edited, so a failed load must not look like a read-only project. */}
@@ -87,7 +91,7 @@ export function WorkspaceLayout() {
         <main className="relative min-w-0 flex-1 overflow-y-auto p-6">
           {project.data ? <Outlet /> : <output>{t('ui:loading')}</output>}
         </main>
-        <AssistantPanel open={assistantOpen} onClose={() => setAssistantOpen(false)} />
+        {assistantEnabled && <AssistantPanel open={assistantOpen} onClose={() => setAssistantOpen(false)} />}
       </div>
     </div>
   )

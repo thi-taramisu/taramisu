@@ -20,6 +20,7 @@ import (
 	"net/url"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 
@@ -45,9 +46,9 @@ func main() {
 
 func run() error {
 	addr := envOr("HTTP_ADDR", defaultHTTPAddr)
-	upstream, err := url.Parse(envOr("LLM_UPSTREAM_URL", defaultUpstreamURL))
-	if err != nil || (upstream.Scheme != "http" && upstream.Scheme != "https") || upstream.Host == "" {
-		return fmt.Errorf("invalid LLM_UPSTREAM_URL %q", os.Getenv("LLM_UPSTREAM_URL"))
+	upstream, err := parseUpstream(envOr("LLM_UPSTREAM_URL", defaultUpstreamURL))
+	if err != nil {
+		return err
 	}
 	apiKey := os.Getenv("LLM_API_KEY")
 	if apiKey == "" {
@@ -177,6 +178,19 @@ func (r *statusRecorder) Write(p []byte) (int, error) {
 }
 
 func (r *statusRecorder) Unwrap() http.ResponseWriter { return r.ResponseWriter }
+
+// parseUpstream checks LLM_UPSTREAM_URL. The service forwards /v1/... paths unchanged, so the URL must not end in
+// /v1 like the base URL that OpenAI-compatible clients usually take; every request would go to /v1/v1/... otherwise.
+func parseUpstream(raw string) (*url.URL, error) {
+	upstream, err := url.Parse(raw)
+	if err != nil || (upstream.Scheme != "http" && upstream.Scheme != "https") || upstream.Host == "" {
+		return nil, fmt.Errorf("invalid LLM_UPSTREAM_URL %q", raw)
+	}
+	if strings.HasSuffix(strings.TrimRight(upstream.Path, "/"), "/v1") {
+		return nil, fmt.Errorf("invalid LLM_UPSTREAM_URL %q: leave out /v1, the service adds it", raw)
+	}
+	return upstream, nil
+}
 
 func envOr(name, fallback string) string {
 	if value := os.Getenv(name); value != "" {

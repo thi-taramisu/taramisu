@@ -32,6 +32,8 @@ type Config struct {
 	AuthentikToken            string
 	IAMUserCacheTTL           time.Duration
 	AuthentikMetadataCacheTTL time.Duration
+	// AssistantEnabled turns the AI assistant on; off by default so it can ship in main unused (#393).
+	AssistantEnabled bool
 	// LLMURL is the base URL of the LLM service (deploy/compose.llm.yaml); empty disables the assistant.
 	LLMURL                    string
 	LLMModel                  string
@@ -142,13 +144,13 @@ func Load() (Config, error) {
 	}
 
 	// Off until every client sends If-Match, so that the current frontend can still save (#241).
-	requireIfMatch := false
-	if raw := os.Getenv("REQUIRE_IF_MATCH"); raw != "" {
-		parsed, err := strconv.ParseBool(raw)
-		if err != nil {
-			return Config{}, fmt.Errorf("invalid REQUIRE_IF_MATCH: must be a boolean such as true or false: %q", raw)
-		}
-		requireIfMatch = parsed
+	requireIfMatch, err := boolEnv("REQUIRE_IF_MATCH")
+	if err != nil {
+		return Config{}, err
+	}
+	assistantEnabled, err := boolEnv("ASSISTANT_ENABLED")
+	if err != nil {
+		return Config{}, err
 	}
 
 	logLevel := slog.LevelInfo
@@ -169,6 +171,7 @@ func Load() (Config, error) {
 		AuthentikToken:            authentikToken,
 		IAMUserCacheTTL:           iamUserCacheTTL,
 		AuthentikMetadataCacheTTL: authentikMetadataCacheTTL,
+		AssistantEnabled:          assistantEnabled,
 		LLMURL:                    llmURL,
 		LLMModel:                  llmModel,
 		LogLevel:                  logLevel,
@@ -261,6 +264,19 @@ func positiveDuration(name string, fallback time.Duration) (time.Duration, error
 	parsed, err := time.ParseDuration(raw)
 	if err != nil || parsed <= 0 {
 		return 0, fmt.Errorf("invalid %s: must be a positive duration: %q", name, raw)
+	}
+	return parsed, nil
+}
+
+// boolEnv reads a boolean variable; unset or empty is false.
+func boolEnv(name string) (bool, error) {
+	raw := os.Getenv(name)
+	if raw == "" {
+		return false, nil
+	}
+	parsed, err := strconv.ParseBool(raw)
+	if err != nil {
+		return false, fmt.Errorf("invalid %s: must be a boolean such as true or false: %q", name, raw)
 	}
 	return parsed, nil
 }

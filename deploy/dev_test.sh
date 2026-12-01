@@ -105,6 +105,9 @@ unset DOCKER_UNAVAILABLE
 run --init
 ! grep -q ' up ' "$COMMAND_LOG"
 test -n "$(find "$scratch/iam/.env" -perm 600)"
+# taramisu-ctl.sh refuses empty variables on the server, so optional settings must stay commented out.
+empty=$(grep -E '^[A-Z_]+=$' "$scratch/iam/.env" || true)
+test -z "$empty" || { echo "empty variables in iam/.env: $empty" >&2; exit 1; }
 original=$(cksum "$scratch/iam/.env")
 run
 awk '

@@ -237,6 +237,18 @@
         ],
         "type": "object"
       },
+      "AssistantStatusOutputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "enabled"
+        ],
+        "type": "object"
+      },
       "AssistantUsage": {
         "additionalProperties": false,
         "properties": {
@@ -3619,6 +3631,43 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/v1/assistant": {
+      "get": {
+        "description": "The frontend shows the assistant only when it is enabled (ASSISTANT_ENABLED and LLM_URL).",
+        "operationId": "assistant-status",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssistantStatusOutputBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Report whether the AI assistant is enabled",
+        "tags": [
+          "Assistant"
+        ]
+      }
+    },
     "/api/v1/groups": {
       "get": {
         "description": "Groups with the taramisu_assignable attribute. Returns 503 when Authentik is not configured or unavailable.",
