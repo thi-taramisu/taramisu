@@ -54,7 +54,7 @@ export function GraphNode({ data }: NodeProps<RelationNode>) {
             if (event.detail === 0) inspect(element.key)
             else if (!pointer.current.moved && event.detail === 1) {
               // Do not redraw the graph between the two clicks of a double-click.
-              inspectTimer.current = setTimeout(() => inspect(element.key), 500)
+              inspectTimer.current = setTimeout(() => inspect(element.key), 300)
             }
           }}
           onDoubleClick={() => {
