@@ -4,7 +4,7 @@
     "projects": "Projects",
     "archive": "Archive",
     "favorites": "Favorites",
-    "allProjects": "All Projects",
+    "allProjects": "All projects",
     "settings": "Settings",
     "general": "General",
     "members": "Members",
@@ -13,7 +13,7 @@
     "mainNavigation": "Main navigation",
     "expandSidebar": "Expand sidebar",
     "collapseSidebar": "Collapse sidebar",
-    "createProject": "Create Project",
+    "createProject": "Create project",
     "signIn": "Sign in",
     "signOut": "Sign out",
     "back": "Back",
@@ -46,9 +46,9 @@
   "entities": {
     "items": "Item",
     "assets": "Asset",
-    "damage-scenarios": "Damage Scenario",
-    "threat-scenarios": "Threat Scenario",
-    "attack-paths": "Attack Path"
+    "damage-scenarios": "Damage scenario",
+    "threat-scenarios": "Threat scenario",
+    "attack-paths": "Attack path"
   },
   "search": {
     "title": "Search projects and elements",
@@ -97,8 +97,15 @@
   "entityGroups": {
     "items": "Items",
     "assets": "Assets",
-    "damage-scenarios": "Damage Scenarios",
-    "threat-scenarios": "Threat Scenarios",
-    "attack-paths": "Attack Paths"
+    "damage-scenarios": "Damage scenarios",
+    "threat-scenarios": "Threat scenarios",
+    "attack-paths": "Attack paths"
+  },
+  "entitiesInline": {
+    "items": "item",
+    "assets": "asset",
+    "damage-scenarios": "damage scenario",
+    "threat-scenarios": "threat scenario",
+    "attack-paths": "attack path"
   }
 }

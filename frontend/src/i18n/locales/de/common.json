@@ -100,5 +100,12 @@
     "damage-scenarios": "Schadensszenarien",
     "threat-scenarios": "Bedrohungsszenarien",
     "attack-paths": "Angriffspfade"
+  },
+  "entitiesInline": {
+    "items": "Item",
+    "assets": "Asset",
+    "damage-scenarios": "Schadensszenario",
+    "threat-scenarios": "Bedrohungsszenario",
+    "attack-paths": "Angriffspfad"
   }
 }

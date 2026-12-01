@@ -208,3 +208,8 @@ Literal JSX text and user-facing attributes such as labels, titles and placehold
 Tests, mocks, fixtures, stories and palette demos are excluded. For intentional text, put a comment
 such as `{/* i18n-allow-next-line */}` immediately above the line reported in the warning.
 The exception applies only to hardcoded text on that line.
+
+## Naming conventions
+
+Use the [frontend terminology](../docs/internal/frontend-terminology.md) for English and German labels, sentence case,
+translated sentence-internal terms and their corresponding domain symbols. UI text changes do not rename API contracts or user data.

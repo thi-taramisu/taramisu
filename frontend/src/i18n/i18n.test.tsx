@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react'
+import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { LanguageSelector } from '@/components/layout/LanguageSelector'
@@ -118,8 +118,8 @@ it.each(['en', 'de'])('uses %s throughout the create-project dialog and preserve
   await i18n.changeLanguage(language)
   const { user } = renderApp('/projects')
   const de = language === 'de'
-  await user.click(screen.getByRole('button', { name: de ? 'Projekt erstellen' : 'Create Project' }))
-  expect(screen.getByRole('dialog', { name: de ? 'Projekt erstellen' : 'Create Project' })).toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: de ? 'Projekt erstellen' : 'Create project' }))
+  expect(screen.getByRole('dialog', { name: de ? 'Projekt erstellen' : 'Create project' })).toBeInTheDocument()
   expect(screen.getByRole('button', { name: de ? 'Schließen' : 'Close' })).toBeInTheDocument()
   expect(screen.getByRole('button', { name: de ? 'Abbrechen' : 'Cancel' })).toBeInTheDocument()
   await user.type(screen.getByLabelText(de ? 'Projektname' : 'Project name'), 'Mein TARA-Projekt')
@@ -187,7 +187,7 @@ it('keeps the threat definition and relations translated when switching with an 
 })
 
 it.each([
-  ['en', 'New', ['Item', 'Asset', 'Damage Scenario', 'Threat Scenario', 'Attack Path']],
+  ['en', 'New', ['Item', 'Asset', 'Damage scenario', 'Threat scenario', 'Attack path']],
   ['de', 'Neu', ['Item', 'Asset', 'Schadensszenario', 'Bedrohungsszenario', 'Angriffspfad']],
 ] as const)('uses consistent glossary labels in the %s new-element menu', async (language, button, labels) => {
   await i18n.changeLanguage(language)
@@ -204,4 +204,22 @@ it('translates the attack potential factors and keeps the selected score', async
   expect(screen.getByRole('radiogroup', { name: 'Verstrichene Zeit' })).toBeInTheDocument()
   expect(screen.getByRole('radio', { name: '≤6 Monate 17 Punkte' })).toBeChecked()
   expect(screen.getByText('21 Punkte')).toBeInTheDocument()
+})
+
+
+it.each([
+  ['en', 'New', 'Damage scenario', 'Relations', 'Threat scenarios', 'Add threat scenario', 'Create new threat scenario…'],
+  ['de', 'Neu', 'Schadensszenario', 'Verknüpfungen', 'Bedrohungsszenarien', 'Bedrohungsszenario hinzufügen', 'Bedrohungsszenario erstellen…'],
+] as const)('uses the same domain terms in %s headings, menus and composed relation actions', async (language, newButton, entity, relations, threats, add, create) => {
+  await i18n.changeLanguage(language)
+  const { user } = renderApp('/projects/headlamp/damage-scenarios/ds-01')
+  await screen.findByRole('heading', { name: new RegExp(entity + ' DS-1') })
+  await user.click(screen.getByRole('button', { name: newButton }))
+  expect(screen.getByRole('menuitem', { name: entity })).toBeInTheDocument()
+  await user.keyboard('{Escape}')
+  await user.click(screen.getByRole('link', { name: new RegExp('^' + relations) }))
+  const section = within(await screen.findByRole('region', { name: threats }))
+  await user.click(section.getByRole('button', { name: add }))
+  const dialog = within(await screen.findByRole('dialog', { name: add }))
+  expect(dialog.getByRole('button', { name: create })).toBeInTheDocument()
 })
