@@ -334,7 +334,7 @@ erDiagram
   (e.g., if Safety Risk = `5` and Operational Risk = `2`, the overall `max_risk_score` of the Threat Scenario is `5`).
   The aggregated feasibility and `max_risk_score` are calculated when read (`GET /threat-scenarios/{id}/risks`, export)
   and not stored on `THREAT_SCENARIO`, so rating changes do not raise its version.
-  See the [risk calculation](../dev-workflow/risk-api.md#risk-calculation) for the matrix and when it runs.
+  See the [risk calculation](risk-calculation.md) for the rules and the matrix.
 
 ### 2.6 Risk Treatment Decision (`15.9`)
 

@@ -63,7 +63,7 @@ project.
    the project, so it stays visible who had access. Content records deleted by cascade get no event of their own; the deletion
    event of their parent ends their history. Likewise, the risk values that the backend calculates get no event of their own:
    the event of the rating or link change that caused the recalculation records the cause, and the risk values follow from
-   the recorded state ([risk calculation](../dev-workflow/risk-api.md#risk-calculation)). A treatment decision that loses
+   the recorded state ([risk calculation](risk-calculation.md)). A treatment decision that loses
    its risk value in such a change is a change of a work product, so it gets a `risk_treatment_decision.updated` event of
    its own, recorded after the event of the operation (`db.Change.Also`). The one-off migration that calculated the
    existing risk values released decisions without events, as no user made that change.

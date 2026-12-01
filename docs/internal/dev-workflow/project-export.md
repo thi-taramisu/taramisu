@@ -71,7 +71,7 @@ It has the structure of the export (see above) and accepts an export unchanged. 
 - **Lists may be left out** when they are empty.
 - **Risks are calculated again.** `aggregated_attack_feasibility`, `max_risk_score`, and the `risk_score` and
   `determination_method` of risk values are ignored: the import calculates the risk values from the imported ratings and
-  links (see the [risk calculation](risk-api.md#risk-calculation)). A risk value of the document only tells which one a
+  links (see the [risk calculation](../architecture/risk-calculation.md)). A risk value of the document only tells which one a
   treatment decision refers to: the calculated risk value of the same impact rating, or none if the ratings give none.
   Two risk values of one threat scenario with the same impact rating are accepted and refer to the same calculated one.
 - **IDs are keys.** The import gives every record a new ID. An `id` is only needed for a record that another record refers

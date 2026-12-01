@@ -326,7 +326,8 @@ of their risk values. These changes take a per-item lock first (`Store.LockRiskI
 `/api/v1/threat-scenarios/{threat_scenario_id}/risk-treatment-decisions` provides authenticated CRUD.
 Both use shared project authorization: Viewers can read; Editors and Owners can write.
 Non-members receive 404; members with insufficient roles receive 403. Related records and treatment claims are validated.
-See the [risk API](../docs/internal/dev-workflow/risk-api.md) for the calculation, methods, fields, pagination, and errors.
+See [Risk calculation](../docs/internal/architecture/risk-calculation.md) for the rules and the
+[risk API](../docs/internal/dev-workflow/risk-api.md) for the methods, fields, pagination, and errors.
 
 ## OpenAPI contract
 

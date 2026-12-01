@@ -23,7 +23,7 @@ Compared on 2026-11-08 against `main` at `ae76b8d`.
 | All elements | Store IDs for elements | High | | #239 |
 | All elements | Global search by name and display ID, with filters, limited to accessible projects (#193) | High | Waiting for frontend concept (#193) | #240 |
 | Attack path | (Optional) Rating method per path: attack potential, CVSS exploitability, or attack vector | Low | | #234 |
-| Risk | Risk calculation and aggregated feasibility and risk values | High | Agreed that risk values are calculated by the backend; see the [risk calculation](dev-workflow/risk-api.md#risk-calculation) | #360 |
+| Risk | Risk calculation and aggregated feasibility and risk values | High | Agreed that risk values are calculated by the backend; see the [risk calculation](architecture/risk-calculation.md) | #360 |
 | Collaboration | Protection against conflicting edits (#89) | Medium | | #241 |
 | AI | (Optional) AI assistant with on/off setting per project, off by default | Low | | |
 | AI | (Optional) Elements and fields marked "AI" until reviewed; accepted suggestions logged | Low | | |

@@ -31,29 +31,12 @@ Routes use the [shared project authorization](../architecture/iam/project-roles.
 
 ## Risk calculation
 
-The backend calculates one risk value per threat scenario and rated impact rating of a linked damage scenario
-(ISO/SAE 21434 15.8.2 NOTE 1):
-
-1. **Attack feasibility of the threat scenario:** the highest `feasibility_rating` of its linked attack paths
-   (15.8.2 NOTE 2). Unrated paths do not count; partial early-stage paths count like the others (the frontend marks
-   them). On equal feasibility, the path with the lowest display number decides.
-   The rating method of each path ([#234](https://github.com/thi-taramisu/taramisu/issues/234)) derives its feasibility.
-2. **Damage scenarios:** every damage scenario linked through `threat_damage_link` counts. Whether one of the threat's
-   targets leads to it does not change the risk; the frontend shows that as a warning. The Risks tab currently still leaves
-   such damage scenarios out of its overall maximum (`riskView.ts`), so it can show a lower maximum than `max_risk_score`
-   until it reads `GET /risks`.
-3. **Risk value:** the risk matrix below, with `determination_method` `RISK_MATRIX`. Impact ratings without a value or
-   omitted per PM-15-07 get no risk value, and a threat scenario without a rated attack path has none.
-
-| Impact \ Feasibility | VERY_LOW | LOW | MEDIUM | HIGH |
-| --- | --- | --- | --- | --- |
-| SEVERE | 2 | 3 | 4 | 5 |
-| MAJOR | 1 | 2 | 3 | 4 |
-| MODERATE | 1 | 2 | 2 | 3 |
-| NEGLIGIBLE | 1 | 1 | 1 | 1 |
-
-The matrix is fixed in `backend/internal/db/risk_calculation.go`; the frontend shows the same one
-(`frontend/src/api/riskMatrix.ts`).
+The rules, the risk matrix, and an example are in [Risk calculation](../architecture/risk-calculation.md). In the
+code: the matrix is in `backend/internal/db/risk_calculation.go` (the frontend's copy is `frontend/src/api/riskMatrix.ts`),
+every risk value has `determination_method` `RISK_MATRIX`, and every damage scenario linked through `threat_damage_link`
+counts. The Risks tab still leaves damage scenarios that no target leads to out of its maximum (`riskView.ts`), so it can
+show a lower maximum than `max_risk_score` until it reads `GET /risks`. The feasibility of each attack path comes from its
+rating method ([#234](https://github.com/thi-taramisu/taramisu/issues/234)).
 
 ### When it runs
 
