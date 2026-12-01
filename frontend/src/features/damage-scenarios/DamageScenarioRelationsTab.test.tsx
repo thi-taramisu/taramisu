@@ -34,7 +34,7 @@ describe('damage scenario relations', () => {
     // The asset has no C, so it is shown as not available instead of being a toggle.
     expect(within(properties).queryByRole('button', { name: 'AS-1 Confidentiality' })).not.toBeInTheDocument()
     expect(within(properties).getByText('Confidentiality: not a property of this asset')).toBeInTheDocument()
-    expect(section('Threat Scenarios').getByRole('link', { name: 'Spoofed headlamp command on the CAN bus' })).toHaveAttribute(
+    expect(section('Threat scenarios').getByRole('link', { name: 'Spoofed headlamp command on the CAN bus' })).toHaveAttribute(
       'href',
       `${project}/threat-scenarios/ts-01`,
     )
@@ -44,15 +44,15 @@ describe('damage scenario relations', () => {
     renderApp(page)
 
     expect((await findSection('Assets')).getByTitle('Above in the hierarchy')).toHaveTextContent('Above in the hierarchy')
-    expect(section('Threat Scenarios').getByTitle('Below in the hierarchy')).toHaveTextContent('Below in the hierarchy')
+    expect(section('Threat scenarios').getByTitle('Below in the hierarchy')).toHaveTextContent('Below in the hierarchy')
   })
 
   it('adds further threat scenarios and shows them in the tree and tab count', async () => {
     const { user, api } = renderApp(page)
 
-    await add(user, 'Threat Scenarios', 'Add Threat Scenario', /TS-2 Replayed headlamp command/)
+    await add(user, 'Threat scenarios', 'Add threat scenario', /TS-2 Replayed headlamp command/)
 
-    expect(await section('Threat Scenarios').findByRole('link', { name: 'Replayed headlamp command on the CAN bus' })).toBeInTheDocument()
+    expect(await section('Threat scenarios').findByRole('link', { name: 'Replayed headlamp command on the CAN bus' })).toBeInTheDocument()
     expect(await within(tree()).findByRole('link', { name: /TS-2 Replayed headlamp command/ })).toBeInTheDocument()
     expect(await screen.findByRole('link', { name: 'Relations 3' })).toBeInTheDocument()
     expect((await api.damageScenarios.relations('headlamp', 'ds-01')).threatScenarios.map((t) => t.code)).toEqual(['TS-1', 'TS-2'])
@@ -61,13 +61,13 @@ describe('damage scenario relations', () => {
   it('offers only threat scenarios that are not linked yet', async () => {
     const { user } = renderApp(page)
 
-    await user.click((await findSection('Threat Scenarios')).getByRole('button', { name: 'Add Threat Scenario' }))
+    await user.click((await findSection('Threat scenarios')).getByRole('button', { name: 'Add threat scenario' }))
 
-    const dialog = within(await screen.findByRole('dialog', { name: 'Add Threat Scenario' }))
+    const dialog = within(await screen.findByRole('dialog', { name: 'Add threat scenario' }))
     expect(dialog.queryByRole('button', { name: /TS-1/ })).not.toBeInTheDocument()
     expect(dialog.getByRole('button', { name: /TS-2/ })).toBeInTheDocument()
     expect(dialog.getByRole('button', { name: /TS-3/ })).toBeInTheDocument()
-    expect(dialog.getByRole('button', { name: 'Create new Threat Scenario…' })).toBeEnabled()
+    expect(dialog.getByRole('button', { name: 'Create new threat scenario…' })).toBeEnabled()
   })
 
   it('links one threat scenario to several damage scenarios', async () => {
@@ -79,7 +79,7 @@ describe('damage scenario relations', () => {
     })
     const { user } = renderApp(`${project}/damage-scenarios/${second.id}/relations`, api)
 
-    await add(user, 'Threat Scenarios', 'Add Threat Scenario', /TS-1 Spoofed/)
+    await add(user, 'Threat scenarios', 'Add threat scenario', /TS-1 Spoofed/)
 
     await waitFor(() => expect(within(tree()).getAllByRole('link', { name: new RegExp(TS01) })).toHaveLength(2))
     // The attack paths of the threat scenario come along.
@@ -89,15 +89,15 @@ describe('damage scenario relations', () => {
   it('removes a threat scenario link after confirmation and keeps the threat scenario available', async () => {
     const { user, api } = renderApp(page)
 
-    await user.click((await findSection('Threat Scenarios')).getByRole('button', { name: `Remove link to ${TS01}` }))
+    await user.click((await findSection('Threat scenarios')).getByRole('button', { name: `Remove link to ${TS01}` }))
     await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Cancel' }))
-    expect(section('Threat Scenarios').getByRole('link', { name: 'Spoofed headlamp command on the CAN bus' })).toBeInTheDocument()
-    await waitFor(() => expect(section('Threat Scenarios').getByRole('button', { name: `Remove link to ${TS01}` })).toHaveFocus())
+    expect(section('Threat scenarios').getByRole('link', { name: 'Spoofed headlamp command on the CAN bus' })).toBeInTheDocument()
+    await waitFor(() => expect(section('Threat scenarios').getByRole('button', { name: `Remove link to ${TS01}` })).toHaveFocus())
 
-    await remove(user, 'Threat Scenarios', TS01)
+    await remove(user, 'Threat scenarios', TS01)
 
-    expect(await section('Threat Scenarios').findByText('No threat scenarios linked yet.')).toBeInTheDocument()
-    await waitFor(() => expect(section('Threat Scenarios').getByRole('button', { name: 'Add Threat Scenario' })).toHaveFocus())
+    expect(await section('Threat scenarios').findByText('No threat scenarios linked yet.')).toBeInTheDocument()
+    await waitFor(() => expect(section('Threat scenarios').getByRole('button', { name: 'Add threat scenario' })).toHaveFocus())
     expect(await screen.findByRole('link', { name: 'Relations 1' })).toBeInTheDocument()
     expect(await api.content.threatScenarios('headlamp', 'i-01')).toContainEqual(expect.objectContaining({ code: 'TS-1' }))
   })
@@ -107,8 +107,8 @@ describe('damage scenario relations', () => {
     await api.content.addAsset('headlamp', 'i-01', { name: 'Unrated asset', properties: [] })
     const { user } = renderApp(page, api)
 
-    await user.click((await findSection('Assets')).getByRole('button', { name: 'Add Asset' }))
-    const dialog = within(await screen.findByRole('dialog', { name: 'Add Asset' }))
+    await user.click((await findSection('Assets')).getByRole('button', { name: 'Add asset' }))
+    const dialog = within(await screen.findByRole('dialog', { name: 'Add asset' }))
     expect(dialog.queryByRole('button', { name: /Unrated asset/ })).not.toBeInTheDocument()
     await user.click(dialog.getByRole('button', { name: /AS-4 Diagnostic session key/ }))
 
@@ -120,8 +120,8 @@ describe('damage scenario relations', () => {
   it('shows the properties of each asset in the add dialog and links all of them', async () => {
     const { user, api } = renderApp(page)
 
-    await user.click((await findSection('Assets')).getByRole('button', { name: 'Add Asset' }))
-    const dialog = within(await screen.findByRole('dialog', { name: 'Add Asset' }))
+    await user.click((await findSection('Assets')).getByRole('button', { name: 'Add asset' }))
+    const dialog = within(await screen.findByRole('dialog', { name: 'Add asset' }))
     await user.click(dialog.getByRole('button', { name: 'AS-4 Diagnostic session key Properties C, I' }))
 
     await section('Assets').findByRole('group', { name: 'AS-4 properties' })
@@ -131,8 +131,8 @@ describe('damage scenario relations', () => {
   it('filters the elements to link by name and ID and starts a new search on every opening', async () => {
     const { user } = renderApp(page)
     const openDialog = async () => {
-      await user.click((await findSection('Threat Scenarios')).getByRole('button', { name: 'Add Threat Scenario' }))
-      return within(await screen.findByRole('dialog', { name: 'Add Threat Scenario' }))
+      await user.click((await findSection('Threat scenarios')).getByRole('button', { name: 'Add threat scenario' }))
+      return within(await screen.findByRole('dialog', { name: 'Add threat scenario' }))
     }
     const dialog = await openDialog()
     const search = dialog.getByRole('textbox', { name: 'Search by name, ID, or type a new name' })
@@ -172,8 +172,8 @@ describe('damage scenario relations', () => {
     await remove(user, 'Assets', A01)
 
     expect(await section('Assets').findByText('No assets linked yet.')).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: 'Headlamp turns off while driving at night, Damage Scenario DS-1' })).toBeInTheDocument()
-    const unassigned = within(await within(tree()).findByRole('list', { name: 'Damage Scenarios in Headlamp system' }))
+    expect(screen.getByRole('heading', { name: 'Headlamp turns off while driving at night, Damage scenario DS-1' })).toBeInTheDocument()
+    const unassigned = within(await within(tree()).findByRole('list', { name: 'Damage scenarios in Headlamp system' }))
     expect(unassigned.getByRole('link', { name: /DS-1/ })).toHaveAttribute('aria-current', 'page')
     expect(unassigned.getByRole('link', { name: /TS-1/ })).toBeInTheDocument()
     expect(within(tree()).getAllByRole('link', { name: /DS-1/ })).toHaveLength(1)
@@ -185,10 +185,10 @@ describe('damage scenario relations', () => {
     api.damageScenarios.linkThreatScenario = () => Promise.reject(new ApiError(500, 'Server error'))
     const { user } = renderApp(page, api)
 
-    await add(user, 'Threat Scenarios', 'Add Threat Scenario', /TS-3/)
+    await add(user, 'Threat scenarios', 'Add threat scenario', /TS-3/)
 
-    expect(await section('Threat Scenarios').findByRole('alert')).toHaveTextContent('The link could not be changed')
-    expect(section('Threat Scenarios').getAllByRole('listitem')).toHaveLength(1)
+    expect(await section('Threat scenarios').findByRole('alert')).toHaveTextContent('The link could not be changed')
+    expect(section('Threat scenarios').getAllByRole('listitem')).toHaveLength(1)
   })
 
   it('keeps the focus on the remove button when removing fails', async () => {
@@ -196,10 +196,10 @@ describe('damage scenario relations', () => {
     api.damageScenarios.unlinkThreatScenario = () => Promise.reject(new ApiError(500, 'Server error'))
     const { user } = renderApp(page, api)
 
-    await remove(user, 'Threat Scenarios', TS01)
+    await remove(user, 'Threat scenarios', TS01)
 
-    expect(await section('Threat Scenarios').findByRole('alert')).toHaveTextContent('The link could not be changed')
-    await waitFor(() => expect(section('Threat Scenarios').getByRole('button', { name: `Remove link to ${TS01}` })).toHaveFocus())
+    expect(await section('Threat scenarios').findByRole('alert')).toHaveTextContent('The link could not be changed')
+    await waitFor(() => expect(section('Threat scenarios').getByRole('button', { name: `Remove link to ${TS01}` })).toHaveFocus())
   })
 
   it('shows an error when the relations cannot be loaded', async () => {
@@ -221,17 +221,17 @@ describe('damage scenario relations', () => {
   it('keeps the links and shows an error when refreshing them fails', async () => {
     const api = createMockItemApi()
     const { user } = renderApp(page, api)
-    await findSection('Threat Scenarios')
+    await findSection('Threat scenarios')
     api.damageScenarios.relations = () => Promise.reject(new ApiError(500, 'Server error'))
 
-    await add(user, 'Threat Scenarios', 'Add Threat Scenario', /TS-3/)
+    await add(user, 'Threat scenarios', 'Add threat scenario', /TS-3/)
 
     expect(await screen.findByText('The relations could not be refreshed.')).toBeInTheDocument()
-    expect(section('Threat Scenarios').getByRole('link', { name: 'Spoofed headlamp command on the CAN bus' })).toBeInTheDocument()
+    expect(section('Threat scenarios').getByRole('link', { name: 'Spoofed headlamp command on the CAN bus' })).toBeInTheDocument()
     // The saved link is shown although the refetch failed, and it is not offered again.
-    expect(section('Threat Scenarios').getByRole('link', { name: 'Denial of service on the body control ECU' })).toBeInTheDocument()
-    await user.click(section('Threat Scenarios').getByRole('button', { name: 'Add Threat Scenario' }))
-    expect(within(await screen.findByRole('dialog', { name: 'Add Threat Scenario' })).queryByRole('button', { name: /TS-3/ })).not.toBeInTheDocument()
+    expect(section('Threat scenarios').getByRole('link', { name: 'Denial of service on the body control ECU' })).toBeInTheDocument()
+    await user.click(section('Threat scenarios').getByRole('button', { name: 'Add threat scenario' }))
+    expect(within(await screen.findByRole('dialog', { name: 'Add threat scenario' })).queryByRole('button', { name: /TS-3/ })).not.toBeInTheDocument()
   })
 
   it('shows an error in the add dialog when the elements to link cannot be loaded', async () => {
@@ -240,14 +240,14 @@ describe('damage scenario relations', () => {
     api.content.threatScenarios = () => Promise.reject(new ApiError(500, 'Server error'))
     const { user } = renderApp(page, api)
 
-    await user.click((await findSection('Assets')).getByRole('button', { name: 'Add Asset' }))
-    const assets = within(await screen.findByRole('dialog', { name: 'Add Asset' }))
+    await user.click((await findSection('Assets')).getByRole('button', { name: 'Add asset' }))
+    const assets = within(await screen.findByRole('dialog', { name: 'Add asset' }))
     expect(await assets.findByRole('alert')).toHaveTextContent('The assets of this item could not be loaded.')
     expect(assets.queryByText('No assets left to link.')).not.toBeInTheDocument()
     await user.click(assets.getByRole('button', { name: 'Close' }))
 
-    await user.click(section('Threat Scenarios').getByRole('button', { name: 'Add Threat Scenario' }))
-    const threats = within(await screen.findByRole('dialog', { name: 'Add Threat Scenario' }))
+    await user.click(section('Threat scenarios').getByRole('button', { name: 'Add threat scenario' }))
+    const threats = within(await screen.findByRole('dialog', { name: 'Add threat scenario' }))
     expect(await threats.findByRole('alert')).toHaveTextContent('The threat scenarios of this item could not be loaded.')
   })
 
@@ -256,9 +256,9 @@ describe('damage scenario relations', () => {
     api.content.threatScenarios = () => new Promise(() => undefined)
     const { user } = renderApp(page, api)
 
-    await user.click((await findSection('Threat Scenarios')).getByRole('button', { name: 'Add Threat Scenario' }))
+    await user.click((await findSection('Threat scenarios')).getByRole('button', { name: 'Add threat scenario' }))
 
-    const dialog = within(await screen.findByRole('dialog', { name: 'Add Threat Scenario' }))
+    const dialog = within(await screen.findByRole('dialog', { name: 'Add threat scenario' }))
     expect(dialog.getByText('Loading…')).toBeInTheDocument()
     expect(dialog.queryByText('No threat scenarios left to link.')).not.toBeInTheDocument()
   })
@@ -283,7 +283,7 @@ describe('damage scenario relations', () => {
 
     expect(availability).toHaveFocus()
     await user.click(assets.getByRole('button', { name: 'AS-1 Integrity' }))
-    await user.click(assets.getByRole('button', { name: 'Add Asset' }))
+    await user.click(assets.getByRole('button', { name: 'Add asset' }))
     expect(saved).toHaveBeenCalledTimes(1)
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
 
@@ -319,9 +319,9 @@ describe('damage scenario relations', () => {
     await user.click(availability)
     await waitFor(() => expect(availability).toHaveAttribute('aria-disabled', 'true'))
 
-    const threats = section('Threat Scenarios')
+    const threats = section('Threat scenarios')
     expect(threats.getByRole('button', { name: `Remove link to ${TS01}` })).toHaveAttribute('aria-disabled', 'true')
-    await user.click(threats.getByRole('button', { name: 'Add Threat Scenario' }))
+    await user.click(threats.getByRole('button', { name: 'Add threat scenario' }))
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
 
     act(() => finish())

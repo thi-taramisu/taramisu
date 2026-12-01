@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 
-test.describe('Item Definition page', () => {
+test.describe('Item definition page', () => {
   test('renders the headlamp React Flow diagram with nodes, edges, and controls', async ({ page }) => {
     await page.goto('/projects/headlamp/items/i-01')
 

@@ -22,12 +22,12 @@ function renderDialog(onConfirm = vi.fn<() => void>()) {
 async function openConfirmStep() {
   const user = userEvent.setup()
   const { dialog, onConfirm } = renderDialog()
-  await user.click(within(dialog).getByRole('button', { name: 'Delete Project' }))
+  await user.click(within(dialog).getByRole('button', { name: 'Delete project' }))
   return {
     user,
     onConfirm,
     input: within(dialog).getByRole('textbox', { name: confirmLabel }),
-    deleteButton: within(dialog).getByRole('button', { name: 'Delete Project' }),
+    deleteButton: within(dialog).getByRole('button', { name: 'Delete project' }),
   }
 }
 
@@ -46,14 +46,14 @@ describe('DeleteProjectDialog', () => {
     const { dialog, onConfirm } = renderDialog()
 
     expect(within(dialog).queryByRole('textbox')).not.toBeInTheDocument()
-    const deleteButton = within(dialog).getByRole('button', { name: 'Delete Project' })
+    const deleteButton = within(dialog).getByRole('button', { name: 'Delete project' })
     expect(deleteButton).toBeEnabled()
 
     await user.click(deleteButton)
 
     expect(onConfirm).not.toHaveBeenCalled()
     expect(within(dialog).getByRole('textbox', { name: confirmLabel })).toHaveFocus()
-    expect(within(dialog).getByRole('button', { name: 'Delete Project' })).toBeDisabled()
+    expect(within(dialog).getByRole('button', { name: 'Delete project' })).toBeDisabled()
     expect(within(dialog).queryByText(/permanently lost/)).not.toBeInTheDocument()
   })
 

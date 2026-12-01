@@ -42,7 +42,7 @@ describe('routing', () => {
     const ids: Record<EntityType, string> = { items: 'i-01', assets: 'a-01', 'damage-scenarios': 'ds-01', 'threat-scenarios': 'ts-01', 'attack-paths': 'ap-01' }
     renderAt(`${project}/${type}/${ids[type]}/${path}`)
 
-    const labels = { items: 'Item', assets: 'Asset', 'damage-scenarios': 'Damage Scenario', 'threat-scenarios': 'Threat Scenario', 'attack-paths': 'Attack Path' }
+    const labels = { items: 'Item', assets: 'Asset', 'damage-scenarios': 'Damage scenario', 'threat-scenarios': 'Threat scenario', 'attack-paths': 'Attack path' }
     const tabs = await screen.findByRole('navigation', { name: `${labels[type]} tabs` })
     expect(within(tabs).getByRole('link', { name: new RegExp(`^${label}`) })).toHaveAttribute('aria-current', 'page')
   })
@@ -58,9 +58,9 @@ describe('routing', () => {
   it('shows the graph view with ?view=graph and keeps it in the tree links', async () => {
     renderAt(`${project}/damage-scenarios/ds-01?view=graph`)
 
-    expect(await screen.findByRole('heading', { name: 'Headlamp turns off while driving at night, Damage Scenario DS-1' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Headlamp turns off while driving at night, Damage scenario DS-1' })).toBeInTheDocument()
     expect(await screen.findByRole('region', { name: 'Relation graph' })).toBeInTheDocument()
-    expect(screen.queryByRole('navigation', { name: 'Damage Scenario tabs' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('navigation', { name: 'Damage scenario tabs' })).not.toBeInTheDocument()
     const tree = screen.getByRole('navigation', { name: 'Project elements' })
     expect(within(tree).getByRole('link', { name: 'AS-1 Headlamp on/off command' })).toHaveAttribute('href', `${project}/assets/a-01?view=graph`)
   })
@@ -72,7 +72,7 @@ describe('routing', () => {
     expect(await screen.findByRole('region', { name: 'Relation graph' })).toBeInTheDocument()
 
     await user.click(screen.getByRole('switch', { name: 'Graph' }))
-    expect(screen.getByRole('navigation', { name: 'Damage Scenario tabs' })).toBeInTheDocument()
+    expect(screen.getByRole('navigation', { name: 'Damage scenario tabs' })).toBeInTheDocument()
   })
 
   it('routes the project settings sections', async () => {

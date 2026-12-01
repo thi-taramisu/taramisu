@@ -19,18 +19,18 @@ function renderSettings(projects = createMockProjectApi()) {
 }
 
 async function confirmDelete(user: ReturnType<typeof renderApp>['user'], lifecycle: HTMLElement) {
-  await user.click(within(lifecycle).getByRole('button', { name: 'Delete Project' }))
+  await user.click(within(lifecycle).getByRole('button', { name: 'Delete project' }))
   const dialog = await screen.findByRole('alertdialog', { name: 'Delete Headlamp System' })
-  await user.click(within(dialog).getByRole('button', { name: 'Delete Project' }))
+  await user.click(within(dialog).getByRole('button', { name: 'Delete project' }))
   await user.type(
     within(dialog).getByRole('textbox', { name: 'To confirm, type "Headlamp System" in the box below' }),
     'Headlamp System',
   )
-  return within(dialog).getByRole('button', { name: 'Delete Project' })
+  return within(dialog).getByRole('button', { name: 'Delete project' })
 }
 
 function section() {
-  return screen.findByRole('region', { name: 'Danger Zone' })
+  return screen.findByRole('region', { name: 'Danger zone' })
 }
 
 describe('ProjectLifecycleSettings', () => {
@@ -38,8 +38,8 @@ describe('ProjectLifecycleSettings', () => {
     renderSettings()
 
     const lifecycle = await section()
-    expect(within(lifecycle).getByRole('button', { name: 'Archive Project' })).toBeEnabled()
-    expect(within(lifecycle).getByRole('button', { name: 'Delete Project' })).toBeEnabled()
+    expect(within(lifecycle).getByRole('button', { name: 'Archive project' })).toBeEnabled()
+    expect(within(lifecycle).getByRole('button', { name: 'Delete project' })).toBeEnabled()
   })
 
   it.each<ProjectRole>(['EDITOR', 'REVIEWER', 'VIEWER'])('hides both actions from the role %s', async (role) => {
@@ -55,15 +55,15 @@ describe('ProjectLifecycleSettings', () => {
       await loaded
     })
     expect(screen.getByRole('heading', { name: 'General' })).toBeInTheDocument()
-    expect(screen.queryByRole('region', { name: 'Danger Zone' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Archive Project' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Delete Project' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Danger zone' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Archive project' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Delete project' })).not.toBeInTheDocument()
   })
 
   it('keeps the project active when archiving is cancelled', async () => {
     const { projects, user } = renderSettings()
     const lifecycle = await section()
-    const archiveButton = within(lifecycle).getByRole('button', { name: 'Archive Project' })
+    const archiveButton = within(lifecycle).getByRole('button', { name: 'Archive project' })
 
     await user.click(archiveButton)
     const dialog = await screen.findByRole('alertdialog', { name: 'Archive Headlamp System' })
@@ -78,17 +78,17 @@ describe('ProjectLifecycleSettings', () => {
     const { projects, user } = renderSettings()
     const lifecycle = await section()
 
-    await user.click(within(lifecycle).getByRole('button', { name: 'Archive Project' }))
+    await user.click(within(lifecycle).getByRole('button', { name: 'Archive project' }))
     const dialog = await screen.findByRole('alertdialog', { name: 'Archive Headlamp System' })
-    await user.click(within(dialog).getByRole('button', { name: 'Archive Project' }))
+    await user.click(within(dialog).getByRole('button', { name: 'Archive project' }))
 
-    expect(await within(lifecycle).findByRole('button', { name: 'Unarchive Project' })).toBeInTheDocument()
+    expect(await within(lifecycle).findByRole('button', { name: 'Unarchive project' })).toBeInTheDocument()
     expect(within(lifecycle).getByText(/This project is archived and read-only/)).toBeInTheDocument()
     expect(await projects.get('headlamp')).toMatchObject({ archived: true })
 
-    await user.click(within(lifecycle).getByRole('button', { name: 'Unarchive Project' }))
+    await user.click(within(lifecycle).getByRole('button', { name: 'Unarchive project' }))
 
-    expect(await within(lifecycle).findByRole('button', { name: 'Archive Project' })).toBeInTheDocument()
+    expect(await within(lifecycle).findByRole('button', { name: 'Archive project' })).toBeInTheDocument()
     expect(await projects.get('headlamp')).toMatchObject({ archived: false })
   })
 
@@ -96,14 +96,14 @@ describe('ProjectLifecycleSettings', () => {
     const { projects, user } = renderSettings()
     const lifecycle = await section()
 
-    await user.click(within(lifecycle).getByRole('button', { name: 'Delete Project' }))
+    await user.click(within(lifecycle).getByRole('button', { name: 'Delete project' }))
     const dialog = await screen.findByRole('alertdialog', { name: 'Delete Headlamp System' })
-    await user.click(within(dialog).getByRole('button', { name: 'Delete Project' }))
+    await user.click(within(dialog).getByRole('button', { name: 'Delete project' }))
     await user.type(
       within(dialog).getByRole('textbox', { name: 'To confirm, type "Headlamp System" in the box below' }),
       'Headlamp System',
     )
-    await user.click(within(dialog).getByRole('button', { name: 'Delete Project' }))
+    await user.click(within(dialog).getByRole('button', { name: 'Delete project' }))
 
     await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent(/^\/projects$/))
     expect(await screen.findByRole('button', { name: 'Actions for Battery Security' })).toBeInTheDocument()
@@ -114,7 +114,7 @@ describe('ProjectLifecycleSettings', () => {
   it('returns focus to the delete button when deleting is cancelled', async () => {
     const { projects, user } = renderSettings()
     const lifecycle = await section()
-    const deleteButton = within(lifecycle).getByRole('button', { name: 'Delete Project' })
+    const deleteButton = within(lifecycle).getByRole('button', { name: 'Delete project' })
 
     await user.click(deleteButton)
     const dialog = await screen.findByRole('alertdialog', { name: 'Delete Headlamp System' })
@@ -138,12 +138,12 @@ describe('ProjectLifecycleSettings', () => {
     const { user } = renderSettings(projects)
     const lifecycle = await section()
 
-    await user.click(within(lifecycle).getByRole('button', { name: 'Archive Project' }))
+    await user.click(within(lifecycle).getByRole('button', { name: 'Archive project' }))
     const dialog = await screen.findByRole('alertdialog', { name: 'Archive Headlamp System' })
-    await user.click(within(dialog).getByRole('button', { name: 'Archive Project' }))
+    await user.click(within(dialog).getByRole('button', { name: 'Archive project' }))
 
     expect(await within(lifecycle).findByRole('alert')).toHaveTextContent('The change could not be saved.')
-    expect(within(lifecycle).getByRole('button', { name: 'Archive Project' })).toBeEnabled()
+    expect(within(lifecycle).getByRole('button', { name: 'Archive project' })).toBeEnabled()
   })
 
   it('deletes only once when the confirm button is clicked twice', async () => {
@@ -177,9 +177,9 @@ describe('ProjectLifecycleSettings', () => {
     const lifecycle = await section()
 
     async function archiveWithConfirmation() {
-      await user.click(within(lifecycle).getByRole('button', { name: 'Archive Project' }))
+      await user.click(within(lifecycle).getByRole('button', { name: 'Archive project' }))
       const dialog = await screen.findByRole('alertdialog', { name: 'Archive Headlamp System' })
-      await user.click(within(dialog).getByRole('button', { name: 'Archive Project' }))
+      await user.click(within(dialog).getByRole('button', { name: 'Archive project' }))
     }
 
     await archiveWithConfirmation()
@@ -188,7 +188,7 @@ describe('ProjectLifecycleSettings', () => {
     fail = false
     await archiveWithConfirmation()
 
-    expect(await within(lifecycle).findByRole('button', { name: 'Unarchive Project' })).toBeInTheDocument()
+    expect(await within(lifecycle).findByRole('button', { name: 'Unarchive project' })).toBeInTheDocument()
     expect(within(lifecycle).queryByRole('alert')).not.toBeInTheDocument()
   })
 
