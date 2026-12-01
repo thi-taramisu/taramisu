@@ -155,7 +155,7 @@ for (const minimal of [false, true]) test(`double-click focuses a node within th
   await page.goto(`/projects/headlamp/threat-scenarios/ts-01?view=graph${minimal ? '&graphMode=minimal' : ''}&filter=open`)
   const graph = page.getByRole('region', { name: 'Relation graph' })
   const node = graph.locator('.react-flow__node[data-id="attack-paths:ap-02"]')
-  await node.getByRole('button').dblclick({ position: { x: 20, y: 30 } })
+  await node.getByRole('button').dblclick({ position: { x: 20, y: 30 }, delay: 250 })
   await expect(page).toHaveURL(new RegExp(`/attack-paths/ap-02\\?view=graph${minimal ? '&graphMode=minimal' : ''}&filter=open$`))
   await expect(graph).toBeVisible()
   await expect(graph.locator('.react-flow__node')).toHaveCount(2)
