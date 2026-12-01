@@ -16,6 +16,8 @@ const server = setupServer()
 const ecu: ItemDefinition = {
   id: '0b7e1d2c-3a4f-4b5c-8d6e-7f8a9b0c1d2e',
   tara_project_id: projectId,
+  display_id: 'IT-1',
+  version: 1,
   name: 'Battery ECU',
   scope_type: 'ITEM',
   lifecycle_phase: 'Concept',
