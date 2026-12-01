@@ -54,6 +54,8 @@ type ProjectExportInfo struct {
 	Name        string    `json:"name"`
 	Description *string   `json:"description" nullable:"true"`
 	CreatedAt   time.Time `json:"created_at"`
+	// DefaultRatingMethod is the method new attack paths of the project start with.
+	DefaultRatingMethod *string `json:"default_rating_method" nullable:"true" enum:"ATTACK_POTENTIAL,CVSS,ATTACK_VECTOR"`
 }
 
 // ProjectExportItem is an item definition with everything below it; references between records use their IDs.
@@ -239,7 +241,7 @@ func buildProjectExport(data db.ProjectExport, now time.Time) ProjectExportBody 
 		ExportedAt:    now,
 		Project: ProjectExportInfo{
 			ID: data.Project.ID.String(), Name: data.Project.Name, Description: data.Project.Description,
-			CreatedAt: data.Project.CreatedAt.Time,
+			CreatedAt: data.Project.CreatedAt.Time, DefaultRatingMethod: data.Project.DefaultRatingMethod,
 		},
 		Items: items,
 	}

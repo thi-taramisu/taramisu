@@ -12,7 +12,7 @@ import (
 )
 
 const archiveTaraProject = `-- name: ArchiveTaraProject :one
-UPDATE tara_project SET version = tara_project.version + 1, archived_at = COALESCE(archived_at, now()) WHERE id = $1 RETURNING id, name, description, archived_at, created_at, deleted_at, version
+UPDATE tara_project SET version = tara_project.version + 1, archived_at = COALESCE(archived_at, now()) WHERE id = $1 RETURNING id, name, description, archived_at, default_rating_method, created_at, deleted_at, version
 `
 
 func (q *Queries) ArchiveTaraProject(ctx context.Context, id pgtype.UUID) (TaraProject, error) {
@@ -23,6 +23,7 @@ func (q *Queries) ArchiveTaraProject(ctx context.Context, id pgtype.UUID) (TaraP
 		&i.Name,
 		&i.Description,
 		&i.ArchivedAt,
+		&i.DefaultRatingMethod,
 		&i.CreatedAt,
 		&i.DeletedAt,
 		&i.Version,
@@ -32,41 +33,49 @@ func (q *Queries) ArchiveTaraProject(ctx context.Context, id pgtype.UUID) (TaraP
 
 const createTaraProject = `-- name: CreateTaraProject :one
 WITH project AS (
-    INSERT INTO tara_project (name, description)
-    VALUES ($1, $2)
-    RETURNING id, name, description, archived_at, created_at, deleted_at, version
+    INSERT INTO tara_project (name, description, default_rating_method)
+    VALUES ($1, $2, $3)
+    RETURNING id, name, description, archived_at, default_rating_method, created_at, deleted_at, version
 ), owner AS (
     INSERT INTO project_role_assignment (tara_project_id, user_id, project_role)
-    SELECT id, $3, 'OWNER' FROM project
+    SELECT id, $4, 'OWNER' FROM project
 )
-SELECT id, name, description, archived_at, created_at, version FROM project
+SELECT id, name, description, archived_at, default_rating_method, created_at, version FROM project
 `
 
 type CreateTaraProjectParams struct {
-	Name        string
-	Description *string
-	OwnerID     pgtype.UUID
+	Name                string
+	Description         *string
+	DefaultRatingMethod *string
+	OwnerID             pgtype.UUID
 }
 
 type CreateTaraProjectRow struct {
-	ID          pgtype.UUID
-	Name        string
-	Description *string
-	ArchivedAt  pgtype.Timestamptz
-	CreatedAt   pgtype.Timestamptz
-	Version     int32
+	ID                  pgtype.UUID
+	Name                string
+	Description         *string
+	ArchivedAt          pgtype.Timestamptz
+	DefaultRatingMethod *string
+	CreatedAt           pgtype.Timestamptz
+	Version             int32
 }
 
 // Create the project and make its creator the first Owner in one statement,
 // so a project never exists without an Owner.
 func (q *Queries) CreateTaraProject(ctx context.Context, arg CreateTaraProjectParams) (CreateTaraProjectRow, error) {
-	row := q.db.QueryRow(ctx, createTaraProject, arg.Name, arg.Description, arg.OwnerID)
+	row := q.db.QueryRow(ctx, createTaraProject,
+		arg.Name,
+		arg.Description,
+		arg.DefaultRatingMethod,
+		arg.OwnerID,
+	)
 	var i CreateTaraProjectRow
 	err := row.Scan(
 		&i.ID,
 		&i.Name,
 		&i.Description,
 		&i.ArchivedAt,
+		&i.DefaultRatingMethod,
 		&i.CreatedAt,
 		&i.Version,
 	)
@@ -74,7 +83,7 @@ func (q *Queries) CreateTaraProject(ctx context.Context, arg CreateTaraProjectPa
 }
 
 const getTaraProject = `-- name: GetTaraProject :one
-SELECT id, name, description, archived_at, created_at, deleted_at, version FROM tara_project WHERE id = $1 AND deleted_at IS NULL
+SELECT id, name, description, archived_at, default_rating_method, created_at, deleted_at, version FROM tara_project WHERE id = $1 AND deleted_at IS NULL
 `
 
 func (q *Queries) GetTaraProject(ctx context.Context, id pgtype.UUID) (TaraProject, error) {
@@ -85,6 +94,7 @@ func (q *Queries) GetTaraProject(ctx context.Context, id pgtype.UUID) (TaraProje
 		&i.Name,
 		&i.Description,
 		&i.ArchivedAt,
+		&i.DefaultRatingMethod,
 		&i.CreatedAt,
 		&i.DeletedAt,
 		&i.Version,
@@ -93,7 +103,7 @@ func (q *Queries) GetTaraProject(ctx context.Context, id pgtype.UUID) (TaraProje
 }
 
 const getTaraProjectForUpdate = `-- name: GetTaraProjectForUpdate :one
-SELECT id, name, description, archived_at, created_at, deleted_at, version FROM tara_project WHERE id = $1 AND deleted_at IS NULL FOR NO KEY UPDATE
+SELECT id, name, description, archived_at, default_rating_method, created_at, deleted_at, version FROM tara_project WHERE id = $1 AND deleted_at IS NULL FOR NO KEY UPDATE
 `
 
 // The project before a settings change, locked until the transaction ends (see LockTaraProject).
@@ -105,6 +115,7 @@ func (q *Queries) GetTaraProjectForUpdate(ctx context.Context, id pgtype.UUID) (
 		&i.Name,
 		&i.Description,
 		&i.ArchivedAt,
+		&i.DefaultRatingMethod,
 		&i.CreatedAt,
 		&i.DeletedAt,
 		&i.Version,
@@ -138,7 +149,7 @@ func (q *Queries) ListPurgeableTaraProjects(ctx context.Context, cutoff pgtype.T
 }
 
 const listTaraProjects = `-- name: ListTaraProjects :many
-SELECT p.id, p.name, p.description, p.archived_at, p.created_at, p.version, max(a.project_role)::project_role AS role
+SELECT p.id, p.name, p.description, p.archived_at, p.default_rating_method, p.created_at, p.version, max(a.project_role)::project_role AS role
 FROM tara_project p
 JOIN project_role_assignment a ON a.tara_project_id = p.id
 LEFT JOIN iam_group g ON g.id = a.group_id
@@ -156,13 +167,14 @@ type ListTaraProjectsParams struct {
 }
 
 type ListTaraProjectsRow struct {
-	ID          pgtype.UUID
-	Name        string
-	Description *string
-	ArchivedAt  pgtype.Timestamptz
-	CreatedAt   pgtype.Timestamptz
-	Version     int32
-	Role        ProjectRole
+	ID                  pgtype.UUID
+	Name                string
+	Description         *string
+	ArchivedAt          pgtype.Timestamptz
+	DefaultRatingMethod *string
+	CreatedAt           pgtype.Timestamptz
+	Version             int32
+	Role                ProjectRole
 }
 
 // List only projects the caller has a role in, with the caller's highest role. Projects marked as
@@ -181,6 +193,7 @@ func (q *Queries) ListTaraProjects(ctx context.Context, arg ListTaraProjectsPara
 			&i.Name,
 			&i.Description,
 			&i.ArchivedAt,
+			&i.DefaultRatingMethod,
 			&i.CreatedAt,
 			&i.Version,
 			&i.Role,
@@ -235,23 +248,30 @@ func (q *Queries) PurgeDeletedTaraProject(ctx context.Context, arg PurgeDeletedT
 }
 
 const replaceTaraProject = `-- name: ReplaceTaraProject :one
-UPDATE tara_project SET version = tara_project.version + 1, name = $2, description = $3 WHERE id = $1 RETURNING id, name, description, archived_at, created_at, deleted_at, version
+UPDATE tara_project SET version = tara_project.version + 1, name = $2, description = $3, default_rating_method = $4 WHERE id = $1 RETURNING id, name, description, archived_at, default_rating_method, created_at, deleted_at, version
 `
 
 type ReplaceTaraProjectParams struct {
-	ID          pgtype.UUID
-	Name        string
-	Description *string
+	ID                  pgtype.UUID
+	Name                string
+	Description         *string
+	DefaultRatingMethod *string
 }
 
 func (q *Queries) ReplaceTaraProject(ctx context.Context, arg ReplaceTaraProjectParams) (TaraProject, error) {
-	row := q.db.QueryRow(ctx, replaceTaraProject, arg.ID, arg.Name, arg.Description)
+	row := q.db.QueryRow(ctx, replaceTaraProject,
+		arg.ID,
+		arg.Name,
+		arg.Description,
+		arg.DefaultRatingMethod,
+	)
 	var i TaraProject
 	err := row.Scan(
 		&i.ID,
 		&i.Name,
 		&i.Description,
 		&i.ArchivedAt,
+		&i.DefaultRatingMethod,
 		&i.CreatedAt,
 		&i.DeletedAt,
 		&i.Version,
@@ -290,7 +310,7 @@ func (q *Queries) TryProjectPurgeLock(ctx context.Context) (bool, error) {
 }
 
 const unarchiveTaraProject = `-- name: UnarchiveTaraProject :one
-UPDATE tara_project SET version = tara_project.version + 1, archived_at = NULL WHERE id = $1 RETURNING id, name, description, archived_at, created_at, deleted_at, version
+UPDATE tara_project SET version = tara_project.version + 1, archived_at = NULL WHERE id = $1 RETURNING id, name, description, archived_at, default_rating_method, created_at, deleted_at, version
 `
 
 func (q *Queries) UnarchiveTaraProject(ctx context.Context, id pgtype.UUID) (TaraProject, error) {
@@ -301,6 +321,7 @@ func (q *Queries) UnarchiveTaraProject(ctx context.Context, id pgtype.UUID) (Tar
 		&i.Name,
 		&i.Description,
 		&i.ArchivedAt,
+		&i.DefaultRatingMethod,
 		&i.CreatedAt,
 		&i.DeletedAt,
 		&i.Version,
@@ -311,16 +332,19 @@ func (q *Queries) UnarchiveTaraProject(ctx context.Context, id pgtype.UUID) (Tar
 const updateTaraProject = `-- name: UpdateTaraProject :one
 UPDATE tara_project
 SET version = tara_project.version + 1, name = COALESCE($1, name),
-    description = CASE WHEN $2::boolean THEN $3::text ELSE description END
-WHERE id = $4
-RETURNING id, name, description, archived_at, created_at, deleted_at, version
+    description = CASE WHEN $2::boolean THEN $3::text ELSE description END,
+    default_rating_method = CASE WHEN $4::boolean THEN $5::text ELSE default_rating_method END
+WHERE id = $6
+RETURNING id, name, description, archived_at, default_rating_method, created_at, deleted_at, version
 `
 
 type UpdateTaraProjectParams struct {
-	Name           *string
-	SetDescription bool
-	Description    *string
-	ID             pgtype.UUID
+	Name                   *string
+	SetDescription         bool
+	Description            *string
+	SetDefaultRatingMethod bool
+	DefaultRatingMethod    *string
+	ID                     pgtype.UUID
 }
 
 func (q *Queries) UpdateTaraProject(ctx context.Context, arg UpdateTaraProjectParams) (TaraProject, error) {
@@ -328,6 +352,8 @@ func (q *Queries) UpdateTaraProject(ctx context.Context, arg UpdateTaraProjectPa
 		arg.Name,
 		arg.SetDescription,
 		arg.Description,
+		arg.SetDefaultRatingMethod,
+		arg.DefaultRatingMethod,
 		arg.ID,
 	)
 	var i TaraProject
@@ -336,6 +362,7 @@ func (q *Queries) UpdateTaraProject(ctx context.Context, arg UpdateTaraProjectPa
 		&i.Name,
 		&i.Description,
 		&i.ArchivedAt,
+		&i.DefaultRatingMethod,
 		&i.CreatedAt,
 		&i.DeletedAt,
 		&i.Version,
