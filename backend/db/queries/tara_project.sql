@@ -2,14 +2,14 @@
 -- so a project never exists without an Owner.
 -- name: CreateTaraProject :one
 WITH project AS (
-    INSERT INTO tara_project (name, description)
-    VALUES (sqlc.arg(name), sqlc.narg(description))
+    INSERT INTO tara_project (name, description, default_rating_method)
+    VALUES (sqlc.arg(name), sqlc.narg(description), sqlc.narg(default_rating_method))
     RETURNING *
 ), owner AS (
     INSERT INTO project_role_assignment (tara_project_id, user_id, project_role)
     SELECT id, sqlc.arg(owner_id), 'OWNER' FROM project
 )
-SELECT id, name, description, archived_at, title_image_id, created_at, version FROM project;
+SELECT id, name, description, archived_at, default_rating_method, title_image_id, created_at, version FROM project;
 
 -- name: GetTaraProject :one
 SELECT * FROM tara_project WHERE id = $1 AND deleted_at IS NULL;
@@ -21,7 +21,7 @@ SELECT * FROM tara_project WHERE id = $1 AND deleted_at IS NULL FOR NO KEY UPDAT
 -- List only projects the caller has a role in, with the caller's highest role. Projects marked as
 -- deleted are left out.
 -- name: ListTaraProjects :many
-SELECT p.id, p.name, p.description, p.archived_at, p.title_image_id, p.created_at, p.version, max(a.project_role)::project_role AS role
+SELECT p.id, p.name, p.description, p.archived_at, p.default_rating_method, p.title_image_id, p.created_at, p.version, max(a.project_role)::project_role AS role
 FROM tara_project p
 JOIN project_role_assignment a ON a.tara_project_id = p.id
 LEFT JOIN iam_group g ON g.id = a.group_id
@@ -32,12 +32,13 @@ GROUP BY p.id
 ORDER BY p.created_at DESC, p.id;
 
 -- name: ReplaceTaraProject :one
-UPDATE tara_project SET version = tara_project.version + 1, name = $2, description = $3 WHERE id = $1 RETURNING *;
+UPDATE tara_project SET version = tara_project.version + 1, name = $2, description = $3, default_rating_method = sqlc.narg(default_rating_method) WHERE id = $1 RETURNING *;
 
 -- name: UpdateTaraProject :one
 UPDATE tara_project
 SET version = tara_project.version + 1, name = COALESCE(sqlc.narg('name'), name),
-    description = CASE WHEN sqlc.arg('set_description')::boolean THEN sqlc.narg('description')::text ELSE description END
+    description = CASE WHEN sqlc.arg('set_description')::boolean THEN sqlc.narg('description')::text ELSE description END,
+    default_rating_method = CASE WHEN sqlc.arg('set_default_rating_method')::boolean THEN sqlc.narg('default_rating_method')::text ELSE default_rating_method END
 WHERE id = @id
 RETURNING *;
 

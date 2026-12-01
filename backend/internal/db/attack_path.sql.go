@@ -20,12 +20,13 @@ WITH display AS (
 )
 INSERT INTO attack_path (
     item_definition_id, tara_project_id, display_number, title, analysis_approach, is_partial_early_stage,
-    attack_steps_and_weaknesses
+    attack_steps_and_weaknesses, initial_rating_method
 )
 SELECT $1, display.tara_project_id, display.last_number,
-    $2, $3, $4, $5
-FROM display
-RETURNING id, item_definition_id, tara_project_id, display_number, title, analysis_approach, is_partial_early_stage, attack_steps_and_weaknesses, version
+    $2, $3, $4, $5,
+    COALESCE($6::text, p.default_rating_method, 'ATTACK_POTENTIAL')
+FROM display JOIN tara_project p ON p.id = display.tara_project_id
+RETURNING id, item_definition_id, tara_project_id, display_number, title, analysis_approach, is_partial_early_stage, attack_steps_and_weaknesses, initial_rating_method, version
 `
 
 type CreateAttackPathParams struct {
@@ -34,10 +35,13 @@ type CreateAttackPathParams struct {
 	AnalysisApproach         *AnalysisApproach
 	IsPartialEarlyStage      bool
 	AttackStepsAndWeaknesses []byte
+	InitialRatingMethod      *string
 }
 
 // Assigns the next display number of the project's attack paths (see CreateItemDefinition). Returns
 // no row if the item definition does not exist.
+// Snapshot the project default in the same statement that creates the path.
+// Rating inputs are supplied separately, so CVSS/vector constraints remain strict.
 func (q *Queries) CreateAttackPath(ctx context.Context, arg CreateAttackPathParams) (AttackPath, error) {
 	row := q.db.QueryRow(ctx, createAttackPath,
 		arg.ItemDefinitionID,
@@ -45,6 +49,7 @@ func (q *Queries) CreateAttackPath(ctx context.Context, arg CreateAttackPathPara
 		arg.AnalysisApproach,
 		arg.IsPartialEarlyStage,
 		arg.AttackStepsAndWeaknesses,
+		arg.InitialRatingMethod,
 	)
 	var i AttackPath
 	err := row.Scan(
@@ -56,6 +61,7 @@ func (q *Queries) CreateAttackPath(ctx context.Context, arg CreateAttackPathPara
 		&i.AnalysisApproach,
 		&i.IsPartialEarlyStage,
 		&i.AttackStepsAndWeaknesses,
+		&i.InitialRatingMethod,
 		&i.Version,
 	)
 	return i, err
@@ -79,7 +85,7 @@ func (q *Queries) DeleteAttackPath(ctx context.Context, arg DeleteAttackPathPara
 }
 
 const getAttackPath = `-- name: GetAttackPath :one
-SELECT id, item_definition_id, tara_project_id, display_number, title, analysis_approach, is_partial_early_stage, attack_steps_and_weaknesses, version FROM attack_path WHERE id = $1 AND item_definition_id = $2
+SELECT id, item_definition_id, tara_project_id, display_number, title, analysis_approach, is_partial_early_stage, attack_steps_and_weaknesses, initial_rating_method, version FROM attack_path WHERE id = $1 AND item_definition_id = $2
 `
 
 type GetAttackPathParams struct {
@@ -99,13 +105,14 @@ func (q *Queries) GetAttackPath(ctx context.Context, arg GetAttackPathParams) (A
 		&i.AnalysisApproach,
 		&i.IsPartialEarlyStage,
 		&i.AttackStepsAndWeaknesses,
+		&i.InitialRatingMethod,
 		&i.Version,
 	)
 	return i, err
 }
 
 const getAttackPathForDelete = `-- name: GetAttackPathForDelete :one
-SELECT id, item_definition_id, tara_project_id, display_number, title, analysis_approach, is_partial_early_stage, attack_steps_and_weaknesses, version FROM attack_path WHERE id = $1 AND item_definition_id = $2
+SELECT id, item_definition_id, tara_project_id, display_number, title, analysis_approach, is_partial_early_stage, attack_steps_and_weaknesses, initial_rating_method, version FROM attack_path WHERE id = $1 AND item_definition_id = $2
 FOR UPDATE
 `
 
@@ -126,13 +133,14 @@ func (q *Queries) GetAttackPathForDelete(ctx context.Context, arg GetAttackPathF
 		&i.AnalysisApproach,
 		&i.IsPartialEarlyStage,
 		&i.AttackStepsAndWeaknesses,
+		&i.InitialRatingMethod,
 		&i.Version,
 	)
 	return i, err
 }
 
 const getAttackPathForUpdate = `-- name: GetAttackPathForUpdate :one
-SELECT id, item_definition_id, tara_project_id, display_number, title, analysis_approach, is_partial_early_stage, attack_steps_and_weaknesses, version FROM attack_path WHERE id = $1 AND item_definition_id = $2
+SELECT id, item_definition_id, tara_project_id, display_number, title, analysis_approach, is_partial_early_stage, attack_steps_and_weaknesses, initial_rating_method, version FROM attack_path WHERE id = $1 AND item_definition_id = $2
 FOR NO KEY UPDATE
 `
 
@@ -153,13 +161,14 @@ func (q *Queries) GetAttackPathForUpdate(ctx context.Context, arg GetAttackPathF
 		&i.AnalysisApproach,
 		&i.IsPartialEarlyStage,
 		&i.AttackStepsAndWeaknesses,
+		&i.InitialRatingMethod,
 		&i.Version,
 	)
 	return i, err
 }
 
 const listAttackPaths = `-- name: ListAttackPaths :many
-SELECT id, item_definition_id, tara_project_id, display_number, title, analysis_approach, is_partial_early_stage, attack_steps_and_weaknesses, version FROM attack_path
+SELECT id, item_definition_id, tara_project_id, display_number, title, analysis_approach, is_partial_early_stage, attack_steps_and_weaknesses, initial_rating_method, version FROM attack_path
 WHERE item_definition_id = $1
 ORDER BY title, id
 LIMIT $3 OFFSET $2
@@ -189,6 +198,7 @@ func (q *Queries) ListAttackPaths(ctx context.Context, arg ListAttackPathsParams
 			&i.AnalysisApproach,
 			&i.IsPartialEarlyStage,
 			&i.AttackStepsAndWeaknesses,
+			&i.InitialRatingMethod,
 			&i.Version,
 		); err != nil {
 			return nil, err
@@ -205,7 +215,7 @@ const replaceAttackPath = `-- name: ReplaceAttackPath :one
 UPDATE attack_path
 SET version = attack_path.version + 1, title = $3, analysis_approach = $4, is_partial_early_stage = $5, attack_steps_and_weaknesses = $6
 WHERE id = $1 AND item_definition_id = $2
-RETURNING id, item_definition_id, tara_project_id, display_number, title, analysis_approach, is_partial_early_stage, attack_steps_and_weaknesses, version
+RETURNING id, item_definition_id, tara_project_id, display_number, title, analysis_approach, is_partial_early_stage, attack_steps_and_weaknesses, initial_rating_method, version
 `
 
 type ReplaceAttackPathParams struct {
@@ -236,6 +246,7 @@ func (q *Queries) ReplaceAttackPath(ctx context.Context, arg ReplaceAttackPathPa
 		&i.AnalysisApproach,
 		&i.IsPartialEarlyStage,
 		&i.AttackStepsAndWeaknesses,
+		&i.InitialRatingMethod,
 		&i.Version,
 	)
 	return i, err
@@ -248,7 +259,7 @@ SET version = attack_path.version + 1, title = COALESCE($1, title),
     is_partial_early_stage = COALESCE($4, is_partial_early_stage),
     attack_steps_and_weaknesses = CASE WHEN $5::boolean THEN $6::jsonb ELSE attack_steps_and_weaknesses END
 WHERE id = $7 AND item_definition_id = $8
-RETURNING id, item_definition_id, tara_project_id, display_number, title, analysis_approach, is_partial_early_stage, attack_steps_and_weaknesses, version
+RETURNING id, item_definition_id, tara_project_id, display_number, title, analysis_approach, is_partial_early_stage, attack_steps_and_weaknesses, initial_rating_method, version
 `
 
 type UpdateAttackPathParams struct {
@@ -283,6 +294,7 @@ func (q *Queries) UpdateAttackPath(ctx context.Context, arg UpdateAttackPathPara
 		&i.AnalysisApproach,
 		&i.IsPartialEarlyStage,
 		&i.AttackStepsAndWeaknesses,
+		&i.InitialRatingMethod,
 		&i.Version,
 	)
 	return i, err

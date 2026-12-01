@@ -14,10 +14,11 @@ import (
 // record, so that other records can refer to it; it is empty for a record nobody refers to. Keys
 // and references are resolved within one item. The records get new IDs.
 type ProjectImport struct {
-	Name          string
-	Description   *string
-	FormatVersion int
-	Items         []ImportItem
+	Name                string
+	Description         *string
+	DefaultRatingMethod *string
+	FormatVersion       int
+	Items               []ImportItem
 }
 
 type ImportItem struct {
@@ -105,7 +106,7 @@ func (e *ImportError) Error() string { return e.Path + ": " + e.Message }
 func (s *Store) ImportProject(ctx context.Context, actor Actor, in ProjectImport) (project CreateTaraProjectRow, err error) {
 	err = s.Audit(ctx, actor, func(ctx context.Context) (Change, error) {
 		var err error
-		project, err = s.CreateTaraProject(ctx, CreateTaraProjectParams{Name: in.Name, Description: in.Description, OwnerID: actor.UserID})
+		project, err = s.CreateTaraProject(ctx, CreateTaraProjectParams{Name: in.Name, Description: in.Description, DefaultRatingMethod: in.DefaultRatingMethod, OwnerID: actor.UserID})
 		if err != nil {
 			return Change{}, err
 		}
