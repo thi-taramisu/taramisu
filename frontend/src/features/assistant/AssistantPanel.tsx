@@ -6,11 +6,11 @@ import { Textarea } from '@/components/ui/textarea'
 import { cn } from '@/lib/utils'
 import { useAuth } from '@/auth/useAuth'
 import { AssistantMarkdown } from './AssistantMarkdown'
-import { AssistantError, useAskAssistant, useRealProjects, type AssistantMessage } from '../../api/queries/assistant'
+import { AssistantError, useAskAssistant, type AssistantMessage } from '../../api/queries/assistant'
 
 // The backend accepts at most 20 messages; older ones are dropped from the request, not from the view.
 const MAX_HISTORY = 20
-const SUGGESTIONS = ['What is this project about?', 'Which item definitions are there?']
+const SUGGESTIONS = ['Which projects do I have?', 'Which item definitions are in my projects?']
 
 type Usage = { input_tokens: number; output_tokens: number }
 type ChatEntry = AssistantMessage & { toolsUsed?: string[]; usage?: Usage }
@@ -18,6 +18,7 @@ type ChatEntry = AssistantMessage & { toolsUsed?: string[]; usage?: Usage }
 // Plain names for the backend's tools, so the panel does not show function names. A tool without a name here
 // is shown as UNKNOWN_TOOL_LABEL.
 const TOOL_LABELS: Record<string, string> = {
+  list_projects: 'project list',
   get_project: 'project',
   list_item_definitions: 'item definitions',
 }
@@ -46,23 +47,18 @@ function errorText(error: Error): string {
 }
 
 /**
- * Collapsible chat with the AI assistant (prototype, #229). The workspace still shows mock data, so the panel asks
- * about the user's first real project and names it in its header. Once the workspace shows real projects, it passes
- * its project instead. The conversation lives only in this component; the server stores nothing.
+ * Collapsible chat with the AI assistant (prototype, #229). The assistant answers about all projects the user can
+ * read and finds the project itself (#411), so the panel does not choose one. The conversation lives only in this
+ * component; the server stores nothing.
  */
 export function AssistantPanel({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const { status, user, signIn } = useAuth()
+  const { status, signIn } = useAuth()
   const { pathname } = useLocation()
   const signedIn = status === 'authenticated'
-  const projects = useRealProjects(user?.sub, open && signedIn)
   const ask = useAskAssistant()
   const [messages, setMessages] = useState<ChatEntry[]>([])
   const [draft, setDraft] = useState('')
   const bottomRef = useRef<HTMLDivElement>(null)
-
-  const projectList = projects.data ?? []
-  const activeProject = projectList.at(0)
-  const activeProjectId = activeProject?.id ?? ''
 
   // Keep the newest message in view; scrolling is cheap, so it simply runs after every render.
   useEffect(() => {
@@ -71,13 +67,13 @@ export function AssistantPanel({ open, onClose }: { open: boolean; onClose: () =
 
   function submit(text: string) {
     const content = text.trim()
-    if (!content || !activeProjectId || ask.isPending) return
+    if (!content || !signedIn || ask.isPending) return
     const question: ChatEntry = { role: 'user', content }
     const history = [...messages, question]
     setMessages(history)
     setDraft('')
     ask.mutate(
-      { projectId: activeProjectId, messages: history.slice(-MAX_HISTORY).map((m) => ({ role: m.role, content: m.content })) },
+      history.slice(-MAX_HISTORY).map((m) => ({ role: m.role, content: m.content })),
       {
         onSuccess: (answer) =>
           setMessages((current) => [...current, { role: 'assistant', content: answer.answer, toolsUsed: answer.tools_used ?? [], usage: answer.usage }]),
@@ -101,15 +97,12 @@ export function AssistantPanel({ open, onClose }: { open: boolean; onClose: () =
   }
 
   if (!open) return null
-  const ready = Boolean(activeProjectId)
 
   return (
     <aside aria-label="Assistant" className="flex w-96 shrink-0 flex-col border-l bg-background">
       <div className="flex items-center gap-2 border-b px-3 py-2">
         <Bot className="size-5 text-primary" aria-hidden />
         <span className="font-medium">Assistant</span>
-        {/* The workspace may show another project, so the panel says which one it reads. */}
-        {activeProject && <span className="min-w-0 truncate text-xs text-muted-foreground" title={activeProject.name}>{activeProject.name}</span>}
         <Button size="icon-sm" variant="ghost" className="ml-auto" aria-label="New conversation" onClick={() => { setMessages([]); ask.reset() }}>
           <Plus />
         </Button>
@@ -124,16 +117,11 @@ export function AssistantPanel({ open, onClose }: { open: boolean; onClose: () =
           <Button size="sm" variant="outline" onClick={() => void signIn(pathname)}>Sign in</Button>
         </div>
       )}
-      {(projects.isError || (projects.isSuccess && !projectList.length)) && (
-        <p className={cn('border-b px-3 py-2 text-xs', projects.isError ? 'text-destructive' : 'text-muted-foreground')}>
-          {projects.isError ? 'The projects could not be loaded.' : 'You have no projects in the database yet.'}
-        </p>
-      )}
 
       <div className="flex-1 space-y-3 overflow-y-auto p-3 text-sm" aria-live="polite">
-        {ready && messages.length === 0 && (
+        {signedIn && messages.length === 0 && (
           <div className="space-y-2 text-muted-foreground">
-            <p>Ask me about this project. I can only read; I do not change anything.</p>
+            <p>Ask me about your projects. I can only read; I do not change anything.</p>
             <div className="flex flex-wrap gap-1.5">
               {SUGGESTIONS.map((s) => (
                 <Button key={s} size="xs" variant="outline" onClick={() => submit(s)}>{s}</Button>
@@ -151,9 +139,9 @@ export function AssistantPanel({ open, onClose }: { open: boolean; onClose: () =
 
       <form className="flex items-end gap-2 border-t p-3" onSubmit={(e: FormEvent) => { e.preventDefault(); submit(draft) }}>
         <Textarea rows={2} className="min-h-0 flex-1 resize-none" value={draft} onChange={(e) => setDraft(e.target.value)}
-          onKeyDown={onKeyDown} maxLength={4000} disabled={!ready} aria-label="Message to the assistant"
-          placeholder={ready ? 'Message… (Enter sends, Shift+Enter new line)' : 'Choose a project first'} />
-        <Button type="submit" size="icon" aria-label="Send" disabled={!ready || !draft.trim() || ask.isPending}>
+          onKeyDown={onKeyDown} maxLength={4000} disabled={!signedIn} aria-label="Message to the assistant"
+          placeholder={signedIn ? 'Message… (Enter sends, Shift+Enter new line)' : 'Sign in first'} />
+        <Button type="submit" size="icon" aria-label="Send" disabled={!signedIn || !draft.trim() || ask.isPending}>
           <Send />
         </Button>
       </form>
