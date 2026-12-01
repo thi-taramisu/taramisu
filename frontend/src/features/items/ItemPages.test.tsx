@@ -291,6 +291,17 @@ describe('item page', () => {
     expect((await api.items.get('headlamp', 'i-01')).name).toBe('Headlamp system')
   })
 
+  it('saves a definition with fields marked * left empty and explains the *', async () => {
+    const { user, api } = renderApp(`${project}/items/i-01`)
+
+    await user.clear(await screen.findByLabelText('Boundary *'))
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+
+    expect(screen.getByText('* Required for a complete item definition.')).toBeInTheDocument()
+    expect(await screen.findByText('Saved.')).toBeInTheDocument()
+    expect((await api.items.get('headlamp', 'i-01')).boundary).toBeNull()
+  })
+
   it('shows supporting files as a placeholder', async () => {
     renderApp(`${project}/items/i-01`)
 

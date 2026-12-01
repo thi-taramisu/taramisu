@@ -133,7 +133,7 @@
   "cybersecuritySpecsPlaceholder": "Specifications of the item or component that the TARA builds on",
   "architecturalDesign": "Architectural design",
   "architecturalDesignPlaceholder": "Architecture that the assets and attack paths are derived from",
-  "itemRequiredFields": "Fields marked * are needed before the item definition is complete.",
+  "itemRequiredFields": "* Required for a complete item definition.",
   "saveItemError": "The item could not be saved. Please try again.",
   "itemNotFound": "Item not found",
   "itemMissing": "The item does not exist or was deleted.",
