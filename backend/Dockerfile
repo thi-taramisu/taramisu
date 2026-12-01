@@ -7,9 +7,12 @@ ARG TARGETOS
 ARG TARGETARCH
 RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -o /server ./cmd/api \
     && CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -o /restore-project ./cmd/restore-project
+# The LLM service (deploy/compose.llm.yaml) runs from the same image with entrypoint /llm.
+RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -o /llm ./cmd/llm
 
 FROM gcr.io/distroless/static-debian12:nonroot
 COPY --from=build /server /server
 # Operators restore a deleted project with this (deploy/README.md).
 COPY --from=build /restore-project /restore-project
+COPY --from=build /llm /llm
 ENTRYPOINT ["/server"]

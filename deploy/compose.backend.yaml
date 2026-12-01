@@ -71,7 +71,7 @@ services:
       retries: 20
 
   api:
-    networks: [proxy, app-db, storage]
+    networks: [proxy, app-db, storage, llm]
     image: ghcr.io/thi-taramisu/taramisu-api:${TARAMISU_VERSION:-latest}
     build:
       context: ../backend
@@ -96,6 +96,11 @@ services:
       AUDIT_RETENTION_AFTER_DELETE: ${AUDIT_RETENTION_AFTER_DELETE:-8760h}
       PROJECT_DELETE_GRACE_PERIOD: ${PROJECT_DELETE_GRACE_PERIOD:-720h}
       REQUIRE_IF_MATCH: ${REQUIRE_IF_MATCH:-false}
+      # AI assistant feature flag (#393); off by default, set ASSISTANT_ENABLED=true in iam/.env to show it.
+      ASSISTANT_ENABLED: ${ASSISTANT_ENABLED:-false}
+      # LLM service (compose.llm.yaml); it holds the model API key, the API never sees it.
+      LLM_URL: http://llm:8080
+      LLM_MODEL: ${LLM_MODEL:-qwen3.6-35b-a3b}
     depends_on:
       storage-init:
         condition: service_completed_successfully

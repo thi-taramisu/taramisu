@@ -78,6 +78,8 @@ type ProjectImportInfo struct {
 	Name        string       `json:"name" minLength:"1" pattern:"\\S"`
 	Description *string      `json:"description,omitempty" nullable:"true"`
 	CreatedAt   *time.Time   `json:"created_at,omitempty" doc:"Ignored."`
+	// DefaultRatingMethod is the method new attack paths of the project start with.
+	DefaultRatingMethod *string `json:"default_rating_method,omitempty" nullable:"true" enum:"ATTACK_POTENTIAL,CVSS,ATTACK_VECTOR"`
 }
 
 type ProjectImportItem struct {
@@ -207,21 +209,29 @@ type ProjectImportAttackPath struct {
 	AnalysisApproach         *db.AnalysisApproach            `json:"analysis_approach,omitempty" enum:"TOP_DOWN,BOTTOM_UP"`
 	IsPartialEarlyStage      bool                            `json:"is_partial_early_stage,omitempty"`
 	AttackStepsAndWeaknesses json.RawMessage                 `json:"attack_steps_and_weaknesses,omitempty"`
+	InitialRatingMethod      *string                         `json:"initial_rating_method,omitempty" enum:"ATTACK_POTENTIAL,CVSS,ATTACK_VECTOR" doc:"The project's default rating method if left out."`
 	FeasibilityRating        *ProjectImportFeasibilityRating `json:"feasibility_rating,omitempty"`
 }
 
 type ProjectImportFeasibilityRating struct {
-	ID                    IgnoredField          `json:"id,omitempty"`
-	Version               *int32                `json:"version,omitempty" doc:"Ignored: imported records start at version 1."`
-	AttackPathID          IgnoredField          `json:"attack_path_id,omitempty"`
-	ApElapsedTime         *int32                `json:"ap_elapsed_time,omitempty"`
-	ApSpecialistExpertise *int32                `json:"ap_specialist_expertise,omitempty"`
-	ApKnowledgeOfItem     *int32                `json:"ap_knowledge_of_item,omitempty"`
-	ApWindowOfOpportunity *int32                `json:"ap_window_of_opportunity,omitempty"`
-	ApEquipment           *int32                `json:"ap_equipment,omitempty"`
-	ApTotalScore          *int32                `json:"ap_total_score,omitempty"`
-	FeasibilityRating     *db.AttackFeasibility `json:"feasibility_rating,omitempty" enum:"HIGH,MEDIUM,LOW,VERY_LOW"`
-	Rationale             *string               `json:"rationale,omitempty"`
+	ID                     IgnoredField          `json:"id,omitempty"`
+	Version                *int32                `json:"version,omitempty" doc:"Ignored: imported records start at version 1."`
+	AttackPathID           IgnoredField          `json:"attack_path_id,omitempty"`
+	RatingMethod           *string               `json:"rating_method,omitempty" enum:"ATTACK_POTENTIAL,CVSS,ATTACK_VECTOR" doc:"The initial rating method of the attack path if left out."`
+	CvssAttackVector       *string               `json:"cvss_attack_vector,omitempty" enum:"NETWORK,ADJACENT,LOCAL,PHYSICAL"`
+	CvssAttackComplexity   *string               `json:"cvss_attack_complexity,omitempty" enum:"LOW,HIGH"`
+	CvssPrivilegesRequired *string               `json:"cvss_privileges_required,omitempty" enum:"NONE,LOW,HIGH"`
+	CvssUserInteraction    *string               `json:"cvss_user_interaction,omitempty" enum:"NONE,REQUIRED"`
+	CvssScope              *string               `json:"cvss_scope,omitempty" enum:"UNCHANGED,CHANGED"`
+	AttackVector           *string               `json:"attack_vector,omitempty" enum:"NETWORK,ADJACENT,LOCAL,PHYSICAL"`
+	ApElapsedTime          *int32                `json:"ap_elapsed_time,omitempty"`
+	ApSpecialistExpertise  *int32                `json:"ap_specialist_expertise,omitempty"`
+	ApKnowledgeOfItem      *int32                `json:"ap_knowledge_of_item,omitempty"`
+	ApWindowOfOpportunity  *int32                `json:"ap_window_of_opportunity,omitempty"`
+	ApEquipment            *int32                `json:"ap_equipment,omitempty"`
+	ApTotalScore           *int32                `json:"ap_total_score,omitempty"`
+	FeasibilityRating      *db.AttackFeasibility `json:"feasibility_rating,omitempty" enum:"HIGH,MEDIUM,LOW,VERY_LOW"`
+	Rationale              *string               `json:"rationale,omitempty"`
 }
 
 type ProjectImportInput struct {
@@ -250,7 +260,10 @@ func (h *ProjectImport) Import(ctx context.Context, in *ProjectImportInput) (*Ta
 }
 
 func importDocument(body ProjectImportBody) db.ProjectImport {
-	out := db.ProjectImport{Name: body.Project.Name, Description: body.Project.Description, FormatVersion: body.FormatVersion}
+	out := db.ProjectImport{
+		Name: body.Project.Name, Description: body.Project.Description, DefaultRatingMethod: body.Project.DefaultRatingMethod,
+		FormatVersion: body.FormatVersion,
+	}
 	for _, item := range body.Items {
 		out.Items = append(out.Items, importItem(item))
 	}
@@ -290,13 +303,16 @@ func importItem(item ProjectImportItem) db.ImportItem {
 	for _, path := range item.AttackPaths {
 		p := db.ImportAttackPath{Key: string(path.ID), Params: db.CreateAttackPathParams{
 			Title: path.Title, AnalysisApproach: path.AnalysisApproach, IsPartialEarlyStage: path.IsPartialEarlyStage,
-			AttackStepsAndWeaknesses: path.AttackStepsAndWeaknesses,
+			AttackStepsAndWeaknesses: path.AttackStepsAndWeaknesses, InitialRatingMethod: path.InitialRatingMethod,
 		}}
 		if r := path.FeasibilityRating; r != nil {
 			p.Rating = &db.UpsertAttackFeasibilityRatingParams{
 				ApElapsedTime: r.ApElapsedTime, ApSpecialistExpertise: r.ApSpecialistExpertise, ApKnowledgeOfItem: r.ApKnowledgeOfItem,
 				ApWindowOfOpportunity: r.ApWindowOfOpportunity, ApEquipment: r.ApEquipment, ApTotalScore: r.ApTotalScore,
-				FeasibilityRating: r.FeasibilityRating, Rationale: r.Rationale,
+				FeasibilityRating: r.FeasibilityRating, Rationale: r.Rationale, RatingMethod: r.RatingMethod,
+				CvssAttackVector: r.CvssAttackVector, CvssAttackComplexity: r.CvssAttackComplexity,
+				CvssPrivilegesRequired: r.CvssPrivilegesRequired, CvssUserInteraction: r.CvssUserInteraction,
+				CvssScope: r.CvssScope, AttackVector: r.AttackVector,
 			}
 		}
 		out.AttackPaths = append(out.AttackPaths, p)
