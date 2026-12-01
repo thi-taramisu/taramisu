@@ -24,7 +24,7 @@
     "@docusaurus/types": "3.10.2",
     "@types/node": "24.19.2",
     "@types/react": "19.3.3",
-    "typescript": "5.9.3"
+    "typescript": "7.0.2"
   },
   "overrides": {
     "serialize-javascript": "^7.1.3",
