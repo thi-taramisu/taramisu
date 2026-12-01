@@ -128,7 +128,9 @@ func TestProjectArchivePostgres(t *testing.T) {
 				maintenance := strings.HasPrefix(path, "/api/v1/projects/{id}/members") ||
 					path == "/api/v1/projects/{id}/archive" || path == "/api/v1/projects/{id}/unarchive" ||
 					(method == "DELETE" && path == "/api/v1/projects/{id}")
-				if !maintenance {
+				// The assistant is a POST that only reads the project.
+				readOnly := path == "/api/v1/projects/{project_id}/assistant"
+				if !maintenance && !readOnly {
 					t.Fatalf("unexpected archived-write exception: %s %s", method, path)
 				}
 				continue

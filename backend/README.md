@@ -113,8 +113,9 @@ normal role and last-Owner rules still apply. Unarchive is Owner-only. Role fail
 are checked before archive state. Archive state is checked against the database for every write,
 without caching. Requests already authorized before archiving may still complete.
 
-New project operations inherit archive protection through `InProject`. Only explicit maintenance
-exceptions use `.AllowArchived()`; a read permission on a write operation does not bypass protection.
+New project operations inherit archive protection through `InProject`. Only explicit exceptions use
+`.AllowArchived()`: maintenance operations, and the assistant, which is a `POST` but only reads. A read
+permission on a write operation does not bypass protection.
 Run the backend integration tests with a migrated `TEST_DATABASE_URL` to verify the archive lifecycle,
 filters, maintenance exceptions, and rejection of every registered project-content write.
 
