@@ -9,6 +9,8 @@ export REAL_DOCKER="$(command -v docker)" COMMAND_LOG="$scratch/commands"
 mkdir "$scratch/bin" "$scratch/iam" "$scratch/backend" "$scratch/deploy" "$scratch/frontend" "$scratch/proxy"
 cp ../iam/.env.example "$scratch/iam/"
 cp -R ../iam/branding ../iam/blueprints "$scratch/iam/"
+mkdir -p "$scratch/frontend/public"
+cp ../frontend/public/theme-init.js "$scratch/frontend/public/"
 cp ../backend/Makefile "$scratch/backend/"
 cp ../proxy/nginx.conf ../proxy/25-sentry-ingest.sh "$scratch/proxy/"
 mkdir "$scratch/storage"
@@ -103,6 +105,9 @@ unset DOCKER_UNAVAILABLE
 run --init
 ! grep -q ' up ' "$COMMAND_LOG"
 test -n "$(find "$scratch/iam/.env" -perm 600)"
+# taramisu-ctl.sh refuses empty variables on the server, so optional settings must stay commented out.
+empty=$(grep -E '^[A-Z_]+=$' "$scratch/iam/.env" || true)
+test -z "$empty" || { echo "empty variables in iam/.env: $empty" >&2; exit 1; }
 original=$(cksum "$scratch/iam/.env")
 run
 awk '
@@ -277,15 +282,17 @@ model = json.loads((root / 'model.json').read_text())
 services = model['services']
 assert model['name'] == 'taramisu'
 assert set(services) == {'api', 'db', 'dev-db', 'migrate', 'pgadmin', 'frontend', 'proxy', 'sentry-ingest', 'docs',
-                         'authentik-server', 'authentik-worker', 'authentik-db', 'storage', 'storage-config', 'storage-init'}
+                         'authentik-server', 'authentik-worker', 'authentik-db', 'storage', 'storage-config', 'storage-init',
+                         'llm'}
 expected_networks = {
-    'api': {'proxy', 'app-db', 'storage'},
+    'api': {'proxy', 'app-db', 'storage', 'llm'},
     'db': {'app-db'}, 'dev-db': {'app-db'}, 'migrate': {'app-db'}, 'pgadmin': {'app-db'},
     'frontend': {'proxy'}, 'proxy': {'edge', 'proxy'},
     'sentry-ingest': {'edge', 'proxy'},
     'authentik-server': {'proxy', 'iam-db'}, 'authentik-worker': {'iam-db'}, 'authentik-db': {'iam-db'},
     'docs': {'proxy'},
     'storage': {'storage'}, 'storage-config': {'storage'}, 'storage-init': {'storage'},
+    'llm': {'llm', 'llm-egress'},
 }
 for service, networks in expected_networks.items():
     assert set(services[service]['networks']) == networks, service
@@ -308,7 +315,7 @@ assert services['api']['environment']['S3_ENDPOINT'] == 'http://storage:8333'
 assert 'S3_ROOT_SECRET_KEY' not in services['api']['environment']
 assert services['api']['environment']['S3_ACCESS_KEY'] != services['storage-init']['environment']['S3_ROOT_ACCESS_KEY']
 assert {key: bool(value.get('internal')) for key, value in model['networks'].items()} == {
-    'edge': False, 'proxy': True, 'app-db': True, 'iam-db': True, 'storage': True}
+    'edge': False, 'proxy': True, 'app-db': True, 'iam-db': True, 'storage': True, 'llm': True, 'llm-egress': False}
 assert services['authentik-server']['environment']['AUTHENTIK_DISABLE_UPDATE_CHECK'] == 'true'
 # Without the dev override only the proxy publishes a port.
 assert {name for name, service in services.items() if service.get('ports')} == {'proxy'}
@@ -365,6 +372,8 @@ for service, target, source in [
     ('migrate', '/app', root / 'backend'),
     ('authentik-worker', '/blueprints/custom', root / 'iam/blueprints'),
     ('authentik-server', '/web/dist/assets/icons/blank.svg', root / 'iam/branding/blank.svg'),
+    ('authentik-server', '/templates/if/flow.html', root / 'iam/branding/templates/if/flow.html'),
+    ('authentik-server', '/web/dist/taramisu-theme.js', root / 'frontend/public/theme-init.js'),
     ('proxy', '/etc/nginx/conf.d/default.conf', root / 'proxy/nginx.conf'),
     ('sentry-ingest', '/docker-entrypoint.d/25-sentry-ingest.sh', root / 'proxy/25-sentry-ingest.sh'),
 ]:
@@ -400,16 +409,16 @@ if [ -n "$REAL_DOCKER" ] && "$REAL_DOCKER" info >/dev/null 2>&1; then
     }
     trap cleanup_proxy_test EXIT HUP INT TERM
 
-    "$REAL_DOCKER" run -d --name "frontend-$$" --network "$TEST_NET" --network-alias frontend nginx:1.28-alpine >/dev/null
-    "$REAL_DOCKER" run -d --name "docs-$$" --network "$TEST_NET" --network-alias docs nginx:1.28-alpine >/dev/null
-    "$REAL_DOCKER" run -d --name "proxy-$$" --network "$TEST_NET" -v "$scratch/proxy/nginx.conf:/etc/nginx/conf.d/default.conf:ro" nginx:1.28-alpine >/dev/null
+    "$REAL_DOCKER" run -d --name "frontend-$$" --network "$TEST_NET" --network-alias frontend nginx:1.31-alpine >/dev/null
+    "$REAL_DOCKER" run -d --name "docs-$$" --network "$TEST_NET" --network-alias docs nginx:1.31-alpine >/dev/null
+    "$REAL_DOCKER" run -d --name "proxy-$$" --network "$TEST_NET" -v "$scratch/proxy/nginx.conf:/etc/nginx/conf.d/default.conf:ro" nginx:1.31-alpine >/dev/null
 
     sleep 2
     test "$("$REAL_DOCKER" inspect -f '{{.State.Running}}' "proxy-$$")" = "true"
-    "$REAL_DOCKER" run --rm --network "$TEST_NET" nginx:1.28-alpine wget -q -O - "http://proxy-$$/" | grep -q '<title>Welcome to nginx!</title>'
-    "$REAL_DOCKER" run --rm --network "$TEST_NET" nginx:1.28-alpine sh -c "wget -O - 'http://proxy-$$/auth/' 2>&1 | grep -q '502 Bad Gateway'"
+    "$REAL_DOCKER" run --rm --network "$TEST_NET" nginx:1.31-alpine wget -q -O - "http://proxy-$$/" | grep -q '<title>Welcome to nginx!</title>'
+    "$REAL_DOCKER" run --rm --network "$TEST_NET" nginx:1.31-alpine sh -c "wget -O - 'http://proxy-$$/auth/' 2>&1 | grep -q '502 Bad Gateway'"
 
-    "$REAL_DOCKER" run -d --name "authentik-$$" --network "$TEST_NET" --network-alias authentik-server nginx:1.28-alpine sh -c "cat > /etc/nginx/conf.d/default.conf << 'EOF'
+    "$REAL_DOCKER" run -d --name "authentik-$$" --network "$TEST_NET" --network-alias authentik-server nginx:1.31-alpine sh -c "cat > /etc/nginx/conf.d/default.conf << 'EOF'
 server {
   listen 9000;
   location /auth/ {
@@ -423,7 +432,7 @@ nginx -g 'daemon off;'
     # Poll until NGINX re-resolves the upstream after its resolver TTL and forwards to authentik-server.
     recovered=0
     for _ in $(seq 1 15); do
-        if "$REAL_DOCKER" run --rm --network "$TEST_NET" nginx:1.28-alpine wget -q -O - "http://proxy-$$/auth/" 2>/dev/null | grep -q 'authentik-ok'; then
+        if "$REAL_DOCKER" run --rm --network "$TEST_NET" nginx:1.31-alpine wget -q -O - "http://proxy-$$/auth/" 2>/dev/null | grep -q 'authentik-ok'; then
             recovered=1
             break
         fi

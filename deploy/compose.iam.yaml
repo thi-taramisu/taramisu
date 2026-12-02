@@ -9,7 +9,7 @@ x-authentik-environment: &authentik-environment
   AUTHENTIK_DISABLE_UPDATE_CHECK: "true"
 
 x-authentik: &authentik
-  image: ghcr.io/goauthentik/server:2026.8.3
+  image: ghcr.io/goauthentik/server:2026.8.7
   environment: *authentik-environment
   depends_on:
     authentik-db:
@@ -17,6 +17,8 @@ x-authentik: &authentik
   volumes:
     - authentik_data:/data
     - ../iam/branding/blank.svg:/web/dist/assets/icons/blank.svg:ro
+    - ../iam/branding/templates/if/flow.html:/templates/if/flow.html:ro
+    - ../frontend/public/theme-init.js:/web/dist/taramisu-theme.js:ro
   shm_size: 512mb
   healthcheck:
     test: [CMD, ak, healthcheck]
