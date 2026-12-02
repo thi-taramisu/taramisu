@@ -5,6 +5,7 @@ const url = __ENV.BASE_URL.replace(/\/$/, '') + '/api/v1/projects';
 const params = {
   headers: { Authorization: 'Bearer ' + __ENV.API_TOKEN },
   redirects: 0,
+  timeout: '5s',
   responseCallback: http.expectedStatuses(200),
 };
 
