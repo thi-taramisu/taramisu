@@ -10,7 +10,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import type { Member } from '@/api/services/projectMembers'
+import type { Member } from '@/api/projectMembers'
 
 interface RemoveMemberDialogProps {
   /** Member to confirm, null keeps the dialog closed. */
