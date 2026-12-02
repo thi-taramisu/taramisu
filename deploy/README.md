@@ -19,6 +19,9 @@ make -C deploy down          # Stop the whole stack, preserving data and secrets
 make -C deploy check-networks # Check the network segmentation of the running stack
 ```
 
+Run `make -C deploy loadtest` against the running stack to exercise authenticated project listing.
+See [API load testing](../docs/internal/dev-workflow/load-testing.md) for requirements, thresholds, and results.
+
 The same commands remain available through `make -C backend`. Backend `run`, `test`, `sqlc`, `openapi`, `lint`, and `fmt`
 remain backend-specific. Both `down` commands now stop frontend and proxy as well as backend and IAM.
 
