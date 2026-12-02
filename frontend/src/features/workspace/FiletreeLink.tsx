@@ -67,8 +67,8 @@ export function FiletreeLink({ node, projectId, search, icon: Icon, onKeyDown }:
       <Icon aria-hidden={true} className="size-3.5 shrink-0 text-muted-foreground" />
       {/* The space sits outside the span so the accessible name reads "AS-1 Firmware"; flex layout does not render it. */}
       {displayCode && <><span className="sr-only">{displayCode}</span>{' '}</>}
-      <span className="min-w-0 truncate motion-safe:group-hover/filetree-link:text-clip motion-safe:group-focus-visible/filetree-link:text-clip">
-        <span ref={label} className="inline-block whitespace-nowrap">
+      <span className="min-w-0 truncate motion-safe:group-hover/filetree-link:text-clip motion-safe:group-focus/filetree-link:text-clip">
+        <span ref={label} className="motion-safe:group-hover/filetree-link:inline-block motion-safe:group-focus/filetree-link:inline-block">
           {node.name}
         </span>
       </span>
