@@ -1,11 +1,10 @@
 import { useState } from 'react'
 import { Navigate, useOutletContext, useParams } from 'react-router-dom'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { CircleX } from 'lucide-react'
-import { useApi } from '@/api/ApiProvider'
-import { memberLabel, projectMembers, type Member } from '@/api/projectMembers'
-import { projectKeys, useProject } from '@/api/queries/projects'
+import { useProjectMembers } from '@/api/queries/projectMembers'
+import { memberLabel, type Member } from '@/api/projectMembers'
+import { useProject } from '@/api/queries/projects'
 import { ApiError, isNotFound, isUnauthorized } from '@/api/errors'
 import { SignInPrompt } from '@/auth/SignInPrompt'
 import { exampleProject } from '@/api/mocks/data/headlamp'
@@ -53,42 +52,9 @@ export function MembersSettings() {
 
 function MemberList({ projectId, owner }: { projectId: string; owner: boolean }) {
   const { t } = useTranslation()
-  const { user } = useAuth()
-  const { client } = useApi()
-  const api = projectMembers(client, projectId)
-  const cache = useQueryClient()
   const { checkingRemoval, setCheckingRemoval } = useOutletContext<MembershipAccessCheck>()
-  const queryKey = ['project-members', user?.sub, projectId]
-  const identity = useQuery({
-    queryKey: ['membership-current-user', user?.sub],
-    queryFn: api.currentUser,
-    enabled: !!user && !user.id && !owner,
-  })
-  const userId = user?.id ?? identity.data?.id
-  const list = useQuery({ queryKey, queryFn: api.list })
+  const { add, write, list, identity, userId, savedRefreshError } = useProjectMembers(projectId, owner, setCheckingRemoval)
   const [memberToRemove, setMemberToRemove] = useState<Member | null>(null)
-  const detailsKey = projectKeys.project(projectId)
-  const [savedRefreshError, setSavedRefreshError] = useState<Error | null>(null)
-  async function refresh() {
-    await Promise.all([
-      cache.invalidateQueries({ queryKey }),
-      cache.invalidateQueries({ queryKey: detailsKey }),
-      cache.invalidateQueries({ queryKey: projectKeys.list }),
-    ])
-    setSavedRefreshError(cache.getQueryState(queryKey)?.error ?? null)
-  }
-  const write = useMutation({
-    mutationFn: (operation: () => Promise<unknown>) => operation(),
-    onError: async (error) => {
-      if (error instanceof ApiError && error.status === 412) await list.refetch()
-    },
-  })
-  async function remove(member: Member) {
-    await api.remove(member)
-    setCheckingRemoval(true)
-    await refresh()
-    if (!cache.getQueryState(detailsKey)?.error && !cache.getQueryState(queryKey)?.error) setCheckingRemoval(false)
-  }
   const loadError = list.isError && <>
     {list.error === savedRefreshError && <output>{t('ui:membersChangeSaved')}</output>}
     <LoadError message={list.error.message || t('ui:membersLoadError')} retry={() => void list.refetch()} />
@@ -104,7 +70,7 @@ function MemberList({ projectId, owner }: { projectId: string; owner: boolean })
     const label = memberLabel(member, t)
     return showAssignmentIds ? `${label} (${member.id})` : label
   }
-  const busy = write.isPending || list.isError
+  const busy = add.isPending || write.isPending || list.isError
   return (
     <div className="space-y-4">
       {loadError}
@@ -112,7 +78,7 @@ function MemberList({ projectId, owner }: { projectId: string; owner: boolean })
         {t('ui:memberIdentityUnavailable')} <Button variant="outline" onClick={() => void identity.refetch()}>{t('ui:retry')}</Button>
       </div>}
       {write.isError && <p role="alert">{write.error.message || t('ui:theChangeCouldNotBeSavedPleaseTryAgain')}</p>}
-      {owner && <AddMemberDialog disabled={busy} onAdd={async (body) => { write.reset(); await api.add(body); await refresh() }} />}
+      {owner && <AddMemberDialog disabled={busy} add={add} onSubmit={write.reset} />}
       <Table>
         <TableHeader>
           <TableRow>
@@ -135,10 +101,7 @@ function MemberList({ projectId, owner }: { projectId: string; owner: boolean })
                   disabled={!owner || busy || isLastOwner(member, members)}
                   onChange={(event) => {
                     const role = event.currentTarget.value as ProjectMemberRole
-                    write.mutate(async () => {
-                      await api.update(member, role)
-                      await refresh()
-                    })
+                    write.mutate({ member, role })
                   }}
                 >
                   {PROJECT_ROLES.map(({ value, label }) => (
@@ -167,7 +130,7 @@ function MemberList({ projectId, owner }: { projectId: string; owner: boolean })
         </TableBody>
       </Table>
       <p className="text-sm text-muted-foreground">{t('ui:ownerRequired')}</p>
-      <RemoveMemberDialog label={memberToRemove ? assignmentLabel(memberToRemove) : ''} member={memberToRemove} onCancel={() => setMemberToRemove(null)} onConfirm={(member) => { setMemberToRemove(null); write.mutate(() => remove(member)) }} />
+      <RemoveMemberDialog label={memberToRemove ? assignmentLabel(memberToRemove) : ''} member={memberToRemove} onCancel={() => setMemberToRemove(null)} onConfirm={(member) => { setMemberToRemove(null); write.mutate({ member }) }} />
     </div>
   )
 }

@@ -14,27 +14,21 @@ import {
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
-import { useQuery, useMutation } from '@tanstack/react-query'
-import { useApi } from '@/api/ApiProvider'
-import { useAuth } from '@/auth/useAuth'
-import { listAssignableGroups, type NewMember } from '@/api/projectMembers'
+import { useAssignableGroups, type useProjectMembers } from '@/api/queries/projectMembers'
 import type { ProjectMemberRole } from './roles'
 import { DEFAULT_PROJECT_ROLE, PROJECT_ROLES } from './roles'
 
-export function AddMemberDialog({ onAdd, disabled }: { onAdd: (member: NewMember) => Promise<unknown>; disabled: boolean }) {
+export function AddMemberDialog({ add, onSubmit, disabled }: {
+  add: ReturnType<typeof useProjectMembers>['add']
+  onSubmit: () => void
+  disabled: boolean
+}) {
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
 
   const [group, setGroup] = useState(false)
-  const add = useMutation({ mutationFn: onAdd, onSuccess: () => setOpen(false) })
   const busy = disabled || add.isPending
-  const { client } = useApi()
-  const { user } = useAuth()
-  const groups = useQuery({
-    queryKey: ['assignable-groups', user?.sub],
-    queryFn: () => listAssignableGroups(client),
-    enabled: open && group,
-  })
+  const groups = useAssignableGroups(open && group)
 
   const availableGroups = groups.isSuccess ? groups.data : []
   const canSubmit = !busy && (!group || availableGroups.length > 0)
@@ -44,7 +38,8 @@ export function AddMemberDialog({ onAdd, disabled }: { onAdd: (member: NewMember
     if (!canSubmit) return
     const form = new FormData(event.currentTarget)
     const identity = group ? { group_id: String(form.get('group')) } : { email: String(form.get('email')).trim() }
-    add.mutate({ ...identity, role: form.get('role') as ProjectMemberRole })
+    onSubmit()
+    add.mutate({ ...identity, role: form.get('role') as ProjectMemberRole }, { onSuccess: () => setOpen(false) })
   }
 
   return (
