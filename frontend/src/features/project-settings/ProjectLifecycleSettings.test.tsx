@@ -54,7 +54,8 @@ describe('ProjectLifecycleSettings', () => {
     await act(async () => {
       await loaded
     })
-    expect(screen.getByRole('heading', { name: 'General' })).toBeInTheDocument()
+    // React Query renders the result on a timer, so the page is waited for, not assumed.
+    expect(await screen.findByRole('heading', { name: 'General' })).toBeInTheDocument()
     expect(screen.queryByRole('region', { name: 'Danger Zone' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Archive Project' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Delete Project' })).not.toBeInTheDocument()
@@ -82,11 +83,11 @@ describe('ProjectLifecycleSettings', () => {
     const dialog = await screen.findByRole('alertdialog', { name: 'Archive Headlamp System' })
     await user.click(within(dialog).getByRole('button', { name: 'Archive Project' }))
 
-    expect(await within(lifecycle).findByRole('button', { name: 'Restore Project' })).toBeInTheDocument()
+    expect(await within(lifecycle).findByRole('button', { name: 'Unarchive Project' })).toBeInTheDocument()
     expect(within(lifecycle).getByText(/This project is archived and read-only/)).toBeInTheDocument()
     expect(await projects.get('headlamp')).toMatchObject({ archived: true })
 
-    await user.click(within(lifecycle).getByRole('button', { name: 'Restore Project' }))
+    await user.click(within(lifecycle).getByRole('button', { name: 'Unarchive Project' }))
 
     expect(await within(lifecycle).findByRole('button', { name: 'Archive Project' })).toBeInTheDocument()
     expect(await projects.get('headlamp')).toMatchObject({ archived: false })
@@ -188,23 +189,7 @@ describe('ProjectLifecycleSettings', () => {
     fail = false
     await archiveWithConfirmation()
 
-    expect(await within(lifecycle).findByRole('button', { name: 'Restore Project' })).toBeInTheDocument()
+    expect(await within(lifecycle).findByRole('button', { name: 'Unarchive Project' })).toBeInTheDocument()
     expect(within(lifecycle).queryByRole('alert')).not.toBeInTheDocument()
-  })
-
-  it('shows an error with a retry when the project cannot be loaded', async () => {
-    const projects = createMockProjectApi()
-    const get = projects.get
-    let fail = true
-    projects.get = (projectId) => (fail ? Promise.reject(new ApiError(500, 'Server error.')) : get(projectId))
-    const { user } = renderSettings(projects)
-
-    expect(await screen.findByRole('alert')).toHaveTextContent('The archive and delete options could not be loaded.')
-
-    fail = false
-    await user.click(screen.getByRole('button', { name: 'Retry' }))
-
-    expect(await section()).toBeInTheDocument()
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 })

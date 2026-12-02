@@ -10,6 +10,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -192,8 +193,9 @@ func TestAuditHistoryPostgres(t *testing.T) {
 	}
 }
 
-// TestAuditRetentionPostgres checks that a project deletion that fails leaves no
-// event, and that the retention cleanup removes the history of deleted projects only.
+// TestAuditRetentionPostgres checks that the retention cleanup removes the history of a project only
+// once the project is deleted for good and its latest deletion was requested before the cutoff, so a
+// restored project and a project within its grace period keep their history.
 func TestAuditRetentionPostgres(t *testing.T) {
 	url := os.Getenv("TEST_DATABASE_URL")
 	if url == "" {
@@ -227,26 +229,45 @@ func TestAuditRetentionPostgres(t *testing.T) {
 		}
 		return p.ID
 	}
-	kept, deleted := newProject("kept"), newProject("deleted")
+	kept, restored, marked, deleted := newProject("kept"), newProject("restored"), newProject("marked"), newProject("deleted")
+	must := func(err error) {
+		t.Helper()
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	history := func(id pgtype.UUID, want ...string) {
+		t.Helper()
+		stored := auditEvents(t, ctx, tx, id.String())
+		got := make([]string, 0, len(stored))
+		for _, e := range stored {
+			got = append(got, e.Event)
+		}
+		if !slices.Equal(got, want) {
+			t.Fatalf("history of project %s = %v, want %v", id, got, want)
+		}
+	}
+	const added = db.EventMemberAdded
+	const del, res = db.EventProjectDeleted, db.EventProjectRestored
 
-	// A project with item definitions cannot be deleted; the failed deletion stores no event.
-	if _, err := tx.Exec(ctx, `INSERT INTO item_definition (tara_project_id, name, scope_type) VALUES ($1, 'Item', 'ITEM')`, kept); err != nil {
-		t.Fatal(err)
-	}
-	if err := store.DeleteTaraProject(ctx, actor, kept); err == nil {
-		t.Fatal("deleting a project with item definitions succeeded")
-	}
-	if err := store.DeleteTaraProject(ctx, actor, deleted); err != nil {
-		t.Fatal(err)
-	}
-	if got := auditEvents(t, ctx, tx, kept.String()); len(got) != 1 || got[0].Event != db.EventMemberAdded {
-		t.Fatalf("history of the kept project = %+v, want only member.added", got)
-	}
+	must(store.DeleteTaraProject(ctx, actor, restored, nil))
+	must(store.RestoreTaraProject(ctx, actor, restored, "operator"))
+	// Deleted, restored, and deleted again: the retention period runs from the second deletion.
+	must(store.DeleteTaraProject(ctx, actor, deleted, nil))
+	must(store.RestoreTaraProject(ctx, actor, deleted, "operator"))
+	must(store.DeleteTaraProject(ctx, actor, deleted, nil))
+	var secondDeletion time.Time
+	must(tx.QueryRow(ctx, `SELECT max(occurred_at) FROM audit_event WHERE tara_project_id = $1 AND event = $2`, deleted, del).Scan(&secondDeletion))
 
-	// A change to a project that does not exist stores nothing and says so.
+	// A change to a project that does not exist, or is marked as deleted, stores nothing and says so.
 	missing := pgtype.UUID{Bytes: [16]byte{0x21, 0x80, 0x01}, Valid: true}
-	if _, err := store.AddProjectMember(ctx, actor, db.AddProjectMemberParams{ProjectID: missing, GroupExternalID: teamGroupID, Role: db.ProjectRoleVIEWER}); !errors.Is(err, db.ErrProjectNotFound) {
-		t.Fatalf("add member to a missing project: %v, want ErrProjectNotFound", err)
+	for _, id := range []pgtype.UUID{missing, deleted} {
+		if _, err := store.AddProjectMember(ctx, actor, db.AddProjectMemberParams{ProjectID: id, GroupExternalID: teamGroupID, Role: db.ProjectRoleEDITOR}); !errors.Is(err, db.ErrProjectNotFound) {
+			t.Fatalf("add member to project %s: %v, want ErrProjectNotFound", id, err)
+		}
+		if err := store.DeleteTaraProject(ctx, actor, id, nil); !errors.Is(err, db.ErrProjectNotFound) {
+			t.Fatalf("delete project %s: %v, want ErrProjectNotFound", id, err)
+		}
 	}
 
 	purge := func(cutoff time.Time) {
@@ -255,6 +276,21 @@ func TestAuditRetentionPostgres(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	unchanged := func() {
+		t.Helper()
+		history(kept, added)
+		history(restored, added, del, res)
+		history(marked, added, del)
+		history(deleted, added, del, res, del)
+	}
+	future := time.Now().Add(time.Hour)
+
+	// One project is deleted for good; another is marked after that and stays within its grace period.
+	purged, err := store.PurgeDeletedProjects(ctx, pgtype.Timestamptz{Time: future, Valid: true})
+	if err != nil || !slices.Contains(purged, deleted) || slices.Contains(purged, restored) || slices.Contains(purged, kept) {
+		t.Fatalf("purged projects = %v, %v, want %s but not the restored or the kept project", purged, err, deleted)
+	}
+	must(store.DeleteTaraProject(ctx, actor, marked, nil))
 
 	// While another replica holds the cleanup lock, this one skips the cleanup. (Once this
 	// transaction has taken the lock itself, it keeps it until the test ends, so this comes first.)
@@ -265,28 +301,25 @@ func TestAuditRetentionPostgres(t *testing.T) {
 	if _, err := other.Exec(ctx, `SELECT pg_advisory_xact_lock(218001)`); err != nil {
 		t.Fatal(err)
 	}
-	purge(time.Now().Add(time.Hour))
+	purge(future)
 	if err := other.Rollback(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if got := auditEvents(t, ctx, tx, deleted.String()); len(got) != 2 {
-		t.Fatalf("history after a cleanup that another replica blocked = %+v, want 2 events", got)
-	}
+	unchanged()
 
-	// Within the retention period nothing is removed.
-	purge(time.Now().Add(-time.Hour))
-	if got := auditEvents(t, ctx, tx, deleted.String()); len(got) != 2 {
-		t.Fatalf("history of the deleted project before expiry = %+v, want 2 events", got)
-	}
+	// Within the retention period nothing is removed. The first deletion is older than this cutoff,
+	// the second is not.
+	purge(secondDeletion)
+	unchanged()
 
-	// After the retention period, the deleted project's history is gone.
-	purge(time.Now().Add(time.Hour))
-	if got := auditEvents(t, ctx, tx, deleted.String()); len(got) != 0 {
-		t.Fatalf("history of the deleted project after expiry = %+v, want none", got)
-	}
-	if got := auditEvents(t, ctx, tx, kept.String()); len(got) != 1 {
-		t.Fatalf("history of the kept project after cleanup = %+v, want it unchanged", got)
-	}
+	// After the retention period, the history of the project that is gone is removed. The restored
+	// project and the project that is only marked keep theirs, although their project.deleted events
+	// are as old: they still exist.
+	purge(future)
+	history(deleted)
+	history(kept, added)
+	history(restored, added, del, res)
+	history(marked, added, del)
 }
 
 // failAfterChange runs each audited change and then fails, as a later step of a request could. The
@@ -383,6 +416,11 @@ func TestAuditContentPostgres(t *testing.T) {
 	call("replace-tara-project", http.MethodPut, projectPath, `{"name":"Headlamp","description":"Contact: x@example.com"}`, http.StatusOK)
 	call("update-tara-project", http.MethodPatch, projectPath, `{"name":"Headlamp"}`, http.StatusOK) // unchanged
 
+	call("archive-tara-project", http.MethodPost, projectPath+"/archive", "", http.StatusOK)
+	call("archive-tara-project", http.MethodPost, projectPath+"/archive", "", http.StatusOK) // unchanged
+	call("unarchive-tara-project", http.MethodPost, projectPath+"/unarchive", "", http.StatusOK)
+	call("unarchive-tara-project", http.MethodPost, projectPath+"/unarchive", "", http.StatusOK) // unchanged
+
 	items := projectPath + "/item-definitions"
 	created := call("create-item-definition", http.MethodPost, items, `{"name":"Lamp ECU","scope_type":"ITEM","boundary":"CAN"}`, http.StatusCreated)
 	item := items + "/" + created["id"].(string)
@@ -401,6 +439,8 @@ func TestAuditContentPostgres(t *testing.T) {
 		{userID, "project.created", db.TargetProject, projectID, nil, map[string]any{"name": "Lamp", "first_owner": userID}, "create-tara-project"},
 		{userID, "project.updated", db.TargetProject, projectID, map[string]any{"name": "Lamp"}, map[string]any{"name": "Headlamp"}, "update-tara-project"},
 		{userID, "project.updated", db.TargetProject, projectID, map[string]any{"name": "Headlamp"}, map[string]any{"name": "Headlamp", "description_changed": true}, "replace-tara-project"},
+		{userID, "project.archived", db.TargetProject, projectID, map[string]any{"archived": false}, map[string]any{"archived": true}, "archive-tara-project"},
+		{userID, "project.unarchived", db.TargetProject, projectID, map[string]any{"archived": true}, map[string]any{"archived": false}, "unarchive-tara-project"},
 		{userID, "item_definition.created", db.TargetItemDefinition, created["id"].(string), nil, created, "create-item-definition"},
 		{userID, "item_definition.updated", db.TargetItemDefinition, created["id"].(string), created, replaced, "replace-item-definition"},
 		{userID, "item_definition.updated", db.TargetItemDefinition, created["id"].(string), replaced, patched, "update-item-definition"},
@@ -410,13 +450,32 @@ func TestAuditContentPostgres(t *testing.T) {
 		t.Fatalf("audit history:\n got %+v\nwant %+v", got, want)
 	}
 
+	auditItem := call("setup-audit-item", http.MethodPost, items, `{"name":"Audit fixture","scope_type":"ITEM"}`, http.StatusCreated)
+	covered := map[string]bool{}
+	content := resourceAuditFixture{
+		t: t, ctx: ctx, pool: pool, serve: serve, handler: handler,
+		failing: httpapi.New(rejectAuditInsert{store}, fixture.Manager),
+		project: projectID, actor: userID, rollbackOperations: covered,
+	}
+	auditItemID := auditItem["id"].(string)
+	content.exerciseAssetAudit(auditItemID)
+	content.exerciseDamageAudit(auditItemID)
+	content.exerciseAttackAudit(auditItemID)
+	content.exerciseRiskAudit(auditItemID)
+	call("teardown-audit-item", http.MethodDelete, items+"/"+auditItemID, "", http.StatusNoContent)
+
 	// Every operation declared as audited writes an event.
 	members := projectPath + "/members"
 	team := call("add-project-member", http.MethodPost, members, `{"group_id":"`+teamGroupID+`","role":"VIEWER"}`, http.StatusCreated)
 	call("update-project-member", http.MethodPatch, members+"/"+team["id"].(string), `{"role":"EDITOR"}`, http.StatusOK)
 	call("remove-project-member", http.MethodDelete, members+"/"+team["id"].(string), "", http.StatusNoContent)
 	call("delete-tara-project", http.MethodDelete, projectPath, "", http.StatusNoContent)
+	imported := call("import-tara-project", http.MethodPost, "/api/v1/projects/import", `{"format_version":1,"project":{"name":"Imported"}}`, http.StatusCreated)
+	projectIDs = append(projectIDs, imported["id"])
 	written := map[string]bool{}
+	for _, e := range auditEvents(t, ctx, pool, imported["id"].(string)) {
+		written[e.RequestID] = true
+	}
 	for _, e := range auditEvents(t, ctx, pool, projectID) {
 		written[e.RequestID] = true
 		if strings.Contains(fmt.Sprint(e), "@") {
@@ -431,6 +490,9 @@ func TestAuditContentPostgres(t *testing.T) {
 
 	// A change whose request fails afterwards is rolled back with its event. A query that escaped the
 	// transaction of Audit would persist and fail these checks.
+	archived, archivedPath := newProject("Archived")
+	archivedState := call("archive-tara-project", http.MethodPost, archivedPath+"/archive", "", http.StatusOK)["archived_at"]
+	archivedHistory := auditEvents(t, ctx, pool, archived["id"].(string))
 	other, otherPath := newProject("Other")
 	otherItem := call("create-item-definition", http.MethodPost, otherPath+"/item-definitions", `{"name":"Kept","scope_type":"ITEM"}`, http.StatusCreated)
 	otherItemPath := otherPath + "/item-definitions/" + otherItem["id"].(string)
@@ -440,15 +502,20 @@ func TestAuditContentPostgres(t *testing.T) {
 		{"create-tara-project", http.MethodPost, "/api/v1/projects", `{` + name + `}`},
 		{"update-tara-project", http.MethodPatch, otherPath, `{` + name + `}`},
 		{"replace-tara-project", http.MethodPut, otherPath, `{` + name + `}`},
+		{"archive-tara-project", http.MethodPost, otherPath + "/archive", ""},
+		{"unarchive-tara-project", http.MethodPost, archivedPath + "/unarchive", ""},
 		{"create-item-definition", http.MethodPost, otherPath + "/item-definitions", `{` + name + `,"scope_type":"ITEM"}`},
 		{"replace-item-definition", http.MethodPut, otherItemPath, `{` + name + `,"scope_type":"ITEM"}`},
 		{"update-item-definition", http.MethodPatch, otherItemPath, `{` + name + `}`},
 		{"delete-item-definition", http.MethodDelete, otherItemPath, ""},
 	}
-	// Membership changes and project deletion run in db.Store methods, not through handlers.Auditor,
-	// so the wrapper cannot reach them; TestAuditHistoryPostgres covers their rejected changes.
-	storeMethods := map[string]bool{"add-project-member": true, "update-project-member": true, "remove-project-member": true, "delete-tara-project": true}
-	covered := map[string]bool{}
+	// Membership changes, project deletion, and the project import run in db.Store methods, not through
+	// handlers.Auditor, so the wrapper cannot reach them; TestAuditHistoryPostgres covers the rejected
+	// changes of the first three, TestProjectImportPostgres those of the import.
+	storeMethods := map[string]bool{
+		"add-project-member": true, "update-project-member": true, "remove-project-member": true, "delete-tara-project": true,
+		"import-tara-project": true,
+	}
 	for _, r := range rollbacks {
 		// The 500 must come from the injected failure after the change, not from an earlier error.
 		logged := captureLog(t, "unexpected error", func() {
@@ -478,8 +545,14 @@ func TestAuditContentPostgres(t *testing.T) {
 	if got := auditEvents(t, ctx, pool, other["id"].(string)); !reflect.DeepEqual(got, before) {
 		t.Errorf("failed requests changed the audit history: %+v", got)
 	}
-	if got := call("get-tara-project", http.MethodGet, otherPath, "", http.StatusOK); got["name"] != "Other" {
-		t.Errorf("project name after failed changes = %v, want Other", got["name"])
+	if got := call("get-tara-project", http.MethodGet, otherPath, "", http.StatusOK); got["name"] != "Other" || got["archived_at"] != nil {
+		t.Errorf("failed changes affected project name or archive state: %+v", got)
+	}
+	if got := call("get-tara-project", http.MethodGet, archivedPath, "", http.StatusOK); got["archived_at"] != archivedState {
+		t.Errorf("failed unarchive changed the archive state: %v", got["archived_at"])
+	}
+	if got := auditEvents(t, ctx, pool, archived["id"].(string)); !reflect.DeepEqual(got, archivedHistory) {
+		t.Errorf("failed unarchive changed the audit history: %+v", got)
 	}
 
 	// A locking read outside Audit's transaction is refused: its lock would end with the statement.

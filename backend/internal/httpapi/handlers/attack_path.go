@@ -13,6 +13,9 @@ import (
 )
 
 type AttackPathStore interface {
+	Auditor
+	GetAttackPathForUpdate(context.Context, db.GetAttackPathForUpdateParams) (db.AttackPath, error)
+	GetAttackPathForDelete(context.Context, db.GetAttackPathForDeleteParams) (db.AttackPath, error)
 	CreateAttackPath(context.Context, db.CreateAttackPathParams) (db.AttackPath, error)
 	GetAttackPath(context.Context, db.GetAttackPathParams) (db.AttackPath, error)
 	ListAttackPaths(context.Context, db.ListAttackPathsParams) ([]db.AttackPath, error)
@@ -56,19 +59,24 @@ func (h *AttackPath) Register(api huma.API) {
 const itemPath = "/api/v1/item-definitions/{item_definition_id}"
 
 type AttackPathBody struct {
+	InitialRatingMethod      string               `json:"initial_rating_method" enum:"ATTACK_POTENTIAL,CVSS,ATTACK_VECTOR" doc:"Creation-time method used when rating PUT omits rating_method; unaffected by later project default changes"`
 	ID                       string               `json:"id" format:"uuid"`
+	DisplayID                string               `json:"display_id" readOnly:"true" example:"AP-1" doc:"Readable ID, unique within the project and never reused; assigned on creation"`
 	ItemDefinitionID         string               `json:"item_definition_id" format:"uuid"`
 	Title                    string               `json:"title"`
 	AnalysisApproach         *db.AnalysisApproach `json:"analysis_approach,omitempty" enum:"TOP_DOWN,BOTTOM_UP"`
 	IsPartialEarlyStage      bool                 `json:"is_partial_early_stage"`
 	AttackStepsAndWeaknesses json.RawMessage      `json:"attack_steps_and_weaknesses,omitempty"`
+	Version                  int32                `json:"version" doc:"Raised by every change; send it as If-Match to change or delete the attack path."`
 }
 
 type AttackPathOutput struct {
+	ETag string `header:"ETag" doc:"Version of the record, to send as If-Match with the next change."`
 	Body AttackPathBody
 }
 
 type CreateAttackPathOutput struct {
+	ETag     string `header:"ETag" doc:"Version of the record, to send as If-Match with the next change."`
 	Location string `header:"Location"`
 	Body     AttackPathBody
 }
@@ -101,10 +109,14 @@ type AttackPathInputBody struct {
 
 type CreateAttackPathInput struct {
 	AttackPathParentPath
-	Body AttackPathInputBody
+	Body struct {
+		AttackPathInputBody
+		InitialRatingMethod *string `json:"initial_rating_method,omitempty" enum:"ATTACK_POTENTIAL,CVSS,ATTACK_VECTOR" doc:"Overrides the project default for this new path"`
+	}
 }
 
 type ReplaceAttackPathInput struct {
+	IfMatch
 	AttackPathIDInput
 	Body AttackPathInputBody
 }
@@ -117,6 +129,7 @@ type OptionalJSON struct {
 func (OptionalJSON) Schema(huma.Registry) *huma.Schema { return &huma.Schema{} }
 
 type UpdateAttackPathInput struct {
+	IfMatch
 	AttackPathIDInput
 	Body struct {
 		Title                    *string                       `json:"title,omitempty" minLength:"1"`
@@ -131,11 +144,25 @@ func (h *AttackPath) Create(ctx context.Context, in *CreateAttackPathInput) (*Cr
 	if err != nil {
 		return nil, err
 	}
-	p, err := h.store.CreateAttackPath(ctx, attackPathParams(itemID, in.Body))
+	params := attackPathParams(itemID, in.Body.AttackPathInputBody)
+	params.InitialRatingMethod = in.Body.InitialRatingMethod
+	var p db.AttackPath
+	err = audit(ctx, h.store, func(ctx context.Context) (db.Change, error) {
+		var err error
+		p, err = h.store.CreateAttackPath(ctx, params)
+		if err != nil {
+			return db.Change{}, err
+		}
+		return db.Created(db.TargetAttackPath, projectIDFromContext(ctx), p.ID, toAttackPathBody(p)), nil
+	})
+	if notFound := itemDeletedOnCreate(err); notFound != nil {
+		return nil, notFound
+	}
 	if err != nil {
 		return nil, mapAttackPathError(err)
 	}
 	return &CreateAttackPathOutput{
+		ETag:     etag(p.Version),
 		Location: "/api/v1/item-definitions/" + in.ItemDefinitionID + "/attack-paths/" + p.ID.String(),
 		Body:     toAttackPathBody(p),
 	}, nil
@@ -175,13 +202,29 @@ func (h *AttackPath) Replace(ctx context.Context, in *ReplaceAttackPathInput) (*
 		return nil, err
 	}
 	created := attackPathParams(itemID, in.Body)
-	p, err := h.store.ReplaceAttackPath(ctx, db.ReplaceAttackPathParams{
-		ID:                       id,
-		ItemDefinitionID:         itemID,
-		Title:                    created.Title,
-		AnalysisApproach:         created.AnalysisApproach,
-		IsPartialEarlyStage:      created.IsPartialEarlyStage,
-		AttackStepsAndWeaknesses: created.AttackStepsAndWeaknesses,
+	var p db.AttackPath
+	err = audit(ctx, h.store, func(ctx context.Context) (db.Change, error) {
+		before, err := h.store.GetAttackPathForUpdate(ctx, db.GetAttackPathForUpdateParams{ID: id, ItemDefinitionID: itemID})
+		if err != nil {
+			return db.Change{}, err
+		}
+		if err := in.check(before.Version); err != nil {
+			return db.Change{}, err
+		}
+		p, err = h.store.ReplaceAttackPath(ctx, db.ReplaceAttackPathParams{
+			ID:                       id,
+			ItemDefinitionID:         itemID,
+			Title:                    created.Title,
+			AnalysisApproach:         created.AnalysisApproach,
+			IsPartialEarlyStage:      created.IsPartialEarlyStage,
+			AttackStepsAndWeaknesses: created.AttackStepsAndWeaknesses,
+		})
+		if err != nil {
+			return db.Change{}, err
+		}
+		var change db.Change
+		change, p = updated(db.TargetAttackPath, projectIDFromContext(ctx), p.ID, before, p, toAttackPathBody)
+		return change, nil
 	})
 	if err != nil {
 		return nil, mapAttackPathError(err)
@@ -202,24 +245,56 @@ func (h *AttackPath) Update(ctx context.Context, in *UpdateAttackPathInput) (*At
 	if v := in.Body.AttackStepsAndWeaknesses.Value; v != nil {
 		params.AttackStepsAndWeaknesses = *v
 	}
-	p, err := h.store.UpdateAttackPath(ctx, params)
+	var p db.AttackPath
+	err = audit(ctx, h.store, func(ctx context.Context) (db.Change, error) {
+		before, err := h.store.GetAttackPathForUpdate(ctx, db.GetAttackPathForUpdateParams{ID: id, ItemDefinitionID: itemID})
+		if err != nil {
+			return db.Change{}, err
+		}
+		if err := in.check(before.Version); err != nil {
+			return db.Change{}, err
+		}
+		p, err = h.store.UpdateAttackPath(ctx, params)
+		if err != nil {
+			return db.Change{}, err
+		}
+		var change db.Change
+		change, p = updated(db.TargetAttackPath, projectIDFromContext(ctx), p.ID, before, p, toAttackPathBody)
+		return change, nil
+	})
 	if err != nil {
 		return nil, mapAttackPathError(err)
 	}
 	return toAttackPathOutput(p), nil
 }
 
-func (h *AttackPath) Delete(ctx context.Context, in *AttackPathIDInput) (*struct{}, error) {
+func (h *AttackPath) Delete(ctx context.Context, in *DeleteAttackPathInput) (*struct{}, error) {
 	id, itemID, err := attackPathIDs(in.ID, in.ItemDefinitionID)
 	if err != nil {
 		return nil, err
 	}
-	n, err := h.store.DeleteAttackPath(ctx, db.DeleteAttackPathParams{ID: id, ItemDefinitionID: itemID})
+	err = audit(ctx, h.store, func(ctx context.Context) (db.Change, error) {
+		before, err := h.store.GetAttackPathForDelete(ctx, db.GetAttackPathForDeleteParams{ID: id, ItemDefinitionID: itemID})
+		if err != nil {
+			return db.Change{}, err
+		}
+		if err := in.check(before.Version); err != nil {
+			return db.Change{}, err
+		}
+		n, err := h.store.DeleteAttackPath(ctx, db.DeleteAttackPathParams{ID: id, ItemDefinitionID: itemID})
+		if err != nil {
+			return db.Change{}, err
+		}
+		if n == 0 {
+			return db.Change{}, pgx.ErrNoRows
+		}
+		return db.Deleted(db.TargetAttackPath, projectIDFromContext(ctx), before.ID, toAttackPathBody(before)), nil
+	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, huma.Error404NotFound("attack path not found")
+	}
 	if err != nil {
 		return nil, err
-	}
-	if n == 0 {
-		return nil, huma.Error404NotFound("attack path not found")
 	}
 	return nil, nil
 }
@@ -252,7 +327,10 @@ func mapAttackPathError(err error) error {
 
 func toAttackPathBody(p db.AttackPath) AttackPathBody {
 	out := AttackPathBody{
+		Version:             p.Version,
+		InitialRatingMethod: p.InitialRatingMethod,
 		ID:                  p.ID.String(),
+		DisplayID:           displayID(displayPrefixAttackPath, p.DisplayNumber),
 		ItemDefinitionID:    p.ItemDefinitionID.String(),
 		Title:               p.Title,
 		IsPartialEarlyStage: p.IsPartialEarlyStage,
@@ -265,5 +343,11 @@ func toAttackPathBody(p db.AttackPath) AttackPathBody {
 }
 
 func toAttackPathOutput(p db.AttackPath) *AttackPathOutput {
-	return &AttackPathOutput{Body: toAttackPathBody(p)}
+	return &AttackPathOutput{ETag: etag(p.Version), Body: toAttackPathBody(p)}
+}
+
+// DeleteAttackPathInput identifies the record to delete and the version the deletion is based on.
+type DeleteAttackPathInput struct {
+	AttackPathIDInput
+	IfMatch
 }

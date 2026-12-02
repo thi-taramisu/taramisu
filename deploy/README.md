@@ -1,6 +1,6 @@
 # Local development stack
 
-The `taramisu` Compose project includes the backend, Authentik, frontend, proxy, and documentation.
+The `taramisu` Compose project includes the backend, Authentik, SeaweedFS, frontend, proxy, and documentation.
 `compose.yaml` is the entry point; the included files describe each component.
 Use Docker Compose v2.23.1+ (includes and inline pgAdmin configs), make, OpenSSL, and curl.
 
@@ -22,8 +22,8 @@ make -C deploy check-networks # Check the network segmentation of the running st
 The same commands remain available through `make -C backend`. Backend `run`, `test`, `sqlc`, `openapi`, `lint`, and `fmt`
 remain backend-specific. Both `down` commands now stop frontend and proxy as well as backend and IAM.
 
-> **Warning:** `make -C deploy reset` (or `make -C backend reset`) deletes all four stack data volumes,
-> including Authentik accounts and pgAdmin settings. Use `down` for a normal stop. Reset keeps `iam/.env`.
+> **Warning:** `make -C deploy reset` (or `make -C backend reset`) deletes all six stack data volumes,
+> including Authentik accounts and pgAdmin settings. Use `down` for a normal stop. Reset keeps `iam/.env` and `storage/.env`.
 
 ## Configuration and startup
 
@@ -34,20 +34,21 @@ It validates the complete Compose configuration before starting any containers. 
 are used by `make run` and `make test`; they are not loaded for container commands.
 
 Startup first verifies a password-authenticated query to the Authentik database, then waits for server and worker health.
-It applies the built-in and custom blueprints before starting the API.
-The API waits for backend migrations and Authentik health. The script additionally checks `/health/ready`
+It waits until Authentik has applied its own blueprints, which would otherwise reset values that ours set,
+then applies the built-in and custom blueprints before starting the API.
+The API waits for backend migrations, Authentik health, and storage bucket initialization. The script additionally checks `/health/ready`
 before starting frontend and proxy.
 It validates and reloads nginx so configuration changes and rebuilt API containers take effect on repeat starts.
 A provisioning failure stops startup and writes a private `iam/.blueprint.log`, which may contain secrets.
 
 Use `make up` for initial startup and configuration changes. A raw `docker compose up` does not generate secrets
 or apply the custom blueprints.
-For inspection and service-specific commands, always supply the environment file, the root Compose file and the dev override:
+For inspection and service-specific commands, supply both environment files, the root Compose file and the dev override:
 
 ```sh
-docker compose --env-file iam/.env -f deploy/compose.yaml -f deploy/compose.dev.yaml ps
-docker compose --env-file iam/.env -f deploy/compose.yaml -f deploy/compose.dev.yaml logs api authentik-server authentik-worker
-docker compose --env-file iam/.env -f deploy/compose.yaml -f deploy/compose.dev.yaml stop api
+docker compose --env-file iam/.env --env-file storage/.env -f deploy/compose.yaml -f deploy/compose.dev.yaml ps
+docker compose --env-file iam/.env --env-file storage/.env -f deploy/compose.yaml -f deploy/compose.dev.yaml logs api authentik-server authentik-worker
+docker compose --env-file iam/.env --env-file storage/.env -f deploy/compose.yaml -f deploy/compose.dev.yaml stop api
 ```
 
 Current local addresses:
@@ -58,7 +59,8 @@ Current local addresses:
 - API Swagger UI: <http://localhost/api/docs> (OpenAPI spec: <http://localhost/openapi.json>)
 - Authentik (via proxy): <http://localhost/auth/if/admin/>
 
-`APP_URL` defaults to `http://localhost` and defines the public origin and OIDC callback (`${APP_URL}/auth/callback`).
+`APP_URL` defaults to `http://localhost` and defines the public origin, OIDC callback (`${APP_URL}/auth/callback`),
+and post-logout return URL (`${APP_URL}/projects`).
 Authentik runs under `AUTHENTIK_WEB__PATH=/auth/` behind NGINX (`location /auth/`), so the public OIDC issuer is
 `${APP_URL}/auth/application/o/taramisu/`, while the Go API fetches JWKS keys internally via
 `http://authentik-server:9000/auth/application/o/taramisu/jwks/`.
@@ -77,6 +79,9 @@ with the project name (for example `taramisu_proxy`); no externally created netw
 | `proxy` | yes | proxy, frontend, API, docs, Authentik server | proxy forwards requests (incl. `/auth/` to Authentik); API fetches JWKS from `authentik-server:9000` |
 | `app-db` | yes | API, db, migrate, dev-db, pgAdmin | application database |
 | `iam-db` | yes | Authentik server, worker, and database | IAM database |
+| `storage` | yes | API, storage, storage-config, storage-init | private object storage |
+| `llm` | yes | API, LLM service | API sends model requests to the LLM service |
+| `llm-egress` | no | LLM service | internet access to the model API (SAIA); separate from `edge`, so the proxy cannot reach the service that holds the key |
 | `dev-app` | no | db, pgAdmin | only from `compose.dev.yaml`, so these services can publish ports locally |
 | `dev-iam` | no | Authentik server | only from `compose.dev.yaml`, separate from `dev-app` so Authentik cannot reach the application database |
 
@@ -103,6 +108,41 @@ Check `docker volume ls` and migrate or explicitly override the volume names bef
 `COMPOSE_PROJECT_NAME` (or Docker Compose `-p`) changes both container/network names and the volume prefixes.
 Use a separate checkout, secrets file, and free host ports as well when running multiple stacks.
 
+## AI assistant (feature flag)
+
+The assistant is off by default, so it can be merged and deployed before it is ready for every user. To turn it on, set
+both in `iam/.env` and restart with `make -C deploy up`:
+
+```sh
+ASSISTANT_ENABLED=true
+LLM_API_KEY=...   # personal SAIA key from https://saia.gwdg.de/keys
+```
+
+With the flag off, the API does not send questions to the LLM service (the assistant endpoint answers 503), and
+`GET /api/v1/assistant` reports `{"enabled": false}`, so the workspace hides the Assistant button and panel.
+With the flag on but no `LLM_API_KEY`, the panel is shown and answers that the assistant is not available.
+
+## Assistant tracing with Langfuse (optional)
+
+The LLM service can report every model call to a self-hosted [Langfuse](https://langfuse.com): messages, answer, tool calls,
+token usage, duration and errors. All calls of one assistant question form one trace. Langfuse is not part of this stack.
+It stores the full prompts, including project data, so only use an instance you run yourself, not Langfuse Cloud.
+
+1. Start Langfuse on your machine with its [Docker Compose setup](https://langfuse.com/self-hosting/deployment/docker-compose).
+   Publish `langfuse-web` on `127.0.0.1:3000` and on the Docker bridge (usually `172.17.0.1:3000`), not on all interfaces.
+   Its other ports clash with this stack (5432, 9000) and are not needed from the host.
+2. In Langfuse, create a project and an API key pair.
+3. Set in `iam/.env` and restart with `make -C deploy up`:
+
+   ```sh
+   LANGFUSE_HOST=http://host.docker.internal:3000
+   LANGFUSE_PUBLIC_KEY=pk-lf-...
+   LANGFUSE_SECRET_KEY=sk-lf-...
+   ```
+
+Without these variables nothing is sent. `compose.dev.yaml` maps `host.docker.internal` to the host for the LLM service.
+Reports are sent in the background; when Langfuse is unreachable, the LLM service logs a warning and the assistant keeps working.
+
 ## Checks
 
 ```sh
@@ -121,15 +161,23 @@ Forbidden paths use the target's IP address, because Docker's DNS does not resol
 
 ## Server (VM) setup and updates
 
-`taramisu-ctl.sh` installs and updates a taramisu release on a Linux host with Docker (ARM64 or x86_64).
-Unlike `dev.sh` it uses only `compose.yaml` (no dev ports) and pulls the API, frontend and docs images from GHCR
-instead of building them. One release tag `vX.Y.Z` selects both the Git checkout (compose files, nginx config,
-Authentik blueprints, migrations) and the three images, so they always fit together.
+`taramisu-ctl.sh` installs and updates taramisu on a Linux host with Docker (ARM64 or x86_64).
+Unlike `dev.sh` it uses only `compose.yaml` (no dev ports) and pulls the API, frontend, docs, and storage bootstrap images from GHCR.
+One Git commit selects both the checkout (compose files, nginx config, Authentik blueprints, migrations) and the images,
+so they always fit together. A host follows one of two channels:
+
+| Channel | For | Installs | Image tag |
+| --- | --- | --- | --- |
+| `release` (default) | production, demo | a release tag `vX.Y.Z` | `vX.Y.Z` |
+| `main` | dev VM | the newest commit on `main` | `sha-<7-character commit>` |
+
+The [publish workflow](../docs/internal/dev-workflow/docker-publishing.md) builds both kinds of images:
+on every push to `main` and for every release tag.
 
 ### Prerequisites
 
-Docker Engine with the Compose plugin ([install docs](https://docs.docker.com/engine/install/)), `git`, `curl` and `openssl`.
-The script checks them and does not install anything.
+Docker Engine with the Compose plugin ([install docs](https://docs.docker.com/engine/install/)), `git`, `curl`, `openssl`
+and `flock` (util-linux). The script checks them and does not install anything.
 
 ### Host setup (once, as root)
 
@@ -149,51 +197,149 @@ The script checks them and does not install anything.
    %taramisu-admins ALL=(taramisu) NOPASSWD: /opt/taramisu/deploy/taramisu-ctl.sh
    ```
 
-3. Read-only log access for everyone on the VM: set Docker's log driver to journald in `/etc/docker/daemon.json`
-   (not in the compose files, because Docker Desktop has no journald) and restart Docker before the first deployment:
+3. Configure Docker in `/etc/docker/daemon.json` and restart Docker before the first deployment
+   (not in the compose files, because Docker Desktop has neither):
 
    ```json
-   { "log-driver": "journald", "log-opts": { "tag": "{{.Name}}" } }
+   {
+     "log-driver": "journald",
+     "log-opts": { "tag": "{{.Name}}" },
+     "bip": "10.212.0.1/24",
+     "default-address-pools": [ { "base": "10.213.0.0/16", "size": 24 } ]
+   }
    ```
 
-   Members of the `systemd-journal` group can then read the logs without Docker access or sudo, for example
-   `journalctl CONTAINER_NAME=taramisu-api-1 -f`; journald handles rotation. This group can read the whole system journal.
+   - **Address ranges:** the stack creates about ten networks. By default Docker takes them from 172.17.0.0/16 to
+     172.31.0.0/16 and 192.168.0.0/16 and cannot see address ranges that only exist behind the host's gateway, such as a VPN.
+     If a stack network overlaps the address of someone connected over SSH, the host sends their replies into that network
+     and the connection breaks. Choose ranges that neither the host's networks nor the VPN or LAN of the people who
+     connect use; the values above are an example.
+   - **Logs:** members of the `systemd-journal` group can read the logs without Docker access or sudo, for example
+     `journalctl CONTAINER_NAME=taramisu-api-1 -f`; journald handles rotation. This group can read the whole system journal.
 
 ### Usage
 
 ```sh
-sudo -u taramisu /opt/taramisu/deploy/taramisu-ctl.sh                   # apply the installed release again; fresh clone: newest release
-sudo -u taramisu /opt/taramisu/deploy/taramisu-ctl.sh --update          # install the newest release if it is newer
+sudo -u taramisu /opt/taramisu/deploy/taramisu-ctl.sh                   # apply the installed version again; fresh clone: newest release
+sudo -u taramisu /opt/taramisu/deploy/taramisu-ctl.sh --update          # install the newest version of the channel if it is newer
 sudo -u taramisu /opt/taramisu/deploy/taramisu-ctl.sh --version v0.3.0  # install a specific release (also rollback)
 sudo -u taramisu /opt/taramisu/deploy/taramisu-ctl.sh --prune           # also remove taramisu images no container uses
+sudo -u taramisu /opt/taramisu/deploy/taramisu-ctl.sh --channel main    # follow main from now on and install its newest commit
+sudo -u taramisu /opt/taramisu/deploy/taramisu-ctl.sh --channel release # back to releases: install the newest release
 ```
 
 - The script refuses to run as root, because root would own `iam/.env` and Git objects and break the next regular run.
-- It fetches the release tags, checks out the selected tag (detached) and continues with the script of that release.
-  Releases older than the script cannot be installed with it. Database migrations are not rolled back.
-- On the first run it generates `iam/.env` with the same code as `dev.sh` and adds `PROXY_BIND=0.0.0.0`,
-  so the proxy accepts connections from outside. Locally the proxy stays on `127.0.0.1`.
-- Every run pulls the images, runs pending migrations, recreates changed containers, waits for the health checks
+- `--channel` is saved in `.git/taramisu-channel`; later runs without it stay on that channel.
+  On a checkout older than channels, `--channel` is unknown; move the checkout to `main` first, as root:
+  `sudo -u taramisu git -C /opt/taramisu fetch origin main && sudo -u taramisu git -C /opt/taramisu checkout --detach FETCH_HEAD`.
+- It fetches the release tags (or `main`), checks out the selected commit (detached) and continues with the script of that version.
+  Versions older than the script cannot be installed with it. Database migrations are not rolled back, so going from `main`
+  back to an older release only works while the database changes since then stay compatible with it.
+- `--update` changes nothing if the newest version is already installed successfully; a failed deployment is repeated.
+  On `main`, images of the newest commit must be in GHCR first, because the publish workflow needs a few minutes after a merge.
+  Until then `--update` changes nothing, while the other commands stop with an error.
+- Only one run at a time: a second run stops with an error while another one, for example the update timer, is deploying.
+- On the first run it generates `iam/.env` with the same code as `dev.sh` and adds `PROXY_BIND=0.0.0.0` unless the
+  file already sets it, so the proxy accepts connections from outside. Locally, and behind [Caddy](#https-with-caddy),
+  the proxy stays on `127.0.0.1`.
+- Every run pulls the images, runs pending migrations, recreates changed containers,
+  waits for the health checks
   (up to 10 minutes for Authentik, whose first start migrates its database), checks `/health/ready` through the proxy
   and ends with a table of services, image tags and digests.
 - `--prune` removes only `ghcr.io/thi-taramisu/*` images; images of other projects on the host stay.
 - The images are public, so no GHCR login is needed. The docs image contains its site URL from the repository variable `DOCS_SITE_URL`.
 
 Two notes on `PROXY_BIND=0.0.0.0`: ports published by Docker bypass UFW (filter in the `DOCKER-USER` chain or in the
-provider's firewall), and until HTTPS is in place (#101) the server must not be reachable from the internet.
-`PROXY_BIND` in `iam/.env` can also be an internal or VPN address instead.
+provider's firewall), and without [HTTPS](#https-with-caddy) the server must not be reachable from the internet.
+`PROXY_BIND` in `iam/.env` can also be an internal or VPN address instead; with HTTPS it stays `127.0.0.1`.
+
+### HTTPS with Caddy
+
+[Caddy](https://caddyserver.com) on the host terminates HTTPS in front of the stack: it obtains and renews a
+Let's Encrypt certificate, redirects HTTP to HTTPS and forwards everything to the stack's proxy on `127.0.0.1:80`.
+Only Caddy and SSH are reachable from outside, and UFW filters them, unlike ports published by Docker.
+The stack's proxy passes on that the browser used HTTPS, so Authentik builds `https://` URLs for login and logout.
+
+Prerequisites: a DNS `A` record for the domain points to the host, and ports 80 and 443 are open in the provider's
+firewall for all sources (Let's Encrypt checks from several places in the world, so a geo-IP filter breaks it).
+
+1. Before the first deployment, add `PROXY_BIND=127.0.0.1` and `APP_URL=https://<domain>` to `iam/.env`
+   (generate the file with `sudo -u taramisu /opt/taramisu/deploy/dev.sh --init` first). On a running host, change
+   both and run `taramisu-ctl.sh` once; it also updates the login redirects in Authentik.
+2. Install Caddy from its [Debian repository](https://caddyserver.com/docs/install#debian-ubuntu-raspbian)
+   (distribution packages may be outdated) and write `/etc/caddy/Caddyfile`:
+
+   ```text
+   {
+       # The stack's proxy holds 127.0.0.1:80, so Caddy only listens on the public address.
+       default_bind <public IPv4 address>
+   }
+
+   <domain> {
+       # No encode: compressed API responses would get weak ETags, which If-Match never matches.
+       reverse_proxy 127.0.0.1:80
+   }
+   ```
+
+3. `systemctl restart caddy`, then check `journalctl -u caddy` for `certificate obtained successfully`.
+   Caddy retries on its own if the ports were still closed.
+4. Allow only SSH and the web ports: `ufw allow OpenSSH && ufw allow 80/tcp && ufw allow 443/tcp && ufw enable`.
+5. Set the repository variable `DOCS_SITE_URL` to `https://<domain>` for the next docs image (optional; links inside the
+   docs are relative).
+
+The local stack and the SSH tunnel keep using plain HTTP: requests that do not come through Caddy keep the scheme of the proxy.
+
+### Automatic updates (dev VM)
+
+The dev VM follows `main`, so every merged pull request reaches it without anyone deploying by hand.
+A systemd timer on the VM runs `taramisu-ctl.sh --update --prune` 5 minutes after the previous run has finished.
+The VM fetches from GitHub and GHCR; GitHub needs no access to the VM and no deployment secrets.
+A merge is live a few minutes after the publish workflow has finished: up to about 5 minutes until the next check,
+plus the deployment itself.
+
+Set up once, as root, after the host setup above:
+
+```sh
+sudo -u taramisu /opt/taramisu/deploy/taramisu-ctl.sh --channel main
+install -m 644 /opt/taramisu/deploy/systemd/taramisu-update.service /opt/taramisu/deploy/systemd/taramisu-update.timer \
+  /etc/systemd/system/
+systemctl daemon-reload
+systemctl enable --now taramisu-update.timer
+```
+
+The units are copied, not linked, because every update replaces the checkout they would point to.
+Copy them again when they change in the repository. If the service user has another name than `taramisu`,
+set it with `systemctl edit taramisu-update.service` (`[Service]` and `User=<name>`).
+
+```sh
+systemctl list-timers taramisu-update.timer  # next check
+journalctl -u taramisu-update -f             # output of the update runs, including the status table
+systemctl stop taramisu-update.timer         # pause updates, for example during a demo; start continues them
+```
+
+- A failed run marks `taramisu-update.service` as failed, and the next run repeats the deployment.
+- If the publish workflow failed for the newest commit, the VM stays on its version and logs that the images are missing.
+- Roll back on the dev VM by reverting the change on `main`. Migrations are not rolled back, so they must stay compatible
+  with the previous version of the API.
+- The same timer also works on a release host, but only once the newest release contains channels: older release scripts
+  restart the whole stack on every `--update`.
 
 ### Testing without a VM
 
 `deploy/test-bootstrap.sh` runs the script in a throwaway privileged `docker:dind` container: a `taramisu` user in the
 `docker` group owns a real clone with all tags plus test releases made from the working tree: `v99.0.0`, `v99.0.1`,
-and `v99.0.2` on the same commit as `v99.0.1`. They have no published images, so the test uses the `latest` images.
+and `v99.0.2` on the same commit as `v99.0.1`, followed by one more commit on `main`. Its origin is a local repository
+in the container. The test commits have no published images, so the test uses the `latest` images.
 The first run takes about 10–15 minutes.
 
 ```sh
 deploy/test-bootstrap.sh       # install the newest test release, ends with the status table
 deploy/test-bootstrap.sh sh    # or a shell as taramisu, e.g. to try --version v99.0.0 and --update
 ```
+
+In the shell, `test-main-commit` adds a commit to `main` on the origin, like a merged pull request.
+To try the main channel, run `deploy/taramisu-ctl.sh --channel main`, then `test-main-commit` and `deploy/taramisu-ctl.sh --update`.
+With `env -u TARAMISU_IMAGE_TAG` in front, `--update` checks GHCR and finds no images for the test commit.
 
 ### Live multi-replica and failover verification
 
@@ -204,6 +350,7 @@ make -C deploy test-stack
 Requires a running stack (`make -C deploy up`); the runner does not start one.
 It obtains an access token through the OIDC PKCE flow against Authentik via NGINX (`/auth/`), checks its claims,
 and temporarily scales `api` to 2 replicas.
+It checks that the login page shows the title from `iam/blueprints/branding.yaml`.
 It verifies direct token acceptance and rejection on each replica's container IP
 and that sequential requests through NGINX reach both replicas.
 Under continuous load, it verifies that no request fails while a replica is stopped (`docker stop`, SIGTERM)
@@ -212,10 +359,15 @@ In rolling-deploy order, it starts a replacement replica, stops an old one, and 
 and drops the old one, and that the new replica accepts the token with a cold cache.
 It restores the initial replica count on success, failure, and SIGINT/SIGTERM (exit code 130; 2 if the restore fails);
 further signals are ignored while it restores.
+Cleanup verifies the restored replicas directly and reloads NGINX to clear stale upstream addresses
+and passive failure state. The failover tests themselves verify runtime recovery without a reload.
 `python3 deploy/stack_test.py --self-check`, run by `make -C deploy test`, checks offline that `proxy/nginx.conf`
 still matches the timings and log format the runner parses.
 To run single tests, pass their names, e.g. `python3 deploy/stack_test.py MultiReplicaFailoverTest.test_04_sigterm_stop_failover`.
 Proxy requests are tagged with `User-Agent: stack-test/<run>/<phase>` so access-log checks ignore other traffic.
+For HTTP URLs using `localhost`, the runner connects to `127.0.0.1` while preserving the original
+Host header, URLs, cookies, and OIDC issuer. Compose publishes the proxy on IPv4; avoiding a failed IPv6
+connection attempt keeps the load frequent enough to exercise the outage window on Windows too.
 
 Failover mechanics in `proxy/nginx.conf`, which the runner reads its timings from:
 
@@ -230,6 +382,26 @@ Failover mechanics in `proxy/nginx.conf`, which the runner reads its timings fro
 > so every checkout and worktree talks to the same running stack.
 > Bind mounts such as the proxy's `nginx.conf` point to the checkout that last recreated the container;
 > run `make -C deploy up` from your main checkout when you finish in a worktree.
+
+## Restoring a deleted project
+
+Deleting a project in the application only hides it; the API deletes it for good after `PROJECT_DELETE_GRACE_PERIOD`
+(default 30 days, set in `iam/.env`). Until the API has done that, which it does at start and once a day, an operator can
+restore the project with its content and members. The command is part of the API image since this feature. Run from the
+repository root; on the VM that is `/opt/taramisu`, as root with `sudo -u taramisu` in front, because only the `taramisu`
+user may use Docker there:
+
+```bash
+docker compose --env-file iam/.env -f deploy/compose.yaml run --rm --no-deps --entrypoint /restore-project api \
+  -project <project id> -actor <user id> -operator <your name>
+```
+
+- Deleted projects that can still be restored: `SELECT id, name, deleted_at FROM tara_project WHERE deleted_at IS NOT NULL;`
+- The actor is the `iam_user.id` recorded for the `project.restored` event, for example the Owner who asked for the
+  restore: `actor_user_id` of the project's latest `project.deleted` event in `audit_event`
+  ([Audit and logging](../docs/internal/architecture/audit.md#who-may-read-the-history)).
+- The operator is your own name or user name (letters, digits, `.`, `_`, `@`, `-`). The event records it, because the
+  actor alone does not show who ran the restore.
 
 ## Database password mismatch
 
@@ -254,9 +426,9 @@ network. Neither the docs nor the API container binds a host port; all HTTP traf
 After changing the content or origin, rebuild and reload the proxy:
 
 ```sh
-docker compose --env-file iam/.env -f deploy/compose.yaml up --build -d docs
-docker compose --env-file iam/.env -f deploy/compose.yaml exec proxy nginx -t
-docker compose --env-file iam/.env -f deploy/compose.yaml exec proxy nginx -s reload
+docker compose --env-file iam/.env --env-file storage/.env -f deploy/compose.yaml up --build -d docs
+docker compose --env-file iam/.env --env-file storage/.env -f deploy/compose.yaml exec proxy nginx -t
+docker compose --env-file iam/.env --env-file storage/.env -f deploy/compose.yaml exec proxy nginx -s reload
 ```
 
 The reload refreshes the docs container address.
@@ -273,3 +445,66 @@ npm start
 
 Open <http://localhost:3001> for live preview at `/`.
 See the [tooling guide](../docs/docusaurus/README.md) for other build options.
+
+## SeaweedFS object storage
+
+`make up` starts SeaweedFS on the private `storage` network and creates the application bucket automatically.
+Only SeaweedFS, the API and provisioning jobs join this network; storage has no published ports or console.
+The API uses a separate bucket-scoped key and `http://storage:8333`.
+The server allows 32 volumes of 1 GiB each (about 32 GiB total before overhead).
+When no writable space remains, uploads fail until you free space or increase capacity.
+
+`make init` creates `storage/.env` for storage credentials; existing IAM credentials stay unchanged.
+Older IAM files also receive the service-account token required by the current backend.
+If storage data already exists, restore missing credentials from backup instead.
+To rotate keys, stop `api` and `storage`, update the file, then run `make up`.
+
+For host Go development, complete initial setup first, then run from the repository root:
+
+```sh
+docker compose --env-file iam/.env --env-file storage/.env -f deploy/compose.yaml \
+  -f deploy/compose.dev.yaml -f deploy/compose.storage-dev.yaml up -d --build --wait storage-init db authentik-server authentik-worker
+docker compose --env-file iam/.env --env-file storage/.env -f deploy/compose.yaml stop api
+```
+
+Copy the bucket-scoped credentials and bucket name into `backend/.env`; use `S3_ENDPOINT=http://localhost:8333`, then `make -C backend run`.
+
+**Backups:** stop `api`, `storage-init`, and `storage`, then archive the entire `${COMPOSE_PROJECT_NAME}-storage_data`
+volume, including filer metadata, preserving ownership. Keep an encrypted off-host copy alongside `storage/.env` and the image version.
+Restore into an empty volume with storage stopped, start the same version, and verify object contents through S3.
+The `storage_config` volume is regenerated from `storage/.env`. `down` preserves volumes; `reset` deletes them.
+
+Run `make -C deploy test-storage` for isolated live S3, network, rotation, and restore checks (requires Linux Docker and Python 3).
+
+## Sentry reporting
+
+The Compose stack reads **`iam/.env`**. `backend/.env` only configures a backend started on the host, and
+`frontend/.env.local` only configures a frontend built/run directly with Vite. To enable the Compose stack:
+
+```dotenv
+SENTRY_DSN=https://PUBLIC_KEY@o123.ingest.de.sentry.io/BACKEND_PROJECT_ID
+VITE_SENTRY_DSN=https://PUBLIC_KEY@o123.ingest.de.sentry.io/FRONTEND_PROJECT_ID
+SENTRY_ENVIRONMENT=production
+```
+
+Use the actual DSNs from each Sentry project's client-key settings. Empty DSNs disable reporting. Optional
+`SENTRY_RELEASE` and `VITE_SENTRY_RELEASE` identify releases. Backend and frontend Compose settings share
+`SENTRY_ENVIRONMENT` and default to `production`. Rebuild the frontend after changes with `make -C deploy up`.
+
+For prebuilt GHCR images, set repository Actions variables `VITE_SENTRY_DSN` and optionally `SENTRY_ENVIRONMENT`
+before publishing. The latter defaults to `production`; configure the deployed backend with the same name.
+Frontend DSNs are public in browser JavaScript; Sentry auth tokens must never be used as build arguments.
+
+The API keeps its internal-only networks. Its Sentry HTTP transport routes envelopes to the dedicated ingest proxy's unpublished
+port 8081 while retaining the original DSN. The proxy accepts only POSTs for the configured backend project and
+forwards them to that DSN's Sentry SaaS HTTPS host with certificate verification. Other paths/projects/methods are
+rejected; incoming cookies and Authorization headers are removed. This is not a general outbound proxy, and the
+public port 80 listener exposes no ingest endpoint. With no backend DSN, the internal listener rejects all requests.
+The ingest configuration is generated on startup. The API depends on this service, so it starts first and remains
+available until the API has drained requests, closed its pool, and flushed reports during shutdown.
+
+`make -C deploy test` checks configuration and defaults. After starting the stack, run
+`python3 deploy/sentry_smoke_test.py` from the repository root (or pass `--api-image IMAGE`). It uses temporary
+isolated networks and a local TLS collector to verify actual SDK delivery, upstream verification, method/project
+restrictions, API network isolation, and the absence of a public ingest route. No test event reaches Sentry.
+The existing full-stack test continues to cover real OIDC logins, API replicas, and failover.

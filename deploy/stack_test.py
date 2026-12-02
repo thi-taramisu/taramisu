@@ -10,6 +10,8 @@ Validates:
    with the proxy_next_upstream retry recorded in the NGINX access log.
 7. Removal of the dead replica from the upstream pool by the NGINX runtime resolver.
 8. A replacement replica (rolling-deploy order) being picked up with a cold cache while NGINX drops the old one.
+9. The login page showing the title from the branding blueprint, which Authentik's own blueprints reset
+   when they are applied after ours.
 
 Timing assumptions (resolver valid=, fail_timeout=) are read from proxy/nginx.conf.
 Usage: stack_test.py [--self-check | TEST ...]
@@ -24,6 +26,7 @@ from datetime import datetime, timedelta, timezone
 import functools
 import hashlib
 from http.cookiejar import CookieJar
+import http.client
 import json
 import os
 from pathlib import Path
@@ -40,12 +43,33 @@ import urllib.parse
 import urllib.request
 import uuid
 
+
+class LocalhostHTTPHandler(urllib.request.HTTPHandler):
+    """Connect to IPv4 localhost without changing HTTP origins, cookies, or Host.
+
+    Compose publishes the proxy on 127.0.0.1. On Windows a failed ::1 attempt
+    otherwise delays each sequential request long enough to miss an outage.
+    Non-local HTTP hosts and HTTPS retain urllib's normal connection behavior.
+    """
+
+    def http_open(self, req: urllib.request.Request) -> Any:
+        def connection(host: str, **kwargs: Any) -> http.client.HTTPConnection:
+            if host == "localhost" or host.startswith("localhost:"):
+                host = "127.0.0.1" + host[len("localhost"):]
+            return http.client.HTTPConnection(host, **kwargs)
+
+        return self.do_open(connection, req)
+
+
+HTTP_OPENER = urllib.request.build_opener(LocalhostHTTPHandler())
+
 SCRIPT_DIR = Path(__file__).resolve().parent
 REPO_ROOT = SCRIPT_DIR.parent
 ENV_FILE = REPO_ROOT / "iam" / ".env"
 # Same files as dev.sh and the Makefile, so compose sees the stack exactly as dev.sh started it.
 COMPOSE_FILES = (SCRIPT_DIR / "compose.yaml", SCRIPT_DIR / "compose.dev.yaml")
 PROXY_CONF = REPO_ROOT / "proxy" / "nginx.conf"
+BRANDING_BLUEPRINT = REPO_ROOT / "iam" / "blueprints" / "branding.yaml"
 
 # Unique identifier for this test run so proxy access logs can be correlated
 # strictly to test requests, preventing cross-contamination from other clients.
@@ -106,6 +130,15 @@ def read_log_format(path: Path = PROXY_CONF) -> str:
     return "".join(re.findall(r"'([^']*)'", match.group(1)))
 
 
+def read_login_title(path: Path = BRANDING_BLUEPRINT) -> str:
+    """Returns the title that the branding blueprint sets on the login flow."""
+    text = path.read_text(encoding="utf-8")
+    match = re.search(r"^\s*slug: default-authentication-flow\n\s*attrs:\n\s*title: (.+)$", text, re.MULTILINE)
+    if not match:
+        raise RuntimeError(f"{path} must set 'title' on the flow default-authentication-flow")
+    return match.group(1).strip()
+
+
 def _run(
     cmd: list[str],
     check: bool,
@@ -135,7 +168,7 @@ def _run(
 
 def run_compose(*args: str, check: bool = True, new_session: bool = False) -> subprocess.CompletedProcess[str]:
     files = [arg for path in COMPOSE_FILES for arg in ("-f", str(path))]
-    cmd = ["docker", "compose", "--env-file", str(ENV_FILE), *files, *args]
+    cmd = ["docker", "compose", "--env-file", str(ENV_FILE), "--env-file", str(REPO_ROOT / "storage" / ".env"), *files, *args]
     return _run(cmd, check, COMPOSE_TIMEOUT, new_session)
 
 
@@ -208,7 +241,7 @@ def oidc_pkce_login(
 ) -> str:
     """Performs an OIDC Authorization Code + PKCE login flow against Authentik via NGINX."""
     jar = CookieJar()
-    opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar))
+    opener = urllib.request.build_opener(LocalhostHTTPHandler(), urllib.request.HTTPCookieProcessor(jar))
     base = base_url.rstrip("/")
 
     # 1. Initialize flow to establish session
@@ -272,6 +305,7 @@ def oidc_pkce_login(
     auth_url = f"{base}/auth/application/o/authorize/?{auth_params}"
 
     no_redir_opener = urllib.request.build_opener(
+        LocalhostHTTPHandler(),
         urllib.request.HTTPCookieProcessor(jar),
         NoRedirect(),
     )
@@ -305,12 +339,23 @@ def oidc_pkce_login(
         headers={"Content-Type": "application/x-www-form-urlencoded"},
         method="POST",
     )
-    with urllib.request.urlopen(req_token, timeout=20) as resp:
+    with HTTP_OPENER.open(req_token, timeout=20) as resp:
         token_res = json.loads(resp.read().decode("utf-8"))
 
     if "access_token" not in token_res:
         raise RuntimeError(f"No access_token found in token response: {token_res}")
     return token_res["access_token"]
+
+
+def shown_login_title(base_url: str) -> str:
+    """Returns the title of the login flow as Authentik serves it to the login page via NGINX."""
+    opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(CookieJar()))
+    base = base_url.rstrip("/")
+    with opener.open(urllib.request.Request(f"{base}/auth/if/flow/default-authentication-flow/"), timeout=20) as resp:
+        resp.read()
+    executor_url = f"{base}/auth/api/v3/flows/executor/default-authentication-flow/"
+    with opener.open(urllib.request.Request(executor_url), timeout=20) as resp:
+        return json.loads(resp.read().decode("utf-8"))["flow_info"]["title"]
 
 
 def compose_ids(service: str) -> list[str]:
@@ -421,7 +466,7 @@ def query_proxy(
     if token is not None:
         req.add_header("Authorization", f"Bearer {token}")
     try:
-        with urllib.request.urlopen(req, timeout=5) as resp:
+        with HTTP_OPENER.open(req, timeout=5) as resp:
             return resp.status, decode_body(resp.read().decode("utf-8"))
     except urllib.error.HTTPError as e:
         return e.code, decode_body(e.read().decode("utf-8", errors="replace"))
@@ -539,7 +584,7 @@ def proxy_ready(base_url: str, attempts: int, delay: float) -> bool:
     """Polls /health/ready through NGINX until it returns 200."""
     for _ in range(attempts):
         try:
-            with urllib.request.urlopen(f"{base_url}/health/ready", timeout=3) as resp:
+            with HTTP_OPENER.open(f"{base_url}/health/ready", timeout=3) as resp:
                 if resp.status == 200:
                     return True
         except Exception:
@@ -552,7 +597,13 @@ def cleanup_stack(initial_count: int) -> bool:
     """Restores the api service to its initial replica count and waits until NGINX serves it again."""
     try:
         scale_api(initial_count, new_session=True)
-        # Until the resolver TTL expires, NGINX may still route to a replica that was just removed.
+        for replica in wait_for_api_replicas(initial_count):
+            wait_for_replica_ready(replica["ip"])
+        # The scale-down can remove all addresses used by the final test and
+        # restart a stopped replica. Refresh DNS and passive failure state only
+        # after the tests; runtime failover assertions never reload the proxy.
+        run_compose("exec", "-T", "proxy", "nginx", "-t", new_session=True)
+        run_compose("exec", "-T", "proxy", "nginx", "-s", "reload", new_session=True)
         if not proxy_ready(STACK.base_url, attempts=10, delay=1):
             print("Warning: api is not ready through NGINX after restoring the replica count", file=sys.stderr)
             return False
@@ -685,8 +736,15 @@ class TokenClaimsTest(unittest.TestCase):
         self.assertEqual(STACK.payload.get("email"), "dev@taramisu.localhost")
         self.assertTrue(STACK.payload.get("sub"), "Missing sub claim in JWT")
 
+        # Authentik truncates exp and iat to whole seconds from two clock reads, exp first; a second boundary in between gives 599.
         validity = STACK.payload.get("exp", 0) - STACK.payload.get("iat", 0)
-        self.assertEqual(validity, 600, f"Expected token validity to be 600s (10 min), got {validity}s")
+        self.assertIn(validity, (599, 600), f"Expected token validity to be 600s (10 min), got {validity}s")
+
+
+class ProvisioningTest(unittest.TestCase):
+    def test_login_shows_branding_title(self) -> None:
+        """Authentik's own blueprints reset the title when they are applied after ours, as on a first start (#344)."""
+        self.assertEqual(shown_login_title(STACK.base_url), read_login_title())
 
 
 class MultiReplicaFailoverTest(unittest.TestCase):
@@ -844,6 +902,7 @@ def build_suite(names: list[str]) -> unittest.TestSuite | None:
     if not names:
         return unittest.TestSuite([
             loader.loadTestsFromTestCase(TokenClaimsTest),
+            loader.loadTestsFromTestCase(ProvisioningTest),
             loader.loadTestsFromTestCase(MultiReplicaFailoverTest),
         ])
     suite = loader.loadTestsFromNames(names, sys.modules[__name__])

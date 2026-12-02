@@ -140,6 +140,51 @@ func (ns NullCybersecurityPropertyType) Value() (driver.Value, error) {
 	return string(ns.CybersecurityPropertyType), nil
 }
 
+type DisplayIDType string
+
+const (
+	DisplayIDTypeITEM           DisplayIDType = "ITEM"
+	DisplayIDTypeASSET          DisplayIDType = "ASSET"
+	DisplayIDTypeDAMAGESCENARIO DisplayIDType = "DAMAGE_SCENARIO"
+	DisplayIDTypeTHREATSCENARIO DisplayIDType = "THREAT_SCENARIO"
+	DisplayIDTypeATTACKPATH     DisplayIDType = "ATTACK_PATH"
+)
+
+func (e *DisplayIDType) Scan(src interface{}) error {
+	switch s := src.(type) {
+	case []byte:
+		*e = DisplayIDType(s)
+	case string:
+		*e = DisplayIDType(s)
+	default:
+		return fmt.Errorf("unsupported scan type for DisplayIDType: %T", src)
+	}
+	return nil
+}
+
+type NullDisplayIDType struct {
+	DisplayIDType DisplayIDType
+	Valid         bool // Valid is true if DisplayIDType is not NULL
+}
+
+// Scan implements the Scanner interface.
+func (ns *NullDisplayIDType) Scan(value interface{}) error {
+	if value == nil {
+		ns.DisplayIDType, ns.Valid = "", false
+		return nil
+	}
+	ns.Valid = true
+	return ns.DisplayIDType.Scan(value)
+}
+
+// Value implements the driver Valuer interface.
+func (ns NullDisplayIDType) Value() (driver.Value, error) {
+	if !ns.Valid {
+		return nil, nil
+	}
+	return string(ns.DisplayIDType), nil
+}
+
 type ElicitationMethod string
 
 const (
@@ -494,9 +539,12 @@ func (ns NullScopeType) Value() (driver.Value, error) {
 type Asset struct {
 	ID                   pgtype.UUID
 	ItemDefinitionID     pgtype.UUID
+	TaraProjectID        pgtype.UUID
+	DisplayNumber        int32
 	Name                 string
 	Description          *string
 	IdentificationSource *IdentificationSource
+	Version              int32
 }
 
 type AssetCybersecurityProperty struct {
@@ -504,28 +552,54 @@ type AssetCybersecurityProperty struct {
 	AssetID      pgtype.UUID
 	PropertyType CybersecurityPropertyType
 	Description  *string
+	Version      int32
+}
+
+type Attachment struct {
+	ID            pgtype.UUID
+	ProjectID     pgtype.UUID
+	FileName      string
+	ContentType   string
+	SizeBytes     int64
+	Sha256        string
+	S3ObjectKey   pgtype.UUID
+	UploadedBy    pgtype.UUID
+	DeletePending bool
+	CreatedAt     pgtype.Timestamptz
 }
 
 type AttackFeasibilityRating struct {
-	ID                    pgtype.UUID
-	AttackPathID          pgtype.UUID
-	ApElapsedTime         *int32
-	ApSpecialistExpertise *int32
-	ApKnowledgeOfItem     *int32
-	ApWindowOfOpportunity *int32
-	ApEquipment           *int32
-	ApTotalScore          *int32
-	FeasibilityRating     *AttackFeasibility
-	Rationale             *string
+	ID                     pgtype.UUID
+	AttackPathID           pgtype.UUID
+	RatingMethod           string
+	CvssAttackVector       *string
+	CvssAttackComplexity   *string
+	CvssPrivilegesRequired *string
+	CvssUserInteraction    *string
+	CvssScope              *string
+	AttackVector           *string
+	ApElapsedTime          *int32
+	ApSpecialistExpertise  *int32
+	ApKnowledgeOfItem      *int32
+	ApWindowOfOpportunity  *int32
+	ApEquipment            *int32
+	ApTotalScore           *int32
+	FeasibilityRating      *AttackFeasibility
+	Rationale              *string
+	Version                int32
 }
 
 type AttackPath struct {
 	ID                       pgtype.UUID
 	ItemDefinitionID         pgtype.UUID
+	TaraProjectID            pgtype.UUID
+	DisplayNumber            int32
 	Title                    string
 	AnalysisApproach         *AnalysisApproach
 	IsPartialEarlyStage      bool
 	AttackStepsAndWeaknesses []byte
+	InitialRatingMethod      string
+	Version                  int32
 }
 
 type AuditEvent struct {
@@ -544,9 +618,12 @@ type AuditEvent struct {
 type DamageScenario struct {
 	ID                           pgtype.UUID
 	ItemDefinitionID             pgtype.UUID
+	TaraProjectID                pgtype.UUID
+	DisplayNumber                int32
 	Title                        string
 	FunctionalityAdverseRelation *string
 	RoadUserHarmDescription      *string
+	Version                      int32
 }
 
 type DamageScenarioAssetProperty struct {
@@ -554,6 +631,13 @@ type DamageScenarioAssetProperty struct {
 	DamageScenarioID             pgtype.UUID
 	AssetCybersecurityPropertyID pgtype.UUID
 	CompromiseMechanismNote      *string
+	Version                      int32
+}
+
+type DisplayIDCounter struct {
+	TaraProjectID pgtype.UUID
+	ElementType   DisplayIDType
+	LastNumber    int32
 }
 
 type IamGroup struct {
@@ -574,11 +658,13 @@ type ImpactRating struct {
 	IsOmittedByPm1507          bool
 	OmissionOrRatingRationale  *string
 	ReusedFromFunctionalSafety bool
+	Version                    int32
 }
 
 type ItemDefinition struct {
 	ID                       pgtype.UUID
 	TaraProjectID            pgtype.UUID
+	DisplayNumber            int32
 	Name                     string
 	ScopeType                ScopeType
 	LifecyclePhase           *string
@@ -589,6 +675,7 @@ type ItemDefinition struct {
 	CybersecuritySpecsWp1001 *string
 	ArchitecturalDesign      *string
 	CreatedAt                pgtype.Timestamptz
+	Version                  int32
 }
 
 type ProjectRoleAssignment struct {
@@ -598,6 +685,7 @@ type ProjectRoleAssignment struct {
 	GroupID       pgtype.UUID
 	ProjectRole   ProjectRole
 	AssignedAt    pgtype.Timestamptz
+	Version       int32
 }
 
 type RiskTreatmentDecision struct {
@@ -607,6 +695,7 @@ type RiskTreatmentDecision struct {
 	TreatmentOption      RiskTreatmentOption
 	DecisionRationale    *string
 	IsCybersecurityClaim bool
+	Version              int32
 }
 
 type RiskValue struct {
@@ -615,6 +704,7 @@ type RiskValue struct {
 	ImpactRatingID      pgtype.UUID
 	RiskScore           int32
 	DeterminationMethod RiskDeterminationMethod
+	Version             int32
 }
 
 type ServiceStatus struct {
@@ -623,10 +713,14 @@ type ServiceStatus struct {
 }
 
 type TaraProject struct {
-	ID          pgtype.UUID
-	Name        string
-	Description *string
-	CreatedAt   pgtype.Timestamptz
+	ID                  pgtype.UUID
+	Name                string
+	Description         *string
+	ArchivedAt          pgtype.Timestamptz
+	DefaultRatingMethod *string
+	CreatedAt           pgtype.Timestamptz
+	DeletedAt           pgtype.Timestamptz
+	Version             int32
 }
 
 type ThreatAttackPathLink struct {
@@ -644,16 +738,20 @@ type ThreatDamageLink struct {
 type ThreatScenario struct {
 	ID                          pgtype.UUID
 	ItemDefinitionID            pgtype.UUID
+	TaraProjectID               pgtype.UUID
+	DisplayNumber               int32
 	Title                       string
 	CauseOfCompromise           *string
 	ElicitationMethod           *ElicitationMethod
 	TechnicalNotes              *string
 	AggregatedAttackFeasibility *AttackFeasibility
 	MaxRiskScore                *int32
+	Version                     int32
 }
 
 type ThreatScenarioAssetProperty struct {
 	ID                           pgtype.UUID
 	ThreatScenarioID             pgtype.UUID
 	AssetCybersecurityPropertyID pgtype.UUID
+	Version                      int32
 }

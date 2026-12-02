@@ -228,7 +228,7 @@ describe('Main Page project management', () => {
     },
   )
 
-  it('archives and restores a project while preserving its favorite status', async () => {
+  it('archives and unarchives a project while preserving its favorite status', async () => {
     const user = userEvent.setup()
     await renderAt('/projects')
 
@@ -279,10 +279,10 @@ describe('Main Page project management', () => {
 
     expect(within(archive).getByText('Battery Security')).toBeInTheDocument()
 
-    // Restore Battery Security.
+    // Unarchive Battery Security.
     await user.click(
       within(archive).getByRole('button', {
-        name: 'Restore Battery Security',
+        name: 'Unarchive Battery Security',
       }),
     )
 
@@ -295,25 +295,25 @@ describe('Main Page project management', () => {
       screen.getByRole('button', { name: 'Projects' }),
     )
 
-    const restoredProjects = screen
+    const unarchivedProjects = screen
       .getByRole('heading', { name: 'All Projects' })
       .closest('section')!
 
-    const restoredFavorites = screen
+    const unarchivedFavorites = screen
       .getByRole('heading', { name: 'Favorites' })
       .closest('section')!
 
     expect(
-      within(restoredProjects).getByText('Battery Security'),
+      within(unarchivedProjects).getByText('Battery Security'),
     ).toBeInTheDocument()
 
     // The favorite status must remain unchanged.
     expect(
-      within(restoredFavorites).getByText('Battery Security'),
+      within(unarchivedFavorites).getByText('Battery Security'),
     ).toBeInTheDocument()
 
     expect(
-      within(restoredProjects).getByRole('button', {
+      within(unarchivedProjects).getByRole('button', {
         name: 'Remove Battery Security from favorites',
       }),
     ).toHaveAttribute('aria-pressed', 'true')
@@ -327,6 +327,13 @@ describe('Main Page project management', () => {
 
     expect(await screen.findByRole('menuitem', { name: 'Archive Project' })).not.toHaveAttribute('data-disabled')
     expect(screen.getByRole('menuitem', { name: 'Delete Project' })).not.toHaveAttribute('data-disabled')
+  })
+
+  it('opens the workspace of every project', async () => {
+    await renderAt('/projects')
+
+    expect(screen.getByRole('link', { name: 'Headlamp System (example)' })).toHaveAttribute('href', '/projects/headlamp')
+    expect(screen.getByRole('link', { name: 'Battery Security' })).toHaveAttribute('href', '/projects/battery-security')
   })
 
   it('shows an error with a retry when the projects cannot be loaded', async () => {
@@ -343,6 +350,17 @@ describe('Main Page project management', () => {
     await user.click(screen.getByRole('button', { name: 'Retry' }))
 
     expect(await screen.findByRole('button', { name: 'Actions for Battery Security' })).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('asks to sign in instead of showing an error when the backend answers 401', async () => {
+    const projects = createMockProjectApi()
+    projects.list = () => Promise.reject(new ApiError(401, 'Unauthorized.'))
+    renderApp('/projects', createMockItemApi(), projects)
+
+    const main = screen.getByRole('main')
+    expect(await within(main).findByText('Sign in to see your projects.')).toBeInTheDocument()
+    expect(within(main).getByRole('button', { name: 'Sign in' })).toBeInTheDocument()
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 

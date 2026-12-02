@@ -6,6 +6,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { AppHeader } from '@/components/layout/AppHeader'
 import { AuthCallbackPage } from '@/pages/AuthCallbackPage'
+import { RequireSession } from './RequireSession'
 import { AuthProvider } from './AuthContext'
 import { i18n } from '@/i18n'
 import {
@@ -149,6 +150,31 @@ describe('OIDC + PKCE helpers', () => {
 })
 
 describe('AuthProvider, AppHeader, and AuthCallbackPage', () => {
+  it('passes language selector changes to each sign-in request', async () => {
+    const user = userEvent.setup()
+    const navigateExternal = vi.fn<(url: string) => void>()
+    const app = (requiresSignIn: boolean) => (
+      <MemoryRouter>
+        <AuthProvider config={testOidcConfig} onNavigateExternal={navigateExternal}>
+          {requiresSignIn ? <RequireSession /> : <AppHeader collapsed={false} onToggleSidebar={() => {}} />}
+        </AuthProvider>
+      </MemoryRouter>
+    )
+    const { rerender } = render(app(false))
+
+    for (const language of ['de', 'en', 'de']) {
+      rerender(app(false))
+      await user.selectOptions(screen.getByRole('combobox'), language)
+      rerender(app(true))
+      await waitFor(() => expect(navigateExternal).toHaveBeenCalledOnce())
+      const url = new URL(navigateExternal.mock.calls[0]![0])
+      expect(url.searchParams.get('ui_locales')).toBe(language)
+      expect(url.searchParams.get('code_challenge_method')).toBe('S256')
+      navigateExternal.mockClear()
+    }
+    localStorage.removeItem('taramisu.language')
+  })
+
   it('completes OIDC callback, hydrates /me, persists across page refresh, and supports Sign out', async () => {
     const user = userEvent.setup()
     const authUrl = new URL(await buildAuthorizationUrl('/projects', testOidcConfig))

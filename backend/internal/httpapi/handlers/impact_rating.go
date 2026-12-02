@@ -13,6 +13,9 @@ import (
 )
 
 type ImpactRatingStore interface {
+	Auditor
+	GetImpactRatingForUpdate(context.Context, db.GetImpactRatingForUpdateParams) (db.ImpactRating, error)
+	GetImpactRatingForDelete(context.Context, db.GetImpactRatingForDeleteParams) (db.ImpactRating, error)
 	CreateImpactRating(context.Context, db.CreateImpactRatingParams) (db.ImpactRating, error)
 	GetImpactRating(context.Context, db.GetImpactRatingParams) (db.ImpactRating, error)
 	ListImpactRatings(context.Context, db.ListImpactRatingsParams) ([]db.ImpactRating, error)
@@ -61,13 +64,16 @@ type ImpactRatingBody struct {
 	IsOmittedByPm1507          bool                  `json:"is_omitted_by_pm_15_07"`
 	OmissionOrRatingRationale  *string               `json:"omission_or_rating_rationale,omitempty"`
 	ReusedFromFunctionalSafety bool                  `json:"reused_from_functional_safety"`
+	Version                    int32                 `json:"version" doc:"Raised by every change; send it as If-Match to change or delete the impact rating."`
 }
 
 type ImpactRatingOutput struct {
+	ETag string `header:"ETag" doc:"Version of the record, to send as If-Match with the next change."`
 	Body ImpactRatingBody
 }
 
 type CreateImpactRatingOutput struct {
+	ETag     string `header:"ETag" doc:"Version of the record, to send as If-Match with the next change."`
 	Location string `header:"Location"`
 	Body     ImpactRatingBody
 }
@@ -106,11 +112,13 @@ type CreateImpactRatingInput struct {
 }
 
 type ReplaceImpactRatingInput struct {
+	IfMatch
 	ImpactRatingIDInput
 	Body ImpactRatingFields
 }
 
 type UpdateImpactRatingInput struct {
+	IfMatch
 	ImpactRatingIDInput
 	Body struct {
 		ImpactCategory             *db.ImpactCategory    `json:"impact_category,omitempty" enum:"SAFETY,FINANCIAL,OPERATIONAL,PRIVACY"`
@@ -143,19 +151,28 @@ func (h *ImpactRating) Create(ctx context.Context, in *CreateImpactRatingInput) 
 	if err != nil {
 		return nil, err
 	}
-	r, err := h.store.CreateImpactRating(ctx, db.CreateImpactRatingParams{
-		DamageScenarioID:           scenarioID,
-		ItemDefinitionID:           itemID,
-		ImpactCategory:             in.Body.ImpactCategory,
-		RatingValue:                in.Body.RatingValue,
-		IsOmittedByPm1507:          in.Body.IsOmittedByPm1507,
-		OmissionOrRatingRationale:  in.Body.OmissionOrRatingRationale,
-		ReusedFromFunctionalSafety: in.Body.ReusedFromFunctionalSafety,
+	var r db.ImpactRating
+	err = audit(ctx, h.store, func(ctx context.Context) (db.Change, error) {
+		var err error
+		r, err = h.store.CreateImpactRating(ctx, db.CreateImpactRatingParams{
+			DamageScenarioID:           scenarioID,
+			ItemDefinitionID:           itemID,
+			ImpactCategory:             in.Body.ImpactCategory,
+			RatingValue:                in.Body.RatingValue,
+			IsOmittedByPm1507:          in.Body.IsOmittedByPm1507,
+			OmissionOrRatingRationale:  in.Body.OmissionOrRatingRationale,
+			ReusedFromFunctionalSafety: in.Body.ReusedFromFunctionalSafety,
+		})
+		if err != nil {
+			return db.Change{}, err
+		}
+		return db.Created(db.TargetImpactRating, projectIDFromContext(ctx), r.ID, toImpactRatingBody(r)), nil
 	})
 	if err != nil {
 		return nil, mapImpactRatingError(err)
 	}
 	return &CreateImpactRatingOutput{
+		ETag:     etag(r.Version),
 		Location: "/api/v1/item-definitions/" + in.ItemDefinitionID + "/damage-scenarios/" + in.DamageScenarioID + "/impact-ratings/" + r.ID.String(),
 		Body:     toImpactRatingBody(r),
 	}, nil
@@ -198,15 +215,31 @@ func (h *ImpactRating) Replace(ctx context.Context, in *ReplaceImpactRatingInput
 	if err != nil {
 		return nil, err
 	}
-	r, err := h.store.ReplaceImpactRating(ctx, db.ReplaceImpactRatingParams{
-		ID:                         ids.id,
-		DamageScenarioID:           ids.damageScenarioID,
-		ItemDefinitionID:           ids.itemID,
-		ImpactCategory:             in.Body.ImpactCategory,
-		RatingValue:                in.Body.RatingValue,
-		IsOmittedByPm1507:          in.Body.IsOmittedByPm1507,
-		OmissionOrRatingRationale:  in.Body.OmissionOrRatingRationale,
-		ReusedFromFunctionalSafety: in.Body.ReusedFromFunctionalSafety,
+	var r db.ImpactRating
+	err = audit(ctx, h.store, func(ctx context.Context) (db.Change, error) {
+		before, err := h.store.GetImpactRatingForUpdate(ctx, db.GetImpactRatingForUpdateParams{ID: ids.id, DamageScenarioID: ids.damageScenarioID, ItemDefinitionID: ids.itemID})
+		if err != nil {
+			return db.Change{}, err
+		}
+		if err := in.check(before.Version); err != nil {
+			return db.Change{}, err
+		}
+		r, err = h.store.ReplaceImpactRating(ctx, db.ReplaceImpactRatingParams{
+			ID:                         ids.id,
+			DamageScenarioID:           ids.damageScenarioID,
+			ItemDefinitionID:           ids.itemID,
+			ImpactCategory:             in.Body.ImpactCategory,
+			RatingValue:                in.Body.RatingValue,
+			IsOmittedByPm1507:          in.Body.IsOmittedByPm1507,
+			OmissionOrRatingRationale:  in.Body.OmissionOrRatingRationale,
+			ReusedFromFunctionalSafety: in.Body.ReusedFromFunctionalSafety,
+		})
+		if err != nil {
+			return db.Change{}, err
+		}
+		var change db.Change
+		change, r = updated(db.TargetImpactRating, projectIDFromContext(ctx), r.ID, before, r, toImpactRatingBody)
+		return change, nil
 	})
 	if err != nil {
 		return nil, mapImpactRatingError(err)
@@ -219,16 +252,32 @@ func (h *ImpactRating) Update(ctx context.Context, in *UpdateImpactRatingInput) 
 	if err != nil {
 		return nil, err
 	}
-	r, err := h.store.UpdateImpactRating(ctx, db.UpdateImpactRatingParams{
-		ID:                           ids.id,
-		DamageScenarioID:             ids.damageScenarioID,
-		ItemDefinitionID:             ids.itemID,
-		ImpactCategory:               in.Body.ImpactCategory,
-		RatingValue:                  in.Body.RatingValue,
-		IsOmittedByPm1507:            in.Body.IsOmittedByPm1507,
-		SetOmissionOrRatingRationale: in.Body.OmissionOrRatingRationale.Set,
-		OmissionOrRatingRationale:    in.Body.OmissionOrRatingRationale.Value,
-		ReusedFromFunctionalSafety:   in.Body.ReusedFromFunctionalSafety,
+	var r db.ImpactRating
+	err = audit(ctx, h.store, func(ctx context.Context) (db.Change, error) {
+		before, err := h.store.GetImpactRatingForUpdate(ctx, db.GetImpactRatingForUpdateParams{ID: ids.id, DamageScenarioID: ids.damageScenarioID, ItemDefinitionID: ids.itemID})
+		if err != nil {
+			return db.Change{}, err
+		}
+		if err := in.check(before.Version); err != nil {
+			return db.Change{}, err
+		}
+		r, err = h.store.UpdateImpactRating(ctx, db.UpdateImpactRatingParams{
+			ID:                           ids.id,
+			DamageScenarioID:             ids.damageScenarioID,
+			ItemDefinitionID:             ids.itemID,
+			ImpactCategory:               in.Body.ImpactCategory,
+			RatingValue:                  in.Body.RatingValue,
+			IsOmittedByPm1507:            in.Body.IsOmittedByPm1507,
+			SetOmissionOrRatingRationale: in.Body.OmissionOrRatingRationale.Set,
+			OmissionOrRatingRationale:    in.Body.OmissionOrRatingRationale.Value,
+			ReusedFromFunctionalSafety:   in.Body.ReusedFromFunctionalSafety,
+		})
+		if err != nil {
+			return db.Change{}, err
+		}
+		var change db.Change
+		change, r = updated(db.TargetImpactRating, projectIDFromContext(ctx), r.ID, before, r, toImpactRatingBody)
+		return change, nil
 	})
 	if err != nil {
 		return nil, mapImpactRatingError(err)
@@ -236,17 +285,30 @@ func (h *ImpactRating) Update(ctx context.Context, in *UpdateImpactRatingInput) 
 	return toImpactRatingOutput(r), nil
 }
 
-func (h *ImpactRating) Delete(ctx context.Context, in *ImpactRatingIDInput) (*struct{}, error) {
-	ids, err := parseImpactRatingIDs(in)
+func (h *ImpactRating) Delete(ctx context.Context, in *DeleteImpactRatingInput) (*struct{}, error) {
+	ids, err := parseImpactRatingIDs(&in.ImpactRatingIDInput)
 	if err != nil {
 		return nil, err
 	}
-	n, err := h.store.DeleteImpactRating(ctx, db.DeleteImpactRatingParams{ID: ids.id, DamageScenarioID: ids.damageScenarioID, ItemDefinitionID: ids.itemID})
+	err = audit(ctx, h.store, func(ctx context.Context) (db.Change, error) {
+		before, err := h.store.GetImpactRatingForDelete(ctx, db.GetImpactRatingForDeleteParams{ID: ids.id, DamageScenarioID: ids.damageScenarioID, ItemDefinitionID: ids.itemID})
+		if err != nil {
+			return db.Change{}, err
+		}
+		if err := in.check(before.Version); err != nil {
+			return db.Change{}, err
+		}
+		n, err := h.store.DeleteImpactRating(ctx, db.DeleteImpactRatingParams{ID: ids.id, DamageScenarioID: ids.damageScenarioID, ItemDefinitionID: ids.itemID})
+		if err != nil {
+			return db.Change{}, err
+		}
+		if n == 0 {
+			return db.Change{}, pgx.ErrNoRows
+		}
+		return db.Deleted(db.TargetImpactRating, projectIDFromContext(ctx), before.ID, toImpactRatingBody(before)), nil
+	})
 	if err != nil {
 		return nil, mapImpactRatingError(err)
-	}
-	if n == 0 {
-		return nil, huma.Error404NotFound("impact rating not found")
 	}
 	return nil, nil
 }
@@ -269,6 +331,7 @@ func mapImpactRatingError(err error) error {
 
 func toImpactRatingBody(r db.ImpactRating) ImpactRatingBody {
 	return ImpactRatingBody{
+		Version:                    r.Version,
 		ID:                         r.ID.String(),
 		DamageScenarioID:           r.DamageScenarioID.String(),
 		ImpactCategory:             r.ImpactCategory,
@@ -280,5 +343,11 @@ func toImpactRatingBody(r db.ImpactRating) ImpactRatingBody {
 }
 
 func toImpactRatingOutput(r db.ImpactRating) *ImpactRatingOutput {
-	return &ImpactRatingOutput{Body: toImpactRatingBody(r)}
+	return &ImpactRatingOutput{ETag: etag(r.Version), Body: toImpactRatingBody(r)}
+}
+
+// DeleteImpactRatingInput identifies the record to delete and the version the deletion is based on.
+type DeleteImpactRatingInput struct {
+	ImpactRatingIDInput
+	IfMatch
 }

@@ -9,7 +9,7 @@ x-authentik-environment: &authentik-environment
   AUTHENTIK_DISABLE_UPDATE_CHECK: "true"
 
 x-authentik: &authentik
-  image: ghcr.io/goauthentik/server:2026.8.3
+  image: ghcr.io/goauthentik/server:2026.8.7
   environment: *authentik-environment
   depends_on:
     authentik-db:
@@ -17,12 +17,14 @@ x-authentik: &authentik
   volumes:
     - authentik_data:/data
     - ../iam/branding/blank.svg:/web/dist/assets/icons/blank.svg:ro
+    - ../iam/branding/templates/if/flow.html:/templates/if/flow.html:ro
+    - ../frontend/public/theme-init.js:/web/dist/taramisu-theme.js:ro
   shm_size: 512mb
   healthcheck:
     test: [CMD, ak, healthcheck]
     interval: 5s
     timeout: 5s
-    start_period: 120s
+    start_period: 300s
     retries: 12
 
 services:
@@ -50,10 +52,18 @@ services:
     <<: *authentik
     command: worker
     networks: [iam-db]
+    # Both containers fill the new authentik_data volume with the image's /data/media symlink when they are created.
+    # Created at the same time, the second one can fail with "file exists".
+    depends_on:
+      authentik-db:
+        condition: service_healthy
+      authentik-server:
+        condition: service_started
     environment:
       <<: *authentik-environment
       OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:-taramisu}
       OIDC_REDIRECT_URI: ${APP_URL:-http://localhost}/auth/callback
+      OIDC_POST_LOGOUT_REDIRECT_URI: ${APP_URL:-http://localhost}/projects
       DEV_PASSWORD: ${DEV_PASSWORD:?Set DEV_PASSWORD in iam/.env; see iam/.env.example}
       AUTHENTIK_BOOTSTRAP_PASSWORD: ${AUTHENTIK_BOOTSTRAP_PASSWORD:?Set AUTHENTIK_BOOTSTRAP_PASSWORD in iam/.env; see iam/.env.example}
       AUTHENTIK_API_TOKEN: ${AUTHENTIK_API_TOKEN:?Set AUTHENTIK_API_TOKEN in iam/.env; see iam/.env.example}

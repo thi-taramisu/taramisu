@@ -1,17 +1,21 @@
 import { ApiError } from '../errors'
 import type { AttackFeasibility } from '../models/attackPath'
-import type { RiskValue, ThreatScenarioRelations, ThreatScenarioRisks } from '../models/threatScenario'
+import type { RiskValue, ThreatScenario, ThreatScenarioRelations, ThreatScenarioRisks } from '../models/threatScenario'
 import { FEASIBILITY_ORDER, RISK_MATRIX } from '../riskMatrix'
 import type { ThreatScenarioService } from '../services/threatScenarios'
 import {
   addThreatAttackPathLink,
   addThreatDamageLink,
+  findItem,
   isThreatCause,
+  nextCode,
   removeThreatAttackPathLink,
   removeThreatDamageLink,
   renameNodes,
   run,
+  syncLinks,
   titleRef,
+  validateLinkIds,
   validateTitle,
   type StoredItem,
 } from './mockStore'
@@ -63,13 +67,17 @@ function updateRiskValues(
     impactRatings.flatMap(({ id, rating_value }) => {
       if (!feasibility || !rating_value || rating_value === 'OMITTED') return []
       const stored = entry.riskValues.find((value) => value.threat_scenario_id === threatScenarioId && value.impact_rating_id === id)
+      const riskScore = RISK_MATRIX[rating_value][feasibility]
+      // Like the backend: only a changed score raises the version.
+      const version = !stored ? 1 : stored.risk_score === riskScore ? stored.version : stored.version + 1
       return [
         {
           id: stored?.id ?? crypto.randomUUID(),
           threat_scenario_id: threatScenarioId,
           impact_rating_id: id,
-          risk_score: RISK_MATRIX[rating_value][feasibility],
+          risk_score: riskScore,
           determination_method: 'RISK_MATRIX' as const,
+          version,
         },
       ]
     }),
@@ -89,6 +97,26 @@ export function createMockThreatScenarioService(db: Map<string, StoredItem>): Th
   }
 
   return {
+    create: (projectId, body) =>
+      run(() => {
+        const entry = findItem(db, projectId, body.item_definition_id)
+        const title = validateTitle(body.title)!
+        validateLinkIds(body.damage_scenario_ids, entry.damageScenarios, 'Damage scenario')
+        const scenario: ThreatScenario = {
+          id: crypto.randomUUID(),
+          item_definition_id: entry.item.id,
+          code: nextCode('TS', [...db.values()].flatMap((e) => e.threatScenarios.map((ts) => ts.code))),
+          title,
+          cause_of_compromise: null,
+          elicitation_method: null,
+          technical_notes: null,
+        }
+        entry.threatScenarios.push(scenario)
+        entry.threatDamageLinks.push(...body.damage_scenario_ids.map((id) => ({ threat_scenario_id: scenario.id, damage_scenario_id: id })))
+        // Shows the new threat scenario below each linked damage scenario in the tree.
+        syncLinks(entry)
+        return scenario
+      }),
     get: (projectId, threatScenarioId) => run(() => findThreatScenario(projectId, threatScenarioId).scenario),
     update: (projectId, threatScenarioId, body) =>
       run(() => {

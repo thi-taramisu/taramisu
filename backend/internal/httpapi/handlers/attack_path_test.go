@@ -42,6 +42,7 @@ type fakeAttackAccess struct {
 	handlers.ItemDefinitionStore
 	handlers.RiskValueStore
 	handlers.RiskTreatmentDecisionStore
+	handlers.SearchStore
 	handlers.DamageScenarioStore
 	handlers.ImpactRatingStore
 	handlers.ThreatDamageLinkStore
@@ -69,8 +70,9 @@ type fakeAttackPaths struct {
 	handlers.AttackFeasibilityRatingStore
 	handlers.ThreatAttackPathLinkStore
 	statusReaderFunc
-	found  bool
-	update db.UpdateAttackPathParams
+	found     bool
+	createErr error
+	update    db.UpdateAttackPathParams
 }
 
 func (f *fakeAttackPaths) path() db.AttackPath {
@@ -81,6 +83,9 @@ func (f *fakeAttackPaths) path() db.AttackPath {
 }
 
 func (f *fakeAttackPaths) CreateAttackPath(context.Context, db.CreateAttackPathParams) (db.AttackPath, error) {
+	if f.createErr != nil {
+		return db.AttackPath{}, f.createErr
+	}
 	return f.path(), nil
 }
 func (f *fakeAttackPaths) GetAttackPath(context.Context, db.GetAttackPathParams) (db.AttackPath, error) {
@@ -206,6 +211,7 @@ func TestAttackPathRoutes(t *testing.T) {
 		code   int
 	}{
 		{"create", true, http.MethodPost, attackPaths, `{"title":"AP"}`, http.StatusCreated},
+		{"create invalid initial method", true, http.MethodPost, attackPaths, `{"title":"AP","initial_rating_method":"OTHER"}`, http.StatusUnprocessableEntity},
 		{"create empty title", true, http.MethodPost, attackPaths, `{"title":""}`, http.StatusUnprocessableEntity},
 		{"create bad approach", true, http.MethodPost, attackPaths, `{"title":"AP","analysis_approach":"SIDEWAYS"}`, http.StatusUnprocessableEntity},
 		{"create with steps", true, http.MethodPost, attackPaths, `{"title":"AP","attack_steps_and_weaknesses":{"a":[1,2]}}`, http.StatusCreated},
@@ -238,6 +244,23 @@ func TestAttackPathRoutes(t *testing.T) {
 	}
 }
 
+// TestAttackPathCreateInDeletedItem checks the answer when the item is deleted after the access check:
+// the create query then returns no row, or a foreign key violation if the deletion happens during it.
+func TestAttackPathCreateInDeletedItem(t *testing.T) {
+	manager, bearer := authtest.NewManagerAndToken(t)
+	for _, err := range []error{pgx.ErrNoRows, &pgconn.PgError{Code: "23503"}} {
+		h := httpapi.New(&fakeAttackPaths{fakeAttackAccess: editor(), found: true, createErr: err}, manager)
+		req := httptest.NewRequest(http.MethodPost, attackPaths, strings.NewReader(`{"title":"AP"}`))
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("Authorization", bearer)
+		rr := httptest.NewRecorder()
+		h.ServeHTTP(rr, req)
+		if rr.Code != http.StatusNotFound || !strings.Contains(rr.Body.String(), "item definition not found") {
+			t.Fatalf("%v: %d %s, want 404 item definition not found", err, rr.Code, rr.Body)
+		}
+	}
+}
+
 func TestAttackFeasibilityRatingRoutes(t *testing.T) {
 	manager, bearer := authtest.NewManagerAndToken(t)
 	for _, tc := range []struct {
@@ -252,6 +275,7 @@ func TestAttackFeasibilityRatingRoutes(t *testing.T) {
 		{"get missing", true, false, http.MethodGet, "", http.StatusNotFound},
 		{"get path not in item", false, true, http.MethodGet, "", http.StatusNotFound},
 		{"replace", true, true, http.MethodPut, `{"ap_total_score":7,"feasibility_rating":"HIGH","rationale":"why"}`, http.StatusOK},
+		{"replace null method", true, true, http.MethodPut, `{"rating_method":null}`, http.StatusUnprocessableEntity},
 		{"replace bad rating", true, true, http.MethodPut, `{"feasibility_rating":"EXTREME"}`, http.StatusUnprocessableEntity},
 		{"replace negative score", true, true, http.MethodPut, `{"ap_equipment":-1}`, http.StatusUnprocessableEntity},
 		{"replace path not in item", false, true, http.MethodPut, `{}`, http.StatusNotFound},
@@ -441,4 +465,35 @@ func TestAttackPatchDistinguishesOmittedFromNull(t *testing.T) {
 	if !ratings.update.SetRationale || ratings.update.Rationale != nil || ratings.update.SetApTotalScore || ratings.update.SetFeasibilityRating {
 		t.Fatalf("only the null field may be cleared: %+v", ratings.update)
 	}
+}
+
+func (f fakeAttackAccess) ProjectIsArchived(context.Context, pgtype.UUID) (bool, error) {
+	return false, nil
+}
+
+func (f *fakeAttackPaths) GetAttackPathForUpdate(ctx context.Context, p db.GetAttackPathForUpdateParams) (db.AttackPath, error) {
+	return f.GetAttackPath(ctx, db.GetAttackPathParams(p))
+}
+
+func (f *fakeAttackPaths) GetAttackPathForDelete(ctx context.Context, p db.GetAttackPathForDeleteParams) (db.AttackPath, error) {
+	return f.GetAttackPath(ctx, db.GetAttackPathParams(p))
+}
+
+func (f *fakeRatings) GetAttackFeasibilityRatingForUpdate(ctx context.Context, p pgtype.UUID) (db.AttackFeasibilityRating, error) {
+	return f.GetAttackFeasibilityRating(ctx, p)
+}
+
+func (f *fakeRatings) GetAttackFeasibilityRatingForDelete(ctx context.Context, p pgtype.UUID) (db.AttackFeasibilityRating, error) {
+	return f.GetAttackFeasibilityRating(ctx, p)
+}
+
+func (f *fakeRatings) LockAttackPathForRating(_ context.Context, p db.LockAttackPathForRatingParams) (pgtype.UUID, error) {
+	if !f.belongs {
+		return pgtype.UUID{}, pgx.ErrNoRows
+	}
+	return p.ID, nil
+}
+
+func (f *fakeLinks) GetThreatAttackPathLinkForDelete(ctx context.Context, p db.GetThreatAttackPathLinkForDeleteParams) (db.ThreatAttackPathLink, error) {
+	return f.link(), nil
 }

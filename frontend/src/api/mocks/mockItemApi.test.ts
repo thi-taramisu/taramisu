@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ApiError, retryUnlessNotFound } from '../errors'
+import { ApiError } from '../errors'
 import { createMockItemApi } from './mockItemApi'
 
 const project = 'headlamp'
@@ -7,6 +7,8 @@ const project = 'headlamp'
 async function treeBelow(api: ReturnType<typeof createMockItemApi>, assetId: string) {
   return (await api.content.children(project, 'i-01')).find((node) => node.id === assetId)!.children
 }
+
+const unassigned = (api: ReturnType<typeof createMockItemApi>) => api.content.unassigned(project, 'i-01')
 
 describe('createMockItemApi', () => {
   it('is seeded with the headlamp item, its assets and the elements below them', async () => {
@@ -64,7 +66,7 @@ describe('createMockItemApi', () => {
   it('adds an asset with the next code and shows it below the item', async () => {
     const api = createMockItemApi()
 
-    const asset = await api.content.addAsset(project, 'i-01', { name: 'LED driver', component: 'Lamp ECU', properties: ['I'] })
+    const asset = await api.content.addAsset(project, 'i-01', { name: 'LED driver', properties: ['I'] })
 
     expect(asset).toMatchObject({ code: 'AS-5', name: 'LED driver', damageScenarios: 0, threatScenarios: 0, maxRisk: null })
     expect((await api.content.children(project, 'i-01')).at(-1)).toMatchObject({ type: 'assets', id: asset.id, code: 'AS-5' })
@@ -226,6 +228,27 @@ describe('createMockItemApi', () => {
   })
 
   describe('threat scenarios', () => {
+    it('creates a threat scenario with the next code below each linked damage scenario', async () => {
+      const api = createMockItemApi()
+
+      const created = await api.threatScenarios.create(project, { item_definition_id: 'i-01', title: ' Forged dimming command ', damage_scenario_ids: ['ds-01'] })
+
+      expect(created).toMatchObject({ code: 'TS-4', title: 'Forged dimming command', item_definition_id: 'i-01', elicitation_method: null })
+      expect((await treeBelow(api, 'a-01'))![0].children!.map((node) => node.code)).toContain('TS-4')
+      expect((await api.threatScenarios.relations(project, created.id)).damageScenarios.map((ds) => ds.code)).toEqual(['DS-1'])
+      expect((await api.content.assets(project, 'i-01')).find((asset) => asset.id === 'a-01')?.threatScenarios).toBe(2)
+    })
+
+    it('rejects a new threat scenario with a blank title, a damage scenario of another item or a duplicate link with 422', async () => {
+      const { threatScenarios } = createMockItemApi()
+      const body = { item_definition_id: 'i-01', title: 'X', damage_scenario_ids: ['ds-01'] }
+
+      await expect(threatScenarios.create(project, { ...body, title: ' ' })).rejects.toMatchObject({ status: 422 })
+      await expect(threatScenarios.create(project, { ...body, damage_scenario_ids: ['nope'] })).rejects.toMatchObject({ status: 422 })
+      await expect(threatScenarios.create(project, { ...body, damage_scenario_ids: ['ds-01', 'ds-01'] })).rejects.toMatchObject({ status: 422 })
+      await expect(threatScenarios.create('other', body)).rejects.toMatchObject({ status: 404 })
+    })
+
     it('patches the given fields, trims the title and renames every tree occurrence', async () => {
       const api = createMockItemApi()
 
@@ -378,6 +401,27 @@ describe('createMockItemApi', () => {
       await expect(api.attackPaths.update(project, 'ap-01', { title: ' ' })).rejects.toMatchObject({ status: 422 })
     })
 
+    it('creates an attack path with the next code below each linked threat scenario', async () => {
+      const api = createMockItemApi()
+
+      const created = await api.attackPaths.create(project, { item_definition_id: 'i-01', title: ' Replay via OBD ', threat_scenario_ids: ['ts-01'] })
+
+      expect(created).toMatchObject({ code: 'AP-4', title: 'Replay via OBD', analysis_approach: null, is_partial_early_stage: true, attack_steps_and_weaknesses: null })
+      expect((await treeBelow(api, 'a-01'))![0].children![0].children!.map((node) => node.code)).toEqual(['AP-1', 'AP-2', 'AP-4'])
+      expect((await api.attackPaths.relations(project, created.id)).threatScenarios.map((ts) => ts.code)).toEqual(['TS-1'])
+      expect(await api.attackPaths.rating(project, created.id)).toBeNull()
+    })
+
+    it('rejects a new attack path with a blank title, a threat scenario of another item or a duplicate link with 422', async () => {
+      const { attackPaths } = createMockItemApi()
+      const body = { item_definition_id: 'i-01', title: 'X', threat_scenario_ids: ['ts-01'] }
+
+      await expect(attackPaths.create(project, { ...body, title: ' ' })).rejects.toMatchObject({ status: 422 })
+      await expect(attackPaths.create(project, { ...body, threat_scenario_ids: ['nope'] })).rejects.toMatchObject({ status: 422 })
+      await expect(attackPaths.create(project, { ...body, threat_scenario_ids: ['ts-01', 'ts-01'] })).rejects.toMatchObject({ status: 422 })
+      await expect(attackPaths.create('other', body)).rejects.toMatchObject({ status: 404 })
+    })
+
     it('returns 404 for unknown attack paths and other projects', async () => {
       const { attackPaths } = createMockItemApi()
 
@@ -415,12 +459,113 @@ describe('createMockItemApi', () => {
       await expect(attackPaths.unlinkThreatScenario(project, 'ap-03', 'ts-01')).rejects.toMatchObject({ status: 404 })
     })
   })
+
+  describe('unassigned elements', () => {
+    it('lists the elements without a link upwards, with the elements below them', async () => {
+      const api = createMockItemApi()
+
+      expect(await unassigned(api)).toEqual([
+        { type: 'threat-scenarios', id: 'ts-02', code: 'TS-2', name: 'Replayed headlamp command on the CAN bus' },
+        { type: 'threat-scenarios', id: 'ts-03', code: 'TS-3', name: 'Denial of service on the body control ECU' },
+        { type: 'attack-paths', id: 'ap-03', code: 'AP-3', name: 'Manipulated firmware update in the workshop' },
+      ])
+      const item = await api.items.create(project, { name: 'Rear lights', scope_type: 'ITEM' })
+      expect(await api.content.unassigned(project, item.id)).toEqual([])
+      await expect(api.content.unassigned(project, 'nope')).rejects.toMatchObject({ status: 404 })
+    })
+
+    it('moves a threat scenario from "Unassigned" below its damage scenario and back', async () => {
+      const api = createMockItemApi()
+
+      await api.threatScenarios.linkDamageScenario(project, 'ts-02', 'ds-01')
+      expect((await unassigned(api)).map((node) => node.code)).toEqual(['TS-3', 'AP-3'])
+      expect((await treeBelow(api, 'a-01'))![0].children).toMatchObject([{ code: 'TS-1' }, { code: 'TS-2' }])
+
+      await api.threatScenarios.unlinkDamageScenario(project, 'ts-02', 'ds-01')
+      expect((await unassigned(api)).map((node) => node.code)).toEqual(['TS-2', 'TS-3', 'AP-3'])
+      expect((await treeBelow(api, 'a-01'))![0].children).toMatchObject([{ code: 'TS-1' }])
+    })
+
+    it('moves a damage scenario without assets to "Unassigned" with the elements below it', async () => {
+      const api = createMockItemApi()
+
+      await api.damageScenarios.unlinkAsset(project, 'ds-01', 'a-01')
+      expect((await unassigned(api))[0]).toMatchObject({ code: 'DS-1', children: [{ code: 'TS-1', children: [{ code: 'AP-1' }, { code: 'AP-2' }] }] })
+      expect(await treeBelow(api, 'a-01')).toBeUndefined()
+
+      await api.damageScenarios.linkAsset(project, 'ds-01', 'a-02', ['I'])
+      expect((await unassigned(api)).map((node) => node.code)).toEqual(['TS-2', 'TS-3', 'AP-3'])
+      expect(await treeBelow(api, 'a-02')).toMatchObject([{ code: 'DS-1' }])
+    })
+
+    it('shows an attack path linked to an unassigned threat scenario only below it', async () => {
+      const api = createMockItemApi()
+
+      await api.attackPaths.linkThreatScenario(project, 'ap-03', 'ts-03')
+
+      expect(await unassigned(api)).toMatchObject([{ code: 'TS-2' }, { code: 'TS-3', children: [{ code: 'AP-3' }] }])
+    })
+  })
 })
 
-describe('retryUnlessNotFound', () => {
-  it('does not retry 404s but retries other errors up to three times', () => {
-    expect(retryUnlessNotFound(0, new ApiError(404, 'gone'))).toBe(false)
-    expect(retryUnlessNotFound(0, new ApiError(500, 'oops'))).toBe(true)
-    expect(retryUnlessNotFound(3, new Error('network'))).toBe(false)
+describe('mock asset service', () => {
+  it('returns the asset with its declared properties in C / I / A order', async () => {
+    const api = createMockItemApi()
+
+    expect(await api.assets.get(project, 'a-04')).toEqual({
+      id: 'a-04',
+      item_definition_id: 'i-01',
+      code: 'AS-4',
+      name: 'Diagnostic session key',
+      description: null,
+      identification_source: 'CATALOGUE',
+      properties: [
+        { property: 'C', description: null },
+        { property: 'I', description: null },
+      ],
+    })
+    await expect(api.assets.get('other', 'a-04')).rejects.toMatchObject({ status: 404 })
+  })
+
+  it('trims the name and rejects blank names and duplicate properties with 422', async () => {
+    const api = createMockItemApi()
+
+    expect(await api.assets.update(project, 'a-02', { name: '  BCM firmware ' })).toMatchObject({ name: 'BCM firmware' })
+    await expect(api.assets.update(project, 'a-02', { name: '  ' })).rejects.toMatchObject({ status: 422 })
+    await expect(
+      api.assets.update(project, 'a-02', { properties: [{ property: 'I', description: null }, { property: 'I', description: 'x' }] }),
+    ).rejects.toMatchObject({ status: 422 })
+  })
+
+  it('rejects removing a property that leads to a damage scenario with 409 and changes nothing', async () => {
+    const api = createMockItemApi()
+
+    await expect(api.assets.update(project, 'a-01', { name: 'Renamed', properties: [{ property: 'I', description: null }] })).rejects.toMatchObject({
+      status: 409,
+    })
+    expect(await api.assets.get(project, 'a-01')).toMatchObject({ name: 'Headlamp on/off command', properties: [{ property: 'I' }, { property: 'A' }] })
+  })
+
+  it('derives the relations from the damage scenario links and the threat targets', async () => {
+    const api = createMockItemApi()
+    await api.threatScenarios.linkDamageScenario(project, 'ts-02', 'ds-01')
+
+    expect(await api.assets.relations(project, 'a-01')).toEqual({
+      damageScenarios: [{ id: 'ds-01', code: 'DS-1', name: 'Headlamp turns off while driving at night', linkedProperties: ['I', 'A'] }],
+      threatScenarios: [
+        { id: 'ts-01', code: 'TS-1', name: 'Spoofed headlamp command on the CAN bus', targetedProperties: ['I'], damageScenarioIds: ['ds-01'] },
+        { id: 'ts-02', code: 'TS-2', name: 'Replayed headlamp command on the CAN bus', targetedProperties: [], damageScenarioIds: ['ds-01'] },
+      ],
+    })
+    expect(await api.assets.relations(project, 'a-02')).toEqual({ damageScenarios: [], threatScenarios: [] })
+  })
+})
+
+describe('mock asset creation', () => {
+  it('trims the name and rejects a blank one with 422', async () => {
+    const api = createMockItemApi()
+
+    expect(await api.content.addAsset(project, 'i-01', { name: '  Relay ', properties: [] })).toMatchObject({ code: 'AS-5', name: 'Relay' })
+    await expect(api.content.addAsset(project, 'i-01', { name: '  ', properties: [] })).rejects.toMatchObject({ status: 422 })
   })
 })

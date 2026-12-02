@@ -32,12 +32,12 @@ async function openConfirmStep() {
 }
 
 describe('DeleteProjectDialog', () => {
-  it('warns that everything is permanently lost', () => {
+  it('warns that the project is deleted for good after a grace period', () => {
     const { dialog } = renderDialog()
 
     expect(dialog).toHaveAccessibleDescription(
-      'This will permanently delete the project, including all of its items, their content, and its stored '
-      + 'files. Everything will be permanently lost and cannot be restored.',
+      'This will delete the project, including all of its items, their content, and its stored files. All members '
+      + 'lose access at once. After a grace period it is deleted for good; until then, only an administrator can restore it.',
     )
   })
 
@@ -54,7 +54,7 @@ describe('DeleteProjectDialog', () => {
     expect(onConfirm).not.toHaveBeenCalled()
     expect(within(dialog).getByRole('textbox', { name: confirmLabel })).toHaveFocus()
     expect(within(dialog).getByRole('button', { name: 'Delete Project' })).toBeDisabled()
-    expect(within(dialog).queryByText(/permanently lost/)).not.toBeInTheDocument()
+    expect(within(dialog).queryByText(/deleted for good/)).not.toBeInTheDocument()
   })
 
   it('keeps the delete button disabled while the field is empty', async () => {

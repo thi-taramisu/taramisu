@@ -11,65 +11,79 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const archiveTaraProject = `-- name: ArchiveTaraProject :one
+UPDATE tara_project SET version = tara_project.version + 1, archived_at = COALESCE(archived_at, now()) WHERE id = $1 RETURNING id, name, description, archived_at, default_rating_method, created_at, deleted_at, version
+`
+
+func (q *Queries) ArchiveTaraProject(ctx context.Context, id pgtype.UUID) (TaraProject, error) {
+	row := q.db.QueryRow(ctx, archiveTaraProject, id)
+	var i TaraProject
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.Description,
+		&i.ArchivedAt,
+		&i.DefaultRatingMethod,
+		&i.CreatedAt,
+		&i.DeletedAt,
+		&i.Version,
+	)
+	return i, err
+}
+
 const createTaraProject = `-- name: CreateTaraProject :one
 WITH project AS (
-    INSERT INTO tara_project (name, description)
-    VALUES ($1, $2)
-    RETURNING id, name, description, created_at
+    INSERT INTO tara_project (name, description, default_rating_method)
+    VALUES ($1, $2, $3)
+    RETURNING id, name, description, archived_at, default_rating_method, created_at, deleted_at, version
 ), owner AS (
     INSERT INTO project_role_assignment (tara_project_id, user_id, project_role)
-    SELECT id, $3, 'OWNER' FROM project
+    SELECT id, $4, 'OWNER' FROM project
 )
-SELECT id, name, description, created_at FROM project
+SELECT id, name, description, archived_at, default_rating_method, created_at, version FROM project
 `
 
 type CreateTaraProjectParams struct {
-	Name        string
-	Description *string
-	OwnerID     pgtype.UUID
+	Name                string
+	Description         *string
+	DefaultRatingMethod *string
+	OwnerID             pgtype.UUID
 }
 
 type CreateTaraProjectRow struct {
-	ID          pgtype.UUID
-	Name        string
-	Description *string
-	CreatedAt   pgtype.Timestamptz
+	ID                  pgtype.UUID
+	Name                string
+	Description         *string
+	ArchivedAt          pgtype.Timestamptz
+	DefaultRatingMethod *string
+	CreatedAt           pgtype.Timestamptz
+	Version             int32
 }
 
 // Create the project and make its creator the first Owner in one statement,
 // so a project never exists without an Owner.
 func (q *Queries) CreateTaraProject(ctx context.Context, arg CreateTaraProjectParams) (CreateTaraProjectRow, error) {
-	row := q.db.QueryRow(ctx, createTaraProject, arg.Name, arg.Description, arg.OwnerID)
+	row := q.db.QueryRow(ctx, createTaraProject,
+		arg.Name,
+		arg.Description,
+		arg.DefaultRatingMethod,
+		arg.OwnerID,
+	)
 	var i CreateTaraProjectRow
 	err := row.Scan(
 		&i.ID,
 		&i.Name,
 		&i.Description,
+		&i.ArchivedAt,
+		&i.DefaultRatingMethod,
 		&i.CreatedAt,
+		&i.Version,
 	)
 	return i, err
 }
 
-const deleteTaraProject = `-- name: DeleteTaraProject :one
-DELETE FROM tara_project WHERE id = $1
-RETURNING id, name
-`
-
-type DeleteTaraProjectRow struct {
-	ID   pgtype.UUID
-	Name string
-}
-
-// Returns the deleted project's settings for the audit history; no row if it does not exist.
-func (q *Queries) DeleteTaraProject(ctx context.Context, id pgtype.UUID) (DeleteTaraProjectRow, error) {
-	row := q.db.QueryRow(ctx, deleteTaraProject, id)
-	var i DeleteTaraProjectRow
-	err := row.Scan(&i.ID, &i.Name)
-	return i, err
-}
-
 const getTaraProject = `-- name: GetTaraProject :one
-SELECT id, name, description, created_at FROM tara_project WHERE id = $1
+SELECT id, name, description, archived_at, default_rating_method, created_at, deleted_at, version FROM tara_project WHERE id = $1 AND deleted_at IS NULL
 `
 
 func (q *Queries) GetTaraProject(ctx context.Context, id pgtype.UUID) (TaraProject, error) {
@@ -79,13 +93,17 @@ func (q *Queries) GetTaraProject(ctx context.Context, id pgtype.UUID) (TaraProje
 		&i.ID,
 		&i.Name,
 		&i.Description,
+		&i.ArchivedAt,
+		&i.DefaultRatingMethod,
 		&i.CreatedAt,
+		&i.DeletedAt,
+		&i.Version,
 	)
 	return i, err
 }
 
 const getTaraProjectForUpdate = `-- name: GetTaraProjectForUpdate :one
-SELECT id, name, description, created_at FROM tara_project WHERE id = $1 FOR NO KEY UPDATE
+SELECT id, name, description, archived_at, default_rating_method, created_at, deleted_at, version FROM tara_project WHERE id = $1 AND deleted_at IS NULL FOR NO KEY UPDATE
 `
 
 // The project before a settings change, locked until the transaction ends (see LockTaraProject).
@@ -96,17 +114,48 @@ func (q *Queries) GetTaraProjectForUpdate(ctx context.Context, id pgtype.UUID) (
 		&i.ID,
 		&i.Name,
 		&i.Description,
+		&i.ArchivedAt,
+		&i.DefaultRatingMethod,
 		&i.CreatedAt,
+		&i.DeletedAt,
+		&i.Version,
 	)
 	return i, err
 }
 
+const listPurgeableTaraProjects = `-- name: ListPurgeableTaraProjects :many
+SELECT id FROM tara_project WHERE deleted_at < $1::timestamptz ORDER BY deleted_at
+`
+
+// The projects that were marked as deleted before the cutoff, oldest first.
+func (q *Queries) ListPurgeableTaraProjects(ctx context.Context, cutoff pgtype.Timestamptz) ([]pgtype.UUID, error) {
+	rows, err := q.db.Query(ctx, listPurgeableTaraProjects, cutoff)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []pgtype.UUID
+	for rows.Next() {
+		var id pgtype.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listTaraProjects = `-- name: ListTaraProjects :many
-SELECT p.id, p.name, p.description, p.created_at, max(a.project_role)::project_role AS role
+SELECT p.id, p.name, p.description, p.archived_at, p.default_rating_method, p.created_at, p.version, max(a.project_role)::project_role AS role
 FROM tara_project p
 JOIN project_role_assignment a ON a.tara_project_id = p.id
 LEFT JOIN iam_group g ON g.id = a.group_id
-WHERE a.user_id = $1 OR g.external_iam_group_id = ANY($2::text[])
+WHERE p.deleted_at IS NULL
+  AND (a.user_id = $1 OR g.external_iam_group_id = ANY($2::text[]))
+  AND ($3::boolean IS NULL OR (p.archived_at IS NOT NULL) = $3::boolean)
 GROUP BY p.id
 ORDER BY p.created_at DESC, p.id
 `
@@ -114,19 +163,24 @@ ORDER BY p.created_at DESC, p.id
 type ListTaraProjectsParams struct {
 	UserID   pgtype.UUID
 	GroupIds []string
+	Archived *bool
 }
 
 type ListTaraProjectsRow struct {
-	ID          pgtype.UUID
-	Name        string
-	Description *string
-	CreatedAt   pgtype.Timestamptz
-	Role        ProjectRole
+	ID                  pgtype.UUID
+	Name                string
+	Description         *string
+	ArchivedAt          pgtype.Timestamptz
+	DefaultRatingMethod *string
+	CreatedAt           pgtype.Timestamptz
+	Version             int32
+	Role                ProjectRole
 }
 
-// List only projects the caller has a role in, with the caller's highest role.
+// List only projects the caller has a role in, with the caller's highest role. Projects marked as
+// deleted are left out.
 func (q *Queries) ListTaraProjects(ctx context.Context, arg ListTaraProjectsParams) ([]ListTaraProjectsRow, error) {
-	rows, err := q.db.Query(ctx, listTaraProjects, arg.UserID, arg.GroupIds)
+	rows, err := q.db.Query(ctx, listTaraProjects, arg.UserID, arg.GroupIds, arg.Archived)
 	if err != nil {
 		return nil, err
 	}
@@ -138,7 +192,10 @@ func (q *Queries) ListTaraProjects(ctx context.Context, arg ListTaraProjectsPara
 			&i.ID,
 			&i.Name,
 			&i.Description,
+			&i.ArchivedAt,
+			&i.DefaultRatingMethod,
 			&i.CreatedAt,
+			&i.Version,
 			&i.Role,
 		); err != nil {
 			return nil, err
@@ -151,41 +208,143 @@ func (q *Queries) ListTaraProjects(ctx context.Context, arg ListTaraProjectsPara
 	return items, nil
 }
 
+const markTaraProjectDeleted = `-- name: MarkTaraProjectDeleted :one
+UPDATE tara_project SET version = tara_project.version + 1, deleted_at = now() WHERE id = $1 AND deleted_at IS NULL
+RETURNING id, name
+`
+
+type MarkTaraProjectDeletedRow struct {
+	ID   pgtype.UUID
+	Name string
+}
+
+// Marks the project as deleted: it is hidden from everyone at once and deleted for good after the
+// grace period (PurgeDeletedTaraProjects). Returns the project's name for the audit history; no row
+// if it does not exist or is already marked (the Store's lock on the project finds that first).
+func (q *Queries) MarkTaraProjectDeleted(ctx context.Context, id pgtype.UUID) (MarkTaraProjectDeletedRow, error) {
+	row := q.db.QueryRow(ctx, markTaraProjectDeleted, id)
+	var i MarkTaraProjectDeletedRow
+	err := row.Scan(&i.ID, &i.Name)
+	return i, err
+}
+
+const purgeDeletedTaraProject = `-- name: PurgeDeletedTaraProject :one
+DELETE FROM tara_project WHERE id = $1 AND deleted_at < $2::timestamptz
+RETURNING id
+`
+
+type PurgeDeletedTaraProjectParams struct {
+	ID     pgtype.UUID
+	Cutoff pgtype.Timestamptz
+}
+
+// Deletes one project that was marked as deleted before the cutoff, with all its content
+// (ON DELETE CASCADE). No row if it was restored in the meantime.
+func (q *Queries) PurgeDeletedTaraProject(ctx context.Context, arg PurgeDeletedTaraProjectParams) (pgtype.UUID, error) {
+	row := q.db.QueryRow(ctx, purgeDeletedTaraProject, arg.ID, arg.Cutoff)
+	var id pgtype.UUID
+	err := row.Scan(&id)
+	return id, err
+}
+
 const replaceTaraProject = `-- name: ReplaceTaraProject :one
-UPDATE tara_project SET name = $2, description = $3 WHERE id = $1 RETURNING id, name, description, created_at
+UPDATE tara_project SET version = tara_project.version + 1, name = $2, description = $3, default_rating_method = $4 WHERE id = $1 RETURNING id, name, description, archived_at, default_rating_method, created_at, deleted_at, version
 `
 
 type ReplaceTaraProjectParams struct {
-	ID          pgtype.UUID
-	Name        string
-	Description *string
+	ID                  pgtype.UUID
+	Name                string
+	Description         *string
+	DefaultRatingMethod *string
 }
 
 func (q *Queries) ReplaceTaraProject(ctx context.Context, arg ReplaceTaraProjectParams) (TaraProject, error) {
-	row := q.db.QueryRow(ctx, replaceTaraProject, arg.ID, arg.Name, arg.Description)
+	row := q.db.QueryRow(ctx, replaceTaraProject,
+		arg.ID,
+		arg.Name,
+		arg.Description,
+		arg.DefaultRatingMethod,
+	)
 	var i TaraProject
 	err := row.Scan(
 		&i.ID,
 		&i.Name,
 		&i.Description,
+		&i.ArchivedAt,
+		&i.DefaultRatingMethod,
 		&i.CreatedAt,
+		&i.DeletedAt,
+		&i.Version,
+	)
+	return i, err
+}
+
+const restoreTaraProject = `-- name: RestoreTaraProject :one
+UPDATE tara_project SET version = tara_project.version + 1, deleted_at = NULL WHERE id = $1 AND deleted_at IS NOT NULL
+RETURNING id, name
+`
+
+type RestoreTaraProjectRow struct {
+	ID   pgtype.UUID
+	Name string
+}
+
+// Takes the mark back; no row if the project does not exist or is not marked as deleted.
+func (q *Queries) RestoreTaraProject(ctx context.Context, id pgtype.UUID) (RestoreTaraProjectRow, error) {
+	row := q.db.QueryRow(ctx, restoreTaraProject, id)
+	var i RestoreTaraProjectRow
+	err := row.Scan(&i.ID, &i.Name)
+	return i, err
+}
+
+const tryProjectPurgeLock = `-- name: TryProjectPurgeLock :one
+SELECT pg_try_advisory_xact_lock(236001)
+`
+
+// Lets one replica at a time delete projects for good; released when the transaction ends.
+func (q *Queries) TryProjectPurgeLock(ctx context.Context) (bool, error) {
+	row := q.db.QueryRow(ctx, tryProjectPurgeLock)
+	var pg_try_advisory_xact_lock bool
+	err := row.Scan(&pg_try_advisory_xact_lock)
+	return pg_try_advisory_xact_lock, err
+}
+
+const unarchiveTaraProject = `-- name: UnarchiveTaraProject :one
+UPDATE tara_project SET version = tara_project.version + 1, archived_at = NULL WHERE id = $1 RETURNING id, name, description, archived_at, default_rating_method, created_at, deleted_at, version
+`
+
+func (q *Queries) UnarchiveTaraProject(ctx context.Context, id pgtype.UUID) (TaraProject, error) {
+	row := q.db.QueryRow(ctx, unarchiveTaraProject, id)
+	var i TaraProject
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.Description,
+		&i.ArchivedAt,
+		&i.DefaultRatingMethod,
+		&i.CreatedAt,
+		&i.DeletedAt,
+		&i.Version,
 	)
 	return i, err
 }
 
 const updateTaraProject = `-- name: UpdateTaraProject :one
 UPDATE tara_project
-SET name = COALESCE($1, name),
-    description = CASE WHEN $2::boolean THEN $3::text ELSE description END
-WHERE id = $4
-RETURNING id, name, description, created_at
+SET version = tara_project.version + 1, name = COALESCE($1, name),
+    description = CASE WHEN $2::boolean THEN $3::text ELSE description END,
+    default_rating_method = CASE WHEN $4::boolean THEN $5::text ELSE default_rating_method END
+WHERE id = $6
+RETURNING id, name, description, archived_at, default_rating_method, created_at, deleted_at, version
 `
 
 type UpdateTaraProjectParams struct {
-	Name           *string
-	SetDescription bool
-	Description    *string
-	ID             pgtype.UUID
+	Name                   *string
+	SetDescription         bool
+	Description            *string
+	SetDefaultRatingMethod bool
+	DefaultRatingMethod    *string
+	ID                     pgtype.UUID
 }
 
 func (q *Queries) UpdateTaraProject(ctx context.Context, arg UpdateTaraProjectParams) (TaraProject, error) {
@@ -193,6 +352,8 @@ func (q *Queries) UpdateTaraProject(ctx context.Context, arg UpdateTaraProjectPa
 		arg.Name,
 		arg.SetDescription,
 		arg.Description,
+		arg.SetDefaultRatingMethod,
+		arg.DefaultRatingMethod,
 		arg.ID,
 	)
 	var i TaraProject
@@ -200,7 +361,11 @@ func (q *Queries) UpdateTaraProject(ctx context.Context, arg UpdateTaraProjectPa
 		&i.ID,
 		&i.Name,
 		&i.Description,
+		&i.ArchivedAt,
+		&i.DefaultRatingMethod,
 		&i.CreatedAt,
+		&i.DeletedAt,
+		&i.Version,
 	)
 	return i, err
 }
