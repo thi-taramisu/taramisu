@@ -4,8 +4,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { CircleX } from 'lucide-react'
 import { useApi } from '@/api/ApiProvider'
-import { memberLabel, projectMembers, type Member } from '@/api/services/projectMembers'
-import { useProject } from '@/api/queries/projects'
+import { memberLabel, projectMembers, type Member } from '@/api/projectMembers'
+import { projectKeys, useProject } from '@/api/queries/projects'
 import { ApiError, isNotFound, isUnauthorized } from '@/api/errors'
 import { SignInPrompt } from '@/auth/SignInPrompt'
 import { exampleProject } from '@/api/mocks/data/headlamp'
@@ -13,7 +13,7 @@ import { useAuth } from '@/auth/useAuth'
 import { Button } from '@/components/ui/button'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
-import { PROJECT_ROLES, type ProjectRole } from './roles'
+import { PROJECT_ROLES, type ProjectMemberRole } from './roles'
 import { AddMemberDialog } from './AddMemberDialog'
 import type { MembershipAccessCheck } from '@/pages/ProjectSettingsPage'
 import { RemoveMemberDialog } from './RemoveMemberDialog'
@@ -67,13 +67,13 @@ function MemberList({ projectId, owner }: { projectId: string; owner: boolean })
   const userId = user?.id ?? identity.data?.id
   const list = useQuery({ queryKey, queryFn: api.list })
   const [memberToRemove, setMemberToRemove] = useState<Member | null>(null)
-  const detailsKey = ['projects', projectId, 'details']
+  const detailsKey = projectKeys.project(projectId)
   const [savedRefreshError, setSavedRefreshError] = useState<Error | null>(null)
   async function refresh() {
     await Promise.all([
       cache.invalidateQueries({ queryKey }),
       cache.invalidateQueries({ queryKey: detailsKey }),
-      cache.invalidateQueries({ queryKey: ['project-list'] }),
+      cache.invalidateQueries({ queryKey: projectKeys.list }),
     ])
     setSavedRefreshError(cache.getQueryState(queryKey)?.error ?? null)
   }
@@ -134,7 +134,7 @@ function MemberList({ projectId, owner }: { projectId: string; owner: boolean })
                   value={member.role}
                   disabled={!owner || busy || isLastOwner(member, members)}
                   onChange={(event) => {
-                    const role = event.currentTarget.value as ProjectRole
+                    const role = event.currentTarget.value as ProjectMemberRole
                     write.mutate(async () => {
                       await api.update(member, role)
                       await refresh()

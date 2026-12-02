@@ -17,8 +17,8 @@ import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { useQuery, useMutation } from '@tanstack/react-query'
 import { useApi } from '@/api/ApiProvider'
 import { useAuth } from '@/auth/useAuth'
-import { projectMembers, type NewMember } from '@/api/services/projectMembers'
-import type { ProjectRole } from './roles'
+import { listAssignableGroups, type NewMember } from '@/api/projectMembers'
+import type { ProjectMemberRole } from './roles'
 import { DEFAULT_PROJECT_ROLE, PROJECT_ROLES } from './roles'
 
 export function AddMemberDialog({ onAdd, disabled }: { onAdd: (member: NewMember) => Promise<unknown>; disabled: boolean }) {
@@ -32,7 +32,7 @@ export function AddMemberDialog({ onAdd, disabled }: { onAdd: (member: NewMember
   const { user } = useAuth()
   const groups = useQuery({
     queryKey: ['assignable-groups', user?.sub],
-    queryFn: projectMembers(client, '').groups,
+    queryFn: () => listAssignableGroups(client),
     enabled: open && group,
   })
 
@@ -44,7 +44,7 @@ export function AddMemberDialog({ onAdd, disabled }: { onAdd: (member: NewMember
     if (!canSubmit) return
     const form = new FormData(event.currentTarget)
     const identity = group ? { group_id: String(form.get('group')) } : { email: String(form.get('email')).trim() }
-    add.mutate({ ...identity, role: form.get('role') as ProjectRole })
+    add.mutate({ ...identity, role: form.get('role') as ProjectMemberRole })
   }
 
   return (

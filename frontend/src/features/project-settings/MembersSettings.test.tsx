@@ -5,7 +5,7 @@ import { createProjectApi } from '@/api/projects'
 import { createApiClient } from '@/api/client'
 import { createMockProjectApi } from '@/api/mocks/mockProjectApi'
 import { mockProjects } from '@/api/mocks/data/projects'
-import type { Member } from '@/api/services/projectMembers'
+import type { Member } from '@/api/projectMembers'
 
 const project = 'f600ef8a-b578-4310-92ba-bf5aef6bba65'
 const path = `/api/v1/projects/${project}/members`
