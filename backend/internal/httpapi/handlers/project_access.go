@@ -109,8 +109,9 @@ type Access struct {
 	allowArchived bool
 }
 
-// AllowArchived explicitly permits a maintenance operation on archived projects.
-// Role checks still apply. Analysis writes must use the default InProject policy.
+// AllowArchived explicitly permits a maintenance operation on archived projects, or an operation
+// that is not a GET but only reads. Role checks still apply. Analysis writes must use the default
+// InProject policy.
 func (a Access) AllowArchived() Access {
 	a.allowArchived = true
 	return a

@@ -40,6 +40,10 @@ var notAuditedYet = []string{
 // not project data. Unlike notAuditedYet, they stay here.
 var neverAudited = []string{"add-tara-project-favorite", "remove-tara-project-favorite"}
 
+// readOnlyOperations use POST but change nothing, so they have no audit events. The assistant takes the
+// conversation in the request body and only reads the project.
+var readOnlyOperations = []string{"ask-assistant"}
+
 // TestEveryChangeIsDeclaredForAudit makes adding a mutating operation a conscious decision about its
 // audit events, like the access declaration in handlers.Register.
 func TestEveryChangeIsDeclaredForAudit(t *testing.T) {
@@ -47,7 +51,7 @@ func TestEveryChangeIsDeclaredForAudit(t *testing.T) {
 	for _, list := range []struct {
 		name string
 		ids  []string
-	}{{"auditedOperations", auditedOperations}, {"notAuditedYet", notAuditedYet}, {"neverAudited", neverAudited}} {
+	}{{"auditedOperations", auditedOperations}, {"notAuditedYet", notAuditedYet}, {"neverAudited", neverAudited}, {"readOnlyOperations", readOnlyOperations}} {
 		for _, id := range list.ids {
 			if other, ok := declared[id]; ok {
 				t.Errorf("%s is listed in %s and %s", id, other, list.name)
@@ -74,7 +78,7 @@ func TestEveryChangeIsDeclaredForAudit(t *testing.T) {
 	}
 	sort.Strings(undeclared)
 	for _, op := range undeclared {
-		t.Errorf("%s is in none of auditedOperations, notAuditedYet and neverAudited", op)
+		t.Errorf("%s is in none of auditedOperations, notAuditedYet, neverAudited and readOnlyOperations", op)
 	}
 	for id := range declared {
 		t.Errorf("%s is listed but no such mutating operation exists", id)

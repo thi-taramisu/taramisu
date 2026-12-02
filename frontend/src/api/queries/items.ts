@@ -1,5 +1,7 @@
-import { useMutation, useQueries, useQuery, useQueryClient, type QueryKey } from '@tanstack/react-query'
+import { useQueries, useQuery, useQueryClient, type QueryKey } from '@tanstack/react-query'
 import { useApi } from '../ApiProvider'
+import { useSessionMutation } from './session'
+import { isNotFound } from '../errors'
 import type { CiaProperty, NewAsset, PatchAssetBody } from '../models/asset'
 import type { AttackFeasibilityRatingBody, AttackPathBody, PatchAttackPathBody } from '../models/attackPath'
 import type { DamageScenarioBody, ImpactRatingBody, PatchDamageScenarioBody } from '../models/damageScenario'
@@ -14,6 +16,7 @@ const keys = {
   tree: (projectId: string) => ['projects', projectId, 'tree'] as const,
   item: (projectId: string, itemId: string) => ['projects', projectId, 'items', itemId] as const,
   children: (projectId: string, itemId: string) => ['projects', projectId, 'items', itemId, 'children'] as const,
+  unassigned: (projectId: string, itemId: string) => ['projects', projectId, 'items', itemId, 'unassigned'] as const,
   assets: (projectId: string, itemId: string) => ['projects', projectId, 'items', itemId, 'assets'] as const,
   risks: (projectId: string, itemId: string) => ['projects', projectId, 'items', itemId, 'risks'] as const,
   threatScenarios: (projectId: string, itemId: string) => ['projects', projectId, 'items', itemId, 'threat-scenarios'] as const,
@@ -32,7 +35,7 @@ const keys = {
   attackPathRelations: (projectId: string, id: string) => ['projects', projectId, 'attack-paths', id, 'relations'] as const,
 }
 
-/** Sidebar tree: the items of the project with the elements below them. */
+/** Sidebar tree: the items of the project with the elements below them and their unassigned elements. */
 export function useProjectTree(projectId: string, { enabled = true } = {}) {
   const api = useApi()
   return useQuery({
@@ -41,13 +44,18 @@ export function useProjectTree(projectId: string, { enabled = true } = {}) {
     queryFn: async (): Promise<TreeNode[]> => {
       const items = await api.items.list(projectId)
       return Promise.all(
-        items.map(async (item) => ({
-          type: 'items' as const,
-          id: item.id,
-          name: item.name,
+        items.map(async (item) => {
           // One item failing (e.g. deleted meanwhile) must not hide the whole tree.
-          children: await api.content.children(projectId, item.id).catch(() => []),
-        })),
+          const [children, unassigned] = await Promise.all([
+            api.content.children(projectId, item.id).catch(() => []),
+            // Other failures must not look like "nothing unassigned", which would hide the unlinked elements.
+            api.content.unassigned(projectId, item.id).catch((error: unknown) => {
+              if (isNotFound(error)) return []
+              throw error
+            }),
+          ])
+          return { type: 'items' as const, id: item.id, name: item.name, children, unassigned }
+        }),
       )
     },
   })
@@ -60,6 +68,16 @@ export function useItemChildren(projectId: string, itemId: string, { enabled = t
     enabled,
     queryKey: keys.children(projectId, itemId),
     queryFn: () => api.content.children(projectId, itemId),
+  })
+}
+
+/** The unassigned elements of one item. Unlike the tree, a failed request is an error and not an empty list. */
+export function useItemUnassigned(projectId: string, itemId: string, { enabled = true } = {}) {
+  const api = useApi()
+  return useQuery({
+    enabled,
+    queryKey: keys.unassigned(projectId, itemId),
+    queryFn: () => api.content.unassigned(projectId, itemId),
   })
 }
 
@@ -106,13 +124,13 @@ function useInvalidateProject(projectId: string) {
 export function useCreateItem(projectId: string) {
   const api = useApi()
   const invalidate = useInvalidateProject(projectId)
-  return useMutation({ mutationFn: (body: ItemDefinitionBody) => api.items.create(projectId, body), onSuccess: invalidate })
+  return useSessionMutation({ mutationFn: (body: ItemDefinitionBody) => api.items.create(projectId, body), onSuccess: invalidate })
 }
 
 export function useUpdateItem(projectId: string, itemId: string) {
   const api = useApi()
   const invalidate = useInvalidateProject(projectId)
-  return useMutation({
+  return useSessionMutation({
     mutationFn: (body: PatchItemDefinitionBody) => api.items.update(projectId, itemId, body),
     onSuccess: invalidate,
   })
@@ -121,7 +139,7 @@ export function useUpdateItem(projectId: string, itemId: string) {
 export function useDeleteItem(projectId: string, itemId: string) {
   const api = useApi()
   const queryClient = useQueryClient()
-  return useMutation({
+  return useSessionMutation({
     mutationFn: () => api.items.delete(projectId, itemId),
     onSuccess: () => {
       // Only the tree is refreshed: refetching the item's own queries would end in a 404 while
@@ -138,7 +156,7 @@ export function useDeleteItem(projectId: string, itemId: string) {
 export function useCreateAsset(projectId: string) {
   const api = useApi()
   const invalidate = useInvalidateProject(projectId)
-  return useMutation({
+  return useSessionMutation({
     mutationFn: ({ itemId, asset }: { itemId: string; asset: NewAsset }) => api.content.addAsset(projectId, itemId, asset),
     onSuccess: invalidate,
   })
@@ -152,7 +170,7 @@ export function useAsset(projectId: string, assetId: string) {
 export function useUpdateAsset(projectId: string, assetId: string) {
   const api = useApi()
   const invalidate = useInvalidateProject(projectId)
-  return useMutation({ mutationFn: (body: PatchAssetBody) => api.assets.update(projectId, assetId, body), onSuccess: invalidate })
+  return useSessionMutation({ mutationFn: (body: PatchAssetBody) => api.assets.update(projectId, assetId, body), onSuccess: invalidate })
 }
 
 export function useAssetRelations(projectId: string, assetId: string) {
@@ -164,7 +182,7 @@ export function useAssetRelations(projectId: string, assetId: string) {
 export function useSetAssetDamageLink(projectId: string, assetId: string) {
   const api = useApi()
   const invalidate = useInvalidateProject(projectId)
-  return useMutation({
+  return useSessionMutation({
     mutationFn: ({ damageScenarioId, properties }: { damageScenarioId: string; properties: CiaProperty[] }) =>
       properties.length > 0
         ? api.damageScenarios.linkAsset(projectId, damageScenarioId, assetId, properties)
@@ -200,13 +218,13 @@ export function useDamageScenarioRelations(projectId: string, damageScenarioId: 
 export function useCreateDamageScenario(projectId: string) {
   const api = useApi()
   const invalidate = useInvalidateProject(projectId)
-  return useMutation({ mutationFn: (body: DamageScenarioBody) => api.damageScenarios.create(projectId, body), onSuccess: invalidate })
+  return useSessionMutation({ mutationFn: (body: DamageScenarioBody) => api.damageScenarios.create(projectId, body), onSuccess: invalidate })
 }
 
 export function useUpdateDamageScenario(projectId: string, damageScenarioId: string) {
   const api = useApi()
   const invalidate = useInvalidateProject(projectId)
-  return useMutation({
+  return useSessionMutation({
     mutationFn: (body: PatchDamageScenarioBody) => api.damageScenarios.update(projectId, damageScenarioId, body),
     onSuccess: invalidate,
   })
@@ -215,7 +233,7 @@ export function useUpdateDamageScenario(projectId: string, damageScenarioId: str
 export function useUpdateImpactRatings(projectId: string, damageScenarioId: string) {
   const api = useApi()
   const invalidate = useInvalidateProject(projectId)
-  return useMutation({
+  return useSessionMutation({
     mutationFn: (body: ImpactRatingBody[]) => api.damageScenarios.updateImpactRatings(projectId, damageScenarioId, body),
     onSuccess: invalidate,
   })
@@ -238,7 +256,7 @@ function useStoreSaved(projectId: string, key: QueryKey) {
 export function useSetDamageScenarioAssetLink(projectId: string, damageScenarioId: string) {
   const api = useApi()
   const storeSaved = useStoreSaved(projectId, keys.damageScenarioRelations(projectId, damageScenarioId))
-  return useMutation({
+  return useSessionMutation({
     mutationFn: ({ assetId, properties }: { assetId: string; properties: CiaProperty[] }) =>
       properties.length > 0
         ? api.damageScenarios.linkAsset(projectId, damageScenarioId, assetId, properties)
@@ -255,7 +273,7 @@ function useLinkMutation<Relations>(
   unlink: (id: string) => Promise<Relations>,
 ) {
   const storeSaved = useStoreSaved(projectId, key)
-  return useMutation({
+  return useSessionMutation({
     mutationFn: ({ id, linked }: { id: string; linked: boolean }) => (linked ? link(id) : unlink(id)),
     onSuccess: storeSaved,
   })
@@ -293,13 +311,13 @@ export function useThreatScenario(projectId: string, threatScenarioId: string) {
 export function useCreateThreatScenario(projectId: string) {
   const api = useApi()
   const invalidate = useInvalidateProject(projectId)
-  return useMutation({ mutationFn: (body: ThreatScenarioBody) => api.threatScenarios.create(projectId, body), onSuccess: invalidate })
+  return useSessionMutation({ mutationFn: (body: ThreatScenarioBody) => api.threatScenarios.create(projectId, body), onSuccess: invalidate })
 }
 
 export function useUpdateThreatScenario(projectId: string, threatScenarioId: string) {
   const api = useApi()
   const storeSaved = useStoreSaved(projectId, keys.threatScenario(projectId, threatScenarioId))
-  return useMutation({
+  return useSessionMutation({
     mutationFn: (body: PatchThreatScenarioBody) => api.threatScenarios.update(projectId, threatScenarioId, body),
     onSuccess: storeSaved,
   })
@@ -308,7 +326,7 @@ export function useUpdateThreatScenario(projectId: string, threatScenarioId: str
 export function useSetThreatTargets(projectId: string, threatScenarioId: string) {
   const api = useApi()
   const storeSaved = useStoreSaved(projectId, keys.threatScenarioRelations(projectId, threatScenarioId))
-  return useMutation({
+  return useSessionMutation({
     mutationFn: (targets: ThreatTarget[]) => api.threatScenarios.setTargets(projectId, threatScenarioId, targets),
     onSuccess: storeSaved,
   })
@@ -369,13 +387,13 @@ export function useAttackPath(projectId: string, attackPathId: string) {
 export function useCreateAttackPath(projectId: string) {
   const api = useApi()
   const invalidate = useInvalidateProject(projectId)
-  return useMutation({ mutationFn: (body: AttackPathBody) => api.attackPaths.create(projectId, body), onSuccess: invalidate })
+  return useSessionMutation({ mutationFn: (body: AttackPathBody) => api.attackPaths.create(projectId, body), onSuccess: invalidate })
 }
 
 export function useUpdateAttackPath(projectId: string, attackPathId: string) {
   const api = useApi()
   const invalidate = useInvalidateProject(projectId)
-  return useMutation({ mutationFn: (body: PatchAttackPathBody) => api.attackPaths.update(projectId, attackPathId, body), onSuccess: invalidate })
+  return useSessionMutation({ mutationFn: (body: PatchAttackPathBody) => api.attackPaths.update(projectId, attackPathId, body), onSuccess: invalidate })
 }
 
 export function useAttackPathRating(projectId: string, attackPathId: string) {
@@ -386,7 +404,7 @@ export function useAttackPathRating(projectId: string, attackPathId: string) {
 export function useUpdateAttackPathRating(projectId: string, attackPathId: string) {
   const api = useApi()
   const invalidate = useInvalidateProject(projectId)
-  return useMutation({
+  return useSessionMutation({
     mutationFn: (body: AttackFeasibilityRatingBody) => api.attackPaths.updateRating(projectId, attackPathId, body),
     onSuccess: invalidate,
   })

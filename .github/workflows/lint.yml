@@ -73,7 +73,7 @@ jobs:
       - name: Run markdownlint-cli2
         # File selection (globs, ignores) and rules come from .markdownlint-cli2.yaml / .markdownlint.yaml,
         # so CI, local CLI and the VS Code extension behave identically.
-        uses: DavidAnson/markdownlint-cli2-action@v24
+        uses: DavidAnson/markdownlint-cli2-action@v25
 
   frontend:
     name: Frontend
@@ -126,7 +126,7 @@ jobs:
           persist-credentials: false
 
       - name: Set up Go
-        uses: actions/setup-go@v6
+        uses: actions/setup-go@v7
         with:
           go-version-file: backend/go.mod
           cache-dependency-path: backend/go.sum

@@ -569,17 +569,24 @@ type Attachment struct {
 }
 
 type AttackFeasibilityRating struct {
-	ID                    pgtype.UUID
-	AttackPathID          pgtype.UUID
-	ApElapsedTime         *int32
-	ApSpecialistExpertise *int32
-	ApKnowledgeOfItem     *int32
-	ApWindowOfOpportunity *int32
-	ApEquipment           *int32
-	ApTotalScore          *int32
-	FeasibilityRating     *AttackFeasibility
-	Rationale             *string
-	Version               int32
+	ID                     pgtype.UUID
+	AttackPathID           pgtype.UUID
+	RatingMethod           string
+	CvssAttackVector       *string
+	CvssAttackComplexity   *string
+	CvssPrivilegesRequired *string
+	CvssUserInteraction    *string
+	CvssScope              *string
+	AttackVector           *string
+	ApElapsedTime          *int32
+	ApSpecialistExpertise  *int32
+	ApKnowledgeOfItem      *int32
+	ApWindowOfOpportunity  *int32
+	ApEquipment            *int32
+	ApTotalScore           *int32
+	FeasibilityRating      *AttackFeasibility
+	Rationale              *string
+	Version                int32
 }
 
 type AttackPath struct {
@@ -591,6 +598,7 @@ type AttackPath struct {
 	AnalysisApproach         *AnalysisApproach
 	IsPartialEarlyStage      bool
 	AttackStepsAndWeaknesses []byte
+	InitialRatingMethod      string
 	Version                  int32
 }
 
@@ -711,13 +719,14 @@ type ServiceStatus struct {
 }
 
 type TaraProject struct {
-	ID          pgtype.UUID
-	Name        string
-	Description *string
-	ArchivedAt  pgtype.Timestamptz
-	CreatedAt   pgtype.Timestamptz
-	DeletedAt   pgtype.Timestamptz
-	Version     int32
+	ID                  pgtype.UUID
+	Name                string
+	Description         *string
+	ArchivedAt          pgtype.Timestamptz
+	DefaultRatingMethod *string
+	CreatedAt           pgtype.Timestamptz
+	DeletedAt           pgtype.Timestamptz
+	Version             int32
 }
 
 type ThreatAttackPathLink struct {
