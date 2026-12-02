@@ -66,7 +66,8 @@ Auth values: public means no login, user means logged in, and read, write and ma
 Owner, manage for Owner only. The shared session guard requires sign-in on all application routes (#315);
 project role guards follow with the frontend role ticket. Signed-out users see a redirect state without application content.
 Sign-in preserves the requested path and query, including after failed refresh or an API 401.
-Callback failures remain on the public callback page until the user retries.
+Callback failures remain on the public callback page until the user retries. Repeated API rejections within one minute require
+a manual retry to prevent a redirect loop. Restoring a different login discards the previous login's cache and open pages.
 
 Projects (#248): the list, creating, renaming (Settings, General) and deleting use `/api/v1/projects`. Favorites, archive, owner and
 image are mocked in memory until they are connected (#361 archive, #375 favorites). Every project opens its workspace, which stays empty

@@ -24,6 +24,7 @@ describe('ApiProvider', () => {
 
     function TestWrapper({ children }: { children: ReactNode }) {
       const authValue: AuthContextValue = {
+        dataSession: 0,
         status: 'authenticated',
         user: { sub: 'user-1', name: 'User', email: 'user@test' },
         accessToken: currentToken,

@@ -49,6 +49,7 @@ export function getPendingReturnTo(): string {
 }
 
 export interface StoredSession {
+  loginId: string
   tokens: TokenSet
   userId?: string
 }
@@ -73,7 +74,10 @@ export function loadStoredSession(): StoredSession | null {
       sessionStorage.removeItem(SESSION_STORAGE_KEY)
       return null
     }
+    const loginId = typeof parsed.loginId === 'string' && parsed.loginId ? parsed.loginId : crypto.randomUUID()
+    if (loginId !== parsed.loginId) saveStoredSession(tokens, loginId, parsed.userId)
     return {
+      loginId,
       tokens: {
         accessToken: tokens.accessToken,
         refreshToken: typeof tokens.refreshToken === 'string' ? tokens.refreshToken : null,
@@ -88,9 +92,9 @@ export function loadStoredSession(): StoredSession | null {
   }
 }
 
-export function saveStoredSession(tokens: TokenSet, userId?: string): void {
+export function saveStoredSession(tokens: TokenSet, loginId: string, userId?: string): void {
   if (typeof window === 'undefined') return
-  sessionStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify({ tokens, userId }))
+  sessionStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify({ tokens, loginId, userId }))
 }
 
 export function clearStoredSession(): void {
@@ -320,6 +324,7 @@ export async function refreshAccessToken(
   })
 
   const response = await fetchImpl(config.tokenEndpoint, {
+    signal: AbortSignal.timeout(90_000),
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body: body.toString(),

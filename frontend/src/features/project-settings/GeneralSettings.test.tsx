@@ -83,11 +83,11 @@ describe('GeneralSettings', () => {
     await expect(projects.update('headlamp', { name: 'Headlamp', description: '' })).rejects.toMatchObject({ status: 403 })
   })
 
-  it('shows an error with a retry when the project cannot be loaded', async () => {
+  it.each([401, 500])('offers a retry when the project request fails with %s and the session is still active', async (status) => {
     const projects = createMockProjectApi()
     const get = projects.get
     let fail = true
-    projects.get = (projectId) => (fail ? Promise.reject(new ApiError(500, 'Server error.')) : get(projectId))
+    projects.get = (projectId) => (fail ? Promise.reject(new ApiError(status, 'Request failed.')) : get(projectId))
     const { user } = renderApp('/projects/headlamp/settings', createMockItemApi(), projects)
 
     expect(await screen.findByRole('alert')).toHaveTextContent('The project could not be loaded.')
@@ -98,17 +98,6 @@ describe('GeneralSettings', () => {
 
     expect(await screen.findByLabelText('Name')).toHaveValue('Headlamp System')
     expect(await screen.findByRole('region', { name: 'Danger Zone' })).toBeInTheDocument()
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
-  })
-
-  it('asks to sign in instead of showing an error when the backend answers 401', async () => {
-    const projects = createMockProjectApi()
-    projects.get = () => Promise.reject(new ApiError(401, 'Unauthorized.'))
-    renderApp('/projects/battery-security/settings', createMockItemApi(), projects)
-
-    const main = screen.getByRole('main')
-    expect(await within(main).findByText('Sign in to see this project.')).toBeInTheDocument()
-    expect(within(main).getByRole('button', { name: 'Sign in' })).toBeInTheDocument()
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 

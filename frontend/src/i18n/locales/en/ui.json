@@ -480,8 +480,6 @@
   "newProjectDescription": "New TARA project",
   "loadingProject": "Loading project…",
   "saving": "Saving…",
-  "signInToSeeThisProject": "Sign in to see this project.",
-  "signInToSeeYourProjects": "Sign in to see your projects.",
   "theProjectCouldNotBeLoaded": "The project could not be loaded.",
   "theProjectCouldNotBeSavedPleaseTryAgain": "The project could not be saved. Please try again.",
   "onlyOwnersCanChangeTheProject": "Only owners can change the project.",

@@ -32,14 +32,9 @@ export function AuthCallbackPage() {
         <p role="alert" className="text-sm text-destructive">
           {t('ui:signInError')}
         </p>
-        <div className="flex gap-3">
-          <Button type="button" onClick={() => void signIn(retryReturnTo)}>
-            {t('ui:tryAgain')}
-          </Button>
-          <Button type="button" variant="outline" onClick={() => navigate('/projects')}>
-            {t('navigation.backToProjects')}
-          </Button>
-        </div>
+        <Button type="button" onClick={() => void signIn(retryReturnTo).catch(() => setFailed(true))}>
+          {t('ui:tryAgain')}
+        </Button>
       </main>
     )
   }

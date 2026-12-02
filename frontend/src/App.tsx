@@ -1,6 +1,8 @@
 import { useTranslation } from 'react-i18next'
 import type { ReactNode } from 'react'
-import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
+import { SessionData, type SessionDataOptions } from './api/SessionData'
+import { useAuth } from './auth/useAuth'
+import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom'
 import { AssetDefinitionTab } from './features/assets/AssetDefinitionTab'
 import { AssetPage } from './features/assets/AssetPage'
 import { AssetRelationsTab } from './features/assets/AssetRelationsTab'
@@ -25,7 +27,6 @@ import { ThreatScenarioPage } from './features/threat-scenarios/ThreatScenarioPa
 import { ThreatScenarioRelationsTab } from './features/threat-scenarios/ThreatScenarioRelationsTab'
 import { ThreatScenarioRisksTab } from './features/threat-scenarios/ThreatScenarioRisksTab'
 import type { EntityType } from './api/models/tree'
-import { useResetQueriesOnSignOut } from './api/queries/session'
 import { ENTITY_TYPES } from './features/workspace/entities'
 import { EntityPage } from './features/workspace/EntityPage'
 import { Placeholder } from './features/workspace/Placeholder'
@@ -66,14 +67,14 @@ const TAB_CONTENT: Partial<Record<`${EntityType}/${string}`, ReactNode>> = {
 }
 
 // Route concept: docs/internal/frontend-routes.md
-export default function App() {
+export default function App(props: SessionDataOptions) {
   const { t } = useTranslation()
-  useResetQueriesOnSignOut()
+  const { dataSession } = useAuth()
   const { search } = useLocation()
   return (
-    <SearchProvider>
-      <Routes>
-        <Route path="/auth/callback" element={<AuthCallbackPage />} />
+    <Routes>
+      <Route path="/auth/callback" element={<AuthCallbackPage />} />
+      <Route element={<SessionData key={dataSession} {...props}><SearchProvider><Outlet /></SearchProvider></SessionData>}>
         <Route path="/design-sheet.html" element={<Navigate to="/design-system/colors" replace />} />
         <Route path="/design-system/colors" element={<ColorSchemesPage />} />
         <Route path="/design-system/colors/:schemeId" element={<ColorSchemesPage />} />
@@ -101,7 +102,7 @@ export default function App() {
           </Route>
         </Route>
         <Route path="*" element={<NotFoundPage />} />
-      </Routes>
-    </SearchProvider>
+      </Route>
+    </Routes>
   )
 }

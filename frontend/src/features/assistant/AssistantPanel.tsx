@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
-import { useLocation } from 'react-router-dom'
 import { Bot, Loader2, Plus, Send, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
@@ -51,8 +50,7 @@ function errorText(error: Error): string {
  * its project instead. The conversation lives only in this component; the server stores nothing.
  */
 export function AssistantPanel({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const { status, user, signIn } = useAuth()
-  const { pathname } = useLocation()
+  const { status, user } = useAuth()
   const signedIn = status === 'authenticated'
   const projects = useRealProjects(user?.sub, open && signedIn)
   const ask = useAskAssistant()
@@ -118,12 +116,6 @@ export function AssistantPanel({ open, onClose }: { open: boolean; onClose: () =
         </Button>
       </div>
 
-      {!signedIn && (
-        <div className="space-y-2 border-b px-3 py-3 text-sm">
-          <p className="text-muted-foreground">Sign in to ask the assistant about your projects.</p>
-          <Button size="sm" variant="outline" onClick={() => void signIn(pathname)}>Sign in</Button>
-        </div>
-      )}
       {(projects.isError || (projects.isSuccess && !projectList.length)) && (
         <p className={cn('border-b px-3 py-2 text-xs', projects.isError ? 'text-destructive' : 'text-muted-foreground')}>
           {projects.isError ? 'The projects could not be loaded.' : 'You have no projects in the database yet.'}

@@ -6,6 +6,8 @@ import { AuthProvider, type AuthProviderProps } from './AuthContext'
 import { RequireSession } from './RequireSession'
 import { ApiProvider, useApi } from '@/api/ApiProvider'
 import { AuthCallbackPage } from '@/pages/AuthCallbackPage'
+import { createMockProjectApi } from '@/api/mocks/mockProjectApi'
+import { deferred } from '@/test/deferred'
 import { renderApp } from '@/test/renderApp'
 import { buildAuthorizationUrl } from './oidc'
 import { useAuth } from './useAuth'
@@ -14,6 +16,10 @@ const path = '/projects/headlamp/items/i-01?view=graph&graphMode=minimal'
 const tokens = { accessToken: 'test-session', refreshToken: null, idToken: null, expiresAt: Date.now() + 600_000 }
 
 afterEach(() => { sessionStorage.clear(); vi.restoreAllMocks(); vi.unstubAllEnvs(); vi.useRealTimers() })
+
+function restorePage() {
+  window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }))
+}
 
 function ProtectedPage() {
   const { client } = useApi()
@@ -88,6 +94,10 @@ describe('application session guard', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Authentication failed')
     expect(onNavigateExternal).toHaveBeenCalledOnce()
     expect(screen.queryByText('Protected page')).not.toBeInTheDocument()
+    onNavigateExternal.mockImplementation(() => {})
+    await act(async () => { screen.getByRole('button', { name: 'Try again' }).click() })
+    await waitFor(() => expect(onNavigateExternal).toHaveBeenCalledTimes(2))
+    expect(JSON.parse(sessionStorage.getItem('taramisu.oidc.pkce')!).returnTo).toBe(path)
   })
 
   it.each([200, 401])('handles a callback whose API session check returns %s', async (status) => {
@@ -136,7 +146,7 @@ describe('application session guard', () => {
     }, `/auth/callback?code=ok&state=${authUrl.searchParams.get('state')}`)
     await waitFor(() => expect(profileFetch).toHaveBeenCalledOnce())
     if (replaceSession) sessionStorage.setItem('taramisu.oidc.session', JSON.stringify({ tokens, userId: 'replacement-user' }))
-    await act(async () => { window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })) })
+    await act(async () => { restorePage() })
     await act(async () => { finishProfile(new Response(JSON.stringify({ id: 'old-user', subject: 'old-user' }), { status: profileStatus })) })
     const rejected = profileStatus === 401 && !replaceSession
     await screen.findByRole(rejected ? 'alert' : 'heading', { name: rejected ? undefined : 'Protected page' })
@@ -157,12 +167,136 @@ describe('application session guard', () => {
     expect(JSON.parse(sessionStorage.getItem('taramisu.oidc.pkce')!).returnTo).toBe(path)
   })
 
+  it('requires a manual retry if consecutive logins are rejected by the application API', async () => {
+    const onNavigateExternal = vi.fn<(url: string) => void>()
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async () => new Response(null, { status: 401 }))
+    const first = renderGuard({ initialTokens: tokens, onNavigateExternal })
+    await act(async () => { screen.getByText('Load user').click() })
+    await waitFor(() => expect(onNavigateExternal).toHaveBeenCalledOnce())
+    first.unmount()
+    renderGuard({ initialTokens: { ...tokens, accessToken: 'next-login' }, onNavigateExternal })
+    await act(async () => { screen.getByText('Load user').click() })
+    expect(await screen.findByRole('alert')).toHaveTextContent('Authentication failed')
+    expect(onNavigateExternal).toHaveBeenCalledOnce()
+    await act(async () => { screen.getByRole('button', { name: 'Try again' }).click() })
+    await waitFor(() => expect(onNavigateExternal).toHaveBeenCalledTimes(2))
+  })
+
+  it('keeps manual retry on Back in an older signed-out document and clears it for a restored login', async () => {
+    const onNavigateExternal = vi.fn<(url: string) => void>()
+    renderGuard({ initialTokens: null, onNavigateExternal })
+    await waitFor(() => expect(onNavigateExternal).toHaveBeenCalledOnce())
+    sessionStorage.setItem('taramisu.oidc.manualRetryUntil', String(Date.now() + 60_000))
+    await act(async () => { restorePage() })
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument()
+    expect(onNavigateExternal).toHaveBeenCalledOnce()
+    sessionStorage.setItem('taramisu.oidc.session', JSON.stringify({ tokens: { ...tokens, expiresAt: Date.now() + 150 } }))
+    await act(async () => { restorePage() })
+    expect(screen.getByText('Protected page')).toBeInTheDocument()
+    await waitFor(() => expect(onNavigateExternal).toHaveBeenCalledTimes(2))
+  })
+
+  it('ignores a late API 401 after another account is restored', async () => {
+    const response = deferred()
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async () => {
+      await response.promise
+      return new Response(null, { status: 401 })
+    })
+    const onNavigateExternal = vi.fn<(url: string) => void>()
+    renderGuard({ initialTokens: tokens, onNavigateExternal })
+    await act(async () => { screen.getByText('Load user').click() })
+    sessionStorage.setItem('taramisu.oidc.session', JSON.stringify({ tokens: { ...tokens, accessToken: 'B' } }))
+    await act(async () => {
+      restorePage()
+      response.release()
+    })
+    expect(screen.getByText('Protected page')).toBeInTheDocument()
+    expect(onNavigateExternal).not.toHaveBeenCalled()
+  })
+
+  it('drops cached projects, open search and pending writes when restoring another account', async () => {
+    const projects = createMockProjectApi()
+    const oldSave = deferred()
+    projects.setFavorite = async () => { await oldSave.promise; throw new Error('Old save failed') }
+    const { user } = renderApp('/projects', undefined, projects, { initialTokens: tokens })
+    await user.click(await screen.findByRole('button', { name: 'Add Vehicle Gateway to favorites' }))
+    await user.keyboard('{Control>}k{/Control}')
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+    const newList = deferred()
+    projects.list = async () => { await newList.promise; return [] }
+    sessionStorage.setItem('taramisu.oidc.session', JSON.stringify({ tokens: { ...tokens, accessToken: 'B' } }))
+    await act(async () => { restorePage() })
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(screen.queryByText('Vehicle Gateway')).not.toBeInTheDocument()
+    await act(async () => { oldSave.release() })
+    expect(screen.queryByText('Vehicle Gateway')).not.toBeInTheDocument()
+    await act(async () => { newList.release() })
+    expect(screen.queryByText('Vehicle Gateway')).not.toBeInTheDocument()
+  })
+
   it('redirects after a failed token refresh', async () => {
     const onNavigateExternal = vi.fn<(url: string) => void>()
     renderGuard({ initialTokens: { ...tokens, refreshToken: 'refresh', expiresAt: Date.now() + 60_010 }, onNavigateExternal, fetchImpl: vi.fn<typeof fetch>().mockRejectedValue(new Error('Offline')) })
     await waitFor(() => expect(onNavigateExternal).toHaveBeenCalledOnce())
     expect(screen.queryByText('Protected page')).not.toBeInTheDocument()
     expect(JSON.parse(sessionStorage.getItem('taramisu.oidc.pkce')!).returnTo).toBe(path)
+  })
+
+  it('reschedules an overdue refresh on Back without duplicating an in-flight request', async () => {
+    vi.useFakeTimers()
+    const started = Date.now()
+    const release = deferred()
+    const fetchImpl = vi.fn<typeof fetch>(async () => {
+      await release.promise
+      return new Response(JSON.stringify({ access_token: 'renewed', expires_in: 600 }))
+    })
+    sessionStorage.setItem('taramisu.oidc.session', JSON.stringify({
+      tokens: { ...tokens, expiresAt: started + 600_000, refreshToken: 'refresh' },
+    }))
+    renderGuard({ fetchImpl })
+    // Advance the clock while leaving the document's timers frozen.
+    vi.setSystemTime(started + 660_000)
+    await act(async () => { restorePage(); await vi.advanceTimersByTimeAsync(0) })
+    expect(screen.getByText('Restoring session…')).toBeInTheDocument()
+    expect(fetchImpl).toHaveBeenCalledOnce()
+    await act(async () => { restorePage(); await vi.advanceTimersByTimeAsync(0) })
+    expect(fetchImpl).toHaveBeenCalledOnce()
+    await act(async () => { release.release() })
+    expect(screen.getByText('Protected page')).toBeInTheDocument()
+  })
+
+  it('preserves the mounted workspace when another document refreshed the same login', async () => {
+    // Older stored sessions receive a login ID when first read.
+    sessionStorage.setItem('taramisu.oidc.session', JSON.stringify({ tokens }))
+    const { user } = renderApp('/projects', undefined, undefined, { initialTokens: undefined })
+    await user.click(await screen.findByRole('button', { name: 'Create Project' }))
+    const input = screen.getByLabelText('Project name')
+    await user.type(input, 'Unsubmitted draft')
+    const stored = JSON.parse(sessionStorage.getItem('taramisu.oidc.session')!)
+    expect(stored.loginId).toBeTruthy()
+    sessionStorage.setItem('taramisu.oidc.session', JSON.stringify({
+      ...stored, tokens: { ...tokens, accessToken: 'renewed-token' },
+    }))
+    await act(async () => { restorePage() })
+    expect(screen.getByLabelText('Project name')).toHaveValue('Unsubmitted draft')
+  })
+
+  it('ends an expired session when its refresh request times out', async () => {
+    const controller = new AbortController()
+    const timeout = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(controller.signal)
+    const fetchImpl = vi.fn<typeof fetch>(async (url, init) => {
+      if (!String(url).includes('/token/')) return new Response(null, { status: 200 })
+      return new Promise<Response>((_, reject) => {
+        init?.signal?.addEventListener('abort', () => reject(new DOMException('Timed out', 'TimeoutError')))
+      })
+    })
+    const onNavigateExternal = vi.fn<(url: string) => void>()
+    renderGuard({ initialTokens: { ...tokens, expiresAt: Date.now() - 1, refreshToken: 'refresh' }, fetchImpl, onNavigateExternal })
+    await waitFor(() => expect(timeout).toHaveBeenCalledWith(90_000))
+    expect(screen.getByText('Restoring session…')).toBeInTheDocument()
+    await act(async () => { controller.abort() })
+    await waitFor(() => expect(onNavigateExternal).toHaveBeenCalledOnce())
+    expect(screen.queryByText('Protected page')).not.toBeInTheDocument()
   })
 
   it.each([200, 400])('waits for an expired stored session to refresh before mounting content (%s)', async (status) => {
@@ -224,7 +358,7 @@ describe('application session guard', () => {
     const replacement = { ...tokens, accessToken: 'replacement-token', expiresAt: Date.now() + 600_000 }
     sessionStorage.setItem('taramisu.oidc.session', JSON.stringify({ tokens: replacement }))
     act(() => {
-      window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }))
+      restorePage()
       // Run the cached document's timer before React can clean up its old effect.
       vi.advanceTimersByTime(1001)
     })
@@ -239,7 +373,7 @@ describe('application session guard', () => {
     renderGuard({ onNavigateExternal })
     expect(screen.getByText('Protected page')).toBeInTheDocument()
     sessionStorage.removeItem('taramisu.oidc.session')
-    await act(async () => { window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })) })
+    await act(async () => { restorePage() })
     expect(screen.queryByText('Protected page')).not.toBeInTheDocument()
     await waitFor(() => expect(onNavigateExternal).toHaveBeenCalledOnce())
     expect(JSON.parse(sessionStorage.getItem('taramisu.oidc.pkce')!).returnTo).toBe(path)
@@ -250,7 +384,7 @@ describe('application session guard', () => {
     renderGuard({ onNavigateExternal })
     await waitFor(() => expect(onNavigateExternal).toHaveBeenCalledOnce())
     sessionStorage.setItem('taramisu.oidc.session', JSON.stringify({ tokens, userId: 'new-user' }))
-    await act(async () => { window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })) })
+    await act(async () => { restorePage() })
     expect(await screen.findByText('Protected page')).toBeInTheDocument()
     expect(onNavigateExternal).toHaveBeenCalledOnce()
     expect(screen.getByText(path)).toBeInTheDocument()
@@ -262,7 +396,7 @@ describe('application session guard', () => {
     await waitFor(() => expect(onNavigateExternal).toHaveBeenCalledOnce())
     await act(async () => { window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: false })) })
     expect(onNavigateExternal).toHaveBeenCalledOnce()
-    await act(async () => { window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })) })
+    await act(async () => { restorePage() })
     await waitFor(() => expect(onNavigateExternal).toHaveBeenCalledTimes(2))
     expect(onNavigateExternal.mock.calls[1][0]).toContain('/authorize/')
     expect(onNavigateExternal.mock.calls[1][0]).not.toBe(onNavigateExternal.mock.calls[0][0])
@@ -283,7 +417,7 @@ describe('application session guard', () => {
     expect(onNavigateExternal.mock.calls[0][0]).toContain('/end-session/')
     await act(async () => { window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: false })) })
     expect(onNavigateExternal).toHaveBeenCalledOnce()
-    await act(async () => { window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })) })
+    await act(async () => { restorePage() })
     await waitFor(() => expect(onNavigateExternal).toHaveBeenCalledTimes(2))
     expect(onNavigateExternal.mock.calls[1][0]).toContain('/authorize/')
     expect(JSON.parse(sessionStorage.getItem('taramisu.oidc.pkce')!).returnTo).toBe(path)

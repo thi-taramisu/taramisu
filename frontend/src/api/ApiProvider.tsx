@@ -54,7 +54,7 @@ export function ApiProvider({
       createApiClient({
         getToken: () => accessToken,
         onUnauthorized: () => {
-          void signOut({ localOnly: true })
+          if (accessToken) void signOut({ localOnly: true, rejectedToken: accessToken })
         },
       }),
     [accessToken, api?.client, signOut],
