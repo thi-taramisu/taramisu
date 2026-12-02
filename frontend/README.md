@@ -152,7 +152,8 @@ picker first and returns focus to its trigger; the global query and selected fil
 Signed-in search uses the authenticated client for `GET /api/v1/search` and loads its project filter choices
 from `GET /api/v1/projects`. Enter a query to search. The server scopes matches to accessible projects and supplies
 the offset for the next page. Signed-out example sessions use the in-memory project and element stores.
-Selecting a match opens its project or element URL. Backend-only records open in a read-only view.
+Selecting a match opens its project or element URL.
+Project results open the normal workspace. Backend element results open in a read-only view.
 Search uses individual record endpoints when available. Threat scenarios and direct child-element links without a parent item ID
 use the project export, which records an export in the backend log.
 
