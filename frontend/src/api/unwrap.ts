@@ -10,7 +10,7 @@ interface FetchResult<T> {
 export async function unwrap<T>(call: Promise<FetchResult<T>>): Promise<T> {
   const { data, error, response } = await call
   if (!response.ok) {
-    throw new ApiError(response.status, error?.detail ?? error?.title ?? (response.statusText || 'Request failed.'))
+    throw new ApiError(response.status, error?.detail || error?.title || response.statusText || 'Request failed.')
   }
   return data as T
 }

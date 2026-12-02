@@ -5,7 +5,7 @@ import { useApi } from '../ApiProvider'
 import { ApiError } from '../errors'
 import { listAssignableGroups, projectMembers, type Member } from '../projectMembers'
 import { projectKeys } from './projects'
-import { useSessionMutation } from './session'
+import { sessionOf, useSessionMutation } from './session'
 
 export function useAssignableGroups(enabled: boolean) {
   const { client } = useApi()
@@ -33,12 +33,15 @@ export function useProjectMembers(projectId: string, owner: boolean, setChecking
   const detailsKey = projectKeys.project(projectId)
   const [savedRefreshError, setSavedRefreshError] = useState<Error | null>(null)
   async function refresh() {
+    const session = sessionOf(cache)
     await Promise.all([
       cache.invalidateQueries({ queryKey }),
       cache.invalidateQueries({ queryKey: detailsKey }),
       cache.invalidateQueries({ queryKey: projectKeys.list }),
     ])
+    if (session !== sessionOf(cache)) return false
     setSavedRefreshError(cache.getQueryState(queryKey)?.error ?? null)
+    return true
   }
   const add = useSessionMutation({
     mutationFn: api.add,
@@ -49,8 +52,8 @@ export function useProjectMembers(projectId: string, owner: boolean, setChecking
       role === undefined ? api.remove(member) : api.update(member, role),
     onSuccess: async (_, { role }) => {
       if (role === undefined) setCheckingRemoval(true)
-      await refresh()
-      if (role === undefined && !cache.getQueryState(detailsKey)?.error && !cache.getQueryState(queryKey)?.error) {
+      const current = await refresh()
+      if (current && role === undefined && !cache.getQueryState(detailsKey)?.error && !cache.getQueryState(queryKey)?.error) {
         setCheckingRemoval(false)
       }
     },

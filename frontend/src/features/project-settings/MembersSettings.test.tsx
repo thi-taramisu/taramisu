@@ -82,7 +82,7 @@ it('keeps the email form open when the directory rejects the user', async () => 
   const { user } = open('OWNER', async (req) => {
     if (req.method === 'GET') return Response.json([owner])
     submitted = await req.json()
-    return Response.json({ detail: 'User not found' }, { status: 404 })
+    return Response.json({ detail: '', title: 'User not found' }, { status: 404 })
   })
   await user.click(await screen.findByRole('button', { name: 'Add member' }))
   const dialog = within(screen.getByRole('dialog'))

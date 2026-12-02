@@ -9,18 +9,24 @@ import { createApiClient } from '../client'
 import { useProjectMembers } from './projectMembers'
 import { useResetQueriesOnSignOut } from './session'
 
-it('skips the access check and cache refresh when a pending removal finishes after sign-out', async () => {
+it.each(['DELETE', 'refresh'])('ignores a removal continuation after signing out during %s', async (phase) => {
   const started = deferred()
   const finish = deferred()
   const client = createApiClient({ baseUrl: 'http://api.test' })
   client.use({ async onRequest({ request }) {
     if (request.method !== 'DELETE') return Response.json([])
-    started.release()
-    await finish.promise
+    if (phase === 'DELETE') {
+      started.release()
+      await finish.promise
+    }
     return new Response(null, { status: 204 })
   } })
   const cache = new QueryClient()
   const invalidate = vi.spyOn(cache, 'invalidateQueries')
+  if (phase === 'refresh') invalidate.mockImplementationOnce(async () => {
+    started.release()
+    await finish.promise
+  })
   const checkRemoval = vi.fn<(checking: boolean) => void>()
   let auth: AuthContextValue = { ...defaultAuthContext, status: 'authenticated', user: { sub: 'owner', name: 'Owner', email: 'owner@example.test' } }
   function wrapper({ children }: PropsWithChildren) {
@@ -39,6 +45,6 @@ it('skips the access check and cache refresh when a pending removal finishes aft
   auth = defaultAuthContext
   rerender()
   await act(async () => { finish.release(); await pending })
-  expect(checkRemoval).not.toHaveBeenCalled()
-  expect(invalidate).not.toHaveBeenCalled()
+  expect(checkRemoval.mock.calls).toEqual(phase === 'refresh' ? [[true]] : [])
+  expect(invalidate).toHaveBeenCalledTimes(phase === 'refresh' ? 3 : 0)
 })

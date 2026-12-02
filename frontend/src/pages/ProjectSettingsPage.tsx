@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link, Navigate, NavLink, Outlet, useLocation, useParams } from 'react-router-dom'
 import { isNotFound } from '../api/errors'
+import { useAuth } from '@/auth/useAuth'
 import { useProject } from '../api/queries/projects'
 import { ArchivedProjectBanner } from '../features/projects/ArchivedProjectBanner'
 import { ProjectHeader } from '../features/workspace/ProjectHeader'
@@ -19,6 +20,11 @@ export interface MembershipAccessCheck {
 
 /** Project settings with "General" and "Members" sections as child routes. */
 export function ProjectSettingsPage() {
+  const { user } = useAuth()
+  return <ProjectSettings key={user?.sub} />
+}
+
+function ProjectSettings() {
   const { t } = useTranslation()
   const { projectId = '' } = useParams()
   const project = useProject(projectId)
