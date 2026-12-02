@@ -113,7 +113,8 @@ INSERT INTO threat_attack_path_link (id, threat_scenario_id, attack_path_id) VAL
 INSERT INTO attack_feasibility_rating (id, attack_path_id, ap_elapsed_time, ap_specialist_expertise,
                                        ap_knowledge_of_item, ap_window_of_opportunity, ap_equipment,
                                        ap_total_score, feasibility_rating, rationale) VALUES
-    ('5eed0000-0000-4000-8000-0000000000c0', '5eed0000-0000-4000-8000-0000000000a0', 1, 3, 3, 1, 4, 12,
+    -- 15 attack potential points: MEDIUM, as the import derives it again from the inputs.
+    ('5eed0000-0000-4000-8000-0000000000c0', '5eed0000-0000-4000-8000-0000000000a0', 1, 3, 3, 4, 4, 15,
      'MEDIUM', 'Needs a few hours and standard tools.');
 
 INSERT INTO risk_value (id, threat_scenario_id, impact_rating_id, risk_score, determination_method) VALUES

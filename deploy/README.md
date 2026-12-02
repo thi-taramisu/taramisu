@@ -80,6 +80,8 @@ with the project name (for example `taramisu_proxy`); no externally created netw
 | `app-db` | yes | API, db, migrate, dev-db, pgAdmin | application database |
 | `iam-db` | yes | Authentik server, worker, and database | IAM database |
 | `storage` | yes | API, storage, storage-config, storage-init | private object storage |
+| `llm` | yes | API, LLM service | API sends model requests to the LLM service |
+| `llm-egress` | no | LLM service | internet access to the model API (SAIA); separate from `edge`, so the proxy cannot reach the service that holds the key |
 | `dev-app` | no | db, pgAdmin | only from `compose.dev.yaml`, so these services can publish ports locally |
 | `dev-iam` | no | Authentik server | only from `compose.dev.yaml`, separate from `dev-app` so Authentik cannot reach the application database |
 
@@ -105,6 +107,41 @@ Check `docker volume ls` and migrate or explicitly override the volume names bef
 
 `COMPOSE_PROJECT_NAME` (or Docker Compose `-p`) changes both container/network names and the volume prefixes.
 Use a separate checkout, secrets file, and free host ports as well when running multiple stacks.
+
+## AI assistant (feature flag)
+
+The assistant is off by default, so it can be merged and deployed before it is ready for every user. To turn it on, set
+both in `iam/.env` and restart with `make -C deploy up`:
+
+```sh
+ASSISTANT_ENABLED=true
+LLM_API_KEY=...   # personal SAIA key from https://saia.gwdg.de/keys
+```
+
+With the flag off, the API does not send questions to the LLM service (the assistant endpoint answers 503), and
+`GET /api/v1/assistant` reports `{"enabled": false}`, so the workspace hides the Assistant button and panel.
+With the flag on but no `LLM_API_KEY`, the panel is shown and answers that the assistant is not available.
+
+## Assistant tracing with Langfuse (optional)
+
+The LLM service can report every model call to a self-hosted [Langfuse](https://langfuse.com): messages, answer, tool calls,
+token usage, duration and errors. All calls of one assistant question form one trace. Langfuse is not part of this stack.
+It stores the full prompts, including project data, so only use an instance you run yourself, not Langfuse Cloud.
+
+1. Start Langfuse on your machine with its [Docker Compose setup](https://langfuse.com/self-hosting/deployment/docker-compose).
+   Publish `langfuse-web` on `127.0.0.1:3000` and on the Docker bridge (usually `172.17.0.1:3000`), not on all interfaces.
+   Its other ports clash with this stack (5432, 9000) and are not needed from the host.
+2. In Langfuse, create a project and an API key pair.
+3. Set in `iam/.env` and restart with `make -C deploy up`:
+
+   ```sh
+   LANGFUSE_HOST=http://host.docker.internal:3000
+   LANGFUSE_PUBLIC_KEY=pk-lf-...
+   LANGFUSE_SECRET_KEY=sk-lf-...
+   ```
+
+Without these variables nothing is sent. `compose.dev.yaml` maps `host.docker.internal` to the host for the LLM service.
+Reports are sent in the background; when Langfuse is unreachable, the LLM service logs a warning and the assistant keeps working.
 
 ## Checks
 

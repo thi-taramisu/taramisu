@@ -48,6 +48,8 @@ src/
 
 All routes from the concept exist, most of them as placeholders. Start at `/projects` and open the hard-coded example project, e.g.
 `/projects/headlamp/items/i-01` for the item pages. Items, assets and risks come from the mock item API, so changes last until reload.
+The project list comes from the backend (`/api/v1/projects`) plus the example project; the workspace of a backend project stays empty
+until its items come from the backend (#250).
 The route concept is in [`docs/internal/frontend-routes.md`](../docs/internal/frontend-routes.md).
 
 The workspace `Filetree` takes a project ID and `TreeNode` entries. It uses shadcn/ui disclosure controls, keeps each occurrence of a shared
@@ -55,13 +57,20 @@ entity independently expandable, highlights the active entity on its subpages, a
 Entries show the element name only; the code (e.g. `A-01`) stays in the accessible names of tree links and toggles, so screen readers
 can tell same-named elements apart. The element's page header shows its ID as `#` plus the number (e.g. `A-01` → `#01`) next to the type.
 Branches start expanded; navigating to a hidden descendant reveals its ancestors. Use Tab to reach links and disclosure buttons, Enter to
-follow links, and Enter/Space to toggle branches. Arrow Up/Down and Home/End move between visible links; Arrow Right expands a branch or
-moves to its first child, and Arrow Left collapses it or moves to its parent. Overflowing labels scroll on hover or keyboard focus and reset
-on leave; reduced-motion preferences disable the animation.
+follow links, and Enter/Space to toggle branches. Arrow Up/Down and Home/End move between visible links and "Unassigned" toggles; Arrow
+Right expands a branch or moves to its first child, and Arrow Left collapses it or moves to its parent. Overflowing labels scroll on hover
+or keyboard focus and reset on leave; reduced-motion preferences disable the animation.
+
+An item with elements that have no link upwards yet ends with an "Unassigned" section (Flexible Definition wireframe) that counts them:
+damage scenarios without an asset, threat scenarios without a damage scenario and attack paths without a threat scenario, grouped by type.
+Items without such elements have no section. The mock API derives the section from the links (`ItemContentService.unassigned`), so an
+element moves to its linked positions as soon as it is linked and back once its last link is removed. Damage scenarios created without
+assets start there.
 
 Element detail pages show breadcrumbs from the first matching path in the current project tree (relations can have several parents).
 Segments display the element code and name, or just the name when no code exists (including items). Parent links preserve query
 parameters; long labels wrap without shortening. If the path cannot be loaded, the breadcrumb shows "Path unavailable".
+Elements in an "Unassigned" section get an "Unassigned" step after their item, as in the tree; it has no page, so it is not a link.
 
 ## API client
 
@@ -85,22 +94,34 @@ forwards the full URI. So the base URL is only the origin: same origin by defaul
 src/api/
   client.ts, schema.d.ts   # REAL: openapi-fetch client, types generated from backend/openapi.json
   queries/backend.ts       # REAL: hooks on the client (health, current user)
+  projects.ts              # REAL: ProjectService on /api/v1/projects, with mocked extras (see below)
   errors.ts                # ApiError, which every service rejects with
   models/                  # domain types of the views; hand-written until their routes are in the spec
   services/                # service interfaces the views use (e.g. ItemService, ProjectService)
   queries/items.ts, queries/projects.ts # TanStack Query hooks on the services
+  queries/session.ts       # ends the cached data with the session; `useSessionMutation` for all mutations
   ApiProvider.tsx          # provides the client and the service implementations
   mocks/                   # MOCK: in-memory services and their seed data (mocks/data/)
 ```
 
-`src/main.tsx` is the only place that decides between real and mock: it passes the real client and the mock item services to
-`ApiProvider`. Once a route is in the spec, implement its service on the client (rejecting with `ApiError` and the HTTP status), derive the
-model from `components['schemas']` in `schema.d.ts`, and swap it in `main.tsx`. Components never import from `mocks/` except for data
+`ApiProvider` is the only place that decides between real and mock: by default it provides the real client and project service and the
+mock item services; tests pass mocks through its `api` prop. Once a route is in the spec, implement its service on the client (rejecting
+with `ApiError` and the HTTP status), derive the model from `components['schemas']` in `schema.d.ts`, and use it as the default in
+`ApiProvider`.
+
+Project fields the backend does not have yet (`favorite`, `archived`, `owner`, `image`) come from `mocks/mockProjectExtras.ts`, kept in
+memory by project ID and reset on reload; each is marked with the issue that moves it to the backend. The example project (`headlamp`) is
+served by the mock project API until it exists in the backend. The E2E tests run without a backend and stub `/api/v1/projects` with
+`e2e/support/projectsApi.ts`. Components never import from `mocks/` except for data
 that has no service yet (project settings, example project).
 
 Whether the current user can change a project comes from `useProjectAccess(projectId).canEdit` in `queries/projects.ts`. Components use it
 instead of checking `archived` or the role themselves: they disable New, hide delete and link actions and show forms disabled. Read-only roles
 can later be added there in one place. The backend rejects writes to archived projects itself (#233), so this only shapes the UI.
+
+When the session ends, `useResetQueriesOnSignOut` (in `App`) cancels and resets all queries, so the ended session's data is not shown
+again. Mutations use `useSessionMutation` instead of `useMutation`: its callbacks, which write responses into the cache or undo optimistic
+changes, are skipped when the session ended while the request ran.
 
 ## Global search
 

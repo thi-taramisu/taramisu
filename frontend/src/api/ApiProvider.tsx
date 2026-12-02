@@ -2,6 +2,9 @@ import { createContext, useContext, useMemo, type ReactNode } from 'react'
 import { createApiClient, type ApiClient } from './client'
 import { createSearchApi } from './search'
 import { createMockItemApi } from './mocks/mockItemApi'
+import { createExampleProjectApi } from './mocks/mockProjectApi'
+import { createMockProjectExtras } from './mocks/mockProjectExtras'
+import { createProjectApi } from './projects'
 import type { AssetService } from './services/assets'
 import type { AttackPathService } from './services/attackPaths'
 import type { DamageScenarioService } from './services/damageScenarios'
@@ -12,8 +15,8 @@ import type { ThreatScenarioService } from './services/threatScenarios'
 import { useAuth } from '@/auth/useAuth'
 
 /**
- * Everything the app reads from the backend. `client` always talks to the real backend; the services
- * are mocks until their routes are in `backend/openapi.json` (see `main.tsx`).
+ * The project service and signed-in search use the backend client. The workspace's item and element
+ * services still use local data. Tests can supply service implementations through `api`.
  */
 export interface Api {
   client: ApiClient
@@ -29,6 +32,7 @@ export interface Api {
 
 const ApiContext = createContext<Api | null>(null)
 
+
 export function ApiProvider({
   api,
   children,
@@ -37,7 +41,13 @@ export function ApiProvider({
   children: ReactNode
 }) {
   const { status, accessToken, signOut } = useAuth()
-  const defaultMocks = useMemo(() => createMockItemApi(api?.projects), [api?.projects])
+  // Created once, so the mocked parts of the projects survive a new token (and with it a new client).
+  const projectMocks = useMemo(
+    () => ({ extras: createMockProjectExtras(), example: createExampleProjectApi() }),
+    [],
+  )
+  // Created once, so edits in the item mocks survive a new token (and with it a new project service).
+  const defaultMocks = useMemo(() => createMockItemApi(), [])
 
   const client = useMemo(
     () =>
@@ -50,12 +60,21 @@ export function ApiProvider({
       }),
     [accessToken, api?.client, signOut],
   )
+  const defaultProjects = useMemo(() => createProjectApi(client, projectMocks), [client, projectMocks])
+
+  const projects = api?.projects ?? defaultProjects
+  const search = useMemo(
+    () => api?.search ?? (status === 'authenticated'
+      ? createSearchApi(client)
+      : defaultMocks.searchWith(api?.projects ?? projectMocks.example)),
+    [api?.projects, api?.search, client, defaultMocks, projectMocks, status],
+  )
 
   const value = useMemo<Api>(
     () => ({
       client,
-      projects: api?.projects ?? defaultMocks.projects,
-      search: api?.search ?? (status === 'authenticated' ? createSearchApi(client) : defaultMocks.search),
+      projects,
+      search,
       items: api?.items ?? defaultMocks.items,
       content: api?.content ?? defaultMocks.content,
       assets: api?.assets ?? defaultMocks.assets,
@@ -63,7 +82,7 @@ export function ApiProvider({
       threatScenarios: api?.threatScenarios ?? defaultMocks.threatScenarios,
       attackPaths: api?.attackPaths ?? defaultMocks.attackPaths,
     }),
-    [api?.assets, api?.attackPaths, api?.content, api?.damageScenarios, api?.items, api?.projects, api?.search, api?.threatScenarios, client, defaultMocks, status],
+    [api?.assets, api?.attackPaths, api?.content, api?.damageScenarios, api?.items, api?.threatScenarios, client, defaultMocks, projects, search],
   )
 
   return <ApiContext.Provider value={value}>{children}</ApiContext.Provider>

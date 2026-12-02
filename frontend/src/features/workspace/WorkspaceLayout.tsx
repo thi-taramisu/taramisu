@@ -1,35 +1,78 @@
-import { Outlet, useParams, useSearchParams } from 'react-router-dom'
-import { Label } from '@/components/ui/label'
+import { useState } from 'react'
+import { Outlet, useLocation, useMatch, useParams, useSearchParams } from 'react-router-dom'
+import { Bot } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
 import { BackendRecordPage } from './BackendRecordPage'
 import { useAuth } from '../../auth/useAuth'
 import { NotFoundPage } from '../../pages/NotFoundPage'
+import { AssistantPanel } from '../assistant/AssistantPanel'
+import { useAssistantEnabled } from '../../api/queries/assistant'
 import { isNotFound } from '../../api/errors'
 import { useProjectTree } from '../../api/queries/items'
 import { useProject, useProjectAccess } from '../../api/queries/projects'
 import { ArchivedProjectBanner } from '../projects/ArchivedProjectBanner'
+import { ENTITY_TYPES, findNode } from './entities'
+import type { EntityType } from '../../api/models/tree'
 import { Filetree } from './Filetree'
 import { NewElementMenu } from './NewElementMenu'
 import { ProjectHeader } from './ProjectHeader'
 import { ResizableSidebar } from './ResizableSidebar'
 import { useTranslation } from 'react-i18next'
 
-/** Project workspace from the Concept 2 wireframes: header with graph toggle, element tree, content. */
+const ASSISTANT_KEY = 'taramisu.assistant.open'
+
+function loadAssistantOpen(): boolean {
+  try {
+    return localStorage.getItem(ASSISTANT_KEY) === '1'
+  } catch {
+    return false
+  }
+}
+
+/** Project workspace from the Concept 2 wireframes: header with graph toggle, element tree, content, assistant. */
 export function WorkspaceLayout() {
+  const { projectId = '' } = useParams()
+  const { state } = useLocation()
+  const { status } = useAuth()
+  const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i
+  const backendProject = status === 'authenticated' && uuid.test(projectId)
+  if (backendProject && state?.backendSearch) {
+    return <BackendRecordPage projectId={projectId} />
+  }
+  return <ProjectWorkspace backendProject={backendProject} />
+}
+
+function ProjectWorkspace({ backendProject }: { backendProject: boolean }) {
+  const entity = useMatch('/projects/:projectId/:type/:entityId')?.params
   const { t } = useTranslation()
   const { projectId = '' } = useParams()
   const [searchParams, setSearchParams] = useSearchParams()
   const graphView = searchParams.get('view') === 'graph'
-  const { status } = useAuth()
+  const [assistantOpen, setAssistantOpenState] = useState(loadAssistantOpen)
+  const assistantEnabled = useAssistantEnabled()
+
+  function setAssistantOpen(open: boolean) {
+    setAssistantOpenState(open)
+    try {
+      localStorage.setItem(ASSISTANT_KEY, open ? '1' : '0')
+    } catch {
+      // Storage unavailable: the panel state is just not remembered.
+    }
+  }
   const project = useProject(projectId)
   const tree = useProjectTree(projectId, { enabled: Boolean(project.data) })
   const { canEdit } = useProjectAccess(projectId)
 
   // Deleted and unknown projects have no workspace.
-  if (isNotFound(project.error)) {
-    const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i
-    return status === 'authenticated' && uuid.test(projectId) ? <BackendRecordPage projectId={projectId} /> : <NotFoundPage />
+  if (isNotFound(project.error)) return <NotFoundPage />
+
+  if (backendProject && entity?.type && entity.entityId && Object.hasOwn(ENTITY_TYPES, entity.type)) {
+    if (project.data && tree.isPending) return <output>{t('ui:loading')}</output>
+    if (tree.data && !findNode(entity.type as EntityType, entity.entityId, tree.data)) {
+      return <BackendRecordPage projectId={projectId} />
+    }
   }
 
   return (
@@ -41,6 +84,12 @@ export function WorkspaceLayout() {
           onCheckedChange={(checked) => setSearchParams(checked ? { view: 'graph' } : {})}
         />
         <Label htmlFor="graph-view">{t('navigation.graph')}</Label>
+        {assistantEnabled && (
+          <Button size="sm" variant={assistantOpen ? 'secondary' : 'ghost'} aria-pressed={assistantOpen}
+            onClick={() => setAssistantOpen(!assistantOpen)}>
+            <Bot /> {t('navigation.assistant')}
+          </Button>
+        )}
       </ProjectHeader>
       <ArchivedProjectBanner projectId={projectId} />
       {/* Without the project nothing can be edited, so a failed load must not look like a read-only project. */}
@@ -66,6 +115,7 @@ export function WorkspaceLayout() {
         <main className="relative min-w-0 flex-1 overflow-y-auto p-6">
           {project.data ? <Outlet /> : <output>{t('ui:loading')}</output>}
         </main>
+        {assistantEnabled && <AssistantPanel open={assistantOpen} onClose={() => setAssistantOpen(false)} />}
       </div>
     </div>
   )

@@ -1,6 +1,8 @@
 -- Assigns the next display number of the project's attack paths (see CreateItemDefinition). Returns
 -- no row if the item definition does not exist.
 -- name: CreateAttackPath :one
+-- Snapshot the project default in the same statement that creates the path.
+-- Rating inputs are supplied separately, so CVSS/vector constraints remain strict.
 WITH display AS (
     INSERT INTO display_id_counter (tara_project_id, element_type, last_number)
     SELECT tara_project_id, 'ATTACK_PATH', 1 FROM item_definition WHERE id = sqlc.arg(item_definition_id)
@@ -9,11 +11,12 @@ WITH display AS (
 )
 INSERT INTO attack_path (
     item_definition_id, tara_project_id, display_number, title, analysis_approach, is_partial_early_stage,
-    attack_steps_and_weaknesses
+    attack_steps_and_weaknesses, initial_rating_method
 )
 SELECT sqlc.arg(item_definition_id), display.tara_project_id, display.last_number,
-    sqlc.arg(title), sqlc.narg(analysis_approach), sqlc.arg(is_partial_early_stage), sqlc.narg(attack_steps_and_weaknesses)
-FROM display
+    sqlc.arg(title), sqlc.narg(analysis_approach), sqlc.arg(is_partial_early_stage), sqlc.narg(attack_steps_and_weaknesses),
+    COALESCE(sqlc.narg(initial_rating_method)::text, p.default_rating_method, 'ATTACK_POTENTIAL')
+FROM display JOIN tara_project p ON p.id = display.tara_project_id
 RETURNING *;
 
 -- name: GetAttackPath :one

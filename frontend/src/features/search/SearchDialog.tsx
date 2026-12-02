@@ -84,7 +84,7 @@ export function SearchDialog({ sessionId, open, projectId, onOpenChange, returnF
   function choose(result: SearchResult) {
     if (searching) return
     onOpenChange(false)
-    navigate(searchResultPath(result), { state: backendSearch && result.item ? { searchItemId: result.item.id } : null })
+    navigate(searchResultPath(result), { state: backendSearch ? { backendSearch: true, searchItemId: result.item?.id } : null })
   }
 
   function changeQuery(value: string, completedType?: SearchType) {

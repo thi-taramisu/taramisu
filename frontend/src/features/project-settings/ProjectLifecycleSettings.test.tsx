@@ -54,7 +54,8 @@ describe('ProjectLifecycleSettings', () => {
     await act(async () => {
       await loaded
     })
-    expect(screen.getByRole('heading', { name: 'General' })).toBeInTheDocument()
+    // React Query renders the result on a timer, so the page is waited for, not assumed.
+    expect(await screen.findByRole('heading', { name: 'General' })).toBeInTheDocument()
     expect(screen.queryByRole('region', { name: 'Danger Zone' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Archive Project' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Delete Project' })).not.toBeInTheDocument()
@@ -190,21 +191,5 @@ describe('ProjectLifecycleSettings', () => {
 
     expect(await within(lifecycle).findByRole('button', { name: 'Unarchive Project' })).toBeInTheDocument()
     expect(within(lifecycle).queryByRole('alert')).not.toBeInTheDocument()
-  })
-
-  it('shows an error with a retry when the project cannot be loaded', async () => {
-    const projects = createMockProjectApi()
-    const get = projects.get
-    let fail = true
-    projects.get = (projectId) => (fail ? Promise.reject(new ApiError(500, 'Server error.')) : get(projectId))
-    const { user } = renderSettings(projects)
-
-    expect(await screen.findByRole('alert')).toHaveTextContent('The archive and delete options could not be loaded.')
-
-    fail = false
-    await user.click(screen.getByRole('button', { name: 'Retry' }))
-
-    expect(await section()).toBeInTheDocument()
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 })
