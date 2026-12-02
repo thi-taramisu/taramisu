@@ -146,7 +146,8 @@ Every project header links to the project's settings.
 
 Signed-in search uses `GET /api/v1/search` with project and element-type filters and follows the returned offset for more results.
 The backend enforces project access. Signed-out example sessions search the in-memory stores.
-Result URLs use the same route helpers in both modes. Backend-only records open in a read-only view.
+Result URLs use the same route helpers in both modes.
+Project results open the normal workspace. Backend element results open in a read-only view.
 Search uses individual record endpoints when available. Threat scenarios and direct child-element links without a parent item ID
 use the project export, which records an export in the backend log.
 

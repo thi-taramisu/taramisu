@@ -13,7 +13,9 @@ import { SearchProvider } from './SearchProvider'
 import { SearchDialog } from './SearchDialog'
 
 const baseUrl = 'http://api.test'
-const server = setupServer()
+const server = setupServer(
+  http.get(baseUrl + '/api/v1/assistant', () => HttpResponse.json({ enabled: false })),
+)
 const project = { id: 'bba681c8-9bf4-45f8-8c06-93cd634c4671', name: 'Battery' }
 
 beforeAll(() => server.listen({ onUnhandledRequest: 'error' }))
@@ -68,8 +70,10 @@ it.each(['projects', 'items', 'assets', 'attack-paths', 'damage-scenarios', 'thr
   await user.type(screen.getByRole('combobox'), 'Battery')
   await user.click(await screen.findByRole('button', { name: /load more/i }))
   await user.click(await screen.findByRole('option', { name: /Battery match/ }))
-  const name = type === 'projects' ? 'Live project' : type === 'items' ? 'Live item' : 'Live element'
-  expect(await screen.findByRole('heading', { name })).toBeInTheDocument()
+  const destination = type === 'projects'
+    ? await screen.findByRole('navigation', { name: 'Project elements' })
+    : await screen.findByRole('heading', { name: type === 'items' ? 'Live item' : 'Live element' })
+  expect(destination).toBeInTheDocument()
 })
 
 it('searches from an example workspace even when the project directory fails', async () => {
@@ -101,7 +105,7 @@ it('searches from an example workspace even when the project directory fails', a
   const error = await screen.findByText('Search could not be loaded. Please try again.')
   await user.click(within(error.parentElement!).getByRole('button', { name: 'Retry' }))
   await user.click(await screen.findByRole('option', { name: /Battery/ }))
-  expect(await screen.findByRole('heading', { name: project.name })).toBeInTheDocument()
+  expect(await screen.findByText(project.name)).toBeInTheDocument()
 })
 
 it('searches across live projects when the workspace UUID belongs only to a mock project', async () => {
