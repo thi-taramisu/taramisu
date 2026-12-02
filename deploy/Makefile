@@ -33,9 +33,4 @@ check-networks:
 
 .PHONY: loadtest
 loadtest:
-	@set -e; export BASE_URL="$${BASE_URL:-http://localhost}"; \
-	if [ -z "$$API_TOKEN" ]; then \
-		[ "$$BASE_URL" = http://localhost ] || { echo "Set API_TOKEN for this origin." >&2; exit 1; }; \
-		API_TOKEN=$$(python3 loadtest_local_token.py); export API_TOKEN; \
-	fi; \
-	docker run --rm -i --network host -e BASE_URL -e API_TOKEN grafana/k6:2.4.0 run - < loadtest/projects.js
+	@python3 run_loadtest.py
