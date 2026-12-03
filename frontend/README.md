@@ -97,7 +97,7 @@ src/api/
   projects.ts              # REAL: ProjectService on /api/v1/projects, with mocked extras (see below)
   items.ts                 # REAL: ItemService on /api/v1/projects/{project_id}/item-definitions (see below)
   assets.ts                # REAL: AssetService on /api/v1/item-definitions/{item_definition_id}/assets and their properties
-  pages.ts                 # reads all pages of a list route
+  pagination.ts            # reads all pages of a list route
   unwrap.ts                # turns openapi-fetch results into data or an ApiError
   projectFeatures.ts       # which element types a project can show (scenarios only the example project so far)
   errors.ts                # ApiError, which every service rejects with

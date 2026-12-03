@@ -4,7 +4,7 @@ import type { Asset, AssetProperty, CiaProperty, NewAsset } from './models/asset
 import type { ItemDefinition } from './models/item'
 import type { components } from './schema'
 import type { AssetService } from './services/assets'
-import { readAllPages } from './pages'
+import { readAllPages } from './pagination'
 import { unwrap } from './unwrap'
 
 // REAL: assets on `/api/v1/item-definitions/{item_definition_id}/assets` with their cybersecurity properties
@@ -52,13 +52,13 @@ export function createAssetApi(client: ApiClient, listItems: (projectId: string)
   const itemOf = new Map<string, string>()
 
   async function rawAssets(projectId: string, itemId: string) {
-    const list = await readAllPages((query) => unwrap(client.GET(assets, { params: { ...inItem(itemId).params, query } })))
+    const list = await readAllPages(async (query) => (await unwrap(client.GET(assets, { params: { ...inItem(itemId).params, query } }))) ?? [])
     for (const entry of list) itemOf.set(key(projectId, entry.id), itemId)
     return list
   }
 
   function rawProperties(itemId: string, assetId: string) {
-    return readAllPages((query) => unwrap(client.GET(properties, { params: { ...ofAsset(itemId, assetId).params, query } })))
+    return readAllPages(async (query) => (await unwrap(client.GET(properties, { params: { ...ofAsset(itemId, assetId).params, query } }))) ?? [])
   }
 
   async function toAsset(itemId: string, entry: BackendAsset): Promise<Asset> {
