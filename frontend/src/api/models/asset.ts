@@ -1,7 +1,7 @@
 import type { EntityRef } from './tree'
 
-// Assets follow `ASSET` and `ASSET_CYBERSECURITY_PROPERTY` of the data model. The views still use the
-// mock item API; the asset routes (#84) and property routes (#160) are not wired up yet.
+// Assets follow `ASSET` and `ASSET_CYBERSECURITY_PROPERTY` of the data model. `../assets.ts` maps the backend's
+// asset and property routes to these view types; the example project still uses the mock item API.
 
 export type CiaProperty = 'C' | 'I' | 'A'
 

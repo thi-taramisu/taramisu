@@ -11,6 +11,7 @@ import { ApiError } from '../../api/errors'
 import type { Asset, AssetRelations, CiaProperty, IdentificationSource } from '../../api/models/asset'
 import { useAsset, useAssetRelations, useUpdateAsset } from '../../api/queries/items'
 import { entityPath } from '../workspace/entities'
+import { hasScenarios } from '../../api/projectFeatures'
 import { AssetPropertiesField, type PropertyValues } from './AssetPropertiesField'
 import { CIA_PROPERTIES } from './ciaProperties'
 
@@ -161,6 +162,7 @@ function DefinitionForm({ projectId, asset, relations }: { projectId: string; as
         onChange={(property: CiaProperty, value) => change({ properties: { ...values.properties, [property]: value } })}
         relations={relations}
         relationsPath={`${entityPath(projectId, 'assets', asset.id)}/relations`}
+        showUsage={hasScenarios(projectId)}
       />
       <div className="flex items-center gap-3">
         <Button type="submit" disabled={!dirty || update.isPending}>

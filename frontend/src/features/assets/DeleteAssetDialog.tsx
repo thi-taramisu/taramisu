@@ -1,0 +1,73 @@
+import { useTranslation } from 'react-i18next'
+import { useState } from 'react'
+import { Trash2 } from 'lucide-react'
+import { useNavigate } from 'react-router-dom'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from '@/components/ui/alert-dialog'
+import { Button } from '@/components/ui/button'
+import type { Asset } from '../../api/models/asset'
+import { useDeleteAsset } from '../../api/queries/items'
+import { entityPath } from '../workspace/entities'
+
+/** Confirmation before deleting an asset, built like the one for items; returns to the asset's item. */
+export function DeleteAssetDialog({ projectId, asset }: { projectId: string; asset: Asset }) {
+  const { t } = useTranslation()
+  const [open, setOpen] = useState(false)
+  const navigate = useNavigate()
+  const deleteAsset = useDeleteAsset(projectId, asset.id)
+
+  return (
+    <AlertDialog
+      open={open}
+      onOpenChange={(next) => {
+        if (deleteAsset.isPending) return
+        deleteAsset.reset()
+        setOpen(next)
+      }}
+    >
+      <AlertDialogTrigger asChild>
+        <Button variant="outline" size="sm">
+          <Trash2 aria-hidden="true" />
+          {t('ui:deleteAsset')}
+        </Button>
+      </AlertDialogTrigger>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>{t('ui:deleteAssetTitle', { name: asset.name })}</AlertDialogTitle>
+          <AlertDialogDescription>
+            {t('ui:deleteAssetLinks')}
+            {t('ui:cannotUndo')}
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        {deleteAsset.isError && (
+          <p role="alert" className="text-sm text-destructive">
+            {t('ui:deleteAssetError')}
+          </p>
+        )}
+        <AlertDialogFooter>
+          <AlertDialogCancel>{t('ui:cancel')}</AlertDialogCancel>
+          <AlertDialogAction
+            variant="destructive"
+            disabled={deleteAsset.isPending}
+            onClick={(event) => {
+              // Keep the dialog open until the request finished.
+              event.preventDefault()
+              deleteAsset.mutate(undefined, { onSuccess: () => navigate(entityPath(projectId, 'items', asset.item_definition_id)) })
+            }}
+          >
+            {t('ui:deleteAsset')}
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  )
+}

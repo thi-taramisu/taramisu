@@ -32,6 +32,26 @@ describe('create asset', () => {
     expect(await api.assets.get('headlamp', created.id)).toMatchObject({ description: null, identification_source: null, properties: [] })
   })
 
+  it('shows the asset in the tree when creating one of its properties failed', async () => {
+    const api = createMockItemApi()
+    const addAsset = api.content.addAsset
+    // As the real service: the asset is created, then creating a property fails.
+    api.content.addAsset = async (projectId, itemId, asset) => {
+      await addAsset(projectId, itemId, { ...asset, properties: [] })
+      throw new Error('Server error')
+    }
+    const { user } = renderApp(project, api)
+    const dialog = await openNewAssetDialog(user)
+
+    await user.type(within(dialog).getByLabelText(/Name/), 'Low beam relay')
+    await user.click(within(dialog).getByRole('checkbox', { name: 'Integrity' }))
+    await user.click(within(dialog).getByRole('button', { name: 'Create & open' }))
+
+    expect(await within(dialog).findByRole('alert')).toBeInTheDocument()
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+    expect(await within(tree()).findByRole('link', { name: 'AS-5 Low beam relay' })).toBeInTheDocument()
+  })
+
   it('creates the declared properties in C / I / A order', async () => {
     const { user, api } = renderApp(project)
     const dialog = await openNewAssetDialog(user)
