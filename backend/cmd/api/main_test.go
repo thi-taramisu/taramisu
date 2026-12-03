@@ -84,7 +84,7 @@ func startServe(t *testing.T, timeout time.Duration, failAccept chan struct{}) *
 	ctx, cancel := context.WithCancel(context.Background())
 	s.cancel = cancel
 	t.Cleanup(cancel)
-	go func() { s.served <- serve(ctx, server, s.listener, timeout) }()
+	go func() { s.served <- serve(ctx, server, s.listener, timeout, 0) }()
 	return s
 }
 
@@ -184,6 +184,43 @@ func TestServeClosesConnectionsAfterShutdownTimeout(t *testing.T) {
 	}
 }
 
+// A stopping instance keeps its address for a moment and refuses connections meanwhile, so NGINX retries them at
+// once on another instance instead of waiting for an address that is gone.
+func TestServeRefusesConnectionsWhileLingering(t *testing.T) {
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	addr := listener.Addr().String()
+	ctx, cancel := context.WithCancel(context.Background())
+	served := make(chan error, 1)
+	go func() {
+		served <- serve(ctx, &http.Server{ReadHeaderTimeout: time.Second}, listener, time.Second, 500*time.Millisecond)
+	}()
+	cancel()
+	refused := false
+	for deadline := time.Now().Add(300 * time.Millisecond); time.Now().Before(deadline); {
+		conn, err := net.DialTimeout("tcp", addr, 100*time.Millisecond)
+		if err != nil {
+			refused = true
+			break
+		}
+		_ = conn.Close()
+		time.Sleep(10 * time.Millisecond)
+	}
+	if !refused {
+		t.Fatal("connections were still accepted after the stop")
+	}
+	select {
+	case err := <-served:
+		t.Fatalf("serve returned %v before the linger time although no request was running", err)
+	default:
+	}
+	if err := waitFor(t, served, "serve to return after the linger time"); err != nil {
+		t.Fatalf("serve: got %v, want nil", err)
+	}
+}
+
 func TestServeReturnsListenerError(t *testing.T) {
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
@@ -193,7 +230,7 @@ func TestServeReturnsListenerError(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	err = serve(context.Background(), &http.Server{ReadHeaderTimeout: time.Second}, listener, time.Second)
+	err = serve(context.Background(), &http.Server{ReadHeaderTimeout: time.Second}, listener, time.Second, 0)
 	if err == nil || errors.Is(err, http.ErrServerClosed) {
 		t.Fatalf("serve: got %v, want the listener error", err)
 	}

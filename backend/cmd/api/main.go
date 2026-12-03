@@ -31,6 +31,11 @@ const (
 	shutdownTimeout    = llm.RequestTimeout
 	poolCloseTimeout   = time.Second
 	sentryFlushTimeout = 5 * time.Second
+	// stopLinger keeps a stopping instance, and so its address, for at least this long after it stopped accepting
+	// connections; it runs alongside draining. NGINX keeps the address until it resolves the name again (every 2s):
+	// meanwhile a refused connection is retried at once on another instance, an address that is gone only after
+	// the connect timeout, which fails the request if NGINX re-resolves in between.
+	stopLinger = 3 * time.Second
 )
 
 // How often a new instance asks for its database; it listens only once the database answers.
@@ -145,7 +150,7 @@ func run(logLevel *slog.LevelVar) error {
 	}
 	slog.Info("HTTP server listening", "address", listener.Addr().String())
 	// The deferred closePool runs only after serve has drained in-flight requests.
-	return serve(ctx, server, listener, shutdownTimeout)
+	return serve(ctx, server, listener, shutdownTimeout, stopLinger)
 }
 
 // waitForDatabase returns once the readiness query of /health/ready succeeds, so the API starts listening only
@@ -191,9 +196,10 @@ func closePool(pool interface{ Close() }, timeout time.Duration) {
 }
 
 // serve handles requests until ctx is cancelled or Serve fails, then stops accepting connections and waits up
-// to timeout for in-flight requests to finish. Serve returns as soon as Shutdown starts, so returning on that
-// alone would cut off requests that are still running. It returns Serve's error, or nil for a planned stop.
-func serve(ctx context.Context, server *http.Server, listener net.Listener, timeout time.Duration) error {
+// to timeout for in-flight requests to finish, and at least linger in total. Serve returns as soon as Shutdown
+// starts, so returning on that alone would cut off requests that are still running. It returns Serve's error, or nil
+// for a planned stop.
+func serve(ctx context.Context, server *http.Server, listener net.Listener, timeout, linger time.Duration) error {
 	serveErr := make(chan error, 1)
 	go func() { serveErr <- server.Serve(listener) }()
 	var failed error
@@ -202,7 +208,9 @@ func serve(ctx context.Context, server *http.Server, listener net.Listener, time
 		// Serve stopped on its own, e.g. because Accept failed; requests it already accepted still run.
 	case <-ctx.Done():
 	}
+	lingered := time.After(linger)
 	drain(ctx, server, timeout)
+	<-lingered
 	if failed != nil {
 		return failed
 	}

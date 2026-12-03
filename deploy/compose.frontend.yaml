@@ -13,6 +13,11 @@ services:
     expose:
       - 80
     networks: [proxy]
+    # Keeps a stopping container's address a few seconds after NGINX stopped listening (see the script).
+    entrypoint: ["/bin/sh", "/taramisu/nginx-linger.sh"]
+    command: ["nginx", "-g", "daemon off;"]
+    volumes:
+      - ./nginx-linger.sh:/taramisu/nginx-linger.sh:ro
     # A deployment stops the old instance only once the new one is healthy (deploy/roll.sh).
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/"]

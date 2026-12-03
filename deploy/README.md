@@ -270,7 +270,8 @@ Each replaced service adds about NGINX's `fail_timeout` plus a few seconds.
 - **Old and new side by side:** for `/assets/` and `/docs/` NGINX asks the other instance when one answers 404, so a
   page of one version finds files that only its own build has.
 - **Running requests** get up to 60 seconds to finish (API and LLM service, `stop_grace_period` 70 s), as long as a
-  model call may take.
+  model call may take. A stopping API, frontend or docs container then stays for at least 3 seconds without accepting
+  connections, so NGINX retries them at once elsewhere until it has resolved the name without the old address.
 - **Migrations run first and must work with the previous API version**, which serves for up to about a minute: add
   tables and nullable columns (or columns with a default) in one release, remove or rename only in a later one.
 - **Short interruptions remain** when Authentik's version or configuration changes (1–2 minutes without login), when

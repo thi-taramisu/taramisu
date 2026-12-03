@@ -15,7 +15,7 @@ cp ../backend/Makefile "$scratch/backend/"
 cp ../proxy/nginx.conf ../proxy/25-sentry-ingest.sh "$scratch/proxy/"
 mkdir "$scratch/storage"
 cp ../storage/*.py ../storage/*.toml ../storage/Dockerfile ../storage/.env.example "$scratch/storage/"
-cp dev.sh compose*.yaml Makefile authentik-blueprints.txt authentik-blueprints-wait.py "$scratch/deploy/"
+cp dev.sh compose*.yaml nginx-linger.sh Makefile authentik-blueprints.txt authentik-blueprints-wait.py "$scratch/deploy/"
 
 cat > "$scratch/bin/docker" <<'STUB'
 #!/bin/sh
@@ -349,6 +349,9 @@ assert api['depends_on']['migrate']['condition'] == 'service_completed_successfu
 assert api['environment']['SENTRY_ENVIRONMENT'] == services['frontend']['build']['args']['VITE_SENTRY_ENVIRONMENT'] == 'production'
 assert api['environment']['SENTRY_TUNNEL_URL'] == 'http://sentry-ingest:8081'
 assert api['stop_grace_period'] == services['llm']['stop_grace_period'] == '1m10s'
+for service in ('frontend', 'docs'):
+    assert services[service]['entrypoint'] == ['/bin/sh', '/taramisu/nginx-linger.sh'], service
+    assert services[service]['command'] == ['nginx', '-g', 'daemon off;'], service
 # Long-running services come back after a crash or a reboot; one-shot jobs must not run again on their own,
 # and the tools (profile) are started by hand.
 for name, service in services.items():
@@ -416,7 +419,7 @@ if [ -n "$REAL_DOCKER" ] && "$REAL_DOCKER" info >/dev/null 2>&1; then
     TEST_NET="taramisu-test-proxy-$$-net"
     "$REAL_DOCKER" network create "$TEST_NET" >/dev/null
     cleanup_proxy_test() {
-        "$REAL_DOCKER" rm -f "proxy-$$" "frontend-$$" "frontend2-$$" "frontend3-$$" "docs-$$" "authentik-$$" >/dev/null 2>&1 || true
+        "$REAL_DOCKER" rm -f "proxy-$$" "frontend-$$" "frontend2-$$" "frontend3-$$" "linger-$$" "docs-$$" "authentik-$$" >/dev/null 2>&1 || true
         "$REAL_DOCKER" network rm "$TEST_NET" >/dev/null 2>&1 || true
         rm -rf "$scratch"
     }
@@ -487,7 +490,23 @@ nginx -g 'daemon off;'
     done
     test "$retried" = 1
 
-    "$REAL_DOCKER" rm -f "proxy-$$" "frontend-$$" "frontend2-$$" "frontend3-$$" "docs-$$" "authentik-$$" >/dev/null 2>&1
+    # A stopping frontend or docs container keeps its address after NGINX stopped listening, so connections are
+    # refused at once (and retried by the proxy) instead of running into an address that is gone.
+    "$REAL_DOCKER" run -d --name "linger-$$" --network "$TEST_NET" -v "$scratch/deploy/nginx-linger.sh:/taramisu/nginx-linger.sh:ro" \
+        --entrypoint /bin/sh nginx:1.31-alpine /taramisu/nginx-linger.sh nginx -g 'daemon off;' >/dev/null
+    sleep 1
+    "$REAL_DOCKER" stop "linger-$$" >/dev/null &
+    stopping=$!
+    sleep 1
+    test "$("$REAL_DOCKER" inspect -f '{{.State.Running}}' "linger-$$")" = true
+    if "$REAL_DOCKER" run --rm --network "$TEST_NET" busybox:1.37 nc -z -w 2 "linger-$$" 80; then
+        echo 'a stopping frontend or docs container still accepts connections' >&2
+        exit 1
+    fi
+    wait "$stopping"
+    test "$("$REAL_DOCKER" inspect -f '{{.State.ExitCode}}' "linger-$$")" = 0
+
+    "$REAL_DOCKER" rm -f "proxy-$$" "frontend-$$" "frontend2-$$" "frontend3-$$" "linger-$$" "docs-$$" "authentik-$$" >/dev/null 2>&1
     "$REAL_DOCKER" network rm "$TEST_NET" >/dev/null 2>&1
 fi
 
