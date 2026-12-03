@@ -12,6 +12,9 @@ import (
 
 type RiskTreatmentDecisionStore interface {
 	Auditor
+	// LockRiskInputsOfThreatScenario waits for recalculations of the threat's item (db.Store), so a decision
+	// cannot refer to a risk value that one of them is removing.
+	LockRiskInputsOfThreatScenario(context.Context, pgtype.UUID) error
 	GetRiskTreatmentDecisionForUpdate(context.Context, db.GetRiskTreatmentDecisionForUpdateParams) (db.RiskTreatmentDecision, error)
 	GetRiskTreatmentDecisionForDelete(context.Context, db.GetRiskTreatmentDecisionForDeleteParams) (db.RiskTreatmentDecision, error)
 	CreateRiskTreatmentDecision(context.Context, db.CreateRiskTreatmentDecisionParams) (db.RiskTreatmentDecision, error)
@@ -112,6 +115,9 @@ func (h *RiskTreatmentDecisions) Create(ctx context.Context, in *CreateRiskTreat
 	scenario := riskUUID(in.ThreatScenarioID)
 	var row db.RiskTreatmentDecision
 	err := audit(ctx, h.store, func(ctx context.Context) (db.Change, error) {
+		if err := h.store.LockRiskInputsOfThreatScenario(ctx, scenario); err != nil {
+			return db.Change{}, err
+		}
 		var err error
 		row, err = h.store.CreateRiskTreatmentDecision(ctx, db.CreateRiskTreatmentDecisionParams{ThreatScenarioID: scenario, RiskValueID: optionalRiskUUID(in.Body.RiskValueID), TreatmentOption: in.Body.TreatmentOption, DecisionRationale: in.Body.DecisionRationale, IsCybersecurityClaim: in.Body.IsCybersecurityClaim})
 		if err != nil {
@@ -129,6 +135,9 @@ func (h *RiskTreatmentDecisions) Replace(ctx context.Context, in *ReplaceRiskTre
 	scenario := riskUUID(in.ThreatScenarioID)
 	var row db.RiskTreatmentDecision
 	err := audit(ctx, h.store, func(ctx context.Context) (db.Change, error) {
+		if err := h.store.LockRiskInputsOfThreatScenario(ctx, scenario); err != nil {
+			return db.Change{}, err
+		}
 		before, err := h.store.GetRiskTreatmentDecisionForUpdate(ctx, db.GetRiskTreatmentDecisionForUpdateParams{ThreatScenarioID: scenario, ID: riskUUID(in.ID)})
 		if err != nil {
 			return db.Change{}, err
@@ -157,6 +166,9 @@ func (h *RiskTreatmentDecisions) Patch(ctx context.Context, in *PatchRiskTreatme
 	scenario := riskUUID(in.ThreatScenarioID)
 	var row db.RiskTreatmentDecision
 	err := audit(ctx, h.store, func(ctx context.Context) (db.Change, error) {
+		if err := h.store.LockRiskInputsOfThreatScenario(ctx, scenario); err != nil {
+			return db.Change{}, err
+		}
 		before, err := h.store.GetRiskTreatmentDecisionForUpdate(ctx, db.GetRiskTreatmentDecisionForUpdateParams{ThreatScenarioID: scenario, ID: riskUUID(in.ID)})
 		if err != nil {
 			return db.Change{}, err

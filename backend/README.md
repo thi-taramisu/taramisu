@@ -12,7 +12,7 @@ Go HTTP API for Taramisu.
 ## Prerequisites
 
 - Docker Compose v2.23.1+, Go 1.25+, make, OpenSSL and curl
-- [Atlas](https://atlasgo.io/getting-started#installation) v1.3.0 — optional locally (Compose runs `arigaio/atlas:1.3.0`)
+- [Atlas](https://atlasgo.io/getting-started#installation) v1.4.1 — optional locally (Compose runs `arigaio/atlas:1.4.1`)
 - [sqlc](https://docs.sqlc.dev/en/latest/overview/install.html) v1.31.1 — to regenerate or verify `internal/db/` after
   changing `db/queries/` or `db/schema.sql`
 
@@ -139,8 +139,9 @@ normal role and last-Owner rules still apply. Unarchive is Owner-only. Role fail
 are checked before archive state. Archive state is checked against the database for every write,
 without caching. Requests already authorized before archiving may still complete.
 
-New project operations inherit archive protection through `InProject`. Only explicit maintenance
-exceptions use `.AllowArchived()`; a read permission on a write operation does not bypass protection.
+New project operations inherit archive protection through `InProject`. Only explicit exceptions use
+`.AllowArchived()`: maintenance operations, and the assistant, which is a `POST` but only reads. A read
+permission on a write operation does not bypass protection.
 Run the backend integration tests with a migrated `TEST_DATABASE_URL` to verify the archive lifecycle,
 filters, maintenance exceptions, and rejection of every registered project-content write.
 
@@ -242,7 +243,7 @@ go test -race -v ./...
 ```
 
 This uses the local development database. To use a separate test database, create it first, then apply
-the committed migrations with Atlas 1.3.0 and use the same URL for the tests:
+the committed migrations with Atlas 1.4.1 and use the same URL for the tests:
 
 ```bash
 export TEST_DATABASE_URL='postgres://taramisu:taramisu@localhost:5432/taramisu_test?sslmode=disable'
@@ -344,11 +345,16 @@ project check runs before the handler, and SQL restricts records and references 
 
 ## Risk values and treatment decisions
 
-The risk API provides authenticated CRUD under `/api/v1/threat-scenarios/{threat_scenario_id}/risk-values`
-and `/api/v1/threat-scenarios/{threat_scenario_id}/risk-treatment-decisions`.
-It uses the existing schema and shared project authorization: Viewers can read; Editors and Owners can write.
+The backend calculates the risk values (`Store.RecalculateRisks` in `internal/db/risk_calculation.go`) in the
+transaction of every change of an impact rating, a feasibility rating, or a link of a threat scenario, and of the
+deletion of an attack path; before an impact rating or a damage scenario is deleted, it releases the treatment decisions
+of their risk values. These changes take a per-item lock first (`Store.LockRiskInputs`).
+`/api/v1/threat-scenarios/{threat_scenario_id}/risk-values` and `/risks` only read them;
+`/api/v1/threat-scenarios/{threat_scenario_id}/risk-treatment-decisions` provides authenticated CRUD.
+Both use shared project authorization: Viewers can read; Editors and Owners can write.
 Non-members receive 404; members with insufficient roles receive 403. Related records and treatment claims are validated.
-See the [frontend API handoff](../docs/internal/dev-workflow/risk-api.md) for methods, fields, pagination, and errors.
+See [Risk calculation](../docs/internal/architecture/risk-calculation.md) for the rules and the
+[risk API](../docs/internal/dev-workflow/risk-api.md) for the methods, fields, pagination, and errors.
 
 ## OpenAPI contract
 

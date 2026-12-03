@@ -1,0 +1,14 @@
+# Installs the newest version of the host's channel (TARAMISU_CHANNEL in iam/.env), if there is one.
+# Started by taramisu-update.timer; installation in deploy/README.md ("Automatic updates").
+[Unit]
+Description=Update taramisu to the newest version of its channel
+Documentation=https://github.com/thi-taramisu/taramisu/blob/main/deploy/README.md
+Wants=network-online.target
+After=network-online.target docker.service
+
+[Service]
+Type=oneshot
+User=taramisu
+ExecStart=/opt/taramisu/deploy/taramisu-ctl.sh --update --prune
+# A first start waits up to 10 minutes for Authentik; stop a run that hangs instead of blocking all later ones.
+TimeoutStartSec=30min

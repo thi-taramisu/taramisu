@@ -11,7 +11,7 @@ ARG VITE_SENTRY_RELEASE=
 RUN npm run build
 
 # Stage 2: Runtime
-FROM nginx:1.27-alpine
+FROM nginx:1.31-alpine
 COPY ./nginx.conf /etc/nginx/conf.d/default.conf
 RUN rm -rf /usr/share/nginx/html/*
 COPY --from=builder /app/dist /usr/share/nginx/html

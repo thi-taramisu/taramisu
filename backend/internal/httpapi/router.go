@@ -10,6 +10,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/thi-taramisu/taramisu/backend/internal/auth"
 	"github.com/thi-taramisu/taramisu/backend/internal/httpapi/handlers"
+	"github.com/thi-taramisu/taramisu/backend/internal/llm"
 	"github.com/thi-taramisu/taramisu/backend/internal/logging"
 )
 
@@ -21,6 +22,7 @@ type Queries interface {
 	handlers.AttackFeasibilityRatingStore
 	handlers.ThreatAttackPathLinkStore
 	handlers.DamageScenarioStore
+	handlers.ThreatScenarioStore
 	handlers.ImpactRatingStore
 	handlers.ThreatDamageLinkStore
 	handlers.ProjectMemberStore
@@ -41,6 +43,8 @@ type options struct {
 	directory      handlers.Directory
 	attachments    *Attachments
 	requireIfMatch bool
+	llm            llm.Client
+	llmModel       string
 }
 
 // WithDirectory enables Authentik user and group lookups for project members.
@@ -59,6 +63,11 @@ func WithRequiredIfMatch() Option {
 	return func(o *options) { o.requireIfMatch = true }
 }
 
+// WithAssistant enables the AI assistant with the given model client and model name.
+func WithAssistant(client llm.Client, model string) Option {
+	return func(o *options) { o.llm, o.llmModel = client, model }
+}
+
 func New(queries Queries, manager *auth.Manager, opts ...Option) http.Handler {
 	mux, _ := newAPI(queries, manager, opts...)
 	return mux
@@ -67,6 +76,16 @@ func New(queries Queries, manager *auth.Manager, opts ...Option) http.Handler {
 func OpenAPI() *huma.OpenAPI {
 	_, api := newAPI(nil, nil)
 	return api.OpenAPI()
+}
+
+// selfRouted serves requests that a handler sends to the API itself, such as the assistant's tool reads. Their
+// context comes from the request being handled, which chi has already routed. A routing context of their own
+// makes chi route them by their method and path instead of continuing with the outer request.
+func selfRouted(mux *chi.Mux) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), chi.RouteCtxKey, chi.NewRouteContext())
+		mux.ServeHTTP(w, r.WithContext(ctx))
+	})
 }
 
 func newAPI(queries Queries, manager *auth.Manager, opts ...Option) (*chi.Mux, huma.API) {
@@ -119,9 +138,11 @@ func newAPI(queries Queries, manager *auth.Manager, opts ...Option) (*chi.Mux, h
 	handlers.NewAttackFeasibilityRating(queries, queries).Register(api)
 	handlers.NewThreatAttackPathLink(queries, queries).Register(api)
 	handlers.NewDamageScenario(queries, queries).Register(api)
+	handlers.NewThreatScenario(queries, queries).Register(api)
 	handlers.NewImpactRating(queries, queries).Register(api)
 	handlers.NewThreatDamageLink(queries, queries).Register(api)
 	handlers.NewSearch(queries).Register(api)
+	handlers.NewAssistant(queries, selfRouted(mux), o.llm, o.llmModel).Register(api)
 	handlers.Register(api, huma.Operation{
 		OperationID: "current-user",
 		Method:      http.MethodGet,

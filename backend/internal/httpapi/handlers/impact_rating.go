@@ -14,6 +14,7 @@ import (
 
 type ImpactRatingStore interface {
 	Auditor
+	RiskCalculator
 	GetImpactRatingForUpdate(context.Context, db.GetImpactRatingForUpdateParams) (db.ImpactRating, error)
 	GetImpactRatingForDelete(context.Context, db.GetImpactRatingForDeleteParams) (db.ImpactRating, error)
 	CreateImpactRating(context.Context, db.CreateImpactRatingParams) (db.ImpactRating, error)
@@ -153,6 +154,9 @@ func (h *ImpactRating) Create(ctx context.Context, in *CreateImpactRatingInput) 
 	}
 	var r db.ImpactRating
 	err = audit(ctx, h.store, func(ctx context.Context) (db.Change, error) {
+		if err := h.store.LockRiskInputs(ctx, itemID); err != nil {
+			return db.Change{}, err
+		}
 		var err error
 		r, err = h.store.CreateImpactRating(ctx, db.CreateImpactRatingParams{
 			DamageScenarioID:           scenarioID,
@@ -166,7 +170,13 @@ func (h *ImpactRating) Create(ctx context.Context, in *CreateImpactRatingInput) 
 		if err != nil {
 			return db.Change{}, err
 		}
-		return db.Created(db.TargetImpactRating, projectIDFromContext(ctx), r.ID, toImpactRatingBody(r)), nil
+		also, err := recalculateRisksOf(ctx, h.store, db.ThreatScenariosAffectedByRiskInputsParams{DamageScenarioID: scenarioID})
+		if err != nil {
+			return db.Change{}, err
+		}
+		change := db.Created(db.TargetImpactRating, projectIDFromContext(ctx), r.ID, toImpactRatingBody(r))
+		change.Also = also
+		return change, nil
 	})
 	if err != nil {
 		return nil, mapImpactRatingError(err)
@@ -217,6 +227,9 @@ func (h *ImpactRating) Replace(ctx context.Context, in *ReplaceImpactRatingInput
 	}
 	var r db.ImpactRating
 	err = audit(ctx, h.store, func(ctx context.Context) (db.Change, error) {
+		if err := h.store.LockRiskInputs(ctx, ids.itemID); err != nil {
+			return db.Change{}, err
+		}
 		before, err := h.store.GetImpactRatingForUpdate(ctx, db.GetImpactRatingForUpdateParams{ID: ids.id, DamageScenarioID: ids.damageScenarioID, ItemDefinitionID: ids.itemID})
 		if err != nil {
 			return db.Change{}, err
@@ -237,8 +250,13 @@ func (h *ImpactRating) Replace(ctx context.Context, in *ReplaceImpactRatingInput
 		if err != nil {
 			return db.Change{}, err
 		}
+		also, err := recalculateRisksOf(ctx, h.store, db.ThreatScenariosAffectedByRiskInputsParams{DamageScenarioID: ids.damageScenarioID})
+		if err != nil {
+			return db.Change{}, err
+		}
 		var change db.Change
 		change, r = updated(db.TargetImpactRating, projectIDFromContext(ctx), r.ID, before, r, toImpactRatingBody)
+		change.Also = also
 		return change, nil
 	})
 	if err != nil {
@@ -254,6 +272,9 @@ func (h *ImpactRating) Update(ctx context.Context, in *UpdateImpactRatingInput) 
 	}
 	var r db.ImpactRating
 	err = audit(ctx, h.store, func(ctx context.Context) (db.Change, error) {
+		if err := h.store.LockRiskInputs(ctx, ids.itemID); err != nil {
+			return db.Change{}, err
+		}
 		before, err := h.store.GetImpactRatingForUpdate(ctx, db.GetImpactRatingForUpdateParams{ID: ids.id, DamageScenarioID: ids.damageScenarioID, ItemDefinitionID: ids.itemID})
 		if err != nil {
 			return db.Change{}, err
@@ -275,8 +296,13 @@ func (h *ImpactRating) Update(ctx context.Context, in *UpdateImpactRatingInput) 
 		if err != nil {
 			return db.Change{}, err
 		}
+		also, err := recalculateRisksOf(ctx, h.store, db.ThreatScenariosAffectedByRiskInputsParams{DamageScenarioID: ids.damageScenarioID})
+		if err != nil {
+			return db.Change{}, err
+		}
 		var change db.Change
 		change, r = updated(db.TargetImpactRating, projectIDFromContext(ctx), r.ID, before, r, toImpactRatingBody)
+		change.Also = also
 		return change, nil
 	})
 	if err != nil {
@@ -291,11 +317,19 @@ func (h *ImpactRating) Delete(ctx context.Context, in *DeleteImpactRatingInput) 
 		return nil, err
 	}
 	err = audit(ctx, h.store, func(ctx context.Context) (db.Change, error) {
+		if err := h.store.LockRiskInputs(ctx, ids.itemID); err != nil {
+			return db.Change{}, err
+		}
 		before, err := h.store.GetImpactRatingForDelete(ctx, db.GetImpactRatingForDeleteParams{ID: ids.id, DamageScenarioID: ids.damageScenarioID, ItemDefinitionID: ids.itemID})
 		if err != nil {
 			return db.Change{}, err
 		}
 		if err := in.check(before.Version); err != nil {
+			return db.Change{}, err
+		}
+		// Its risk values are deleted with it; the other risk values do not depend on it.
+		also, err := releaseRiskValues(ctx, h.store, db.ReleaseRiskValueReferencesParams{ImpactRatingID: ids.id})
+		if err != nil {
 			return db.Change{}, err
 		}
 		n, err := h.store.DeleteImpactRating(ctx, db.DeleteImpactRatingParams{ID: ids.id, DamageScenarioID: ids.damageScenarioID, ItemDefinitionID: ids.itemID})
@@ -305,7 +339,9 @@ func (h *ImpactRating) Delete(ctx context.Context, in *DeleteImpactRatingInput) 
 		if n == 0 {
 			return db.Change{}, pgx.ErrNoRows
 		}
-		return db.Deleted(db.TargetImpactRating, projectIDFromContext(ctx), before.ID, toImpactRatingBody(before)), nil
+		change := db.Deleted(db.TargetImpactRating, projectIDFromContext(ctx), before.ID, toImpactRatingBody(before))
+		change.Also = also
+		return change, nil
 	})
 	if err != nil {
 		return nil, mapImpactRatingError(err)

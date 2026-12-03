@@ -219,8 +219,8 @@ CREATE TABLE threat_scenario (
     cause_of_compromise text,
     elicitation_method elicitation_method,
     technical_notes text,
-    aggregated_attack_feasibility attack_feasibility,
-    max_risk_score integer CHECK (max_risk_score BETWEEN 1 AND 5),
+    -- The aggregated attack feasibility and the highest risk value are calculated when read
+    -- (docs/internal/dev-workflow/risk-api.md), so rating changes do not raise the version.
     version integer NOT NULL DEFAULT 1,
     CONSTRAINT threat_scenario_item_definition_fk FOREIGN KEY (item_definition_id, tara_project_id)
         REFERENCES item_definition (id, tara_project_id) ON DELETE CASCADE,
@@ -342,9 +342,13 @@ CREATE TABLE risk_treatment_decision (
     decision_rationale text,
     is_cybersecurity_claim boolean NOT NULL DEFAULT false,
     version integer NOT NULL DEFAULT 1,
+    -- The backend releases a decision's reference itself before it removes a risk value (Store.RecalculateRisks,
+    -- Store.ReleaseRiskValues); this only covers direct SQL deletes. The column list must stay: Atlas drops it when it
+    -- generates the constraint, which would also clear the NOT NULL threat_scenario_id (see
+    -- migrations/20261130203004_calculated_risks.sql, written by hand).
     CONSTRAINT risk_treatment_decision_risk_threat_fk
         FOREIGN KEY (risk_value_id, threat_scenario_id)
-        REFERENCES risk_value (id, threat_scenario_id) ON DELETE NO ACTION,
+        REFERENCES risk_value (id, threat_scenario_id) ON DELETE SET NULL (risk_value_id),
     CONSTRAINT risk_treatment_decision_claim_required CHECK (
         treatment_option NOT IN ('RETAINING', 'SHARING') OR is_cybersecurity_claim
     )

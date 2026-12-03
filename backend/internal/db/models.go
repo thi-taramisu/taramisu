@@ -746,17 +746,15 @@ type ThreatDamageLink struct {
 }
 
 type ThreatScenario struct {
-	ID                          pgtype.UUID
-	ItemDefinitionID            pgtype.UUID
-	TaraProjectID               pgtype.UUID
-	DisplayNumber               int32
-	Title                       string
-	CauseOfCompromise           *string
-	ElicitationMethod           *ElicitationMethod
-	TechnicalNotes              *string
-	AggregatedAttackFeasibility *AttackFeasibility
-	MaxRiskScore                *int32
-	Version                     int32
+	ID                pgtype.UUID
+	ItemDefinitionID  pgtype.UUID
+	TaraProjectID     pgtype.UUID
+	DisplayNumber     int32
+	Title             string
+	CauseOfCompromise *string
+	ElicitationMethod *ElicitationMethod
+	TechnicalNotes    *string
+	Version           int32
 }
 
 type ThreatScenarioAssetProperty struct {

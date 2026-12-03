@@ -129,14 +129,29 @@ func (s *Store) Audit(ctx context.Context, actor Actor, fn func(ctx context.Cont
 	if change.Event == "" {
 		return nil // rolled back by the deferred call
 	}
-	if err := insertEvent(txCtx, s.Queries, actor, change); err != nil {
-		return err
+	changes := append([]Change{change}, change.Also...)
+	for _, c := range changes {
+		if err := insertEvent(txCtx, s.Queries, actor, c); err != nil {
+			return err
+		}
 	}
 	if err := tx.Commit(ctx); err != nil {
 		return err
 	}
-	logEvent(ctx, actor, change)
+	for _, c := range changes {
+		logEvent(ctx, actor, c)
+	}
 	return nil
+}
+
+// inTransaction tells whether queries with ctx run in a transaction: the one Audit put into ctx, or
+// the one a Store built on a pgx.Tx (as in tests) always runs in.
+func (s *Store) inTransaction(ctx context.Context) bool {
+	if _, ok := ctx.Value(txKey{}).(pgx.Tx); ok {
+		return true
+	}
+	_, inTx := s.conn.(pgx.Tx)
+	return inTx
 }
 
 // lockProject locks the project row for the rest of the transaction in ctx with FOR NO KEY UPDATE.

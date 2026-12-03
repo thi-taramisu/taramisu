@@ -21,12 +21,12 @@ var auditedOperations = []string{
 	"create-damage-scenario-asset-property", "replace-damage-scenario-asset-property", "update-damage-scenario-asset-property", "delete-damage-scenario-asset-property",
 	"create-threat-scenario-asset-property", "replace-threat-scenario-asset-property", "update-threat-scenario-asset-property", "delete-threat-scenario-asset-property",
 	"create-damage-scenario", "replace-damage-scenario", "update-damage-scenario", "delete-damage-scenario",
+	"create-threat-scenario", "replace-threat-scenario", "update-threat-scenario", "delete-threat-scenario",
 	"create-impact-rating", "replace-impact-rating", "update-impact-rating", "delete-impact-rating",
 	"create-attack-path", "replace-attack-path", "update-attack-path", "delete-attack-path",
 	"replace-attack-feasibility-rating", "update-attack-feasibility-rating", "delete-attack-feasibility-rating",
 	"create-threat-damage-link", "delete-threat-damage-link",
 	"create-threat-attack-path-link", "delete-threat-attack-path-link",
-	"create-risk-value", "replace-risk-value", "update-risk-value", "delete-risk-value",
 	"create-risk-treatment-decision", "replace-risk-treatment-decision", "update-risk-treatment-decision", "delete-risk-treatment-decision",
 }
 
@@ -36,6 +36,10 @@ var notAuditedYet = []string{
 	"upload-attachment", "delete-attachment", "replace-project-title-image", "delete-project-title-image",
 }
 
+// readOnlyOperations use POST but change nothing, so they have no audit events. The assistant takes the
+// conversation in the request body and only reads the project.
+var readOnlyOperations = []string{"ask-assistant"}
+
 // TestEveryChangeIsDeclaredForAudit makes adding a mutating operation a conscious decision about its
 // audit events, like the access declaration in handlers.Register.
 func TestEveryChangeIsDeclaredForAudit(t *testing.T) {
@@ -43,7 +47,7 @@ func TestEveryChangeIsDeclaredForAudit(t *testing.T) {
 	for _, list := range []struct {
 		name string
 		ids  []string
-	}{{"auditedOperations", auditedOperations}, {"notAuditedYet", notAuditedYet}} {
+	}{{"auditedOperations", auditedOperations}, {"notAuditedYet", notAuditedYet}, {"readOnlyOperations", readOnlyOperations}} {
 		for _, id := range list.ids {
 			if other, ok := declared[id]; ok {
 				t.Errorf("%s is listed in %s and %s", id, other, list.name)
