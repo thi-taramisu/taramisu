@@ -2,7 +2,8 @@
 
 The `taramisu` Compose project includes the backend, Authentik, SeaweedFS, frontend, proxy, and documentation.
 `compose.yaml` is the entry point; the included files describe each component.
-Use Docker Compose v2.23.1+ (includes and inline pgAdmin configs), make, OpenSSL, and curl.
+Use Docker Engine 25+ (healthchecks with `start_interval`), Docker Compose v2.40+ (includes, inline configs, and
+updates that recreate only changed services), make, OpenSSL, and curl.
 
 ## Commands
 
@@ -21,6 +22,7 @@ make -C deploy check-networks # Check the network segmentation of the running st
 
 The same commands remain available through `make -C backend`. Backend `run`, `test`, `sqlc`, `openapi`, `lint`, and `fmt`
 remain backend-specific. Both `down` commands now stop frontend and proxy as well as backend and IAM.
+The stack restarts with Docker (`restart: unless-stopped`) until it is stopped with `down`.
 
 > **Warning:** `make -C deploy reset` (or `make -C backend reset`) deletes all six stack data volumes,
 > including Authentik accounts and pgAdmin settings. Use `down` for a normal stop. Reset keeps `iam/.env` and `storage/.env`.
@@ -176,7 +178,7 @@ on every push to `main` and for every release tag.
 
 ### Prerequisites
 
-Docker Engine with the Compose plugin ([install docs](https://docs.docker.com/engine/install/)), `git`, `curl`, `openssl`
+Docker Engine 25+ with the Compose plugin 2.40+ ([install docs](https://docs.docker.com/engine/install/)), `git`, `curl`, `openssl`
 and `flock` (util-linux). The script checks them and does not install anything.
 
 ### Host setup (once, as root)
@@ -203,7 +205,7 @@ and `flock` (util-linux). The script checks them and does not install anything.
    ```json
    {
      "log-driver": "journald",
-     "log-opts": { "tag": "{{.Name}}" },
+     "log-opts": { "tag": "{{.Name}}", "labels": "com.docker.compose.service" },
      "bip": "10.212.0.1/24",
      "default-address-pools": [ { "base": "10.213.0.0/16", "size": 24 } ]
    }
@@ -215,7 +217,10 @@ and `flock` (util-linux). The script checks them and does not install anything.
      and the connection breaks. Choose ranges that neither the host's networks nor the VPN or LAN of the people who
      connect use; the values above are an example.
    - **Logs:** members of the `systemd-journal` group can read the logs without Docker access or sudo, for example
-     `journalctl CONTAINER_NAME=taramisu-api-1 -f`; journald handles rotation. This group can read the whole system journal.
+     `journalctl COM_DOCKER_COMPOSE_SERVICE=api -f` for all API containers, also those an update starts next to the old
+     ones (they are numbered on, so a container name such as `taramisu-api-1` does not last). journald handles rotation.
+     This group can read the whole system journal. Docker applies log settings when it creates a container, so after
+     changing them, recreate the stack's containers (`docker compose ... up -d --force-recreate`).
 
 ### Usage
 
@@ -242,12 +247,39 @@ sudo -u taramisu /opt/taramisu/deploy/taramisu-ctl.sh --channel release # back t
 - On the first run it generates `iam/.env` with the same code as `dev.sh` and adds `PROXY_BIND=0.0.0.0` unless the
   file already sets it, so the proxy accepts connections from outside. Locally, and behind [Caddy](#https-with-caddy),
   the proxy stays on `127.0.0.1`.
-- Every run pulls the images, runs pending migrations, recreates changed containers,
+- Every run pulls the images, runs pending migrations, replaces changed containers (see below),
   waits for the health checks
   (up to 10 minutes for Authentik, whose first start migrates its database), checks `/health/ready` through the proxy
   and ends with a table of services, image tags and digests.
 - `--prune` removes only `ghcr.io/thi-taramisu/*` images; images of other projects on the host stay.
+- Long-running containers have `restart: unless-stopped`: they come back after a crash, a Docker restart or a reboot
+  of the host, without a run of the script. A container that crashes on start keeps restarting, so the run then ends
+  with a timeout instead of an error; `docker compose ps` and the container's logs show the cause.
 - The images are public, so no GHCR login is needed. The docs image contains its site URL from the repository variable `DOCS_SITE_URL`.
+
+### Updates without downtime
+
+An update replaces the LLM service, API, frontend and docs without failed requests (`deploy/roll.sh`, a step of
+`taramisu-ctl.sh`). For each service whose configuration or image changed, it starts new containers next to the old
+ones and stops the old ones only once the new ones are healthy and, behind the proxy, NGINX has served a request from
+them. If that does not happen, it removes the new containers and stops the update; the old ones keep serving.
+Each replaced service adds about NGINX's `fail_timeout` plus a few seconds.
+
+- **Traffic before the healthcheck:** Docker's DNS lists a new container right away. The API therefore opens its port
+  only once its readiness query succeeds; for frontend and docs NGINX retries a server error on another instance.
+- **Old and new side by side:** for `/assets/` and `/docs/` NGINX asks the other instance when one answers 404, so a
+  page of one version finds files that only its own build has.
+- **Running requests** get up to 60 seconds to finish (API and LLM service, `stop_grace_period` 70 s), as long as a
+  model call may take.
+- **Migrations run first and must work with the previous API version**, which serves for up to about a minute: add
+  tables and nullable columns (or columns with a default) in one release, remove or rename only in a later one.
+- **Short interruptions remain** when Authentik's version or configuration changes (1–2 minutes without login), when
+  the proxy's service definition changes, and when an update pulls a new image for a moving tag such as
+  `postgres:17-alpine` or `nginx:1.31-alpine`. Changes to `proxy/nginx.conf` only need a reload.
+- A browser tab with the old frontend, or a page loaded in the moment the last old frontend container stops, may ask
+  for old files that no longer exist; reloading the page helps.
+- The final `docker compose up` scales a service started with `--scale` back to the Compose files' count, without these
+  checks; set `deploy.replicas` to keep more instances.
 
 Two notes on `PROXY_BIND=0.0.0.0`: ports published by Docker bypass UFW (filter in the `DOCKER-USER` chain or in the
 provider's firewall), and without [HTTPS](#https-with-caddy) the server must not be reachable from the internet.
@@ -357,6 +389,10 @@ Under continuous load, it verifies that no request fails while a replica is stop
 or killed (`docker kill`, SIGKILL).
 In rolling-deploy order, it starts a replacement replica, stops an old one, and verifies that NGINX serves the new one
 and drops the old one, and that the new replica accepts the token with a cold cache.
+Finally it runs `deploy/roll.sh --dev --force llm api frontend docs`, the step every update runs, under continuous load on
+the API, the frontend and the docs, and expects no failed request and only new containers afterwards. It also replaces
+the frontend without load, after which the first requests must succeed, and after an interrupted update that left a
+broken version next to the working one, which must keep serving until its replacement does.
 It restores the initial replica count on success, failure, and SIGINT/SIGTERM (exit code 130; 2 if the restore fails);
 further signals are ignored while it restores.
 Cleanup verifies the restored replicas directly and reloads NGINX to clear stale upstream addresses
@@ -423,15 +459,12 @@ network. Neither the docs nor the API container binds a host port; all HTTP traf
 (e.g. `https://tara.security.science`) when building. The container fixes
 `DOCS_BASE_URL=/docs/`. DNS and TLS require separate configuration.
 
-After changing the content or origin, rebuild and reload the proxy:
+After changing the content or origin, rebuild the docs. NGINX learns the new container address within a few seconds
+(`resolve` upstream); requests in that moment may fail:
 
 ```sh
 docker compose --env-file iam/.env --env-file storage/.env -f deploy/compose.yaml up --build -d docs
-docker compose --env-file iam/.env --env-file storage/.env -f deploy/compose.yaml exec proxy nginx -t
-docker compose --env-file iam/.env --env-file storage/.env -f deploy/compose.yaml exec proxy nginx -s reload
 ```
-
-The reload refreshes the docs container address.
 
 ## Standalone author preview
 

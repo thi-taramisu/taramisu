@@ -18,18 +18,23 @@ import (
 	"github.com/thi-taramisu/taramisu/backend/internal/config"
 	"github.com/thi-taramisu/taramisu/backend/internal/db"
 	"github.com/thi-taramisu/taramisu/backend/internal/httpapi"
+	"github.com/thi-taramisu/taramisu/backend/internal/httpapi/handlers"
 	"github.com/thi-taramisu/taramisu/backend/internal/llm"
 	"github.com/thi-taramisu/taramisu/backend/internal/logging"
 	"github.com/thi-taramisu/taramisu/backend/internal/storage"
 )
 
 // HTTP draining, pool closure, and Sentry flushing together stay below the API's
-// stop_grace_period (15s) in deploy/compose.backend.yaml. Keep these budgets in sync.
+// stop_grace_period (70s) in deploy/compose.backend.yaml. Keep these budgets in sync.
+// Draining lasts as long as one model call may, so an update does not cut off an assistant answer.
 const (
-	shutdownTimeout    = 8 * time.Second
+	shutdownTimeout    = llm.RequestTimeout
 	poolCloseTimeout   = time.Second
 	sentryFlushTimeout = 5 * time.Second
 )
+
+// How often a new instance asks for its database; it listens only once the database answers.
+const databaseWaitInterval = 500 * time.Millisecond
 
 func main() { os.Exit(exitCode()) }
 
@@ -131,6 +136,9 @@ func run(logLevel *slog.LevelVar) error {
 		handler = logging.WithSentryHub(handler)
 	}
 	server := &http.Server{Handler: handler, ReadHeaderTimeout: 5 * time.Second}
+	if err := waitForDatabase(ctx, queries, databaseWaitInterval); err != nil {
+		return err
+	}
 	listener, err := net.Listen("tcp", cfg.HTTPAddr)
 	if err != nil {
 		return err
@@ -138,6 +146,33 @@ func run(logLevel *slog.LevelVar) error {
 	slog.Info("HTTP server listening", "address", listener.Addr().String())
 	// The deferred closePool runs only after serve has drained in-flight requests.
 	return serve(ctx, server, listener, shutdownTimeout)
+}
+
+// waitForDatabase returns once the readiness query of /health/ready succeeds, so the API starts listening only
+// when it can serve requests: during a deployment, NGINX may send requests to a new instance as soon as it accepts
+// connections (deploy/roll.sh), while refused connections are retried on another instance. It waits until the
+// container stops: a database that comes back later still gets the API serving, and a deployment gives up on its own.
+func waitForDatabase(ctx context.Context, database handlers.StatusReader, interval time.Duration) error {
+	for attempt := 0; ; attempt++ {
+		_, err := database.GetServiceStatus(ctx)
+		if err == nil {
+			if attempt > 0 {
+				slog.Info("database reachable; accepting requests")
+			}
+			return nil
+		}
+		// Warnings also reach Sentry, so only the first failure is one.
+		if attempt == 0 {
+			slog.Warn("database not reachable yet; not accepting requests until it is", "error", err)
+		} else {
+			slog.Debug("database still not reachable", "error", err)
+		}
+		select {
+		case <-ctx.Done():
+			return fmt.Errorf("stopped while waiting for the database: %w", err)
+		case <-time.After(interval):
+		}
+	}
 }
 
 // closePool closes the pool but gives up after timeout, so a handler that ignores its cancelled context and

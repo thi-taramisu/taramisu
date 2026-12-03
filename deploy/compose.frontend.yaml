@@ -1,5 +1,6 @@
 services:
   frontend:
+    restart: unless-stopped
     # Server: pulled from GHCR (taramisu-ctl.sh). Local: built from source (dev.sh uses --build).
     image: ghcr.io/thi-taramisu/taramisu-frontend:${TARAMISU_VERSION:-latest}
     build:
@@ -12,3 +13,11 @@ services:
     expose:
       - 80
     networks: [proxy]
+    # A deployment stops the old instance only once the new one is healthy (deploy/roll.sh).
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 30s
+      start_interval: 1s

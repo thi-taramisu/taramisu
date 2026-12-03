@@ -164,3 +164,18 @@ func TestParseUpstream(t *testing.T) {
 		}
 	}
 }
+
+func TestHealthLiveAnswersWithoutCallingUpstream(t *testing.T) {
+	var upstream fakeModelAPI
+	handler := newHandler(upstream.start(t), "", nil)
+
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/health/live", http.NoBody))
+
+	if rec.Code != http.StatusOK {
+		t.Errorf("status = %d, want 200", rec.Code)
+	}
+	if upstream.calls != 0 {
+		t.Errorf("upstream was called %d times, want 0", upstream.calls)
+	}
+}

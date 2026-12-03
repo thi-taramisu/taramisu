@@ -231,3 +231,34 @@ func TestClosePoolWaitsForPool(t *testing.T) {
 	close(pool.release)
 	waitFor(t, returned, "closePool to return once the pool closed")
 }
+
+// pinger fails the first failures readiness queries, then answers.
+type pinger struct {
+	failures int
+	calls    atomic.Int32
+}
+
+func (p *pinger) GetServiceStatus(context.Context) (string, error) {
+	if int(p.calls.Add(1)) <= p.failures {
+		return "", errors.New("connection refused")
+	}
+	return "ok", nil
+}
+
+func TestWaitForDatabaseReturnsOnceTheDatabaseAnswers(t *testing.T) {
+	db := &pinger{failures: 2}
+	if err := waitForDatabase(context.Background(), db, time.Millisecond); err != nil {
+		t.Fatalf("waitForDatabase() error = %v, want nil", err)
+	}
+	if got := db.calls.Load(); got != 3 {
+		t.Fatalf("pinged %d times, want 3", got)
+	}
+}
+
+func TestWaitForDatabaseStopsOnShutdown(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if err := waitForDatabase(ctx, &pinger{failures: 1 << 30}, time.Millisecond); err == nil {
+		t.Fatal("waitForDatabase() error = nil, want an error after shutdown started")
+	}
+}
