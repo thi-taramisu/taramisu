@@ -65,7 +65,8 @@ Panic values and raw request data stay local, as do request, access-denial, and 
 Application logs sent to Sentry omit raw error attributes.
 Request bodies, headers, cookies, query parameters, and automatically collected user
 information are excluded. In-flight requests drain before the database pool closes and pending reports flush;
-the Compose API stop timeout is 15 seconds to cover all three phases.
+draining lasts up to 60 seconds, as long as a model call may take, and the Compose API stop timeout is 70 seconds
+to cover all three phases.
 
 For **host execution** (`make run`), set `SENTRY_DSN`, `SENTRY_ENVIRONMENT=development`, and optionally
 `SENTRY_RELEASE` in `backend/.env`. The host sends directly unless `SENTRY_TUNNEL_URL` is configured.
@@ -159,6 +160,11 @@ Database tests need the running stack; they are skipped without `TEST_DATABASE_U
 API logs: `docker compose --env-file ../iam/.env --env-file ../storage/.env -f ../deploy/compose.yaml logs api`.
 
 ## Database migrations and sqlc drift detection
+
+Migrations must work with the previous version of the API, which keeps serving while they run and are never rolled
+back ([updates without downtime](../deploy/README.md#updates-without-downtime)): add tables and nullable columns (or
+columns with a default) first; remove or rename what the current code uses only in a later release, once no version
+that may still run or serve as a rollback target uses it. Servers can skip releases, e.g. update from v1 straight to v3.
 
 After editing `db/schema.sql` or `db/queries/`, generate the corresponding Atlas migration and refresh the `sqlc` models:
 
