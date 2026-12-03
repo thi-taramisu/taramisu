@@ -42,20 +42,19 @@ rating method ([#234](https://github.com/thi-taramisu/taramisu/issues/234)).
 
 `Store.RecalculateRisks` runs in the audit transaction of every change the risk values depend on: creating, replacing,
 or changing an impact rating; creating, changing, or deleting a feasibility rating; deleting an attack path; linking or
-unlinking a damage scenario or an attack path; and importing a project. Deleting an impact rating or a damage scenario
-deletes their risk values with them. A risk value keeps its `id` across recalculations, and its `version` unless the
-score changes; risk values that no longer apply are deleted.
+unlinking a damage scenario or an attack path; and importing a project. Deleting an impact rating, a damage scenario,
+or a threat scenario deletes their risk values with them. A risk value keeps its `id` across recalculations, and its
+`version` unless the score changes; risk values that no longer apply are deleted.
 
 Each of these changes except the import, whose project nobody else can see yet, first takes a transaction-level advisory
 lock of its item (`Store.LockRiskInputs`). Creating and changing treatment decisions take it too
 (`LockRiskInputsOfThreatScenario`).
 Changes of the same item's ratings, links, and decisions therefore run one after the other, and each reads what the earlier
 one committed: a link created while its attack path is being rated cannot be missed by both recalculations, and a decision
-cannot be written to a risk value that a recalculation is removing. Deleting an item takes the lock as well, because its
-cascade would lock the same rows as a recalculation in the opposite order; a future deletion of threat scenarios
-([#366](https://github.com/thi-taramisu/taramisu/issues/366)) has to take it too. Threat scenarios, links, damage
-scenarios, and attack paths always belong to one item, so the item is the unit of the lock. Changes of other items and
-all reads do not wait.
+cannot be written to a risk value that a recalculation is removing. Deleting an item or a threat scenario takes the
+lock as well, because their cascades would lock the same rows as a recalculation in the opposite order. Threat
+scenarios, links, damage scenarios, and attack paths always belong to one item, so the item is the unit of the lock.
+Changes of other items and all reads do not wait.
 
 ### Treatment decisions
 

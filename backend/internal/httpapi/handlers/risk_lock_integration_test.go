@@ -72,6 +72,7 @@ func TestRiskInputsAreSerializedPostgres(t *testing.T) {
 		t.Fatal(err)
 	}
 	other := seedThreatScenario(t, ctx, pool, item, "Linked threat")
+	doomedThreat := seedThreatScenario(t, ctx, pool, item, "Deleted threat")
 	var damageLink, pathLink string
 	if err := pool.QueryRow(ctx, `INSERT INTO threat_damage_link (threat_scenario_id, damage_scenario_id) VALUES ($1, $2) RETURNING id::text`, other, damage).Scan(&damageLink); err != nil {
 		t.Fatal(err)
@@ -81,6 +82,13 @@ func TestRiskInputsAreSerializedPostgres(t *testing.T) {
 	}
 	var decision string
 	if err := pool.QueryRow(ctx, `INSERT INTO risk_treatment_decision (threat_scenario_id, treatment_option) VALUES ($1, 'REDUCING') RETURNING id::text`, threat).Scan(&decision); err != nil {
+		t.Fatal(err)
+	}
+	// The deleted threat scenario has a link and a decision, so its deletion cascades like a real one.
+	if _, err := pool.Exec(ctx, `INSERT INTO threat_damage_link (threat_scenario_id, damage_scenario_id) VALUES ($1, $2)`, doomedThreat, damage); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(ctx, `INSERT INTO risk_treatment_decision (threat_scenario_id, treatment_option) VALUES ($1, 'AVOIDING')`, doomedThreat); err != nil {
 		t.Fatal(err)
 	}
 	decisions := "/api/v1/threat-scenarios/" + threat + "/risk-treatment-decisions"
@@ -108,7 +116,9 @@ func TestRiskInputsAreSerializedPostgres(t *testing.T) {
 		{"create treatment decision", "POST", decisions, `{"treatment_option":"AVOIDING"}`, 201},
 		{"replace treatment decision", "PUT", decisions + "/" + decision, `{"treatment_option":"AVOIDING"}`, 200},
 		{"patch treatment decision", "PATCH", decisions + "/" + decision, `{"decision_rationale":"Checked"}`, 200},
-		// Its cascade would lock the same rows as a recalculation in the opposite order. Last: it deletes everything.
+		// The cascades of these two would lock the same rows as a recalculation in the opposite order.
+		{"delete threat scenario", "DELETE", itemPath + "/threat-scenarios/" + doomedThreat, "", 204},
+		// Last: it deletes everything.
 		{"delete item", "DELETE", "/api/v1/projects/" + projectID + "/item-definitions/" + item, "", 204},
 	} {
 		t.Run(op.name, func(t *testing.T) {

@@ -165,3 +165,6 @@ func (*assetStore) RecalculateRisks(context.Context, []pgtype.UUID) ([]db.Releas
 func (*assetStore) ReleaseRiskValues(context.Context, db.ReleaseRiskValueReferencesParams) ([]db.ReleasedDecision, error) {
 	return nil, nil
 }
+
+// threatStore only needs the lock: deleting a threat scenario takes it, but recalculates nothing.
+func (*threatStore) LockRiskInputs(context.Context, pgtype.UUID) error { return nil }

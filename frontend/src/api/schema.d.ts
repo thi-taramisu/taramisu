@@ -466,7 +466,7 @@ export interface paths {
         /** Replace a threat scenario */
         put: operations["replace-threat-scenario"];
         post?: never;
-        /** Delete a threat scenario with its ratings, decisions and links */
+        /** Delete a threat scenario with its risk values, treatment decisions and links */
         delete: operations["delete-threat-scenario"];
         options?: never;
         head?: never;

@@ -11300,7 +11300,7 @@
             "bearer": []
           }
         ],
-        "summary": "Delete a threat scenario with its ratings, decisions and links",
+        "summary": "Delete a threat scenario with its risk values, treatment decisions and links",
         "tags": [
           "Threat Scenario"
         ],

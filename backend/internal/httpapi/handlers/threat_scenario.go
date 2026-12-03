@@ -21,6 +21,8 @@ type ThreatScenarioStore interface {
 	ReplaceThreatScenario(context.Context, db.ReplaceThreatScenarioParams) (db.ThreatScenario, error)
 	UpdateThreatScenario(context.Context, db.UpdateThreatScenarioParams) (db.ThreatScenario, error)
 	DeleteThreatScenario(context.Context, db.DeleteThreatScenarioParams) (int64, error)
+	// LockRiskInputs serializes the deletion with the risk calculation of the item (RiskCalculator).
+	LockRiskInputs(context.Context, pgtype.UUID) error
 }
 
 type ThreatScenario struct {
@@ -50,7 +52,7 @@ func (h *ThreatScenario) Register(api huma.API) {
 	Register(api, op("get-threat-scenario", http.MethodGet, member, "Get a threat scenario", http.StatusOK), read, h.Get)
 	Register(api, op("replace-threat-scenario", http.MethodPut, member, "Replace a threat scenario", http.StatusOK), edit, h.Replace)
 	Register(api, op("update-threat-scenario", http.MethodPatch, member, "Partially update a threat scenario", http.StatusOK), edit, h.Update)
-	Register(api, op("delete-threat-scenario", http.MethodDelete, member, "Delete a threat scenario with its ratings, decisions and links", http.StatusNoContent), edit, h.Delete)
+	Register(api, op("delete-threat-scenario", http.MethodDelete, member, "Delete a threat scenario with its risk values, treatment decisions and links", http.StatusNoContent), edit, h.Delete)
 }
 
 type ThreatScenarioBody struct {
@@ -263,6 +265,11 @@ func (h *ThreatScenario) Delete(ctx context.Context, in *DeleteThreatScenarioInp
 		return nil, err
 	}
 	err = audit(ctx, h.store, func(ctx context.Context) (db.Change, error) {
+		// Its risk values and treatment decisions are deleted with it; a recalculation of the same item must not
+		// run at the same time (docs/internal/dev-workflow/risk-api.md#risk-calculation).
+		if err := h.store.LockRiskInputs(ctx, itemID); err != nil {
+			return db.Change{}, err
+		}
 		before, err := h.store.GetThreatScenarioForDelete(ctx, db.GetThreatScenarioForDeleteParams{ID: id, ItemDefinitionID: itemID})
 		if err != nil {
 			return db.Change{}, err
