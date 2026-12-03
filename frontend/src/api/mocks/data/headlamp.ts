@@ -51,9 +51,16 @@ export const exampleProject = {
   ] satisfies TreeNode[] as TreeNode[],
 }
 
+/** The example project is served by the mocks, with everything below its items (#250). */
+export function isExampleProject(projectId: string) {
+  return projectId === exampleProject.id
+}
+
 export const headlampItem: ItemDefinition = {
   id: 'i-01',
   tara_project_id: exampleProject.id,
+  display_id: 'IT-1',
+  version: 1,
   name: 'Headlamp system',
   scope_type: 'ITEM',
   lifecycle_phase: 'Concept',

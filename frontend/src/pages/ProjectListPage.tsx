@@ -16,7 +16,7 @@ import { ProjectCard } from '@/features/projects/ProjectCard'
 import { CreateProjectDialog } from '@/features/projects/CreateProjectDialog'
 import { ArchiveProjectDialog } from '@/features/projects/ArchiveProjectDialog'
 import { DeleteProjectDialog } from '@/features/projects/DeleteProjectDialog'
-import { exampleProject } from '@/api/mocks/data/headlamp'
+import { isExampleProject } from '@/api/mocks/data/headlamp'
 import { isUnauthorized } from '@/api/errors'
 import { SignInPrompt } from '@/auth/SignInPrompt'
 import type { Project } from '@/api/models/project'
@@ -173,7 +173,7 @@ export function ProjectListPage() {
                             <ProjectImage projectId={project.id} image={project.image} className="size-14 rounded-md" />
                             <Link
                               to={`/projects/${project.id}`}
-                              aria-label={project.id === exampleProject.id ? t('ui:exampleProjectName', { name: project.name }) : project.name}
+                              aria-label={isExampleProject(project.id) ? t('ui:exampleProjectName', { name: project.name }) : project.name}
                               className="min-w-0 flex-1 hover:opacity-80"
                             >
                               {projectDetails}
