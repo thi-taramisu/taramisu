@@ -458,8 +458,9 @@ nginx -g 'daemon off;'
 
     # During an update, old and new frontend run side by side: a page from the new version asks for assets that only
     # the new build has. NGINX must retry a 404 on the other instance, but still report assets that neither has.
+    # It also serves the login callback, which the plain nginx image of the other instance does not have.
     "$REAL_DOCKER" run -d --name "frontend2-$$" --network "$TEST_NET" --network-alias frontend nginx:1.31-alpine \
-        sh -c "mkdir -p /usr/share/nginx/html/assets && echo new > /usr/share/nginx/html/assets/only-new.js && nginx -g 'daemon off;'" >/dev/null
+        sh -c "mkdir -p /usr/share/nginx/html/assets /usr/share/nginx/html/auth && echo new > /usr/share/nginx/html/assets/only-new.js && echo callback > /usr/share/nginx/html/auth/callback && nginx -g 'daemon off;'" >/dev/null
     asset() { "$REAL_DOCKER" run --rm --network "$TEST_NET" nginx:1.31-alpine sh -c "wget -q -O - 'http://proxy-$$/assets/$1' 2>&1 || true"; }
     # NGINX learns the second instance when it re-resolves the name after its resolver TTL.
     known=0
@@ -477,20 +478,18 @@ nginx -g 'daemon off;'
     asset missing.js | grep -q '404'
 
     # A new instance can get requests before its healthcheck has passed. One that answers with a server error, or with
-    # 403 like a build without files, must not reach visitors while another instance serves: every request succeeds,
-    # and the log shows both answers retried elsewhere.
+    # 403 like a build without files, must not reach visitors while another instance serves, on the login callback
+    # either: every request succeeds, and the log shows the answer retried elsewhere.
     "$REAL_DOCKER" run -d --name "frontend3-$$" --network "$TEST_NET" --network-alias frontend nginx:1.31-alpine \
-        sh -c "echo 'server { listen 80; location = /index.html { return 403; } location / { return 500; } }' > /etc/nginx/conf.d/default.conf && nginx -g 'daemon off;'" >/dev/null
+        sh -c "echo 'server { listen 80; location = /index.html { return 403; } location = /auth/callback { return 403; } location / { return 500; } }' > /etc/nginx/conf.d/default.conf && nginx -g 'daemon off;'" >/dev/null
     # 403 first: a 500 also marks the instance down for fail_timeout, a 403 does not.
-    for status in 403 500; do
-        case "$status" in
-            403) page=/index.html ;;
-            500) page=/ ;;
-        esac
+    for check in '403 /index.html' '403 /auth/callback' '500 /'; do
+        status=${check% *}
+        page=${check#* }
         retried=0
         for _ in $(seq 1 30); do
-            "$REAL_DOCKER" run --rm --network "$TEST_NET" nginx:1.31-alpine wget -q -O - "http://proxy-$$$page" | grep -q '<title>Welcome to nginx!</title>'
-            if "$REAL_DOCKER" logs "proxy-$$" 2>/dev/null | grep -q "status: $status, 200 "; then
+            "$REAL_DOCKER" run --rm --network "$TEST_NET" nginx:1.31-alpine wget -q -O /dev/null "http://proxy-$$$page"
+            if "$REAL_DOCKER" logs "proxy-$$" 2>/dev/null | grep -q "\"GET $page HTTP/1.1\" 200 .*status: $status, "; then
                 retried=1
                 break
             fi
