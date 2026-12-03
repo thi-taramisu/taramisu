@@ -476,19 +476,27 @@ nginx -g 'daemon off;'
     done
     asset missing.js | grep -q '404'
 
-    # A new instance can get requests before its healthcheck has passed. One that answers with a server error must not
-    # reach visitors while another instance serves: every request succeeds, and the log shows a 500 retried elsewhere.
+    # A new instance can get requests before its healthcheck has passed. One that answers with a server error, or with
+    # 403 like a build without files, must not reach visitors while another instance serves: every request succeeds,
+    # and the log shows both answers retried elsewhere.
     "$REAL_DOCKER" run -d --name "frontend3-$$" --network "$TEST_NET" --network-alias frontend nginx:1.31-alpine \
-        sh -c "echo 'server { listen 80; return 500; }' > /etc/nginx/conf.d/default.conf && nginx -g 'daemon off;'" >/dev/null
-    retried=0
-    for _ in $(seq 1 30); do
-        "$REAL_DOCKER" run --rm --network "$TEST_NET" nginx:1.31-alpine wget -q -O - "http://proxy-$$/" | grep -q '<title>Welcome to nginx!</title>'
-        if "$REAL_DOCKER" logs "proxy-$$" 2>/dev/null | grep -q 'status: 500, 200 '; then
-            retried=1
-            break
-        fi
+        sh -c "echo 'server { listen 80; location = /index.html { return 403; } location / { return 500; } }' > /etc/nginx/conf.d/default.conf && nginx -g 'daemon off;'" >/dev/null
+    # 403 first: a 500 also marks the instance down for fail_timeout, a 403 does not.
+    for status in 403 500; do
+        case "$status" in
+            403) page=/index.html ;;
+            500) page=/ ;;
+        esac
+        retried=0
+        for _ in $(seq 1 30); do
+            "$REAL_DOCKER" run --rm --network "$TEST_NET" nginx:1.31-alpine wget -q -O - "http://proxy-$$$page" | grep -q '<title>Welcome to nginx!</title>'
+            if "$REAL_DOCKER" logs "proxy-$$" 2>/dev/null | grep -q "status: $status, 200 "; then
+                retried=1
+                break
+            fi
+        done
+        test "$retried" = 1
     done
-    test "$retried" = 1
 
     # A stopping frontend or docs container keeps its address after NGINX stopped listening, so connections are
     # refused at once (and retried by the proxy) instead of running into an address that is gone.

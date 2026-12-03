@@ -266,7 +266,8 @@ them. If that does not happen, it removes the new containers and stops the updat
 Each replaced service adds about NGINX's `fail_timeout` plus a few seconds.
 
 - **Traffic before the healthcheck:** Docker's DNS lists a new container right away. The API therefore opens its port
-  only once its readiness query succeeds; for frontend and docs NGINX retries a server error on another instance.
+  only once its readiness query succeeds; for frontend and docs NGINX retries a server error, 403 or 404 on another
+  instance, as a broken static build answers with those.
 - **Old and new side by side:** for `/assets/` and `/docs/` NGINX asks the other instance when one answers 404, so a
   page of one version finds files that only its own build has.
 - **Running requests** get up to 60 seconds to finish (API and LLM service, `stop_grace_period` 70 s), as long as a
@@ -276,7 +277,8 @@ Each replaced service adds about NGINX's `fail_timeout` plus a few seconds.
   tables and nullable columns (or columns with a default) in one release, remove or rename only in a later one.
 - **Short interruptions remain** when Authentik's version or configuration changes (1–2 minutes without login), when
   the proxy's service definition changes, and when an update pulls a new image for a moving tag such as
-  `postgres:17-alpine` or `nginx:1.31-alpine`. Changes to `proxy/nginx.conf` only need a reload.
+  `postgres:17-alpine` or `nginx:1.31-alpine`. Changes to `proxy/nginx.conf` only need a reload. The configuration is
+  tested first in both cases, so an invalid one stops the update and the running proxy keeps its old configuration.
 - A browser tab with the old frontend, or a page loaded in the moment the last old frontend container stops, may ask
   for old files that no longer exist; reloading the page helps.
 - The final `docker compose up` scales a service started with `--scale` back to the Compose files' count, without these

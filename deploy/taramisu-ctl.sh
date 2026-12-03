@@ -210,8 +210,11 @@ start_stack() {
     compose up --no-build --no-deps --no-log-prefix --exit-code-from migrate migrate \
         || die 'database migrations failed; the running version keeps serving'
     # A running proxy gets its new configuration first, so it already routes to the containers started below.
-    # Compose recreates it only if its own service definition changed.
+    # Compose recreates it only if its own service definition changed. The configuration is tested in a container of
+    # its own first, so an invalid one never replaces the running proxy.
     if [ -n "$(compose ps -q proxy)" ]; then
+        compose run --rm --no-deps -T proxy nginx -t -q > /dev/null \
+            || die 'nginx config test failed; the proxy keeps running with its old config'
         compose up -d --no-build --no-deps --wait proxy
         reload_proxy
     fi
