@@ -20,6 +20,7 @@ const battery: ProjectBody = {
   created_at: '2026-11-10T09:30:00Z',
   archived_at: null,
   default_rating_method: null,
+  is_favorite: false,
   version: 1,
 }
 const shared: ProjectBody = { ...battery, id: '7a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d', name: 'Shared', role: 'EDITOR' }
