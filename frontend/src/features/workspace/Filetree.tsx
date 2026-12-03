@@ -85,7 +85,7 @@ function FiletreeBranch({ node, item = node, parent, projectId, selectedPath, se
               </Button>
             </CollapsibleTrigger>
           ) : <span aria-hidden="true" className="w-6 shrink-0" />}
-          <FiletreeLink node={node} projectId={projectId} search={search} icon={Icon} onKeyDown={onKeyDown} />
+          <FiletreeLink node={node} projectId={projectId} search={search} icon={Icon} onKeyDown={onKeyDown} draggable={rowDrag.props.draggable && false} />
         </div>
         {hasChildren && (
           <CollapsibleContent asChild forceMount hidden={!expanded}>

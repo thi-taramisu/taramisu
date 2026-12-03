@@ -403,6 +403,14 @@ describe('Filetree', () => {
       renderDraggable({ onDelete: vi.fn<NonNullable<FiletreeDragProps['onDelete']>>() })
       expect(Array.from(document.querySelectorAll('[draggable] > a'), (link) => link.textContent)).toEqual(['IT-1 Headlamp', 'Rear lights'])
     })
+
+    it('drags the row, not its link, so Safari shows the drag card instead of its link preview', () => {
+      renderDraggable({ onDelete: vi.fn<NonNullable<FiletreeDragProps['onDelete']>>() })
+      const links = Array.from(document.querySelectorAll('[draggable="true"] > a'))
+      expect(links).not.toHaveLength(0)
+      for (const link of links) expect(link).toHaveAttribute('draggable', 'false')
+      expect(screen.getByRole('link', { name: /Rear lights/ }).closest('[data-filetree-row]')).toHaveAttribute('draggable', 'true')
+    })
   })
 
   it('shows an empty state without navigation controls', () => {
