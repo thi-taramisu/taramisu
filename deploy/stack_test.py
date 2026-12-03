@@ -965,10 +965,15 @@ class RollingDeployTest(unittest.TestCase):
         broken: set[str] = set()
         load = LoadGenerator(STACK.base_url, None, "rollback_frontend", interval=0.02, path="/")
         try:
-            # A version whose container runs but never serves, started next to the working one and left behind.
+            # A version whose container runs but never becomes ready, started next to the working one and left behind:
+            # a build without files, whose NGINX answers with errors and stops like the real one.
             with tempfile.TemporaryDirectory() as tmp:
                 override = Path(tmp) / "broken-frontend.yaml"
-                override.write_text('services:\n  frontend:\n    command: ["sleep", "600"]\n', encoding="utf-8")
+                override.write_text(
+                    'services:\n  frontend:\n    command: ["sh", "-c", '
+                    '"rm -rf /usr/share/nginx/html/* && exec nginx -g \'daemon off;\'"]\n',
+                    encoding="utf-8",
+                )
                 files = [arg for path in (*COMPOSE_FILES, override) for arg in ("-f", str(path))]
                 _run([
                     "docker", "compose", "--env-file", str(ENV_FILE), "--env-file", str(REPO_ROOT / "storage" / ".env"),
