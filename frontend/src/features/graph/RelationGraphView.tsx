@@ -65,7 +65,7 @@ export function RelationGraphView({ type }: { type: GraphElement['type'] }) {
     id: element.key,
     type: 'relation',
     position: positions.get(element.key)!,
-    data: { element, minimal, active: element.key === focus, inspect: (key) => setSelected({ focus, key }) },
+    data: { element, href: destination(element, true), graphHref: destination(element), minimal, active: element.key === focus, inspect: (key) => setSelected({ focus, key }) },
   }))
   const edges: Edge[] = visible.relations.map((relation) => {
     const start = portPositions.get(relation.source)!
