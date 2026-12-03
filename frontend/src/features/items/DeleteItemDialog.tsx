@@ -50,11 +50,22 @@ function deletedWithItem(t: TFunction, language: string, elements: readonly Tree
   return counts.length > 0 ? t('ui:deleteItemChildren', { elements: new Intl.ListFormat(language).format(counts) }) : ''
 }
 
+interface DeleteItemDialogProps {
+  projectId: string
+  item: Pick<ItemDefinition, 'id' | 'name'>
+  /** Opens the dialog from elsewhere, e.g. the delete zone of the tree; without it the dialog has its own button. */
+  open?: boolean
+  onOpenChange?: (open: boolean) => void
+  /** Replaces going to the project page after the item is deleted. */
+  onDeleted?: () => void
+}
+
 /** Confirmation before deleting an item; not in the wireframes, built from the shadcn AlertDialog. */
-export function DeleteItemDialog({ item }: { item: ItemDefinition }) {
+export function DeleteItemDialog({ projectId, item, open: controlledOpen, onOpenChange, onDeleted }: DeleteItemDialogProps) {
   const { t, i18n } = useTranslation()
-  const projectId = item.tara_project_id
-  const [open, setOpen] = useState(false)
+  const [ownOpen, setOwnOpen] = useState(false)
+  const open = controlledOpen ?? ownOpen
+  const setOpen = onOpenChange ?? setOwnOpen
   const navigate = useNavigate()
   // The warning must name what is deleted, so the action waits for the counts. They are loaded
   // separately because the tree shows a failed request as an item with nothing below it.
@@ -69,7 +80,13 @@ export function DeleteItemDialog({ item }: { item: ItemDefinition }) {
   const loaded = children.isSuccess && unassigned.isSuccess
 
   function handleDelete() {
-    deleteItem.mutate(undefined, { onSuccess: () => navigate(`/projects/${projectId}`) })
+    deleteItem.mutate(undefined, {
+      onSuccess: () => {
+        setOpen(false)
+        if (onDeleted) onDeleted()
+        else navigate(`/projects/${projectId}`)
+      },
+    })
   }
 
   return (
@@ -81,12 +98,14 @@ export function DeleteItemDialog({ item }: { item: ItemDefinition }) {
         setOpen(next)
       }}
     >
-      <AlertDialogTrigger asChild>
-        <Button variant="outline" size="sm">
-          <Trash2 aria-hidden="true" />
-          {t('ui:deleteItem')}
-        </Button>
-      </AlertDialogTrigger>
+      {controlledOpen === undefined && (
+        <AlertDialogTrigger asChild>
+          <Button variant="outline" size="sm">
+            <Trash2 aria-hidden="true" />
+            {t('ui:deleteItem')}
+          </Button>
+        </AlertDialogTrigger>
+      )}
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>{t('ui:deleteItemTitle', { name: item.name })}</AlertDialogTitle>
