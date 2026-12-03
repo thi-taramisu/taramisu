@@ -44,13 +44,15 @@ def main():
             sys.exit("Set API_TOKEN for this origin. Automatic dev login uses http://localhost.")
         token = local_token()
     print(f"Testing {origin}/api/v1/projects", flush=True)
-    network = ["--network", "host"] if loopback else []
-    command = [
-        "docker", "run", "--rm", "-i", *network,
-        "-e", "BASE_URL", "-e", "API_TOKEN", "grafana/k6:2.4.0", "run", "-",
-    ]
+    compose_file = Path(__file__).with_name("compose.loadtest.yaml")
+    command = ["docker", "compose", "-f", str(compose_file), "run", "--rm", "-T", "k6"]
+    env = os.environ | {
+        "BASE_URL": origin,
+        "API_TOKEN": token,
+        "K6_NETWORK_MODE": "host" if loopback else "bridge",
+    }
     with Path(__file__).with_name("loadtest").joinpath("projects.js").open("rb") as script:
-        return subprocess.run(command, stdin=script, env=os.environ | {"BASE_URL": origin, "API_TOKEN": token}).returncode
+        return subprocess.run(command, stdin=script, env=env).returncode
 
 
 if __name__ == "__main__":
