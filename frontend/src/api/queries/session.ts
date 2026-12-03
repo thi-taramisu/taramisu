@@ -11,7 +11,7 @@ import { useAuth } from '@/auth/useAuth'
 
 /** Counts the ended sessions per query client, so a mutation can tell whether its session still lasts. */
 const endedSessions = new WeakMap<QueryClient, number>()
-const sessionOf = (queryClient: QueryClient) => endedSessions.get(queryClient) ?? 0
+export const sessionOf = (queryClient: QueryClient) => endedSessions.get(queryClient) ?? 0
 
 /** Signed out: the cached data of the last session (projects, their content, search results) is not shown. */
 export function useResetQueriesOnSignOut() {

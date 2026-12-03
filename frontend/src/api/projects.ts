@@ -1,3 +1,4 @@
+import { unwrap } from './unwrap'
 import type { ApiClient } from './client'
 import { ApiError } from './errors'
 import { exampleProject } from './mocks/data/headlamp'
@@ -12,21 +13,6 @@ import type { ProjectService } from './services/projects'
 // until it lives in the backend (#250).
 
 type ProjectBody = components['schemas']['TaraProjectBody']
-
-/** What openapi-fetch returns for every call: the data, or the problem details with the response. */
-interface FetchResult<T> {
-  data?: T
-  error?: { detail?: string; title?: string }
-  response: Response
-}
-
-async function unwrap<T>(call: Promise<FetchResult<T>>): Promise<T> {
-  const { data, error, response } = await call
-  if (!response.ok) {
-    throw new ApiError(response.status, error?.detail ?? error?.title ?? (response.statusText || 'Request failed.'))
-  }
-  return data as T
-}
 
 const isExample = (projectId: string) => projectId === exampleProject.id
 

@@ -5,20 +5,20 @@ import type { NewProject, Project, ProjectUpdate } from '../models/project'
 
 // The list has its own key: everything below a project uses the prefix ['projects', projectId] (see
 // `items.ts`), and refreshing the list must not refetch every project's tree.
-const keys = {
+export const projectKeys = {
   list: ['project-list'] as const,
   project: (projectId: string) => ['projects', projectId, 'details'] as const,
 }
 
 export function useProjects() {
   const api = useApi()
-  return useQuery({ queryKey: keys.list, queryFn: () => api.projects.list() })
+  return useQuery({ queryKey: projectKeys.list, queryFn: () => api.projects.list() })
 }
 
 export function useProject(projectId: string) {
   const api = useApi()
   // 404s are not retried, see the query client in `main.tsx`.
-  return useQuery({ queryKey: keys.project(projectId), queryFn: () => api.projects.get(projectId) })
+  return useQuery({ queryKey: projectKeys.project(projectId), queryFn: () => api.projects.get(projectId) })
 }
 
 /**
@@ -39,8 +39,8 @@ function useStoreProject() {
   const queryClient = useQueryClient()
   return (project: Project) => {
     void queryClient.invalidateQueries({ queryKey: ['search'] })
-    queryClient.setQueryData(keys.project(project.id), project)
-    queryClient.setQueryData<Project[]>(keys.list, (projects) => {
+    queryClient.setQueryData(projectKeys.project(project.id), project)
+    queryClient.setQueryData<Project[]>(projectKeys.list, (projects) => {
       if (!projects) return projects
       return projects.some((p) => p.id === project.id)
         ? projects.map((p) => (p.id === project.id ? project : p))
@@ -80,18 +80,18 @@ export function useSetFavorite() {
     mutationFn: ({ projectId, favorite }: { projectId: string; favorite: boolean }) =>
       api.projects.setFavorite(projectId, favorite),
     onMutate: async ({ projectId, favorite }) => {
-      await queryClient.cancelQueries({ queryKey: keys.list })
-      const previous = queryClient.getQueryData<Project[]>(keys.list)
-      queryClient.setQueryData<Project[]>(keys.list, (projects) =>
+      await queryClient.cancelQueries({ queryKey: projectKeys.list })
+      const previous = queryClient.getQueryData<Project[]>(projectKeys.list)
+      queryClient.setQueryData<Project[]>(projectKeys.list, (projects) =>
         projects?.map((p) => (p.id === projectId ? { ...p, favorite } : p)))
       return { previous }
     },
     onError: (_error, _variables, context) => {
-      queryClient.setQueryData(keys.list, context?.previous)
+      queryClient.setQueryData(projectKeys.list, context?.previous)
     },
     // The list already shows the new state; only the project's own query still needs it.
     onSuccess: (_, { projectId, favorite }) =>
-      queryClient.setQueryData<Project>(keys.project(projectId), (project) => project && { ...project, favorite }),
+      queryClient.setQueryData<Project>(projectKeys.project(projectId), (project) => project && { ...project, favorite }),
   })
 }
 
@@ -113,10 +113,10 @@ export function useDeleteProject() {
   return useSessionMutation({
     mutationFn: (projectId: string) => api.projects.delete(projectId),
     onSuccess: (_, projectId) => {
-      queryClient.setQueryData<Project[]>(keys.list, (projects) => projects?.filter((p) => p.id !== projectId))
-      queryClient.removeQueries({ queryKey: keys.project(projectId) })
+      queryClient.setQueryData<Project[]>(projectKeys.list, (projects) => projects?.filter((p) => p.id !== projectId))
+      queryClient.removeQueries({ queryKey: projectKeys.project(projectId) })
       void queryClient.invalidateQueries({ queryKey: ['search'] })
-      return queryClient.invalidateQueries({ queryKey: keys.list })
+      return queryClient.invalidateQueries({ queryKey: projectKeys.list })
     },
   })
 }
