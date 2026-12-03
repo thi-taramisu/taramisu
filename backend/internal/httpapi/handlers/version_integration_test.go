@@ -304,6 +304,7 @@ func TestConflictingEditsPostgres(t *testing.T) {
 			fmt.Sprintf(`{"threat_scenario_id":%q,"asset_cybersecurity_property_id":%q}`, threat, otherProperty),
 			fmt.Sprintf(`{"asset_cybersecurity_property_id":%q}`, property), false},
 		{"damage scenario", content + "/damage-scenarios", `{"title":"Control loss"}`, `{"title":"Steering loss","road_user_harm_description":"Injury"}`, `{"road_user_harm_description":null}`, false},
+		{"threat scenario", content + "/threat-scenarios", `{"title":"Spoofing"}`, `{"title":"CAN spoofing","elicitation_method":"STRIDE"}`, `{"technical_notes":"Gateway"}`, false},
 		{"impact rating", content + "/damage-scenarios/" + damage + "/impact-ratings", `{"impact_category":"FINANCIAL","rating_value":"MAJOR"}`, `{"impact_category":"FINANCIAL","rating_value":"SEVERE"}`, `{"omission_or_rating_rationale":"Costs"}`, false},
 		{"attack path", content + "/attack-paths", `{"title":"Interface"}`, `{"title":"Debug interface","analysis_approach":"BOTTOM_UP"}`, `{"title":"Debug port"}`, false},
 		{"feasibility rating", content + "/attack-paths/" + attackPath + "/feasibility-rating", `{"rationale":"Physical access"}`, `{"rationale":"Debug connector"}`, `{"rationale":null}`, true},
