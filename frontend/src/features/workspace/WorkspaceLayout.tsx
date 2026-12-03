@@ -1,9 +1,11 @@
 import { useState } from 'react'
-import { Outlet, useParams, useSearchParams } from 'react-router-dom'
+import { Outlet, useLocation, useMatch, useParams, useSearchParams } from 'react-router-dom'
 import { Bot } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
+import { BackendRecordPage } from './BackendRecordPage'
+import { useAuth } from '../../auth/useAuth'
 import { NotFoundPage } from '../../pages/NotFoundPage'
 import { AssistantPanel } from '../assistant/AssistantPanel'
 import { useAssistantEnabled } from '../../api/queries/assistant'
@@ -11,6 +13,8 @@ import { isNotFound } from '../../api/errors'
 import { useProjectTree } from '../../api/queries/items'
 import { useProject, useProjectAccess } from '../../api/queries/projects'
 import { ArchivedProjectBanner } from '../projects/ArchivedProjectBanner'
+import { ENTITY_TYPES, findNode } from './entities'
+import type { EntityType } from '../../api/models/tree'
 import { Filetree } from './Filetree'
 import { NewElementMenu } from './NewElementMenu'
 import { ProjectHeader } from './ProjectHeader'
@@ -29,6 +33,19 @@ function loadAssistantOpen(): boolean {
 
 /** Project workspace from the Concept 2 wireframes: header with graph toggle, element tree, content, assistant. */
 export function WorkspaceLayout() {
+  const { projectId = '' } = useParams()
+  const { state } = useLocation()
+  const { status } = useAuth()
+  const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i
+  const backendProject = status === 'authenticated' && uuid.test(projectId)
+  if (backendProject && state?.backendSearch) {
+    return <BackendRecordPage projectId={projectId} />
+  }
+  return <ProjectWorkspace backendProject={backendProject} />
+}
+
+function ProjectWorkspace({ backendProject }: { backendProject: boolean }) {
+  const entity = useMatch('/projects/:projectId/:type/:entityId')?.params
   const { t } = useTranslation()
   const { projectId = '' } = useParams()
   const [searchParams, setSearchParams] = useSearchParams()
@@ -50,6 +67,13 @@ export function WorkspaceLayout() {
 
   // Deleted and unknown projects have no workspace.
   if (isNotFound(project.error)) return <NotFoundPage />
+
+  if (backendProject && entity?.type && entity.entityId && Object.hasOwn(ENTITY_TYPES, entity.type)) {
+    if (project.data && tree.isPending) return <output>{t('ui:loading')}</output>
+    if (tree.data && !findNode(entity.type as EntityType, entity.entityId, tree.data)) {
+      return <BackendRecordPage projectId={projectId} />
+    }
+  }
 
   return (
     <div className="flex h-screen flex-col">

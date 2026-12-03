@@ -126,15 +126,17 @@ changes, are skipped when the session ended while the request ran.
 ## Global search
 
 Open Search from the project-list sidebar or the project header, or press **Ctrl/Cmd + K** on any route. The centered dialog
-focuses its input, searches names, internal IDs and display IDs (for example `TS-1`), and opens the selected result with Enter.
+focuses its input, searches names, titles and element display IDs (for example `TS-1`), and opens the selected result with Enter.
 Arrow Up/Down moves through results; Escape, the close button or an outside click closes the dialog and returns focus.
 The dialog stays anchored near the top with a fixed-height, scrollable results area. Input is debounced by 250 ms; filters apply
 immediately. While typing, previous results stay visible but cannot be opened until the current search finishes.
 
 Project and element-type filters can be combined. Toggle a selected type button to remove that type; project chips have a remove button.
 Several types or projects are ORed within that filter; project and type filters
-are ANDed. Opening in a project workspace or its settings starts with that project's filter. Remove its chip to search all accessible
-projects; opening on the project list starts without a project filter. A new search session resets the query and filters.
+are ANDed. Opening in a project workspace or its settings starts with that project's filter when it appears in the search directory.
+Remove its chip to search all accessible
+projects. The project list and signed-in example routes such as `/projects/headlamp` start without a project filter.
+A new search session resets the query and filters. Signing out closes an open search.
 Results include the project, type and ID. Further matches are available through **Load more results**.
 
 Start with `item:` or type `item` and press Tab to activate the Item filter and keep typing a name or ID.
@@ -147,16 +149,13 @@ The project picker is a non-modal popover with its own local name/ID lookup. It 
 matches initially and offers **Show more projects** for browsing. Arrow keys and Enter work across these batches. Escape closes the
 picker first and returns focus to its trigger; the global query and selected filters stay intact.
 
-The frontend currently uses `SearchService` (`src/api/services/search.ts`) and the live in-memory mock stores. Project list changes
-survive route navigation and are shared with search; a reload still resets all mock data. The project service reuses the structure
-introduced in PR #286. Search reads all stored elements, including unlinked scenarios, rather than indexing only visible Filetree nodes.
-TanStack Query isolates requests by search session, query, filters and user identity and cancels outdated requests.
-Results from another query are never used as placeholder data. Mutations invalidate search results alongside their entity queries.
-
-The real search endpoint, generated API types, pagination contract and membership authorization are pending **#240** and **#239**.
-The mock scopes results to the projects returned by its project service, including when a caller supplies other project IDs. This models
-access restrictions for development; production authorization must be enforced by the backend. Replace the service in `ApiProvider`
-when that contract is available; do not fetch unauthorized project data and filter it in the component.
+Signed-in search uses the authenticated client for `GET /api/v1/search` and loads its project filter choices
+from `GET /api/v1/projects`. Enter a query to search. The server scopes matches to accessible projects and supplies
+the offset for the next page. Signed-out example sessions use the in-memory project and element stores.
+Selecting a match opens its project or element URL.
+Project results open the normal workspace. Backend element results open in a read-only view.
+Search uses individual record endpoints when available. Threat scenarios and direct child-element links without a parent item ID
+use the project export, which records an export in the backend log.
 
 ## Sentry
 

@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
-import { useInfiniteQuery } from '@tanstack/react-query'
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
 import { LoaderCircle, Search, X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
@@ -8,12 +8,17 @@ import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } fr
 import { Input } from '@/components/ui/input'
 import { useApi } from '../../api/ApiProvider'
 import type { SearchResult, SearchType } from '../../api/models/search'
-import { useProjects } from '../../api/queries/projects'
 import { useAuth } from '../../auth/useAuth'
 import { SearchFilters } from './SearchFilters'
 import { SearchResults } from './SearchResults'
 import { searchResultKey, searchResultPath } from './search'
 import { parseSearchCommands, searchTypeCommand } from './searchCommands'
+
+function backendQueryHint(query: string) {
+  if (!query) return 'search.enterQuery'
+  if (Array.from(query).length > 100) return 'search.queryTooLong'
+  if (query.includes('\0') || !/[^\p{White_Space}\p{Mn}\p{Me}]/u.test(query)) return 'search.invalidQuery'
+}
 
 export function SearchDialog({ sessionId, open, projectId, onOpenChange, returnFocus }: {
   sessionId: number
@@ -26,10 +31,20 @@ export function SearchDialog({ sessionId, open, projectId, onOpenChange, returnF
   const api = useApi()
   const navigate = useNavigate()
   const { status, user } = useAuth()
-  const projects = useProjects()
+  const projects = useQuery({
+    queryKey: ['search-projects', sessionId, status, user?.sub],
+    queryFn: ({ signal }) => api.search.listProjects(signal),
+    enabled: open,
+    gcTime: 0,
+    retry: false,
+  })
   const [query, setQuery] = useState('')
   const [debouncedQuery, setDebouncedQuery] = useState('')
-  const [projectIds, setProjectIds] = useState(projectId ? [projectId] : [])
+  const backendSearch = status === 'authenticated'
+  const [selectedProjects, setProjectIds] = useState<string[]>()
+  const hasRouteProject = projectId && (!backendSearch || projects.data?.some((p) => p.id === projectId))
+  const projectIds = selectedProjects ?? (hasRouteProject ? [projectId] : [])
+  const resolvingProject = backendSearch && projectId && !selectedProjects && projects.isPending
   const [types, setTypes] = useState<SearchType[]>([])
   const [selectedKey, setSelectedKey] = useState<string>()
   const inputRef = useRef<HTMLInputElement>(null)
@@ -43,22 +58,24 @@ export function SearchDialog({ sessionId, open, projectId, onOpenChange, returnF
     return () => window.clearTimeout(timeout)
   }, [query])
 
+  const queryHint = backendSearch ? backendQueryHint(debouncedQuery) : undefined
+
   const search = useInfiniteQuery({
     // Each query/filter/session gets its own request and cancellation signal. Do not retain another query's results.
     queryKey: ['search', sessionId, status, user?.sub, debouncedQuery, projectIds.toSorted(), types.toSorted()],
     queryFn: ({ signal, pageParam }) => api.search.search({ query: debouncedQuery, projectIds, types, offset: pageParam }, { signal }),
     initialPageParam: 0,
     getNextPageParam: (page) => page.nextOffset ?? undefined,
-    enabled: open,
+    enabled: open && !queryHint && !resolvingProject,
     gcTime: 0,
     retry: false,
   })
-  const failed = projects.isError || (search.isError && !search.isFetchNextPageError)
+  const failed = search.isError && !search.isFetchNextPageError
   const results = failed ? [] : search.data?.pages.flatMap((page) => page.results) ?? []
   const total = search.data?.pages[0]?.total ?? 0
   const activeKey = results.some((result) => searchResultKey(result) === selectedKey) ? selectedKey : results[0] && searchResultKey(results[0])
   const activeIndex = results.findIndex((result) => searchResultKey(result) === activeKey)
-  const searching = debouncing || search.isPending || projects.isPending
+  const searching = debouncing || (!queryHint && search.isPending)
 
   useEffect(() => {
     if (activeKey) resultsRef.current?.querySelector('[aria-selected="true"]')?.scrollIntoView?.({ block: 'nearest' })
@@ -67,7 +84,10 @@ export function SearchDialog({ sessionId, open, projectId, onOpenChange, returnF
   function choose(result: SearchResult) {
     if (searching) return
     onOpenChange(false)
-    navigate(searchResultPath(result))
+    const state = backendSearch && result.type !== 'projects'
+      ? { backendSearch: true, searchItemId: result.item?.id }
+      : null
+    navigate(searchResultPath(result), { state })
   }
 
   function changeQuery(value: string, completedType?: SearchType) {
@@ -121,8 +141,8 @@ export function SearchDialog({ sessionId, open, projectId, onOpenChange, returnF
             role="combobox"
             aria-label={t('search.inputLabel')}
             aria-autocomplete="list"
-            aria-expanded={!failed}
-            aria-controls={listId}
+            aria-expanded={!failed && !queryHint}
+            aria-controls={failed || queryHint ? undefined : listId}
             aria-activedescendant={!searching && activeIndex >= 0 ? `${listId}-${activeIndex}` : undefined}
             aria-describedby={hintId}
             value={query}
@@ -146,14 +166,19 @@ export function SearchDialog({ sessionId, open, projectId, onOpenChange, returnF
           onProjectsChange={(ids) => { setDebouncedQuery(query.trim()); setProjectIds(ids); setSelectedKey(undefined) }}
           onTypesChange={(values) => { setDebouncedQuery(query.trim()); setTypes(values); setSelectedKey(undefined) }}
         />
+        {projects.isError && (
+          <div className="flex items-center gap-2 px-4 py-1">
+            <p role="alert">{t('search.projectLoadError')}</p>
+            <Button type="button" variant="outline" size="sm" onClick={() => void projects.refetch()}>{t('ui:retry')}</Button>
+          </div>
+        )}
         <div ref={resultsRef} aria-busy={searching} className="h-[min(52dvh,28rem)] min-h-0 shrink overflow-y-auto overscroll-contain">
-          {failed ? (
+          {queryHint ? (
+            <output className="block px-5 py-8 text-center text-muted-foreground">{t(queryHint)}</output>
+          ) : failed ? (
             <div className="space-y-2 px-5 py-8 text-center">
               <p role="alert">{t('search.loadError')}</p>
-              <Button type="button" variant="outline" size="sm" onClick={() => {
-                if (projects.isError) void projects.refetch()
-                void search.refetch()
-              }}>{t('ui:retry')}</Button>
+              <Button type="button" variant="outline" size="sm" onClick={() => void search.refetch()}>{t('ui:retry')}</Button>
             </div>
           ) : (
             <>

@@ -41,7 +41,10 @@ export function ProjectFilter({ projects, selectedIds, onChange }: {
     setVisibleCount(PAGE_SIZE)
   }
 
+  const limitReached = selected.size >= 100
+
   function toggle(projectId: string) {
+    if (limitReached && !selected.has(projectId)) return
     onChange(selected.has(projectId) ? selectedIds.filter((id) => id !== projectId) : [...selectedIds, projectId])
     input.current?.focus()
   }
@@ -115,6 +118,7 @@ export function ProjectFilter({ projects, selectedIds, onChange }: {
               role="option"
               tabIndex={-1}
               aria-label={`${project.name} (${project.id})`}
+              disabled={limitReached && !selected.has(project.id)}
               aria-selected={selected.has(project.id)}
               data-active={project.id === activeProject?.id}
               className={cn('flex w-full items-center gap-2 rounded-md px-2 py-2 text-left text-sm', project.id === activeProject?.id && 'bg-accent text-accent-foreground')}
@@ -140,6 +144,7 @@ export function ProjectFilter({ projects, selectedIds, onChange }: {
               input.current?.focus()
             }}>{t('search.showMoreProjects')}</Button>
           )}
+          {limitReached && <p>{t('search.projectLimit')}</p>}
           <p id={hintId} className="px-1">{t('search.projectHint')}</p>
         </div>
       </PopoverContent>
