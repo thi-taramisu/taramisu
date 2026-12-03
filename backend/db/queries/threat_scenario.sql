@@ -9,11 +9,10 @@ WITH display AS (
 )
 INSERT INTO threat_scenario (
     item_definition_id, tara_project_id, display_number, title, cause_of_compromise, elicitation_method,
-    technical_notes, aggregated_attack_feasibility, max_risk_score
+    technical_notes
 )
 SELECT sqlc.arg(item_definition_id), display.tara_project_id, display.last_number, sqlc.arg(title),
-    sqlc.narg(cause_of_compromise), sqlc.narg(elicitation_method), sqlc.narg(technical_notes),
-    sqlc.narg(aggregated_attack_feasibility), sqlc.narg(max_risk_score)
+    sqlc.narg(cause_of_compromise), sqlc.narg(elicitation_method), sqlc.narg(technical_notes)
 FROM display
 RETURNING *;
 

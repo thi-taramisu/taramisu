@@ -27,7 +27,6 @@ var versionedOperations = []string{
 	"replace-damage-scenario", "update-damage-scenario", "delete-damage-scenario",
 	"replace-threat-scenario", "update-threat-scenario", "delete-threat-scenario",
 	"replace-impact-rating", "update-impact-rating", "delete-impact-rating",
-	"replace-risk-value", "update-risk-value", "delete-risk-value",
 	"replace-risk-treatment-decision", "update-risk-treatment-decision", "delete-risk-treatment-decision",
 }
 

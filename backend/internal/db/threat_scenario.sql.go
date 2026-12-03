@@ -20,23 +20,20 @@ WITH display AS (
 )
 INSERT INTO threat_scenario (
     item_definition_id, tara_project_id, display_number, title, cause_of_compromise, elicitation_method,
-    technical_notes, aggregated_attack_feasibility, max_risk_score
+    technical_notes
 )
 SELECT $1, display.tara_project_id, display.last_number, $2,
-    $3, $4, $5,
-    $6, $7
+    $3, $4, $5
 FROM display
-RETURNING id, item_definition_id, tara_project_id, display_number, title, cause_of_compromise, elicitation_method, technical_notes, aggregated_attack_feasibility, max_risk_score, version
+RETURNING id, item_definition_id, tara_project_id, display_number, title, cause_of_compromise, elicitation_method, technical_notes, version
 `
 
 type CreateThreatScenarioParams struct {
-	ItemDefinitionID            pgtype.UUID
-	Title                       string
-	CauseOfCompromise           *string
-	ElicitationMethod           *ElicitationMethod
-	TechnicalNotes              *string
-	AggregatedAttackFeasibility *AttackFeasibility
-	MaxRiskScore                *int32
+	ItemDefinitionID  pgtype.UUID
+	Title             string
+	CauseOfCompromise *string
+	ElicitationMethod *ElicitationMethod
+	TechnicalNotes    *string
 }
 
 // Assigns the next display number of the project's threat scenarios (see CreateItemDefinition).
@@ -48,8 +45,6 @@ func (q *Queries) CreateThreatScenario(ctx context.Context, arg CreateThreatScen
 		arg.CauseOfCompromise,
 		arg.ElicitationMethod,
 		arg.TechnicalNotes,
-		arg.AggregatedAttackFeasibility,
-		arg.MaxRiskScore,
 	)
 	var i ThreatScenario
 	err := row.Scan(
@@ -61,8 +56,6 @@ func (q *Queries) CreateThreatScenario(ctx context.Context, arg CreateThreatScen
 		&i.CauseOfCompromise,
 		&i.ElicitationMethod,
 		&i.TechnicalNotes,
-		&i.AggregatedAttackFeasibility,
-		&i.MaxRiskScore,
 		&i.Version,
 	)
 	return i, err
@@ -86,7 +79,7 @@ func (q *Queries) DeleteThreatScenario(ctx context.Context, arg DeleteThreatScen
 }
 
 const getThreatScenario = `-- name: GetThreatScenario :one
-SELECT id, item_definition_id, tara_project_id, display_number, title, cause_of_compromise, elicitation_method, technical_notes, aggregated_attack_feasibility, max_risk_score, version FROM threat_scenario WHERE id = $1 AND item_definition_id = $2
+SELECT id, item_definition_id, tara_project_id, display_number, title, cause_of_compromise, elicitation_method, technical_notes, version FROM threat_scenario WHERE id = $1 AND item_definition_id = $2
 `
 
 type GetThreatScenarioParams struct {
@@ -106,15 +99,13 @@ func (q *Queries) GetThreatScenario(ctx context.Context, arg GetThreatScenarioPa
 		&i.CauseOfCompromise,
 		&i.ElicitationMethod,
 		&i.TechnicalNotes,
-		&i.AggregatedAttackFeasibility,
-		&i.MaxRiskScore,
 		&i.Version,
 	)
 	return i, err
 }
 
 const getThreatScenarioForDelete = `-- name: GetThreatScenarioForDelete :one
-SELECT id, item_definition_id, tara_project_id, display_number, title, cause_of_compromise, elicitation_method, technical_notes, aggregated_attack_feasibility, max_risk_score, version FROM threat_scenario WHERE id = $1 AND item_definition_id = $2
+SELECT id, item_definition_id, tara_project_id, display_number, title, cause_of_compromise, elicitation_method, technical_notes, version FROM threat_scenario WHERE id = $1 AND item_definition_id = $2
 FOR UPDATE
 `
 
@@ -135,15 +126,13 @@ func (q *Queries) GetThreatScenarioForDelete(ctx context.Context, arg GetThreatS
 		&i.CauseOfCompromise,
 		&i.ElicitationMethod,
 		&i.TechnicalNotes,
-		&i.AggregatedAttackFeasibility,
-		&i.MaxRiskScore,
 		&i.Version,
 	)
 	return i, err
 }
 
 const getThreatScenarioForUpdate = `-- name: GetThreatScenarioForUpdate :one
-SELECT id, item_definition_id, tara_project_id, display_number, title, cause_of_compromise, elicitation_method, technical_notes, aggregated_attack_feasibility, max_risk_score, version FROM threat_scenario WHERE id = $1 AND item_definition_id = $2
+SELECT id, item_definition_id, tara_project_id, display_number, title, cause_of_compromise, elicitation_method, technical_notes, version FROM threat_scenario WHERE id = $1 AND item_definition_id = $2
 FOR NO KEY UPDATE
 `
 
@@ -164,15 +153,13 @@ func (q *Queries) GetThreatScenarioForUpdate(ctx context.Context, arg GetThreatS
 		&i.CauseOfCompromise,
 		&i.ElicitationMethod,
 		&i.TechnicalNotes,
-		&i.AggregatedAttackFeasibility,
-		&i.MaxRiskScore,
 		&i.Version,
 	)
 	return i, err
 }
 
 const listThreatScenarios = `-- name: ListThreatScenarios :many
-SELECT id, item_definition_id, tara_project_id, display_number, title, cause_of_compromise, elicitation_method, technical_notes, aggregated_attack_feasibility, max_risk_score, version FROM threat_scenario
+SELECT id, item_definition_id, tara_project_id, display_number, title, cause_of_compromise, elicitation_method, technical_notes, version FROM threat_scenario
 WHERE item_definition_id = $1
 ORDER BY title, id
 LIMIT $3 OFFSET $2
@@ -202,8 +189,6 @@ func (q *Queries) ListThreatScenarios(ctx context.Context, arg ListThreatScenari
 			&i.CauseOfCompromise,
 			&i.ElicitationMethod,
 			&i.TechnicalNotes,
-			&i.AggregatedAttackFeasibility,
-			&i.MaxRiskScore,
 			&i.Version,
 		); err != nil {
 			return nil, err
@@ -220,7 +205,7 @@ const replaceThreatScenario = `-- name: ReplaceThreatScenario :one
 UPDATE threat_scenario
 SET version = threat_scenario.version + 1, title = $3, cause_of_compromise = $4, elicitation_method = $5, technical_notes = $6
 WHERE id = $1 AND item_definition_id = $2
-RETURNING id, item_definition_id, tara_project_id, display_number, title, cause_of_compromise, elicitation_method, technical_notes, aggregated_attack_feasibility, max_risk_score, version
+RETURNING id, item_definition_id, tara_project_id, display_number, title, cause_of_compromise, elicitation_method, technical_notes, version
 `
 
 type ReplaceThreatScenarioParams struct {
@@ -251,8 +236,6 @@ func (q *Queries) ReplaceThreatScenario(ctx context.Context, arg ReplaceThreatSc
 		&i.CauseOfCompromise,
 		&i.ElicitationMethod,
 		&i.TechnicalNotes,
-		&i.AggregatedAttackFeasibility,
-		&i.MaxRiskScore,
 		&i.Version,
 	)
 	return i, err
@@ -265,7 +248,7 @@ SET version = threat_scenario.version + 1, title = COALESCE($1, title),
     elicitation_method = CASE WHEN $4::boolean THEN $5::elicitation_method ELSE elicitation_method END,
     technical_notes = CASE WHEN $6::boolean THEN $7::text ELSE technical_notes END
 WHERE id = $8 AND item_definition_id = $9
-RETURNING id, item_definition_id, tara_project_id, display_number, title, cause_of_compromise, elicitation_method, technical_notes, aggregated_attack_feasibility, max_risk_score, version
+RETURNING id, item_definition_id, tara_project_id, display_number, title, cause_of_compromise, elicitation_method, technical_notes, version
 `
 
 type UpdateThreatScenarioParams struct {
@@ -302,8 +285,6 @@ func (q *Queries) UpdateThreatScenario(ctx context.Context, arg UpdateThreatScen
 		&i.CauseOfCompromise,
 		&i.ElicitationMethod,
 		&i.TechnicalNotes,
-		&i.AggregatedAttackFeasibility,
-		&i.MaxRiskScore,
 		&i.Version,
 	)
 	return i, err

@@ -45,8 +45,8 @@ func TestProjectDeletePostgres(t *testing.T) {
 	}()
 	// The purge deletes a project with ON DELETE CASCADE. A foreign key below tara_project without it
 	// would pass this test while its table is empty, but make the purge fail for every project with
-	// rows in it. Only the treatment decision's reference to a risk value may stay NO ACTION: both
-	// are deleted together through the threat scenario. The attachment's reference is SET NULL, so
+	// rows in it. Only the treatment decision's reference to a risk value is SET NULL (risk_value_id)
+	// instead: both are deleted together through the threat scenario. The attachment's reference is SET NULL, so
 	// that the attachment cleanup still finds the files of a purged project.
 	rows, err := tx.Query(ctx, `
 		WITH RECURSIVE below(t) AS (

@@ -145,13 +145,13 @@ func TestImportProject(t *testing.T) {
 	})
 
 	for name, tc := range map[string]struct{ body, want string }{
-		"newer format version": {`{"format_version":2,"project":{"name":"P"}}`, "body.format_version"},
-		"missing project name": {`{"format_version":1,"project":{}}`, "name"},
-		"blank project name":   {`{"format_version":1,"project":{"name":"  "}}`, "name"},
-		"unknown field":        {`{"format_version":1,"project":{"name":"P"},"members":[]}`, "members"},
-		"unknown enum value":   {`{"format_version":1,"project":{"name":"P"},"items":[{"name":"I","scope_type":"BOTH"}]}`, "scope_type"},
-		"missing reference":    {`{"format_version":1,"project":{"name":"P"},"items":[{"name":"I","scope_type":"ITEM","threat_scenarios":[{"title":"T","damage_scenario_links":[{}]}]}]}`, "damage_scenario_id"},
-		"risk score too high":  {`{"format_version":1,"project":{"name":"P"},"items":[{"name":"I","scope_type":"ITEM","threat_scenarios":[{"title":"T","risk_values":[{"impact_rating_id":"r","risk_score":6,"determination_method":"RISK_MATRIX"}]}]}]}`, "risk_score"},
+		"newer format version":             {`{"format_version":2,"project":{"name":"P"}}`, "body.format_version"},
+		"missing project name":             {`{"format_version":1,"project":{}}`, "name"},
+		"blank project name":               {`{"format_version":1,"project":{"name":"  "}}`, "name"},
+		"unknown field":                    {`{"format_version":1,"project":{"name":"P"},"members":[]}`, "members"},
+		"unknown enum value":               {`{"format_version":1,"project":{"name":"P"},"items":[{"name":"I","scope_type":"BOTH"}]}`, "scope_type"},
+		"missing reference":                {`{"format_version":1,"project":{"name":"P"},"items":[{"name":"I","scope_type":"ITEM","threat_scenarios":[{"title":"T","damage_scenario_links":[{}]}]}]}`, "damage_scenario_id"},
+		"risk value without impact rating": {`{"format_version":1,"project":{"name":"P"},"items":[{"name":"I","scope_type":"ITEM","threat_scenarios":[{"title":"T","risk_values":[{"id":"v","risk_score":6}]}]}]}`, "impact_rating_id"},
 	} {
 		t.Run("rejects "+name, func(t *testing.T) {
 			store := newFakeProjects(true)

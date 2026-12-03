@@ -42,7 +42,7 @@ const (
 	TargetThreatDamageLink        = "threat_damage_link"
 	TargetThreatAttackPathLink    = "threat_attack_path_link"
 
-	TargetRiskValue             = "risk_value"
+	TargetRiskValue             = "risk_value" // only in events from before #360: risk values are calculated now
 	TargetRiskTreatmentDecision = "risk_treatment_decision"
 )
 
@@ -62,6 +62,10 @@ type Change struct {
 	TargetID   pgtype.UUID
 	Before     any
 	After      any
+	// Also lists the changes of other records that the change caused, such as treatment decisions
+	// that lost their risk value in the recalculation after a rating change. Audit records them after
+	// the change itself, with the same actor; it records none of them for a zero Change.
+	Also []Change
 }
 
 // Created describes a new record; after is the record as the API returns it.

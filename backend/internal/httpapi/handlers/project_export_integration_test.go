@@ -121,7 +121,7 @@ func TestProjectExportPostgres(t *testing.T) {
 			risks += len(threat.RiskValues)
 			decisions += len(threat.RiskTreatmentDecisions)
 		}
-		if propertyLinks != 2 || damageScenarioLinks != 3 || pathLinks != 2 || risks != 3 || decisions != 2 {
+		if propertyLinks != 2 || damageScenarioLinks != 3 || pathLinks != 3 || risks != 5 || decisions != 2 {
 			t.Fatalf("threat links: properties %d, damage %d, paths %d, risks %d, decisions %d",
 				propertyLinks, damageScenarioLinks, pathLinks, risks, decisions)
 		}
