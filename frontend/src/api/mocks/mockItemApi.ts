@@ -148,8 +148,10 @@ export function createMockItemApi(projects: ProjectService = createMockProjectAp
     search: createMockSearchService(projects, documents),
     searchWith: (other) => createMockSearchService(other, documents),
     items: {
-      list: (projectId) =>
-        run(() => [...db.values()].map((entry) => entry.item).filter((item) => item.tara_project_id === projectId)),
+      list: (projectId, page) => run(() => {
+        const items = [...db.values()].map((entry) => entry.item).filter((item) => item.tara_project_id === projectId)
+        return page ? items.slice(page.offset, page.offset + page.limit) : items
+      }),
       get: (projectId, itemId) => run(() => find(projectId, itemId).item),
       create: (projectId, body) =>
         run(() => {
