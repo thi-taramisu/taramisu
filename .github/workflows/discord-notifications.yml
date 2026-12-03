@@ -38,6 +38,7 @@ jobs:
           DISCORD_BACKEND_WEBHOOK: ${{ secrets.DISCORD_BACKEND_WEBHOOK }}
           DISCORD_FRONTEND_WEBHOOK: ${{ secrets.DISCORD_FRONTEND_WEBHOOK }}
           DISCORD_DEVOPS_WEBHOOK: ${{ secrets.DISCORD_DEVOPS_WEBHOOK }}
+          DISCORD_DOCS_WEBHOOK: ${{ secrets.DISCORD_DOCS_WEBHOOK }}
         run: python3 .github/scripts/discord_pr_notifications.py
 
   issue-digest:
@@ -60,4 +61,5 @@ jobs:
           DISCORD_BACKEND_WEBHOOK: ${{ secrets.DISCORD_BACKEND_WEBHOOK }}
           DISCORD_FRONTEND_WEBHOOK: ${{ secrets.DISCORD_FRONTEND_WEBHOOK }}
           DISCORD_DEVOPS_WEBHOOK: ${{ secrets.DISCORD_DEVOPS_WEBHOOK }}
+          DISCORD_DOCS_WEBHOOK: ${{ secrets.DISCORD_DOCS_WEBHOOK }}
         run: python3 .github/scripts/discord_issue_digest.py
