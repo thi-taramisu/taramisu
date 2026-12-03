@@ -9,7 +9,7 @@ WITH project AS (
     INSERT INTO project_role_assignment (tara_project_id, user_id, project_role)
     SELECT id, sqlc.arg(owner_id), 'OWNER' FROM project
 )
-SELECT id, name, description, archived_at, default_rating_method, created_at, version FROM project;
+SELECT id, name, description, archived_at, default_rating_method, title_image_id, created_at, version FROM project;
 
 -- name: GetTaraProject :one
 SELECT * FROM tara_project WHERE id = $1 AND deleted_at IS NULL;
@@ -21,7 +21,7 @@ SELECT * FROM tara_project WHERE id = $1 AND deleted_at IS NULL FOR NO KEY UPDAT
 -- List only projects the caller has a role in, with the caller's highest role. Projects marked as
 -- deleted are left out.
 -- name: ListTaraProjects :many
-SELECT p.id, p.name, p.description, p.archived_at, p.default_rating_method, p.created_at, p.version, max(a.project_role)::project_role AS role
+SELECT p.id, p.name, p.description, p.archived_at, p.default_rating_method, p.title_image_id, p.created_at, p.version, max(a.project_role)::project_role AS role
 FROM tara_project p
 JOIN project_role_assignment a ON a.tara_project_id = p.id
 LEFT JOIN iam_group g ON g.id = a.group_id

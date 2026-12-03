@@ -66,6 +66,7 @@ func (h *TaraProject) Register(api huma.API) {
 }
 
 type TaraProjectBody struct {
+	TitleImageURL       *string    `json:"title_image_url,omitempty" doc:"Authenticated download endpoint for the project title image"`
 	ArchivedAt          *time.Time `json:"archived_at" doc:"Archive timestamp; null for an active project"`
 	DefaultRatingMethod *string    `json:"default_rating_method" enum:"ATTACK_POTENTIAL,CVSS,ATTACK_VECTOR" doc:"Default for new attack paths; null falls back to ATTACK_POTENTIAL"`
 	ID                  string     `json:"id" format:"uuid"`
@@ -179,7 +180,7 @@ func (h *TaraProject) List(ctx context.Context, in *ListTaraProjectsInput) (*Tar
 	out := &TaraProjectListOutput{Body: make([]TaraProjectBody, 0, len(projects))}
 	for _, p := range projects {
 		out.Body = append(out.Body, toTaraProjectBody(db.TaraProject{
-			ID: p.ID, Name: p.Name, Description: p.Description, CreatedAt: p.CreatedAt, DefaultRatingMethod: p.DefaultRatingMethod, ArchivedAt: p.ArchivedAt, Version: p.Version,
+			ID: p.ID, Name: p.Name, Description: p.Description, CreatedAt: p.CreatedAt, DefaultRatingMethod: p.DefaultRatingMethod, ArchivedAt: p.ArchivedAt, TitleImageID: p.TitleImageID, Version: p.Version,
 		}, p.Role))
 	}
 	return out, nil
@@ -278,7 +279,13 @@ func toTaraProjectBody(p db.TaraProject, role db.ProjectRole) TaraProjectBody {
 	if p.ArchivedAt.Valid {
 		archivedAt = &p.ArchivedAt.Time
 	}
+	var imageURL *string
+	if p.TitleImageID.Valid {
+		url := "/api/v1/projects/" + p.ID.String() + "/title-image"
+		imageURL = &url
+	}
 	return TaraProjectBody{
+		TitleImageURL:       imageURL,
 		ArchivedAt:          archivedAt,
 		DefaultRatingMethod: p.DefaultRatingMethod,
 		ID:                  p.ID.String(),
