@@ -121,7 +121,7 @@ LLM_API_KEY=...   # personal SAIA key from https://saia.gwdg.de/keys
 ```
 
 With the flag off, the API does not send questions to the LLM service (the assistant endpoint answers 503), and
-`GET /api/v1/assistant` reports `{"enabled": false}`, so the workspace hides the Assistant button and panel.
+`GET /api/v1/assistant` reports `{"enabled": false}`, so the workspace and the project list hide the Assistant button and panel.
 With the flag on but no `LLM_API_KEY`, the panel is shown and answers that the assistant is not available.
 
 ## Assistant tracing with Langfuse (optional)

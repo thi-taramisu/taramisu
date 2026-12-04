@@ -115,8 +115,8 @@ are checked before archive state. Archive state is checked against the database 
 without caching. Requests already authorized before archiving may still complete.
 
 New project operations inherit archive protection through `InProject`. Only explicit exceptions use
-`.AllowArchived()`: maintenance operations, and the assistant, which is a `POST` but only reads. A read
-permission on a write operation does not bypass protection.
+`.AllowArchived()`: maintenance operations. A read permission on a write operation does not bypass protection.
+The assistant (`POST /api/v1/assistant`) belongs to no project; its tools read projects through `GET` routes.
 Run the backend integration tests with a migrated `TEST_DATABASE_URL` to verify the archive lifecycle,
 filters, maintenance exceptions, and rejection of every registered project-content write.
 

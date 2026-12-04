@@ -37,7 +37,7 @@ var notAuditedYet = []string{
 }
 
 // readOnlyOperations use POST but change nothing, so they have no audit events. The assistant takes the
-// conversation in the request body and only reads the project.
+// conversation in the request body and only reads the caller's projects.
 var readOnlyOperations = []string{"ask-assistant"}
 
 // TestEveryChangeIsDeclaredForAudit makes adding a mutating operation a conscious decision about its
