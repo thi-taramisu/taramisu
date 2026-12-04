@@ -221,6 +221,66 @@ describe('item page', () => {
     expect((await api.items.get('headlamp', 'i-01')).boundary).toBe('Lamps only')
   })
 
+  it('edits the scope type and lifecycle phase, and clears the phase', async () => {
+    const { user, api } = renderApp(`${project}/items/i-01`)
+
+    const scope = await screen.findByLabelText('Scope type')
+    const phase = screen.getByLabelText('Lifecycle phase')
+    expect(scope).toHaveValue('ITEM')
+    expect(phase).toHaveValue('Concept')
+
+    await user.selectOptions(scope, 'COMPONENT')
+    await user.selectOptions(phase, 'Product development')
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    expect(await screen.findByText('Saved.')).toBeInTheDocument()
+    const saved = await api.items.get('headlamp', 'i-01')
+    expect([saved.scope_type, saved.lifecycle_phase]).toEqual(['COMPONENT', 'Product development'])
+
+    await user.selectOptions(phase, 'Not set')
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(async () => expect((await api.items.get('headlamp', 'i-01')).lifecycle_phase).toBeNull())
+  })
+
+  it('edits the optional fields, which are not marked as required', async () => {
+    const { user, api } = renderApp(`${project}/items/i-01`)
+
+    const specs = await screen.findByLabelText('Cybersecurity specifications (WP-10-01)')
+    const unstructured = screen.getByLabelText('Item definition (unstructured, WP-09-01)')
+    expect(screen.getByLabelText('Architectural design')).toHaveValue('')
+    expect(screen.getByLabelText('Boundary *')).toBeInTheDocument()
+
+    await user.type(unstructured, 'Imported definition')
+    await user.type(specs, 'Lamp ECU specification v2')
+    await user.type(screen.getByLabelText('Architectural design'), 'Lamp ECU on CAN')
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+
+    expect(await screen.findByText('Saved.')).toBeInTheDocument()
+    const saved = await api.items.get('headlamp', 'i-01')
+    expect([saved.item_definition_wp_09_01, saved.cybersecurity_specs_wp_10_01, saved.architectural_design]).toEqual([
+      'Imported definition',
+      'Lamp ECU specification v2',
+      'Lamp ECU on CAN',
+    ])
+
+    await user.clear(specs)
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(async () => expect((await api.items.get('headlamp', 'i-01')).cybersecurity_specs_wp_10_01).toBeNull())
+  })
+
+  it('keeps a lifecycle phase that is not one of the offered phases', async () => {
+    const api = createMockItemApi()
+    await api.items.update('headlamp', 'i-01', { lifecycle_phase: 'Production' })
+    const { user } = renderApp(`${project}/items/i-01`, api)
+
+    const boundary = await screen.findByLabelText(/Boundary/)
+    expect(screen.getByLabelText('Lifecycle phase')).toHaveDisplayValue('Production')
+    await user.type(boundary, ' and wiring')
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+
+    expect(await screen.findByText('Saved.')).toBeInTheDocument()
+    expect((await api.items.get('headlamp', 'i-01')).lifecycle_phase).toBe('Production')
+  })
+
   it('does not save a definition without a name', async () => {
     const { user, api } = renderApp(`${project}/items/i-01`)
 
@@ -229,6 +289,17 @@ describe('item page', () => {
 
     expect(screen.getByLabelText(/Name/)).toHaveAccessibleDescription('Name is required.')
     expect((await api.items.get('headlamp', 'i-01')).name).toBe('Headlamp system')
+  })
+
+  it('saves a definition with fields marked * left empty and explains the *', async () => {
+    const { user, api } = renderApp(`${project}/items/i-01`)
+
+    await user.clear(await screen.findByLabelText('Boundary *'))
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+
+    expect(screen.getByText('* Required for a complete item definition.')).toBeInTheDocument()
+    expect(await screen.findByText('Saved.')).toBeInTheDocument()
+    expect((await api.items.get('headlamp', 'i-01')).boundary).toBeNull()
   })
 
   it('shows supporting files as a placeholder', async () => {
@@ -399,5 +470,44 @@ describe('review findings', () => {
 
     expect(await within(tree()).findByRole('link', { name: 'Extra item' })).toBeInTheDocument()
     expect(within(tree()).getByRole('link', { name: 'Headlamp system' })).toBeInTheDocument()
+  })
+})
+
+describe('project from the backend', () => {
+  // Only items are connected for real projects so far; the example project keeps its mocked content (#250).
+  const battery = '/projects/battery-security'
+
+  it('opens the workspace with the items of the project and offers only Item in the "+ New" menu', async () => {
+    const api = createMockItemApi()
+    const item = await api.items.create('battery-security', { name: 'Battery ECU', scope_type: 'ITEM' })
+    const { user } = renderApp(battery, api)
+
+    expect(await within(tree()).findByRole('link', { name: 'Battery ECU' })).toHaveAttribute('href', `${battery}/items/${item.id}`)
+    await user.click(within(tree()).getByRole('button', { name: 'New' }))
+    expect(screen.getAllByRole('menuitem').map((entry) => entry.textContent)).toEqual(['Item'])
+  })
+
+  it('warns before deleting that everything below the item is deleted too', async () => {
+    const api = createMockItemApi()
+    const item = await api.items.create('battery-security', { name: 'Battery ECU', scope_type: 'ITEM' })
+    const { user } = renderApp(`${battery}/items/${item.id}`, api)
+
+    await user.click(await screen.findByRole('button', { name: 'Delete item' }))
+    const dialog = screen.getByRole('alertdialog', { name: 'Delete "Battery ECU"?' })
+    expect(dialog).toHaveTextContent('Everything below the item, such as its assets and scenarios, is deleted with it. This cannot be undone.')
+    await user.click(within(dialog).getByRole('button', { name: 'Delete item' }))
+    await waitFor(async () => expect(await api.items.list('battery-security')).toEqual([]))
+  })
+
+  it('shows Assets and Risks as placeholders, without the asset count', async () => {
+    const api = createMockItemApi()
+    const item = await api.items.create('battery-security', { name: 'Battery ECU', scope_type: 'ITEM' })
+    const { user } = renderApp(`${battery}/items/${item.id}/assets`, api)
+
+    expect(await screen.findByText('Assets: not implemented yet')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Add Asset' })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('link', { name: 'Risks' }))
+    expect(await screen.findByText('Risks: not implemented yet')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Assets' })).toBeInTheDocument()
   })
 })

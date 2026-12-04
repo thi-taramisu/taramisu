@@ -17,6 +17,9 @@ import (
 // ItemDefinitionStore is implemented by db.Store. Changes run inside Audit.
 type ItemDefinitionStore interface {
 	Auditor
+	// LockRiskInputs (db.Store) lets the deletion wait for recalculations of the item: its cascade and a
+	// recalculation would otherwise lock the same rows in opposite order.
+	LockRiskInputs(context.Context, pgtype.UUID) error
 	ListItemDefinitions(context.Context, db.ListItemDefinitionsParams) ([]db.ItemDefinition, error)
 	GetItemDefinition(context.Context, db.GetItemDefinitionParams) (db.ItemDefinition, error)
 	GetItemDefinitionForUpdate(context.Context, db.GetItemDefinitionForUpdateParams) (db.ItemDefinition, error)
@@ -277,6 +280,9 @@ func (h *ItemDefinitions) Delete(ctx context.Context, in *DeleteItemDefinitionIn
 		return nil, err
 	}
 	err = audit(ctx, h.store, func(ctx context.Context) (db.Change, error) {
+		if err := h.store.LockRiskInputs(ctx, id); err != nil {
+			return db.Change{}, err
+		}
 		before, err := h.store.GetItemDefinitionForDelete(ctx, db.GetItemDefinitionForDeleteParams{ProjectID: projectID, ID: id})
 		if err != nil {
 			return db.Change{}, err

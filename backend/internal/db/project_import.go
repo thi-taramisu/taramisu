@@ -71,11 +71,12 @@ type ImportThreatScenario struct {
 	Decisions          []ImportTreatmentDecision
 }
 
+// ImportRiskValue is a risk value of the document. The import calculates the risk values itself; a
+// document's risk value only says which one a treatment decision refers to: the calculated risk value of
+// the same impact rating.
 type ImportRiskValue struct {
 	Key             string
 	ImpactRatingKey string
-	RiskScore       int32
-	Method          RiskDeterminationMethod
 }
 
 type ImportTreatmentDecision struct {
@@ -289,7 +290,21 @@ func (s *Store) importItem(ctx context.Context, projectID pgtype.UUID, path stri
 				return err
 			}
 		}
-		// A treatment decision can only refer to a risk value of its own threat scenario.
+		// The risk values are calculated from the imported ratings, as after any change of them
+		// (docs/internal/dev-workflow/risk-api.md#risk-calculation). There are no decisions yet to release.
+		if _, err := s.RecalculateRisks(ctx, []pgtype.UUID{threatID}); err != nil {
+			return importStep(path, err)
+		}
+		calculated, err := q.ListRiskValuesOfThreatScenarios(ctx, []pgtype.UUID{threatID})
+		if err := importStep(path, err); err != nil {
+			return err
+		}
+		valueOf := map[pgtype.UUID]pgtype.UUID{} // impact rating -> calculated risk value
+		for _, value := range calculated {
+			valueOf[value.ImpactRatingID] = value.ID
+		}
+		// A treatment decision can only refer to a risk value of its own threat scenario. It refers to the
+		// calculated one of the same impact rating, or to none if the ratings give no risk value there.
 		riskValues := keys{}
 		for j, risk := range threat.RiskValues {
 			path := fmt.Sprintf("%s.risk_values[%d]", path, j)
@@ -297,13 +312,7 @@ func (s *Store) importItem(ctx context.Context, projectID pgtype.UUID, path stri
 			if err != nil {
 				return err
 			}
-			created, err := q.CreateRiskValue(ctx, CreateRiskValueParams{
-				ThreatScenarioID: threatID, ImpactRatingID: ratingID, RiskScore: risk.RiskScore, DeterminationMethod: risk.Method,
-			})
-			if err := importStep(path, err); err != nil {
-				return err
-			}
-			if err := riskValues.add(path, risk.Key, created.ID); err != nil {
+			if err := riskValues.add(path, risk.Key, ratingID); err != nil {
 				return err
 			}
 		}
@@ -311,9 +320,11 @@ func (s *Store) importItem(ctx context.Context, projectID pgtype.UUID, path stri
 			path := fmt.Sprintf("%s.risk_treatment_decisions[%d]", path, j)
 			var riskValueID pgtype.UUID
 			if decision.RiskValueKey != "" {
-				if riskValueID, err = riskValues.resolve(path+".risk_value_id", decision.RiskValueKey, "risk value of this threat scenario"); err != nil {
+				ratingID, err := riskValues.resolve(path+".risk_value_id", decision.RiskValueKey, "risk value of this threat scenario")
+				if err != nil {
 					return err
 				}
+				riskValueID = valueOf[ratingID]
 			}
 			_, err := q.CreateRiskTreatmentDecision(ctx, CreateRiskTreatmentDecisionParams{
 				ThreatScenarioID: threatID, RiskValueID: riskValueID, TreatmentOption: decision.TreatmentOption,

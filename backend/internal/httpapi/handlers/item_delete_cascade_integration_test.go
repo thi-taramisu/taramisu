@@ -91,7 +91,7 @@ func (item fullItem) tables() []string {
 
 // TestItemDefinitionDeleteCascadePostgres checks that an Editor, but not a Viewer, can delete an item
 // definition, and that the deletion removes all its content, including a treatment decision that
-// refers to a risk value (risk_treatment_decision_risk_threat_fk is ON DELETE NO ACTION), leaves
+// refers to a risk value (both go with the threat scenario), leaves
 // other items of the project alone, and records one audit event for the item, none for the rows
 // deleted by cascade.
 func TestItemDefinitionDeleteCascadePostgres(t *testing.T) {

@@ -34,7 +34,9 @@ const (
 	maxRequestBytes = 1 << 20
 	// maxTracedResponseBytes bounds how much of a model response is kept for a Langfuse report.
 	maxTracedResponseBytes = 1 << 20
-	shutdownTimeout        = 8 * time.Second
+	// shutdownTimeout lets running model requests finish when the service stops, e.g. during an update
+	// (deploy/roll.sh); stop_grace_period in deploy/compose.llm.yaml is longer.
+	shutdownTimeout = llm.RequestTimeout
 )
 
 func main() {
@@ -151,6 +153,11 @@ func newHandler(upstream *url.URL, apiKey string, tracing *langfuse) http.Handle
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /v1/chat/completions", forward(true))
 	mux.HandleFunc("GET /v1/models", forward(false))
+	// Docker's healthcheck (/healthcheck /health/live): the service runs, without asking the model API.
+	mux.HandleFunc("GET /health/live", func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"status":"ok"}`))
+	})
 	return mux
 }
 

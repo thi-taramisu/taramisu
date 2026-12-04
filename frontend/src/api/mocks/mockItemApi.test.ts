@@ -25,10 +25,22 @@ describe('createMockItemApi', () => {
 
     const created = await api.items.create(project, { name: '  Charging unit ', scope_type: 'COMPONENT', lifecycle_phase: 'Concept' })
 
-    expect(created).toMatchObject({ tara_project_id: project, name: 'Charging unit', scope_type: 'COMPONENT', boundary: null })
+    expect(created).toMatchObject({ tara_project_id: project, name: 'Charging unit', scope_type: 'COMPONENT', boundary: null, version: 1 })
     expect(created.id).not.toBe('i-01')
     expect(await api.items.get(project, created.id)).toEqual(created)
     expect(await api.items.list(project)).toHaveLength(2)
+  })
+
+  it('numbers new items after the last one and does not reuse the number of a deleted item', async () => {
+    const api = createMockItemApi()
+
+    const second = await api.items.create(project, { name: 'Charging unit', scope_type: 'ITEM' })
+    await api.items.delete(project, second.id)
+    const third = await api.items.create(project, { name: 'Gateway', scope_type: 'ITEM' })
+
+    expect(second.display_id).toBe('IT-2')
+    expect(third.display_id).toBe('IT-3')
+    expect((await api.items.create('other', { name: 'Gateway', scope_type: 'ITEM' })).display_id).toBe('IT-1')
   })
 
   it.each(['', '   ', 'x'.repeat(256)])('rejects the invalid name "%s" with 422', async (name) => {
@@ -42,7 +54,7 @@ describe('createMockItemApi', () => {
 
     const updated = await api.items.update(project, 'i-01', { boundary: 'Only the lamp' })
 
-    expect(updated).toMatchObject({ name: 'Headlamp system', boundary: 'Only the lamp' })
+    expect(updated).toMatchObject({ name: 'Headlamp system', boundary: 'Only the lamp', version: 2 })
     expect((await api.items.get(project, 'i-01')).boundary).toBe('Only the lamp')
   })
 
