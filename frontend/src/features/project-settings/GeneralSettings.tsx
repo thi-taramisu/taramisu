@@ -105,8 +105,9 @@ export function GeneralSettings() {
           </Button>
         </div>
       )}
-      {/* Keyed by the project, so the fields show its values when another project's settings open. */}
-      {project.data && <DetailsForm key={project.data.id} project={project.data} />}
+      {/* Keyed by the project, so the fields show its values when another project's settings open, and by its
+          archived state: archiving and unarchiving raise the version, and the read-only form has no draft to keep. */}
+      {project.data && <DetailsForm key={`${project.data.id}:${project.data.archived}`} project={project.data} />}
       {/* Outside the form, so its buttons do not submit it. */}
       <ProjectLifecycleSettings projectId={projectId} />
     </div>

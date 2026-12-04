@@ -87,6 +87,28 @@ describe('GeneralSettings', () => {
     expect(name).toHaveValue('My draft')
   })
 
+  it('saves with the version that archiving and unarchiving returned', async () => {
+    const projects = createMockProjectApi(mockProjects.map((project) => ({ ...project, version: 3 })))
+    // Like the backend, archiving and unarchiving each raise the version of the project.
+    let version = 3
+    const { archive, restore } = projects
+    projects.archive = async (projectId) => ({ ...await archive(projectId), version: ++version })
+    projects.restore = async (projectId) => ({ ...await restore(projectId), version: ++version })
+    const update = vi.spyOn(projects, 'update')
+    const { user } = await renderGeneral(projects, 'battery-security')
+    const lifecycle = screen.getByRole('region', { name: 'Danger Zone' })
+
+    await user.click(within(lifecycle).getByRole('button', { name: 'Archive Project' }))
+    const dialog = await screen.findByRole('alertdialog', { name: 'Archive Battery Security' })
+    await user.click(within(dialog).getByRole('button', { name: 'Archive Project' }))
+    await user.click(await within(lifecycle).findByRole('button', { name: 'Unarchive Project' }))
+    await within(lifecycle).findByRole('button', { name: 'Archive Project' })
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+
+    expect(await screen.findByText('Saved.')).toBeInTheDocument()
+    expect(update).toHaveBeenCalledWith('battery-security', expect.objectContaining({ name: 'Battery Security' }), 5)
+  })
+
   it.each<ProjectRole>(['EDITOR', 'REVIEWER', 'VIEWER'])('shows the details read-only and no Save to the role %s', async (role) => {
     // Only owners may change the project settings in the backend.
     const projects = createMockProjectApi(mockProjects.map((project) => (project.id === 'headlamp' ? { ...project, role } : project)))
