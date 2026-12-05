@@ -100,6 +100,25 @@ The Compose stack sets both (see [IAM README](../iam/README.md#project-roles-gro
 host, copy the token from `iam/.env` into `backend/.env` (see `.env.example`). Without them the API starts,
 omits member names, and returns 503 for adding members and for `GET /api/v1/groups`.
 
+## MCP endpoint
+
+`/api/v1/mcp` lets MCP clients such as Claude Code read projects as the logged-in user (#448). It is stateless and
+answers with plain JSON. Every `GET` operation with project data is a read-only tool (`mcpReadTools` in
+`internal/httpapi/handlers/mcp.go`); arguments and descriptions come from the OpenAPI spec. The tools read the routes with
+the caller's token, like the assistant's tools, so the same access checks apply. The model runs in the client
+([ADR 0007](../docs/internal/adr/0007-assistant-and-mcp-tools.md)).
+
+Clients log in through Authentik: a request without a valid token gets a 401 whose `WWW-Authenticate` names
+`/.well-known/oauth-protected-resource/api/v1/mcp` (RFC 9728), and that metadata names Authentik as the authorization server.
+Authentik has no dynamic client registration, so the client uses the public client `taramisu` with the local callback
+`http://localhost:33418/callback` from the blueprint:
+
+```sh
+claude mcp add --transport http --client-id taramisu --callback-port 33418 taramisu http://localhost/api/v1/mcp
+```
+
+Then run `/mcp` in Claude Code, select `taramisu` and log in in the browser.
+
 ## Archived projects
 
 Owners can `POST /api/v1/projects/{id}/archive` and `POST /api/v1/projects/{id}/unarchive`.
