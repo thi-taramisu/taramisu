@@ -172,24 +172,30 @@ func (h *Assistant) tools(projectID pgtype.UUID, authorization string) map[strin
 // request from outside.
 func (h *Assistant) route(authorization, path string) func(context.Context) (any, error) {
 	return func(ctx context.Context) (any, error) {
-		req, err := http.NewRequestWithContext(ctx, http.MethodGet, path, http.NoBody)
-		if err != nil {
-			return nil, err
-		}
-		req.Header.Set("Authorization", authorization)
-		// The route logs under the ID of the question, so its log lines can be traced back to it.
-		req.Header.Set(logging.RequestIDHeader, logging.RequestID(ctx))
-		res := &routeResponse{header: http.Header{}}
-		h.routes.ServeHTTP(res, req)
+		return readRoute(ctx, h.routes, authorization, path)
+	}
+}
 
-		switch res.status {
-		case http.StatusOK:
-			return json.RawMessage(res.body.Bytes()), nil
-		case http.StatusUnauthorized, http.StatusForbidden, http.StatusNotFound:
-			return nil, &routeDeniedError{status: res.status, detail: res.detail()}
-		default:
-			return nil, fmt.Errorf("GET %s: status %d: %s", path, res.status, res.detail())
-		}
+// readRoute reads path with a GET request to routes, this API's own router, as the caller with the given
+// authorization header. The assistant's and the MCP endpoint's tools read through it.
+func readRoute(ctx context.Context, routes http.Handler, authorization, path string) (json.RawMessage, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, path, http.NoBody)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Authorization", authorization)
+	// The route logs under the ID of the question, so its log lines can be traced back to it.
+	req.Header.Set(logging.RequestIDHeader, logging.RequestID(ctx))
+	res := &routeResponse{header: http.Header{}}
+	routes.ServeHTTP(res, req)
+
+	switch res.status {
+	case http.StatusOK:
+		return json.RawMessage(res.body.Bytes()), nil
+	case http.StatusUnauthorized, http.StatusForbidden, http.StatusNotFound:
+		return nil, &routeDeniedError{status: res.status, detail: res.detail()}
+	default:
+		return nil, fmt.Errorf("GET %s: status %d: %s", path, res.status, res.detail())
 	}
 }
 
