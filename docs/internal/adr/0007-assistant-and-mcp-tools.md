@@ -28,9 +28,9 @@ project access when it is registered. Archived projects, the audit history, and 
 Option 5. A tool sends a request to the API's own router with the caller's `Authorization` header, so it passes the same
 authentication and access checks as a request from the browser and needs no database code.
 
-- A tool names its route by operation ID. The API looks up the path in its OpenAPI spec at startup and stops if the operation is
-  missing, has another method, or has other path parameters.
-- Tools follow tasks, not routes: a tool has a description for the model and may read several routes.
+- MCP offers every `GET` operation with project data as a read tool, listed by operation ID. Its arguments and description come
+  from the operation in the OpenAPI spec, so the spec's summaries are written for the model too. The API stops at startup if a
+  listed operation is missing, and a test fails if a new `GET` operation is neither a tool nor listed as not offered.
 - The MCP endpoint is `/api/v1/mcp`. It is stateless and answers with plain JSON, so any replica can answer and the proxy needs
   no streaming settings.
 - MCP clients log in through Authentik. A `401` names the protected resource metadata (RFC 9728), which names Authentik.
@@ -52,7 +52,9 @@ Write tools are offered only through MCP; the assistant stays read-only, because
 
 ## Consequences
 
-- A new tool needs an operation ID and a description. A changed route stops the API at startup instead of breaking a tool.
+- A new read tool needs one line with a name and an operation ID. A removed route stops the API at startup instead of breaking a
+  tool.
+- About 30 read tools, one per operation: the model may need several calls where a tool made for a task would need one.
 - Tool results are the routes' JSON, including IDs and versions; this costs more tokens than results made for the model.
 - Until the write tools come, requests through MCP look like requests from the frontend: same client, same audience.
 - Read tools show only what the user can read, in the user's own client. Content written by other users can still steer the
