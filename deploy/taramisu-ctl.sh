@@ -294,6 +294,8 @@ while [ "$#" -gt 0 ]; do
             ;;
         --channel=*) channel_arg=${1#--channel=} ;;
         --prune) prune=true ;;
+        --backup) backup=yes ;;
+        --no-backup) backup=no ;;
         *) usage ;;
     esac
     shift
