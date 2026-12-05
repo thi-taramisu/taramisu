@@ -21,8 +21,8 @@ const (
 )
 
 // registerMCP runs after all operations are registered, since the tools look up their routes.
-func registerMCP(mux *chi.Mux, api huma.API, manager *auth.Manager) {
-	mux.Handle(mcpPath, handlers.NewMCP(selfRouted(mux), api.OpenAPI()))
+func registerMCP(mux *chi.Mux, api huma.API, manager *auth.Manager, write bool) {
+	mux.Handle(mcpPath, handlers.NewMCP(selfRouted(mux), api.OpenAPI(), write))
 	mux.Get(mcpMetadataPath, func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(map[string]any{
