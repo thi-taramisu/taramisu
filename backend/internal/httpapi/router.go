@@ -45,6 +45,7 @@ type options struct {
 	requireIfMatch bool
 	llm            llm.Client
 	llmModel       string
+	mcpWrite       bool
 }
 
 // WithDirectory enables Authentik user and group lookups for project members.
@@ -61,6 +62,11 @@ func WithAttachments(files *Attachments) Option {
 // 428 Precondition Required (REQUIRE_IF_MATCH).
 func WithRequiredIfMatch() Option {
 	return func(o *options) { o.requireIfMatch = true }
+}
+
+// WithMCPWrite offers the experimental MCP tools that change project data (MCP_WRITE_ENABLED).
+func WithMCPWrite() Option {
+	return func(o *options) { o.mcpWrite = true }
 }
 
 // WithAssistant enables the AI assistant with the given model client and model name.
@@ -154,7 +160,7 @@ func newAPI(queries Queries, manager *auth.Manager, opts ...Option) (*chi.Mux, h
 		return &struct{ Body auth.User }{Body: auth.UserFromContext(ctx)}, nil
 	})
 	registerAttachments(api, o.attachments, queries)
-	registerMCP(mux, api, manager)
+	registerMCP(mux, api, manager, o.mcpWrite)
 	// Fail closed: an /api/ operation without an access declaration must not be served.
 	if err := handlers.CheckAccessDeclared(api.OpenAPI()); err != nil {
 		panic(err)
