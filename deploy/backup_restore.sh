@@ -6,12 +6,11 @@
 #   1. Dump the database into a temporary folder
 #   2. Check that the dump is readable
 #   3. Optional (VERIFY_RESTORE=true): restore it into a scratch database and compare
-#   4. Encrypt the dump with a public key (TARAMISU_BACKUP_PUBLIC_KEYS) and delete the plaintext
+#   4. Encrypt the dump with a public key (BACKUP_PUBLIC_KEYS) and delete the plaintext
 #   5. Write a checksum of the stored file and publish the folder atomically
 #   6. Retention: keep only the newest BACKUP_KEEP backups of this database
 # Exit code 0 = backup exists (verified if VERIFY_RESTORE=true)
 # Anything else = abort, no half-finished folder is left behind
-#
 # Decrypt on a machine that has the PRIVATE key, never on the server:
 #   age -d -i taramisu-backup.key -o taramisu.dump taramisu.dump.age
 
@@ -25,7 +24,7 @@ DB_PORT="${DB_PORT:-5432}"
 BACKUP_DIR="${BACKUP_DIR:-/backups}"
 BACKUP_KEEP="${BACKUP_KEEP:-7}" # number of backups to keep per database
 BACKUP_ENCRYPT="${BACKUP_ENCRYPT:-true}" # false = store the dump unencrypted (local development only)
-TARAMISU_BACKUP_PUBLIC_KEYS="${TARAMISU_BACKUP_PUBLIC_KEYS:-}"  # public keys (age1...), comma separated, one per person; private keys must never be on the server
+BACKUP_PUBLIC_KEYS="${BACKUP_PUBLIC_KEYS:-}"  # public keys (age1...), comma separated, one per person; private keys must never be on the server
 VERIFY_RESTORE="${VERIFY_RESTORE:-false}" # true = restore into a scratch database and compare
 VERIFY_DB="${POSTGRES_DB}_verify"
 
@@ -46,22 +45,22 @@ esac
 
 AGE_ARGS="" # becomes "-r <key> -r <key> ..." with one entry per public key
 if [ "$BACKUP_ENCRYPT" = "true" ]; then
-  [ -n "$TARAMISU_BACKUP_PUBLIC_KEYS" ] || {
-    echo "refusing to run: TARAMISU_BACKUP_PUBLIC_KEYS (public keys, age1..., comma separated) is required when BACKUP_ENCRYPT=true" >&2
+  [ -n "$BACKUP_PUBLIC_KEYS" ] || {
+    echo "refusing to run: BACKUP_PUBLIC_KEYS (public keys, age1..., comma separated) is required when BACKUP_ENCRYPT=true" >&2
     exit 1
   }
   set -f # a malformed key must not be expanded as a file pattern
-  for key in $(printf '%s' "$TARAMISU_BACKUP_PUBLIC_KEYS" | tr ',' ' '); do
+  for key in $(printf '%s' "$BACKUP_PUBLIC_KEYS" | tr ',' ' '); do
     case "$key" in
       AGE-SECRET-KEY-*)
-        echo "refusing to run: TARAMISU_BACKUP_PUBLIC_KEYS holds a PRIVATE key, use public keys (age1...)" >&2
+        echo "refusing to run: BACKUP_PUBLIC_KEYS holds a PRIVATE key, use public keys (age1...)" >&2
         exit 1 ;;
       age1*[!0-9a-z]*|age1)
-        echo "refusing to run: TARAMISU_BACKUP_PUBLIC_KEYS contains an invalid public key" >&2
+        echo "refusing to run: BACKUP_PUBLIC_KEYS contains an invalid public key" >&2
         exit 1 ;;
       age1*) AGE_ARGS="$AGE_ARGS -r $key" ;;
       *)
-        echo "refusing to run: TARAMISU_BACKUP_PUBLIC_KEYS contains an entry that is not a public key (age1...)" >&2
+        echo "refusing to run: BACKUP_PUBLIC_KEYS contains an entry that is not a public key (age1...)" >&2
         exit 1 ;;
     esac
   done
