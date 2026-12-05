@@ -29,6 +29,8 @@ x-authentik: &authentik
     start_period: 300s
     retries: 12
 
+x-postgres-image: &postgres-image postgres:16-alpine
+
 services:
   authentik-db:
     restart: unless-stopped
