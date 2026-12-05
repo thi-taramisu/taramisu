@@ -25,10 +25,12 @@ x-authentik: &authentik
     start_period: 120s
     retries: 12
 
+x-postgres-image: &postgres-image postgres:16-alpine
+
 services:
   authentik-db:
     networks: [iam-db]
-    image: postgres:16-alpine
+    image: *postgres-image
     environment:
       POSTGRES_DB: authentik
       POSTGRES_USER: authentik
@@ -42,6 +44,35 @@ services:
         - 'PGPASSWORD="$${POSTGRES_PASSWORD}" psql -h authentik-db -U authentik -d authentik -w -tAc "SELECT 1" > /dev/null'
       interval: 5s
       retries: 20
+
+  authentik-db-backup:
+    image: authentik-db-backup
+    build:
+      args:
+        BASE_IMAGE: *postgres-image
+      dockerfile_inline: |
+        ARG BASE_IMAGE
+        FROM $${BASE_IMAGE}
+        RUN apk add --no-cache age
+    entrypoint: ["/bin/sh", "/backup_restore.sh"]
+    networks: [iam-db]
+    profiles: [tools]
+    environment:
+      POSTGRES_DB: authentik
+      POSTGRES_USER: authentik
+      POSTGRES_PASSWORD: ${PG_PASS:?Set PG_PASS in iam/.env; see iam/.env.example}
+      DB_HOST: authentik-db
+      BACKUP_KEEP: 7
+      VERIFY_RESTORE: "false"
+      BACKUP_PUBLIC_KEYS: age19x0dlltry5jcpe4kzvnle58w8968r8hk8ehnxetpwc6klpzp636spzeckx
+    volumes:
+      - ../deploy/backup_restore.sh:/backup_restore.sh:ro
+      - ../backups:/backups
+    depends_on:
+      authentik-db:
+        condition: service_healthy
+    restart: "no"
+
   authentik-server:
     <<: *authentik
     command: server

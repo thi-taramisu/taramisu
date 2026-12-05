@@ -57,7 +57,11 @@ if ! compose up -d --wait --wait-timeout 60 authentik-db; then
     exit 1
 fi
 if ! compose run --rm db-backup; then
-    echo 'Database backup failed. Aborting before migrations; see output above.' >&2
+    echo 'Taramisu app database backup failed. Aborting before migrations; see output above.' >&2
+    exit 1
+fi
+if ! compose run --rm authentik-db-backup; then
+    echo 'Authentik database backup failed. Aborting before migrations; see output above.' >&2
     exit 1
 fi
 compose up -d --wait --wait-timeout 240 authentik-server authentik-worker
