@@ -56,6 +56,10 @@ if ! compose up -d --wait --wait-timeout 60 authentik-db; then
     echo 'Authentik database readiness failed. Check database logs and PG_PASS in iam/.env; an existing volume keeps its original database password.' >&2
     exit 1
 fi
+if ! compose run --rm db-backup; then
+    echo 'Database backup failed. Aborting before migrations; see output above.' >&2
+    exit 1
+fi
 compose up -d --wait --wait-timeout 240 authentik-server authentik-worker
 # Blueprint output may contain secrets.
 : > ../iam/.blueprint.log

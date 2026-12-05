@@ -47,6 +47,11 @@ services:
         condition: service_healthy
 
   db-backup:
+    image: taramisu-db-backup
+    build:
+      dockerfile_inline: |
+        FROM postgres:17-alpine
+        RUN apk add --no-cache age
     <<: *postgres
     healthcheck:
       disable: true
@@ -58,9 +63,11 @@ services:
       DB_HOST: db
       BACKUP_KEEP: 7
       VERIFY_RESTORE: "false"
-      TARAMISU_BACKUP_PUBLIC_KEYS: age19x0dlltry5jcpe4kzvnle58w8968r8hk8ehnxetpwc6klpzp636spzeckx
+      # Add public keys seperated by commas and no space in between, a.g. age1,age2,age3,...
+      # When using one public key, do not add a comma at the end
+      TARAMISU_BACKUP_PUBLIC_KEYS: age19x0dlltry5jcpe4kzvnle58w8968r8hk8ehnxetpwc6klpzp636spzeckx,age1g0xauknyq23d8yyxrc7k06crd3k2m9p83hsq0cxgcp465g7n3cdq6m0q9f,age14qj54ddk0g903rfpe5jdxrjcq3g4qxeaxk3jvt02yfn09yfh497qyv4f53
     volumes:
-      - ../backend/backup_restore.sh:/backup_restore.sh:ro
+      - ../deploy/backup_restore.sh:/backup_restore.sh:ro
       - ../backups:/backups
     depends_on:
       db:

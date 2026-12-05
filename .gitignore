@@ -4,3 +4,4 @@ backend/coverage.out
 __pycache__/
 backups/
 *.pem
+*.key
