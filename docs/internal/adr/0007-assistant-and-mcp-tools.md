@@ -39,16 +39,16 @@ authentication and access checks as a request from the browser and needs no data
 
 ## Write tools
 
-Write tools are offered only through MCP; the assistant stays read-only, because the app has no confirmation for its actions.
+Write tools are experimental: they are offered only through MCP and only when a setting, off by default, turns them on. The
+assistant stays read-only, because the app has no confirmation for its actions.
 
-- A write tool calls the `POST`, `PUT`, or `PATCH` route the same way; the route lookup also names the method.
-- A change takes the `version` it is based on and sends it as `If-Match`, also when `REQUIRE_IF_MATCH` is off. A `412` goes back
-  to the model as a tool error that asks it to read the record again.
-- Write tools are marked as not read-only, so the client asks the user before each call. Delete tools come later and are marked
-  as destructive.
-- Write tools are behind a setting that is off by default.
-- MCP clients get their own Authentik client (`taramisu-mcp`), and the API accepts its audience, so the audit history and logs show
-  which changes came through MCP. This needs IAM's agreement.
+- Offered: the `POST` and `PATCH` operations of analysis content, and the `PUT` that creates the attack feasibility rating. Not
+  offered: other `PUT` operations, which clear omitted fields, deleting, members and roles (#426), project operations, and
+  attachments. A test fails if a new write operation is in neither list.
+- A change sends the `version` it is based on as `If-Match`; a `412` goes back as a tool error that asks to read the record again.
+- The tools are marked as not read-only, so the client asks the user before each call. The user can turn this off; a
+  confirmation in Taramisu itself comes later, if time allows.
+- The audit history records the user as the actor, as for every change ([audit](../architecture/audit.md), principle 1).
 
 ## Consequences
 
@@ -56,7 +56,8 @@ Write tools are offered only through MCP; the assistant stays read-only, because
   tool.
 - About 30 read tools, one per operation: the model may need several calls where a tool made for a task would need one.
 - Tool results are the routes' JSON, including IDs and versions; this costs more tokens than results made for the model.
-- Until the write tools come, requests through MCP look like requests from the frontend: same client, same audience.
+- Requests through MCP look like requests from the frontend: same client, same audience, same audit events. Telling them apart
+  needs an own Authentik client or an event for the origin, as planned for the assistant (`ai_suggestion.applied`).
 - Read tools show only what the user can read, in the user's own client. Content written by other users can still steer the
   model (#426); for write tools, the confirmation in the client and the setting limit the damage.
 - The Authentik blueprint lists the local callback as a redirect URI.
