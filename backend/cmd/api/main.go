@@ -129,6 +129,10 @@ func run(logLevel *slog.LevelVar) error {
 	} else {
 		slog.Info("REQUIRE_IF_MATCH is off: changes without If-Match are not checked for conflicting edits")
 	}
+	if cfg.MCPWriteEnabled {
+		opts = append(opts, httpapi.WithMCPWrite())
+		slog.Info("MCP_WRITE_ENABLED is on: MCP clients can change project data (experimental)")
+	}
 	if client, reason := assistantClient(cfg); client != nil {
 		opts = append(opts, httpapi.WithAssistant(client, cfg.LLMModel))
 	} else if cfg.AssistantEnabled {
