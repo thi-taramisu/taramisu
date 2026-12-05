@@ -207,10 +207,11 @@ root = Path(sys.argv[1]).resolve()
 model = json.loads((root / 'model.json').read_text())
 services = model['services']
 assert model['name'] == 'taramisu'
-assert set(services) == {'api', 'db', 'dev-db', 'migrate', 'pgadmin', 'frontend', 'proxy', 'docs',
+assert set(services) == {'api', 'db', 'dev-db', 'db-backup', 'migrate', 'pgadmin', 'frontend', 'proxy', 'docs',
                          'authentik-server', 'authentik-worker', 'authentik-db'}
 expected_networks = {
     'api': {'proxy', 'app-db'},
+    'db-backup': {'app-db'},
     'db': {'app-db'}, 'dev-db': {'app-db'}, 'migrate': {'app-db'}, 'pgadmin': {'app-db'},
     'frontend': {'proxy'}, 'proxy': {'edge', 'proxy'},
     'authentik-server': {'proxy', 'iam-db'}, 'authentik-worker': {'iam-db'}, 'authentik-db': {'iam-db'},
@@ -251,6 +252,8 @@ assert api['environment']['OIDC_JWKS_URL'] == 'http://authentik-server:9000/auth
 assert api['depends_on']['migrate']['condition'] == 'service_completed_successfully'
 assert 'authentik-server' not in api['depends_on']
 assert services['pgadmin']['profiles'] == ['tools']
+assert services['db-backup']['profiles'] == ['tools']
+assert 'db-backup' not in services['migrate']['depends_on']
 probe = services['authentik-db']['healthcheck']['test']
 assert probe[0] == 'CMD-SHELL'
 assert 'POSTGRES_PASSWORD' in probe[1] and 'psql -h authentik-db' in probe[1]
@@ -272,6 +275,9 @@ for service, target, source in [
     mount = next(v for v in services[service]['volumes'] if v['target'] == target)
     assert Path(mount['source']).resolve() == source, (service, mount)
     assert source.exists()
+# Backups go to ../backups. The folder does not exist in the test copy, so there is no exists() check.
+backup_mount = next(v for v in services['db-backup']['volumes'] if v['target'] == '/backups')
+assert Path(backup_mount['source']).resolve() == root / 'backups', backup_mount
 expected_volumes = {
     'postgres_data': 'taramisu-backend_postgres_data',
     'pgadmin_data': 'taramisu-backend_pgadmin_data',
