@@ -7,38 +7,69 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 )
 
-func TestResolveMCPRoute(t *testing.T) {
+func TestNewMCPReadTool(t *testing.T) {
+	maximum := 100.0
+	uuidParam := func(name string) *huma.Param {
+		return &huma.Param{Name: name, In: "path", Required: true, Schema: &huma.Schema{Type: "string", Format: "uuid"}}
+	}
 	spec := &huma.OpenAPI{Paths: map[string]*huma.PathItem{
-		"/api/v1/projects/{id}":                         {Get: &huma.Operation{OperationID: "get-tara-project"}},
-		"/api/v1/projects/{project_id}/members/{id}":    {Get: &huma.Operation{OperationID: "get-member"}},
-		"/api/v1/projects/{project_id}/members/{id}/do": {Post: &huma.Operation{OperationID: "change-member"}},
+		"/api/v1/item-definitions/{item_definition_id}/assets/{id}": {Get: &huma.Operation{
+			OperationID: "get-asset", Summary: "Get an asset",
+			Parameters: []*huma.Param{uuidParam("item_definition_id"), uuidParam("id")},
+		}},
+		"/api/v1/projects/{id}/cybersecurity-properties": {Get: &huma.Operation{
+			OperationID: "list-properties", Summary: "List properties",
+			Parameters: []*huma.Param{
+				uuidParam("id"),
+				{Name: "limit", In: "query", Schema: &huma.Schema{Type: "integer", Maximum: &maximum}},
+				{Name: "offset", In: "query", Schema: &huma.Schema{Type: "integer"}},
+				{Name: "type", In: "query", Description: "Only these types", Schema: &huma.Schema{Type: "array", Items: &huma.Schema{Type: "string"}}},
+			},
+		}},
+		"/api/v1/projects": {Post: &huma.Operation{OperationID: "create-project"}},
 	}}
 
-	if got := resolveMCPRoute(spec, "get-tara-project", "id").path("a b"); got != "/api/v1/projects/a%20b" {
-		t.Errorf("path = %q", got)
+	tool, route := newMCPReadTool(spec, "get_asset", "get-asset")
+	schema := tool.InputSchema.(map[string]any)
+	if got := schema["required"].([]string); strings.Join(got, ",") != "item_definition_id,asset_id" {
+		t.Errorf("required = %v, want IDs named after their collections", got)
 	}
-	if got := resolveMCPRoute(spec, "get-member", "project_id", "id").path("p1", "m1"); got != "/api/v1/projects/p1/members/m1" {
-		t.Errorf("path = %q", got)
+	path, err := route.url(map[string]any{"item_definition_id": "11111111-1111-4111-8111-111111111111", "asset_id": "22222222-2222-4222-8222-222222222222"})
+	if err != nil || path != "/api/v1/item-definitions/11111111-1111-4111-8111-111111111111/assets/22222222-2222-4222-8222-222222222222" {
+		t.Errorf("url = %q, %v", path, err)
+	}
+	if _, err := route.url(map[string]any{"item_definition_id": "../projects", "asset_id": "x"}); err == nil {
+		t.Error("url accepted an ID that is not a UUID")
+	}
+	if tool.Description != "Get an asset." || !tool.Annotations.ReadOnlyHint {
+		t.Errorf("tool = %+v", tool)
 	}
 
-	for _, tc := range []struct {
-		name, operationID string
-		params            []string
-		want              string
-	}{
-		{"unknown operation", "list-everything", nil, `no GET operation "list-everything"`},
-		{"not a GET", "change-member", []string{"project_id", "id"}, `no GET operation "change-member"`},
-		{"missing parameter", "get-member", []string{"project_id"}, "has path parameters"},
-		{"parameters out of order", "get-member", []string{"id", "project_id"}, "has path parameters"},
-		{"extra parameter", "get-tara-project", []string{"id", "project_id"}, "has path parameters"},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
+	// Paged lists ask for the largest page; limit is not an argument, the other query parameters are.
+	tool, route = newMCPReadTool(spec, "list_properties", "list-properties")
+	properties := tool.InputSchema.(map[string]any)["properties"].(map[string]any)
+	if _, ok := properties["limit"]; ok || properties["offset"] == nil || properties["type"].(map[string]any)["description"] != "Only these types" {
+		t.Errorf("properties = %v", properties)
+	}
+	if properties["project_id"].(map[string]any)["description"] != "ID (UUID) of the project" {
+		t.Errorf("project_id = %v", properties["project_id"])
+	}
+	path, err = route.url(map[string]any{"project_id": "11111111-1111-4111-8111-111111111111", "offset": 100.0, "type": []any{"a", "b"}})
+	if err != nil || path != "/api/v1/projects/11111111-1111-4111-8111-111111111111/cybersecurity-properties?limit=100&offset=100&type=a&type=b" {
+		t.Errorf("url = %q, %v", path, err)
+	}
+	if !strings.HasSuffix(tool.Description, "Pass offset for the next records.") {
+		t.Errorf("description = %q", tool.Description)
+	}
+
+	for _, operationID := range []string{"list-everything", "create-project"} {
+		t.Run(operationID, func(t *testing.T) {
 			defer func() {
-				if r, _ := recover().(string); !strings.Contains(r, tc.want) {
-					t.Errorf("panic = %q, want one with %q", r, tc.want)
+				if r, _ := recover().(string); !strings.Contains(r, `no GET operation "`+operationID+`"`) {
+					t.Errorf("panic = %q", r)
 				}
 			}()
-			resolveMCPRoute(spec, tc.operationID, tc.params...)
+			newMCPReadTool(spec, "tool", operationID)
 		})
 	}
 }
