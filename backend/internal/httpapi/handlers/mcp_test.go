@@ -15,10 +15,16 @@ import (
 	"github.com/thi-taramisu/taramisu/backend/internal/httpapi"
 )
 
-// mcpStore adds the project list to the assistant's fake.
+// mcpStore adds the project list and the page offset to the assistant's fake.
 type mcpStore struct {
 	*assistantStore
-	listUser pgtype.UUID
+	listUser   pgtype.UUID
+	listOffset int32
+}
+
+func (s *mcpStore) ListItemDefinitions(ctx context.Context, p db.ListItemDefinitionsParams) ([]db.ItemDefinition, error) {
+	s.listOffset = p.PageOffset
+	return s.assistantStore.ListItemDefinitions(ctx, p)
 }
 
 func (s *mcpStore) ListTaraProjects(_ context.Context, p db.ListTaraProjectsParams) ([]db.ListTaraProjectsRow, error) {
@@ -75,23 +81,31 @@ func toolText(t *testing.T, result *mcp.CallToolResult) string {
 	return text.Text
 }
 
-func TestMCPListsReadOnlyProjectTools(t *testing.T) {
-	session, _ := mcpSession(t, db.ProjectRoleVIEWER)
+// mcpNotOffered are the GET operations without a tool (see mcpReadTools).
+var mcpNotOffered = []string{
+	"current-user", "assistant-status", "list-assignable-groups", "download-attachment", "export-tara-project",
+}
 
+// Every GET operation under /api/ is a read-only tool, unless it is listed as not offered.
+func TestMCPOffersEveryReadOperation(t *testing.T) {
+	session, _ := mcpSession(t, db.ProjectRoleVIEWER)
 	list, err := session.ListTools(t.Context(), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	names := make([]string, 0, len(list.Tools))
 	for _, tool := range list.Tools {
-		names = append(names, tool.Name)
-		if tool.Annotations == nil || !tool.Annotations.ReadOnlyHint {
-			t.Errorf("tool %s is not marked read-only", tool.Name)
+		if tool.Annotations == nil || !tool.Annotations.ReadOnlyHint || tool.Description == "" {
+			t.Errorf("tool %s is not read-only or has no description", tool.Name)
 		}
 	}
-	slices.Sort(names)
-	if strings.Join(names, ",") != "get_project,list_projects" {
-		t.Errorf("tools = %v", names)
+	var reads []string
+	for path, item := range httpapi.OpenAPI().Paths {
+		if item.Get != nil && strings.HasPrefix(path, "/api/") && !slices.Contains(mcpNotOffered, item.Get.OperationID) {
+			reads = append(reads, item.Get.OperationID)
+		}
+	}
+	if len(list.Tools) != len(reads) {
+		t.Errorf("%d tools for %d read operations %v; add a tool or list the operation as not offered", len(list.Tools), len(reads), reads)
 	}
 }
 
@@ -122,6 +136,20 @@ func TestMCPToolsReadTheRoutesAsTheCaller(t *testing.T) {
 	if store.roleChecks != 1 {
 		t.Errorf("access checks = %d, want 1", store.roleChecks)
 	}
+
+	// Lists ask for the largest page and pass the offset on.
+	items, err := session.CallTool(t.Context(), &mcp.CallToolParams{
+		Name: "list_item_definitions", Arguments: map[string]any{"project_id": itemProjectID, "offset": 100},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if text := toolText(t, items); items.IsError || !strings.Contains(text, `"Headlamp"`) {
+		t.Errorf("list_item_definitions = %s", text)
+	}
+	if store.listLimit != 100 || store.listOffset != 100 {
+		t.Errorf("limit, offset = %d, %d, want 100, 100", store.listLimit, store.listOffset)
+	}
 }
 
 func TestMCPToolErrors(t *testing.T) {
@@ -129,7 +157,7 @@ func TestMCPToolErrors(t *testing.T) {
 	session, store := mcpSession(t, "")
 	for _, tc := range []struct{ name, projectID, want string }{
 		{"refused project", itemProjectID, "status 404"},
-		{"not a UUID", "Demo ECU", "get the ID from list_projects"},
+		{"not a UUID", "Demo ECU", "project_id is not a UUID"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			result, err := session.CallTool(t.Context(), &mcp.CallToolParams{

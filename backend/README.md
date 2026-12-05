@@ -103,8 +103,9 @@ omits member names, and returns 503 for adding members and for `GET /api/v1/grou
 ## MCP endpoint
 
 `/api/v1/mcp` lets MCP clients such as Claude Code read projects as the logged-in user (#448). It is stateless and
-answers with plain JSON. The tools `list_projects` and `get_project` read the existing routes with the caller's token,
-like the assistant's tools, so the same access checks apply. The model runs in the client
+answers with plain JSON. Every `GET` operation with project data is a read-only tool (`mcpReadTools` in
+`internal/httpapi/handlers/mcp.go`); arguments and descriptions come from the OpenAPI spec. The tools read the routes with
+the caller's token, like the assistant's tools, so the same access checks apply. The model runs in the client
 ([ADR 0007](../docs/internal/adr/0007-assistant-and-mcp-tools.md)).
 
 Clients log in through Authentik: a request without a valid token gets a 401 whose `WWW-Authenticate` names
