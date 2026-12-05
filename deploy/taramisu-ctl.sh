@@ -13,7 +13,7 @@ set -eu
 cd "$(dirname "$0")"
 
 usage() {
-    echo 'Usage: deploy/taramisu-ctl.sh [--update | --version vX.Y.Z] [--prune]' >&2
+    echo 'Usage: deploy/taramisu-ctl.sh [--update | --version vX.Y.Z] [--backup | --no-backup] [--prune]' >&2
     exit 2
 }
 
@@ -66,6 +66,24 @@ ensure_env() {
 
 # Server stack: compose.yaml only (no dev ports), images from GHCR instead of local builds.
 compose() { docker compose --env-file ../iam/.env -f compose.yaml "$@"; }
+
+# Backs up the database before any container is recreated
+# backup is auto (default), yes (--backup) or no (--no-backup)
+run_backup() {
+    if [ "$backup" = no ]; then
+        log 'Skipping the backup (--no-backup)'
+        return
+    fi
+    # No running database container means a fresh install: nothing to back up yet.
+    if [ -z "$(compose ps -q db)" ]; then
+        [ "$backup" != yes ] || die '--backup was requested, but no database container is running'
+        log 'No existing database found, nothing to back up'
+        return
+    fi
+    log 'Backing up the database before the update'
+    mkdir -p ../backups
+    compose run --rm --no-deps db-backup || die 'backup failed; nothing was changed'
+}
 
 # Waits until all given services report healthy. Unlike "compose up --wait" it keeps waiting
 # when a service is briefly unhealthy, e.g. while Authentik migrates its database on first start.
@@ -150,6 +168,7 @@ show_status() {
 update=false
 version=
 prune=false
+backup=auto
 while [ "$#" -gt 0 ]; do
     case "$1" in
         --update) update=true ;;
@@ -160,6 +179,8 @@ while [ "$#" -gt 0 ]; do
             ;;
         --version=*) version=${1#--version=} ;;
         --prune) prune=true ;;
+        --backup) backup=yes ;;
+        --no-backup) backup=no ;;
         *) usage ;;
     esac
     shift
@@ -194,19 +215,24 @@ if [ "$(repo_git rev-parse HEAD)" != "$(repo_git rev-parse "refs/tags/$target^{c
     log "Switching the checkout from ${installed:-$(repo_git rev-parse --short HEAD)} to $target"
     repo_git checkout --quiet --detach "refs/tags/$target"
     # sh reads this file while it runs, so continue with the script of the new release.
-    if $prune; then
-        exec ./taramisu-ctl.sh --version "$target" --prune
-    fi
-    exec ./taramisu-ctl.sh --version "$target"
+    passthrough=
+    if $prune; then passthrough="$passthrough --prune"; fi
+    case "$backup" in
+        yes) passthrough="$passthrough --backup" ;;
+        no) passthrough="$passthrough --no-backup" ;;
+    esac
+    exec ./taramisu-ctl.sh --version "$target" $passthrough
 fi
 
 log "Release $target"
 # The release tag is also the image tag. TARAMISU_IMAGE_TAG overrides it only for deploy/test-bootstrap.sh,
 # whose test release has no published images.
 export TARAMISU_VERSION="${TARAMISU_IMAGE_TAG:-$target}"
+export BACKUP_UID="$(id -u)" BACKUP_GID="$(id -g)"
 ensure_env
 log 'Pulling images'
 compose pull --quiet
+run_backup                                               
 start_stack
 if $prune; then
     prune_images

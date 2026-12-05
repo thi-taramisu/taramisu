@@ -1,9 +1,11 @@
+x-postgres-env: &postgres-env
+  POSTGRES_USER: taramisu
+  POSTGRES_PASSWORD: taramisu
+  POSTGRES_DB: taramisu
+
 x-postgres: &postgres
   image: postgres:17-alpine
-  environment:
-    POSTGRES_USER: taramisu
-    POSTGRES_PASSWORD: taramisu
-    POSTGRES_DB: taramisu
+  environment: *postgres-env
   healthcheck:
     test: ["CMD-SHELL", "pg_isready -U taramisu"]
     interval: 2s
@@ -45,14 +47,18 @@ services:
         condition: service_healthy
 
   db-backup:
-    image: postgres:17-alpine
+    <<: *postgres
+    healthcheck:
+      disable: true
     entrypoint: ["/bin/sh", "/backup_restore.sh"]
     networks: [app-db]
+    profiles: [tools]
     environment:
-      POSTGRES_USER: taramisu
-      POSTGRES_PASSWORD: taramisu
-      POSTGRES_DB: taramisu
+      <<: *postgres-env
       DB_HOST: db
+      BACKUP_KEEP: 7
+      VERIFY_RESTORE: "false"
+      TARAMISU_BACKUP_PUBLIC_KEYS: age19x0dlltry5jcpe4kzvnle58w8968r8hk8ehnxetpwc6klpzp636spzeckx
     volumes:
       - ../backend/backup_restore.sh:/backup_restore.sh:ro
       - ../backups:/backups
@@ -71,9 +77,9 @@ services:
       DATABASE_URL: postgres://taramisu:taramisu@db:5432/taramisu?sslmode=disable
     command: ["migrate", "apply", "--env", "local"]
     depends_on:
-      db-backup:
+      db:
         condition:
-          service_completed_successfully
+          service_healthy
 
   api:
     networks: [proxy, app-db]
