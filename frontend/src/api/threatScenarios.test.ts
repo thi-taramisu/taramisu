@@ -1,6 +1,7 @@
 import { http, HttpResponse } from 'msw'
 import { setupServer } from 'msw/node'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import type { AssetApi } from './assets'
 import { createApiClient } from './client'
 import { ApiError } from './errors'
 import type { ItemDefinition } from './models/item'
@@ -29,7 +30,22 @@ const spoofing = {
   title: 'Spoofed CAN message',
   elicitation_method: 'STRIDE' as const,
 }
+/** An asset of the ECU with two declared properties, which targets can link to. */
+const firmware = {
+  id: 'a1000000-0000-4000-8000-000000000001',
+  version: 1,
+  item_definition_id: ecu.id,
+  code: 'AS-1',
+  name: 'Firmware',
+  description: null,
+  identification_source: null,
+  properties: [
+    { property: 'C' as const, description: null, id: 'p-c', version: 1 },
+    { property: 'I' as const, description: null, id: 'p-i', version: 1 },
+  ],
+}
 const threatsOf = (itemId: string) => `${baseUrl}/api/v1/item-definitions/${itemId}/threat-scenarios`
+const linksOf = (itemId: string) => `${baseUrl}/api/v1/item-definitions/${itemId}/threat-scenario-asset-properties`
 const ifMatch = (request: Request) => request.headers.get('If-Match') ?? 'no If-Match'
 
 beforeAll(() => server.listen({ onUnhandledRequest: 'error' }))
@@ -38,7 +54,8 @@ afterAll(() => server.close())
 
 function createApi(items: ItemDefinition[] = [ecu]) {
   const listItems = vi.fn<(projectId: string) => Promise<ItemDefinition[]>>(async () => items)
-  return { api: createThreatScenarioApi(createApiClient({ baseUrl }), listItems), listItems }
+  const assets = { list: vi.fn<AssetApi['list']>(async () => [firmware]) }
+  return { api: createThreatScenarioApi(createApiClient({ baseUrl }), listItems, assets), listItems, assets }
 }
 
 async function rejection(promise: Promise<unknown>) {
@@ -201,11 +218,68 @@ describe('createThreatScenarioApi', () => {
   })
 
   it('has no links to damage scenarios and attack paths, which are not connected yet', async () => {
-    server.use(http.get(threatsOf(ecu.id), () => HttpResponse.json([spoofing])))
-    const { api } = createApi()
+    server.use(
+      http.get(threatsOf(ecu.id), () => HttpResponse.json([spoofing])),
+      http.get(linksOf(ecu.id), () => HttpResponse.json([])),
+    )
+    const { api, assets } = createApi()
 
     expect(await api.service.relations(projectId, spoofing.id)).toEqual({ damageScenarios: [], attackPaths: [], targets: [] })
+    // Without a target nothing needs the assets.
+    expect(assets.list).not.toHaveBeenCalled()
     expect((await rejection(api.service.linkDamageScenario(projectId, spoofing.id, 'ds-1'))).status).toBe(501)
     expect((await rejection(api.service.linkAttackPath(projectId, spoofing.id, 'ap-1'))).status).toBe(501)
+  })
+
+  it('reads the targets from the asset property links of the threat scenario', async () => {
+    server.use(
+      http.get(threatsOf(ecu.id), () => HttpResponse.json([spoofing])),
+      http.get(linksOf(ecu.id), () => HttpResponse.json([
+        { id: 'l-1', threat_scenario_id: spoofing.id, asset_cybersecurity_property_id: 'p-i', version: 1 },
+        { id: 'l-2', threat_scenario_id: 'another', asset_cybersecurity_property_id: 'p-c', version: 1 },
+      ])),
+    )
+    const { api } = createApi()
+
+    expect((await api.service.relations(projectId, spoofing.id)).targets).toEqual([{ assetId: firmware.id, property: 'I' }])
+  })
+
+  it('replaces the targets: removes the old links with their version and adds the new ones', async () => {
+    const calls: string[] = []
+    let links = [{ id: 'l-1', threat_scenario_id: spoofing.id, asset_cybersecurity_property_id: 'p-i', version: 2 }]
+    server.use(
+      http.get(threatsOf(ecu.id), () => HttpResponse.json([spoofing])),
+      http.get(linksOf(ecu.id), () => HttpResponse.json(links)),
+      http.delete(`${linksOf(ecu.id)}/:id`, ({ params, request }) => {
+        calls.push(`DELETE ${String(params.id)} ${ifMatch(request)}`)
+        links = links.filter((link) => link.id !== params.id)
+        return new HttpResponse(null, { status: 204 })
+      }),
+      http.post(linksOf(ecu.id), async ({ request }) => {
+        const body = await request.json() as { threat_scenario_id: string; asset_cybersecurity_property_id: string }
+        calls.push(`POST ${JSON.stringify(body)}`)
+        const link = { ...body, id: 'l-2', version: 1 }
+        links = [...links, link]
+        return HttpResponse.json(link, { status: 201 })
+      }),
+    )
+    const { api } = createApi()
+
+    const relations = await api.service.setTargets(projectId, spoofing.id, [{ assetId: firmware.id, property: 'C' }])
+    expect(calls).toEqual([
+      'DELETE l-1 "2"',
+      `POST {"threat_scenario_id":"${spoofing.id}","asset_cybersecurity_property_id":"p-c"}`,
+    ])
+    expect(relations.targets).toEqual([{ assetId: firmware.id, property: 'C' }])
+  })
+
+  it('rejects a target on a property the asset does not have with 422', async () => {
+    server.use(
+      http.get(threatsOf(ecu.id), () => HttpResponse.json([spoofing])),
+      http.get(linksOf(ecu.id), () => HttpResponse.json([])),
+    )
+    const { api } = createApi()
+
+    expect((await rejection(api.service.setTargets(projectId, spoofing.id, [{ assetId: firmware.id, property: 'A' }]))).status).toBe(422)
   })
 })

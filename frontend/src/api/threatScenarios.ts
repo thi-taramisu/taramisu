@@ -1,7 +1,8 @@
+import type { AssetApi } from './assets'
 import type { ApiClient } from './client'
 import { ApiError } from './errors'
 import type { ItemDefinition } from './models/item'
-import type { ThreatScenario, ThreatScenarioRelations, ThreatScenarioRisks } from './models/threatScenario'
+import type { ThreatScenario, ThreatScenarioRelations, ThreatScenarioRisks, ThreatTarget } from './models/threatScenario'
 import type { EntityRef } from './models/tree'
 import { createOwnerLookup } from './owners'
 import { readAllPages } from './pagination'
@@ -19,6 +20,8 @@ const collection = '/api/v1/item-definitions/{item_definition_id}/threat-scenari
 const member = '/api/v1/item-definitions/{item_definition_id}/threat-scenarios/{id}'
 const risks = '/api/v1/threat-scenarios/{threat_scenario_id}/risks'
 const attackPaths = '/api/v1/item-definitions/{item_definition_id}/attack-paths'
+const targetLinks = '/api/v1/item-definitions/{item_definition_id}/threat-scenario-asset-properties'
+const targetLink = '/api/v1/item-definitions/{item_definition_id}/threat-scenario-asset-properties/{id}'
 
 const inItem = (itemId: string) => ({ params: { path: { item_definition_id: itemId } } })
 const inThreat = (itemId: string, id: string) => ({ params: { path: { item_definition_id: itemId, id } } })
@@ -36,6 +39,8 @@ function toThreatScenario(entry: BackendThreatScenario): ThreatScenario {
   }
 }
 
+const same = (a: ThreatTarget, b: ThreatTarget) => a.assetId === b.assetId && a.property === b.property
+
 async function notConnected(): Promise<never> {
   throw new ApiError(501, 'Damage scenarios and attack paths cannot be linked to threat scenarios of this project yet.')
 }
@@ -50,8 +55,13 @@ export interface ThreatScenarioApi {
 /**
  * @param listItems the items of a project. The routes need the item, which the threat scenario page URL does not have,
  *   so a threat scenario that was not listed before is looked up in the items of its project.
+ * @param assets the assets of an item with the IDs of their properties, which the targets link to
  */
-export function createThreatScenarioApi(client: ApiClient, listItems: (projectId: string) => Promise<ItemDefinition[]>): ThreatScenarioApi {
+export function createThreatScenarioApi(
+  client: ApiClient,
+  listItems: (projectId: string) => Promise<ItemDefinition[]>,
+  assets: Pick<AssetApi, 'list'>,
+): ThreatScenarioApi {
   const owners = createOwnerLookup(listItems, (projectId, itemId) => rawList(projectId, itemId), 'Threat scenario not found.')
 
   async function rawList(projectId: string, itemId: string) {
@@ -60,9 +70,43 @@ export function createThreatScenarioApi(client: ApiClient, listItems: (projectId
     return list
   }
 
+  /** The asset property links of the threat scenario, each with the target it stands for. */
+  async function targetsOf(projectId: string, itemId: string, id: string) {
+    const links = (await readAllPages(async (query) =>
+      (await unwrap(client.GET(targetLinks, { params: { ...inItem(itemId).params, query } }))) ?? []))
+      .filter((link) => link.threat_scenario_id === id)
+    // Most threat scenarios have no target, so the assets are only read when one needs a name.
+    const properties = links.length === 0 ? [] : (await assets.list(projectId, itemId))
+      .flatMap((asset) => asset.properties.map((p) => ({ id: p.id, target: { assetId: asset.id, property: p.property } })))
+    return links.flatMap((link) => {
+      const found = properties.find((p) => p.id === link.asset_cybersecurity_property_id)
+      return found ? [{ link, target: found.target }] : []
+    })
+  }
+
   async function relations(projectId: string, id: string): Promise<ThreatScenarioRelations> {
-    await owners.itemOf(projectId, id)
-    return { damageScenarios: [], attackPaths: [], targets: [] }
+    const itemId = await owners.itemOf(projectId, id)
+    return { damageScenarios: [], attackPaths: [], targets: (await targetsOf(projectId, itemId, id)).map(({ target }) => target) }
+  }
+
+  /** Replaces the targets link by link: removes those no longer wanted with their version, then adds the new ones. */
+  async function setTargets(projectId: string, id: string, wanted: ThreatTarget[]) {
+    const itemId = await owners.itemOf(projectId, id)
+    const current = await targetsOf(projectId, itemId, id)
+    for (const { link, target } of current) {
+      if (wanted.some((next) => same(next, target))) continue
+      await unwrap(client.DELETE(targetLink, { params: { path: { item_definition_id: itemId, id: link.id } }, headers: ifMatch(link.version) }))
+    }
+    const added = wanted.filter((next) => !current.some(({ target }) => same(next, target)))
+    if (added.length > 0) {
+      const declared = await assets.list(projectId, itemId)
+      for (const next of added) {
+        const propertyId = declared.find((asset) => asset.id === next.assetId)?.properties.find((p) => p.property === next.property)?.id
+        if (!propertyId) throw new ApiError(422, 'The asset does not have this cybersecurity property.')
+        await unwrap(client.POST(targetLinks, { ...inItem(itemId), body: { threat_scenario_id: id, asset_cybersecurity_property_id: propertyId } }))
+      }
+    }
+    return relations(projectId, id)
   }
 
   /**
@@ -119,7 +163,7 @@ export function createThreatScenarioApi(client: ApiClient, listItems: (projectId
     linkAttackPath: notConnected,
     unlinkAttackPath: notConnected,
     risks: riskOf,
-    setTargets: notConnected,
+    setTargets,
   }
 
   return {

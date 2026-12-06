@@ -59,7 +59,7 @@ export function createItemApi(client: ApiClient, example: ItemApi): ItemApi {
   }
 
   const realAssets = createAssetApi(client, items.list)
-  const realThreats = createThreatScenarioApi(client, items.list)
+  const realThreats = createThreatScenarioApi(client, items.list, realAssets)
 
   const content: ItemContentService = {
     children: async (projectId, itemId) => {
