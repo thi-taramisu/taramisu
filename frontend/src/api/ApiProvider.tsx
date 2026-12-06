@@ -1,5 +1,6 @@
 import { createContext, useContext, useMemo, type ReactNode } from 'react'
 import { createApiClient, type ApiClient } from './client'
+import { createItemApi } from './items'
 import { createMockItemApi } from './mocks/mockItemApi'
 import { createExampleProjectApi } from './mocks/mockProjectApi'
 import { createMockProjectExtras } from './mocks/mockProjectExtras'
@@ -14,8 +15,8 @@ import type { ThreatScenarioService } from './services/threatScenarios'
 import { useAuth } from '@/auth/useAuth'
 
 /**
- * Everything the app reads from the backend. `client` and `projects` talk to the real backend; the other
- * services are mocks until their routes are in `backend/openapi.json`. Tests pass mocks through `api`.
+ * Everything the app reads from the backend. `client`, `projects` and `items` talk to the real backend, with
+ * the example project and everything below the items still mocked. Tests pass mocks through `api`.
  */
 export interface Api {
   client: ApiClient
@@ -60,6 +61,7 @@ export function ApiProvider({
     [accessToken, api?.client, signOut],
   )
   const defaultProjects = useMemo(() => createProjectApi(client, projectMocks), [client, projectMocks])
+  const defaultItems = useMemo(() => createItemApi(client, defaultMocks), [client, defaultMocks])
 
   const projects = api?.projects ?? defaultProjects
   // The mock search reads the user's projects, so it uses the current project service.
@@ -70,14 +72,14 @@ export function ApiProvider({
       client,
       projects,
       search,
-      items: api?.items ?? defaultMocks.items,
-      content: api?.content ?? defaultMocks.content,
-      assets: api?.assets ?? defaultMocks.assets,
-      damageScenarios: api?.damageScenarios ?? defaultMocks.damageScenarios,
-      threatScenarios: api?.threatScenarios ?? defaultMocks.threatScenarios,
-      attackPaths: api?.attackPaths ?? defaultMocks.attackPaths,
+      items: api?.items ?? defaultItems.items,
+      content: api?.content ?? defaultItems.content,
+      assets: api?.assets ?? defaultItems.assets,
+      damageScenarios: api?.damageScenarios ?? defaultItems.damageScenarios,
+      threatScenarios: api?.threatScenarios ?? defaultItems.threatScenarios,
+      attackPaths: api?.attackPaths ?? defaultItems.attackPaths,
     }),
-    [api?.assets, api?.attackPaths, api?.content, api?.damageScenarios, api?.items, api?.threatScenarios, client, defaultMocks, projects, search],
+    [api?.assets, api?.attackPaths, api?.content, api?.damageScenarios, api?.items, api?.threatScenarios, client, defaultItems, projects, search],
   )
 
   return <ApiContext.Provider value={value}>{children}</ApiContext.Provider>

@@ -98,15 +98,16 @@ type HTTPClient struct {
 	http    *http.Client
 }
 
-// requestTimeout bounds one model call; the tool loop makes several.
-const requestTimeout = 60 * time.Second
+// RequestTimeout bounds one model call; the tool loop makes several. NGINX's default proxy_read_timeout is the same,
+// and the API and LLM service drain requests this long when they stop (deploy/roll.sh).
+const RequestTimeout = 60 * time.Second
 
 // maxResponseBytes bounds the size of a model response.
 const maxResponseBytes = 1 << 20
 
 // NewHTTPClient returns a client for the LLM service at baseURL, for example http://llm:8080.
 func NewHTTPClient(baseURL string) *HTTPClient {
-	return &HTTPClient{baseURL: strings.TrimRight(baseURL, "/"), http: &http.Client{Timeout: requestTimeout}}
+	return &HTTPClient{baseURL: strings.TrimRight(baseURL, "/"), http: &http.Client{Timeout: RequestTimeout}}
 }
 
 func (c *HTTPClient) Complete(ctx context.Context, req Request) (Completion, error) {

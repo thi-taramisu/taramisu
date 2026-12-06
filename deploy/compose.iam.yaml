@@ -29,6 +29,7 @@ x-authentik: &authentik
 
 services:
   authentik-db:
+    restart: unless-stopped
     networks: [iam-db]
     image: postgres:16-alpine
     environment:
@@ -45,10 +46,12 @@ services:
       interval: 5s
       retries: 20
   authentik-server:
+    restart: unless-stopped
     <<: *authentik
     command: server
     networks: [iam-db, proxy]
   authentik-worker:
+    restart: unless-stopped
     <<: *authentik
     command: worker
     networks: [iam-db]

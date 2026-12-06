@@ -1,8 +1,10 @@
 import { expect, test } from './fixtures.js'
+import { stubItemsApi } from './support/itemsApi.ts'
 import { stubProjectsApi } from './support/projectsApi.ts'
 
 test('creates, renames and deletes a project', async ({ page }) => {
   await stubProjectsApi(page)
+  await stubItemsApi(page)
   await page.goto('/projects')
   await page.getByRole('button', { name: 'Create Project', exact: true }).click()
   const dialog = page.getByRole('dialog')
@@ -19,6 +21,8 @@ test('creates, renames and deletes a project', async ({ page }) => {
   await expect(page.getByText('Saved.')).toBeVisible()
   await expect(page.getByRole('banner')).toContainText('Brake controller')
 
+  await page.getByRole('link', { name: '← Back' }).click()
+  await expect(page).toHaveURL(/\/projects\/[^/]+$/)
   await page.getByRole('banner').getByRole('link', { name: 'Projects' }).click()
   const row = page.getByRole('link', { name: 'Brake controller', exact: true })
   await expect(row).toContainText('TARA of the brake controller')

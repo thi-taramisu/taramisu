@@ -29,6 +29,12 @@ release_pattern='^v[0-9]+\.[0-9]+\.[0-9]+$'
 # Git gets no lock descriptor: its background maintenance could otherwise hold the lock after this run.
 repo_git() { git -C .. --no-pager "$@" 9>&-; }
 
+# True if version $1 (e.g. 29.1.3, 2.40.3+ds1-0ubuntu1 or v5.5.0) is at least $2 (major.minor.patch).
+at_least() {
+    have=$(printf '%s\n' "${1#v}" | sed 's/[^0-9.].*//')
+    printf '%s\n%s\n' "$2" "$have" | sort -t . -k 1,1n -k 2,2n -k 3,3n | head -n 1 | grep -qx "$2"
+}
+
 check_prerequisites() {
     # Root would leave iam/.env and .git objects owned by root, so the next regular run fails.
     [ "$(id -u)" -ne 0 ] || die 'do not run as root; use: sudo -u taramisu deploy/taramisu-ctl.sh ...'
@@ -39,6 +45,13 @@ check_prerequisites() {
         || die 'Docker Engine with the Compose plugin is required, see https://docs.docker.com/engine/install/'
     docker info > /dev/null 2>&1 \
         || die 'cannot reach the Docker daemon; use: sudo -u taramisu deploy/taramisu-ctl.sh ...'
+    # Healthchecks with start_interval need Engine 25. Updates without downtime rely on Compose recreating only the
+    # services whose own definition changed; older versions (2.29) also recreated dependent services, which would
+    # stop containers just replaced by deploy/roll.sh. Tested with Compose 2.40 and 5.
+    at_least "$(docker version --format '{{.Server.Version}}')" 25.0.0 \
+        || die "Docker Engine 25 or newer is required (found $(docker version --format '{{.Server.Version}}'))"
+    at_least "$(docker compose version --short)" 2.40.0 \
+        || die "Docker Compose 2.40 or newer is required (found $(docker compose version --short))"
 }
 
 # Release tag of the current checkout, empty if HEAD is not a release.
@@ -149,7 +162,17 @@ wait_healthy() {
     done
 }
 
+# Loads the current proxy/nginx.conf. Tests first, so a broken config keeps the old one running. The proxy mounts
+# the proxy directory, so it sees files that Git replaced. Runs before containers are replaced: a reloaded worker
+# starts with the container addresses NGINX knew before (deploy/roll.sh).
+reload_proxy() {
+    compose exec -T proxy nginx -t -q || die 'nginx config test failed; the proxy keeps its old config'
+    # nginx reports even a successful reload on stderr, so show its output only on failure.
+    reload_output=$(compose exec -T proxy nginx -s reload 2>&1) || die "nginx reload failed: $reload_output"
+}
+
 # Same order as dev.sh: Authentik first, because the API needs its OIDC provider.
+# Updates replace the LLM service, API, frontend and docs without downtime (deploy/roll.sh).
 start_stack() {
     log 'Starting Authentik (several minutes on the first start, which migrates its database)'
     compose up -d --no-build authentik-db authentik-server authentik-worker
@@ -169,13 +192,36 @@ start_stack() {
         die 'Authentik provisioning failed. Details: iam/.blueprint.log (private; may contain secrets)'
     fi
     rm "$blueprint_log"
-    log 'Running migrations and starting the API, frontend, docs and proxy'
+    # Everything except the services the proxy forwards to, which are replaced one by one below.
+    # The old API keeps serving while the migrations run, so they must stay compatible with it (deploy/README.md).
+    log 'Starting the databases, storage and support services'
+    # The one-shot jobs are left out: "up --wait" fails on a container that has exited, even successfully.
+    # Without any service names, "up" would replace the whole stack at once, so a failed query stops here.
+    services=$(compose config --services) || die 'cannot read the services from the Compose files'
+    support=$(echo "$services" | grep -vxE 'llm|api|frontend|docs|proxy|migrate|storage-init|storage-config') \
+        || die 'no databases or support services found in the Compose files'
+    # shellcheck disable=SC2086 # one service name per line
+    compose up -d --no-build --wait --wait-timeout 300 $support
+    # Run explicitly, so their exit codes count and the new API starts only on the migrated schema. Through their own
+    # containers rather than "run", so the final "up" finds them current and has nothing left to recreate.
+    log 'Preparing storage and running migrations'
+    compose up --no-build --no-deps --exit-code-from storage-init storage-init > /dev/null \
+        || die 'storage bucket initialization failed'
+    compose up --no-build --no-deps --no-log-prefix --exit-code-from migrate migrate \
+        || die 'database migrations failed; the running version keeps serving'
+    # A running proxy gets its new configuration first, so it already routes to the containers started below.
+    # Compose recreates it only if its own service definition changed. The configuration is tested in a container of
+    # its own first, so an invalid one never replaces the running proxy.
+    if [ -n "$(compose ps -q proxy)" ]; then
+        compose run --rm --no-deps -T proxy nginx -t -q > /dev/null \
+            || die 'nginx config test failed; the proxy keeps running with its old config'
+        compose up -d --no-build --no-deps --wait proxy
+        reload_proxy
+    fi
+    # The LLM service first, so the new API finds its new version; the old API keeps working with it.
+    ./roll.sh llm api frontend docs
+    log 'Starting the API, frontend, docs and proxy'
     compose up -d --no-build --wait --wait-timeout 300 --remove-orphans
-    # Compose does not recreate the proxy when its bind-mounted config changes, and the reload
-    # also picks up new container addresses. Test first, so a broken config keeps the old one running.
-    compose exec -T proxy nginx -t -q || die 'nginx config test failed; the proxy keeps its old config'
-    # nginx reports even a successful reload on stderr, so show its output only on failure.
-    reload_output=$(compose exec -T proxy nginx -s reload 2>&1) || die "nginx reload failed: $reload_output"
     if ! curl --fail --silent --max-time 2 --retry 15 --retry-connrefused --retry-delay 1 \
         --retry-max-time 30 http://localhost/health/ready > /dev/null; then
         die 'API not ready through the proxy; see: docker compose -f deploy/compose.yaml logs api proxy'

@@ -86,8 +86,8 @@ type ThreatScenarioExportBody struct {
 	CauseOfCompromise           *string               `json:"cause_of_compromise" nullable:"true"`
 	ElicitationMethod           *db.ElicitationMethod `json:"elicitation_method" nullable:"true" enum:"GROUP_DISCUSSION,MALICIOUS_USE_CASE,EVITA,TVRA,PASTA,STRIDE,OTHER"`
 	TechnicalNotes              *string               `json:"technical_notes" nullable:"true"`
-	AggregatedAttackFeasibility *db.AttackFeasibility `json:"aggregated_attack_feasibility" nullable:"true" enum:"HIGH,MEDIUM,LOW,VERY_LOW"`
-	MaxRiskScore                *int32                `json:"max_risk_score" nullable:"true"`
+	AggregatedAttackFeasibility *db.AttackFeasibility `json:"aggregated_attack_feasibility" nullable:"true" enum:"HIGH,MEDIUM,LOW,VERY_LOW" doc:"Calculated: the feasibility of the most feasible rated linked attack path; null while none is rated."`
+	MaxRiskScore                *int32                `json:"max_risk_score" nullable:"true" doc:"Calculated: the highest risk value of the threat scenario; null while it has none."`
 }
 
 type ProjectExportThreatScenario struct {
@@ -189,8 +189,7 @@ func buildProjectExport(data db.ProjectExport, now time.Time) ProjectExportBody 
 				ID: row.ID.String(), DisplayID: displayID(displayPrefixThreatScenario, row.DisplayNumber),
 				ItemDefinitionID: row.ItemDefinitionID.String(), Title: row.Title,
 				CauseOfCompromise: row.CauseOfCompromise, ElicitationMethod: row.ElicitationMethod,
-				TechnicalNotes: row.TechnicalNotes, AggregatedAttackFeasibility: row.AggregatedAttackFeasibility,
-				MaxRiskScore: row.MaxRiskScore,
+				TechnicalNotes: row.TechnicalNotes,
 			},
 			AssetPropertyLinks:     []ThreatPropertyLink{},
 			DamageScenarioLinks:    []ThreatDamageLinkBody{},
@@ -207,13 +206,26 @@ func buildProjectExport(data db.ProjectExport, now time.Time) ProjectExportBody 
 		t := &threats[threatAt[row.ThreatScenarioID.String()]]
 		t.DamageScenarioLinks = append(t.DamageScenarioLinks, toThreatDamageLinkBody(row))
 	}
+	feasibilityOf := map[string]db.AttackFeasibility{}
+	for _, row := range data.AttackFeasibilityRatings {
+		if row.FeasibilityRating != nil {
+			feasibilityOf[row.AttackPathID.String()] = *row.FeasibilityRating
+		}
+	}
 	for _, row := range data.ThreatAttackPathLinks {
 		t := &threats[threatAt[row.ThreatScenarioID.String()]]
 		t.AttackPathLinks = append(t.AttackPathLinks, toThreatAttackPathLinkBody(row))
+		if f, rated := feasibilityOf[row.AttackPathID.String()]; rated && (t.AggregatedAttackFeasibility == nil || db.MoreFeasible(f, *t.AggregatedAttackFeasibility)) {
+			t.AggregatedAttackFeasibility = &f
+		}
 	}
 	for _, row := range data.RiskValues {
 		t := &threats[threatAt[row.ThreatScenarioID.String()]]
 		t.RiskValues = append(t.RiskValues, toRiskValue(row))
+		if t.MaxRiskScore == nil || row.RiskScore > *t.MaxRiskScore {
+			score := row.RiskScore
+			t.MaxRiskScore = &score
+		}
 	}
 	for _, row := range data.RiskTreatmentDecisions {
 		t := &threats[threatAt[row.ThreatScenarioID.String()]]

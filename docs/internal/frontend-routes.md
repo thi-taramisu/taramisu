@@ -70,15 +70,21 @@ Callback failures remain on the public callback page until the user retries. Rep
 a manual retry to prevent a redirect loop. Restoring a different login discards the previous login's cache and open pages.
 
 Projects (#248): the list, creating, renaming (Settings, General) and deleting use `/api/v1/projects`. Favorites, archive, owner and
-image are mocked in memory until they are connected (#361 archive, #375 favorites). Every project opens its workspace, which stays empty
-for backend projects until their items come from the backend (#250); every project has its settings.
+image are mocked in memory until they are connected (#361 archive, #375 favorites). Every project opens its workspace and has its
+settings, and the settings' Back link leads to the workspace.
+
+Items (#250): projects from the backend show their items from `/api/v1/projects/{project_id}/item-definitions` in the tree, without
+elements below them. "+ New" offers only items, and the Assets and Risks tabs are placeholders. The Definition tab edits every field
+of the item: name, boundary, functions and operational environment (marked * as needed for a complete item definition), scope type,
+lifecycle phase, and the optional unstructured item definition [WP-09-01], cybersecurity specifications [WP-10-01] and architectural
+design. The example project (`headlamp`) keeps its mocked content.
 
 Implemented with content: the item pages (#94): "+ New → Item" dialog, delete confirmation, and the Definition, Assets and Risks tabs.
 The local graph prototype (#184) adds a relation view for every element via `?view=graph`, with
 `&graphMode=minimal` for compact node labels. Other unimplemented views render placeholders.
-Items come from the item API in `frontend/src/api/`, an in-memory mock
-(`frontend/src/api/mocks/`) seeded with the headlamp example (`frontend/src/api/mocks/data/headlamp.ts`, project id `headlamp`) until the
-item routes (#83) are in `backend/openapi.json`. The tab list per element type is in `frontend/src/features/workspace/entities.ts`.
+Items come from the item API in `frontend/src/api/`: the backend's item routes, and for the example project an in-memory mock
+(`frontend/src/api/mocks/`) seeded with the headlamp example (`frontend/src/api/mocks/data/headlamp.ts`, project id `headlamp`).
+The tab list per element type is in `frontend/src/features/workspace/entities.ts`.
 
 The damage scenario Relations tab (#185) links assets (with C / I / A) and threat scenarios of the owning item through the mock API. It is
 built from `frontend/src/features/relations/`, which the threat scenario and attack path Relations tabs can reuse. Elements without a

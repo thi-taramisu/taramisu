@@ -477,7 +477,7 @@ func (q *Queries) ExportThreatScenarioAssetProperties(ctx context.Context, proje
 }
 
 const exportThreatScenarios = `-- name: ExportThreatScenarios :many
-SELECT t.id, t.item_definition_id, t.tara_project_id, t.display_number, t.title, t.cause_of_compromise, t.elicitation_method, t.technical_notes, t.aggregated_attack_feasibility, t.max_risk_score, t.version FROM threat_scenario t
+SELECT t.id, t.item_definition_id, t.tara_project_id, t.display_number, t.title, t.cause_of_compromise, t.elicitation_method, t.technical_notes, t.version FROM threat_scenario t
 JOIN item_definition i ON i.id = t.item_definition_id
 WHERE i.tara_project_id = $1
 ORDER BY t.title, t.id
@@ -501,8 +501,6 @@ func (q *Queries) ExportThreatScenarios(ctx context.Context, projectID pgtype.UU
 			&i.CauseOfCompromise,
 			&i.ElicitationMethod,
 			&i.TechnicalNotes,
-			&i.AggregatedAttackFeasibility,
-			&i.MaxRiskScore,
 			&i.Version,
 		); err != nil {
 			return nil, err
