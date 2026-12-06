@@ -24,7 +24,7 @@ flowchart TB
     %% EDGE / INGRESS LAYER
     %% ==========================================
     subgraph Edge_Layer ["1. Edge & Ingress Layer (Reverse Proxy & Load Balancer)"]
-        NGINX["NGINX (Open Source >= 1.28)<br/>• TLS Termination, Routing & Rate Limiting<br/>• Load Balancing (Least Connections + DNS Re-Resolution)<br/>• SSE Support for AI Streams (proxy_buffering off)"]
+        NGINX["NGINX (Open Source >= 1.28)<br/>• Routing & Rate Limiting; TLS by Caddy in front on servers<br/>• Load Balancing (Least Connections + DNS Re-Resolution)<br/>• SSE Support for AI Streams (proxy_buffering off)"]
     end
 
     %% ==========================================
@@ -164,8 +164,9 @@ flowchart LR
     (JWT-based auth, externalized storage in PostgreSQL and S3-compatible object storage), making session affinity unnecessary.
   * **Passive Health Checks:** NGINX's built-in passive health checks (`max_fails` / `fail_timeout`) automatically failover to healthy
     replicas if an instance becomes unresponsive, which is fully sufficient for our use case without needing active health probing.
-  * **Edge Capabilities:** Handles TLS termination, rate limiting (`limit_req_zone`), upload size limits (`client_max_body_size`), and
-    unbuffered SSE streaming (`proxy_buffering off`).
+  * **Edge Capabilities:** Handles rate limiting (`limit_req_zone`), upload size limits (`client_max_body_size`), and
+    unbuffered SSE streaming (`proxy_buffering off`). On servers, Caddy on the host terminates TLS in front of NGINX
+    ([HTTPS with Caddy](../../../deploy/README.md#https-with-caddy)).
 
 ### 2. 100% Stateless Go Backend (`1..N` Replicas)
 

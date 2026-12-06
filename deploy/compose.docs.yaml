@@ -1,5 +1,6 @@
 services:
   docs:
+    restart: unless-stopped
     image: ghcr.io/thi-taramisu/taramisu-docs:${TARAMISU_VERSION:-latest}
     build:
       context: ..
@@ -8,3 +9,17 @@ services:
         DOCS_SITE_URL: ${DOCS_SITE_URL:-http://localhost}
     networks:
       - proxy
+    # Keeps a stopping container's address a few seconds after NGINX stopped listening (see the script).
+    entrypoint: ["/bin/sh", "/taramisu/nginx-linger.sh"]
+    command: ["nginx", "-g", "daemon off;"]
+    volumes:
+      - ./nginx-linger.sh:/taramisu/nginx-linger.sh:ro
+    # Checks the page visitors get, not only the image's /healthz, and every second while starting, so a deployment
+    # stops the old instance (deploy/roll.sh) only once the new one serves the docs, without waiting 30 s.
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/docs/"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 30s
+      start_interval: 1s

@@ -13,6 +13,7 @@ import (
 
 type DamageScenarioStore interface {
 	Auditor
+	RiskCalculator
 	GetDamageScenarioForUpdate(context.Context, db.GetDamageScenarioForUpdateParams) (db.DamageScenario, error)
 	GetDamageScenarioForDelete(context.Context, db.GetDamageScenarioForDeleteParams) (db.DamageScenario, error)
 	CreateDamageScenario(context.Context, db.CreateDamageScenarioParams) (db.DamageScenario, error)
@@ -256,11 +257,19 @@ func (h *DamageScenario) Delete(ctx context.Context, in *DeleteDamageScenarioInp
 		return nil, err
 	}
 	err = audit(ctx, h.store, func(ctx context.Context) (db.Change, error) {
+		if err := h.store.LockRiskInputs(ctx, itemID); err != nil {
+			return db.Change{}, err
+		}
 		before, err := h.store.GetDamageScenarioForDelete(ctx, db.GetDamageScenarioForDeleteParams{ID: id, ItemDefinitionID: itemID})
 		if err != nil {
 			return db.Change{}, err
 		}
 		if err := in.check(before.Version); err != nil {
+			return db.Change{}, err
+		}
+		// Its impact ratings and their risk values are deleted with it; the other risk values do not depend on it.
+		also, err := releaseRiskValues(ctx, h.store, db.ReleaseRiskValueReferencesParams{DamageScenarioID: id})
+		if err != nil {
 			return db.Change{}, err
 		}
 		n, err := h.store.DeleteDamageScenario(ctx, db.DeleteDamageScenarioParams{ID: id, ItemDefinitionID: itemID})
@@ -270,7 +279,9 @@ func (h *DamageScenario) Delete(ctx context.Context, in *DeleteDamageScenarioInp
 		if n == 0 {
 			return db.Change{}, pgx.ErrNoRows
 		}
-		return db.Deleted(db.TargetDamageScenario, projectIDFromContext(ctx), before.ID, toDamageScenarioBody(before)), nil
+		change := db.Deleted(db.TargetDamageScenario, projectIDFromContext(ctx), before.ID, toDamageScenarioBody(before))
+		change.Also = also
+		return change, nil
 	})
 	if err != nil {
 		return nil, mapDamageScenarioError(err)

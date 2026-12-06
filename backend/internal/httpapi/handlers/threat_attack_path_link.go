@@ -13,6 +13,7 @@ import (
 
 type ThreatAttackPathLinkStore interface {
 	Auditor
+	RiskCalculator
 	GetThreatAttackPathLinkForDelete(context.Context, db.GetThreatAttackPathLinkForDeleteParams) (db.ThreatAttackPathLink, error)
 	CreateThreatAttackPathLink(context.Context, db.CreateThreatAttackPathLinkParams) (db.ThreatAttackPathLink, error)
 	ListThreatAttackPathLinks(context.Context, db.ListThreatAttackPathLinksParams) ([]db.ThreatAttackPathLink, error)
@@ -92,6 +93,9 @@ func (h *ThreatAttackPathLink) Create(ctx context.Context, in *CreateThreatAttac
 	}
 	var l db.ThreatAttackPathLink
 	err = audit(ctx, h.store, func(ctx context.Context) (db.Change, error) {
+		if err := h.store.LockRiskInputs(ctx, itemID); err != nil {
+			return db.Change{}, err
+		}
 		var err error
 		l, err = h.store.CreateThreatAttackPathLink(ctx, db.CreateThreatAttackPathLinkParams{
 			ThreatScenarioID: threatID, AttackPathID: pathID, ItemDefinitionID: itemID,
@@ -99,7 +103,13 @@ func (h *ThreatAttackPathLink) Create(ctx context.Context, in *CreateThreatAttac
 		if err != nil {
 			return db.Change{}, err
 		}
-		return db.Created(db.TargetThreatAttackPathLink, projectIDFromContext(ctx), l.ID, toThreatAttackPathLinkBody(l)), nil
+		also, err := recalculateRisks(ctx, h.store, l.ThreatScenarioID)
+		if err != nil {
+			return db.Change{}, err
+		}
+		change := db.Created(db.TargetThreatAttackPathLink, projectIDFromContext(ctx), l.ID, toThreatAttackPathLinkBody(l))
+		change.Also = also
+		return change, nil
 	})
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -143,6 +153,9 @@ func (h *ThreatAttackPathLink) Delete(ctx context.Context, in *ThreatAttackPathL
 		return nil, err
 	}
 	err = audit(ctx, h.store, func(ctx context.Context) (db.Change, error) {
+		if err := h.store.LockRiskInputs(ctx, itemID); err != nil {
+			return db.Change{}, err
+		}
 		before, err := h.store.GetThreatAttackPathLinkForDelete(ctx, db.GetThreatAttackPathLinkForDeleteParams{ID: id, ItemDefinitionID: itemID})
 		if err != nil {
 			return db.Change{}, err
@@ -154,7 +167,13 @@ func (h *ThreatAttackPathLink) Delete(ctx context.Context, in *ThreatAttackPathL
 		if n == 0 {
 			return db.Change{}, pgx.ErrNoRows
 		}
-		return db.Deleted(db.TargetThreatAttackPathLink, projectIDFromContext(ctx), before.ID, toThreatAttackPathLinkBody(before)), nil
+		also, err := recalculateRisks(ctx, h.store, before.ThreatScenarioID)
+		if err != nil {
+			return db.Change{}, err
+		}
+		change := db.Deleted(db.TargetThreatAttackPathLink, projectIDFromContext(ctx), before.ID, toThreatAttackPathLinkBody(before))
+		change.Also = also
+		return change, nil
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, huma.Error404NotFound("link not found")

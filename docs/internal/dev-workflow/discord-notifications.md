@@ -21,6 +21,7 @@ Create channel webhooks and save their URLs as repository Actions secrets:
 | `backend` | `#backend` | `DISCORD_BACKEND_WEBHOOK` |
 | `frontend` | `#frontend` | `DISCORD_FRONTEND_WEBHOOK` |
 | `IAM`, `infrastructure`, `CI/CD`, `devops` | `#devops` | `DISCORD_DEVOPS_WEBHOOK` |
+| `documentation` | `#documentation` | `DISCORD_DOCS_WEBHOOK` |
 
 Merge into `main`; no application deployment is needed. Missing secrets skip delivery.
 Routing is configured in `.github/scripts/discord_notifications.py` and secrets in

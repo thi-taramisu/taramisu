@@ -11,6 +11,9 @@ x-postgres: &postgres
 
 services:
   db:
+    # Long-running services come back after a crash or a reboot of the host. Deployments stop containers explicitly
+    # (docker stop), which keeps them stopped; one-shot jobs such as migrate run only when started.
+    restart: unless-stopped
     <<: *postgres
     networks: [app-db]
     volumes:
@@ -58,6 +61,7 @@ services:
         condition: service_healthy
 
   sentry-ingest:
+    restart: unless-stopped
     image: nginx:1.31-alpine
     networks: [edge, proxy]
     environment:
@@ -71,6 +75,7 @@ services:
       retries: 20
 
   api:
+    restart: unless-stopped
     networks: [proxy, app-db, storage, llm]
     image: ghcr.io/thi-taramisu/taramisu-api:${TARAMISU_VERSION:-latest}
     build:
@@ -109,8 +114,18 @@ services:
       # Starts before the API and stops after its final flush. No host port is published.
       sentry-ingest:
         condition: service_healthy
-    # Allow HTTP draining (8s), pool closure (1s), and Sentry flushing (5s), plus a margin.
-    stop_grace_period: 15s
+    # Ready means the API answers /health/ready (database reachable). A deployment stops the old instance only once
+    # the new one is healthy (deploy/roll.sh); start_interval detects that within about a second.
+    healthcheck:
+      test: ["CMD", "/healthcheck"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 60s
+      start_interval: 1s
+    # Allow HTTP draining (60s, as long as a model call may take), pool closure (1s), and Sentry flushing (5s),
+    # plus a margin. Stopping takes that long only while requests are still running.
+    stop_grace_period: 70s
 
 configs:
   pgadmin_servers:

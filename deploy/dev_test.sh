@@ -15,7 +15,7 @@ cp ../backend/Makefile "$scratch/backend/"
 cp ../proxy/nginx.conf ../proxy/25-sentry-ingest.sh "$scratch/proxy/"
 mkdir "$scratch/storage"
 cp ../storage/*.py ../storage/*.toml ../storage/Dockerfile ../storage/.env.example "$scratch/storage/"
-cp dev.sh compose*.yaml Makefile authentik-blueprints.txt authentik-blueprints-wait.py "$scratch/deploy/"
+cp dev.sh compose*.yaml nginx-linger.sh Makefile authentik-blueprints.txt authentik-blueprints-wait.py "$scratch/deploy/"
 
 cat > "$scratch/bin/docker" <<'STUB'
 #!/bin/sh
@@ -348,7 +348,15 @@ assert api['environment']['OIDC_JWKS_URL'] == 'http://authentik-server:9000/auth
 assert api['depends_on']['migrate']['condition'] == 'service_completed_successfully'
 assert api['environment']['SENTRY_ENVIRONMENT'] == services['frontend']['build']['args']['VITE_SENTRY_ENVIRONMENT'] == 'production'
 assert api['environment']['SENTRY_TUNNEL_URL'] == 'http://sentry-ingest:8081'
-assert api['stop_grace_period'] == '15s'
+assert api['stop_grace_period'] == services['llm']['stop_grace_period'] == '1m10s'
+for service in ('frontend', 'docs'):
+    assert services[service]['entrypoint'] == ['/bin/sh', '/taramisu/nginx-linger.sh'], service
+    assert services[service]['command'] == ['nginx', '-g', 'daemon off;'], service
+# Long-running services come back after a crash or a reboot; one-shot jobs must not run again on their own,
+# and the tools (profile) are started by hand.
+for name, service in services.items():
+    on_demand = name in ('migrate', 'storage-init', 'storage-config') or service.get('profiles')
+    assert service.get('restart') == (None if on_demand else 'unless-stopped'), name
 assert services['sentry-ingest']['environment']['SENTRY_DSN'] == ''
 assert api['depends_on']['sentry-ingest']['condition'] == 'service_healthy'
 assert not services['sentry-ingest'].get('ports')
@@ -362,6 +370,14 @@ assert Path(api['build']['context']).resolve() == root / 'backend'
 assert Path(services['frontend']['build']['context']).resolve() == root / 'frontend'
 assert Path(services['docs']['build']['context']).resolve() == root
 assert 'docs' in services['proxy']['depends_on']
+# The proxy loads proxy/nginx.conf from a directory mount, so an update that replaces the file reaches it.
+proxy_conf = next(c for c in services['proxy']['configs'] if c['target'] == '/etc/nginx/conf.d/default.conf')
+assert model['configs'][proxy_conf['source']]['content'].strip() == 'include /etc/nginx/taramisu/nginx.conf;'
+# Deployments stop an old instance only once the new one is healthy, and the proxy starts after them.
+for service in ('api', 'frontend', 'docs'):
+    assert services[service]['healthcheck']['test'], service
+    assert services['proxy']['depends_on'][service]['condition'] == 'service_healthy', service
+assert services['api']['healthcheck']['test'] == ['CMD', '/healthcheck']
 assert not services['docs'].get('ports')
 assert not api.get('ports')
 blueprint_text = (root / 'iam/blueprints/taramisu.yaml').read_text()
@@ -374,7 +390,7 @@ for service, target, source in [
     ('authentik-server', '/web/dist/assets/icons/blank.svg', root / 'iam/branding/blank.svg'),
     ('authentik-server', '/templates/if/flow.html', root / 'iam/branding/templates/if/flow.html'),
     ('authentik-server', '/web/dist/taramisu-theme.js', root / 'frontend/public/theme-init.js'),
-    ('proxy', '/etc/nginx/conf.d/default.conf', root / 'proxy/nginx.conf'),
+    ('proxy', '/etc/nginx/taramisu', root / 'proxy'),
     ('sentry-ingest', '/docker-entrypoint.d/25-sentry-ingest.sh', root / 'proxy/25-sentry-ingest.sh'),
 ]:
     mount = next(v for v in services[service]['volumes'] if v['target'] == target)
@@ -403,7 +419,7 @@ if [ -n "$REAL_DOCKER" ] && "$REAL_DOCKER" info >/dev/null 2>&1; then
     TEST_NET="taramisu-test-proxy-$$-net"
     "$REAL_DOCKER" network create "$TEST_NET" >/dev/null
     cleanup_proxy_test() {
-        "$REAL_DOCKER" rm -f "proxy-$$" "frontend-$$" "docs-$$" "authentik-$$" >/dev/null 2>&1 || true
+        "$REAL_DOCKER" rm -f "proxy-$$" "frontend-$$" "frontend2-$$" "frontend3-$$" "linger-$$" "docs-$$" "authentik-$$" >/dev/null 2>&1 || true
         "$REAL_DOCKER" network rm "$TEST_NET" >/dev/null 2>&1 || true
         rm -rf "$scratch"
     }
@@ -440,7 +456,64 @@ nginx -g 'daemon off;'
     done
     test "$recovered" = 1
 
-    "$REAL_DOCKER" rm -f "proxy-$$" "frontend-$$" "docs-$$" "authentik-$$" >/dev/null 2>&1
+    # During an update, old and new frontend run side by side: a page from the new version asks for assets that only
+    # the new build has. NGINX must retry a 404 on the other instance, but still report assets that neither has.
+    # It also serves the login callback, which the plain nginx image of the other instance does not have.
+    "$REAL_DOCKER" run -d --name "frontend2-$$" --network "$TEST_NET" --network-alias frontend nginx:1.31-alpine \
+        sh -c "mkdir -p /usr/share/nginx/html/assets /usr/share/nginx/html/auth && echo new > /usr/share/nginx/html/assets/only-new.js && echo callback > /usr/share/nginx/html/auth/callback && nginx -g 'daemon off;'" >/dev/null
+    asset() { "$REAL_DOCKER" run --rm --network "$TEST_NET" nginx:1.31-alpine sh -c "wget -q -O - 'http://proxy-$$/assets/$1' 2>&1 || true"; }
+    # NGINX learns the second instance when it re-resolves the name after its resolver TTL.
+    known=0
+    for _ in $(seq 1 15); do
+        if asset only-new.js | grep -qx new; then
+            known=1
+            break
+        fi
+        sleep 1
+    done
+    test "$known" = 1
+    for _ in $(seq 1 10); do
+        asset only-new.js | grep -qx new
+    done
+    asset missing.js | grep -q '404'
+
+    # A new instance can get requests before its healthcheck has passed. One that answers with a server error, or with
+    # 403 like a build without files, must not reach visitors while another instance serves, on the login callback
+    # either: every request succeeds, and the log shows the answer retried elsewhere.
+    "$REAL_DOCKER" run -d --name "frontend3-$$" --network "$TEST_NET" --network-alias frontend nginx:1.31-alpine \
+        sh -c "echo 'server { listen 80; location = /index.html { return 403; } location = /auth/callback { return 403; } location / { return 500; } }' > /etc/nginx/conf.d/default.conf && nginx -g 'daemon off;'" >/dev/null
+    # 403 first: a 500 also marks the instance down for fail_timeout, a 403 does not.
+    for check in '403 /index.html' '403 /auth/callback' '500 /'; do
+        status=${check% *}
+        page=${check#* }
+        retried=0
+        for _ in $(seq 1 30); do
+            "$REAL_DOCKER" run --rm --network "$TEST_NET" nginx:1.31-alpine wget -q -O /dev/null "http://proxy-$$$page"
+            if "$REAL_DOCKER" logs "proxy-$$" 2>/dev/null | grep -q "\"GET $page HTTP/1.1\" 200 .*status: $status, "; then
+                retried=1
+                break
+            fi
+        done
+        test "$retried" = 1
+    done
+
+    # A stopping frontend or docs container keeps its address after NGINX stopped listening, so connections are
+    # refused at once (and retried by the proxy) instead of running into an address that is gone.
+    "$REAL_DOCKER" run -d --name "linger-$$" --network "$TEST_NET" -v "$scratch/deploy/nginx-linger.sh:/taramisu/nginx-linger.sh:ro" \
+        --entrypoint /bin/sh nginx:1.31-alpine /taramisu/nginx-linger.sh nginx -g 'daemon off;' >/dev/null
+    sleep 1
+    "$REAL_DOCKER" stop "linger-$$" >/dev/null &
+    stopping=$!
+    sleep 1
+    test "$("$REAL_DOCKER" inspect -f '{{.State.Running}}' "linger-$$")" = true
+    if "$REAL_DOCKER" run --rm --network "$TEST_NET" busybox:1.37 nc -z -w 2 "linger-$$" 80; then
+        echo 'a stopping frontend or docs container still accepts connections' >&2
+        exit 1
+    fi
+    wait "$stopping"
+    test "$("$REAL_DOCKER" inspect -f '{{.State.ExitCode}}' "linger-$$")" = 0
+
+    "$REAL_DOCKER" rm -f "proxy-$$" "frontend-$$" "frontend2-$$" "frontend3-$$" "linger-$$" "docs-$$" "authentik-$$" >/dev/null 2>&1
     "$REAL_DOCKER" network rm "$TEST_NET" >/dev/null 2>&1
 fi
 

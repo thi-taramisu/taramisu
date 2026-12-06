@@ -153,8 +153,8 @@ type ProjectImportThreatScenario struct {
 	CauseOfCompromise           *string                           `json:"cause_of_compromise,omitempty" nullable:"true"`
 	ElicitationMethod           *db.ElicitationMethod             `json:"elicitation_method,omitempty" nullable:"true" enum:"GROUP_DISCUSSION,MALICIOUS_USE_CASE,EVITA,TVRA,PASTA,STRIDE,OTHER"`
 	TechnicalNotes              *string                           `json:"technical_notes,omitempty" nullable:"true"`
-	AggregatedAttackFeasibility *db.AttackFeasibility             `json:"aggregated_attack_feasibility,omitempty" nullable:"true" enum:"HIGH,MEDIUM,LOW,VERY_LOW"`
-	MaxRiskScore                *int32                            `json:"max_risk_score,omitempty" nullable:"true"`
+	AggregatedAttackFeasibility *db.AttackFeasibility             `json:"aggregated_attack_feasibility,omitempty" nullable:"true" enum:"HIGH,MEDIUM,LOW,VERY_LOW" doc:"Ignored: the backend calculates it."`
+	MaxRiskScore                *int32                            `json:"max_risk_score,omitempty" nullable:"true" doc:"Ignored: the backend calculates it."`
 	AssetPropertyLinks          []ProjectImportThreatPropertyLink `json:"asset_property_links,omitempty"`
 	DamageScenarioLinks         []ProjectImportThreatDamageLink   `json:"damage_scenario_links,omitempty"`
 	AttackPathLinks             []ProjectImportThreatAttackLink   `json:"attack_path_links,omitempty"`
@@ -181,13 +181,16 @@ type ProjectImportThreatAttackLink struct {
 	AttackPathID     string       `json:"attack_path_id" minLength:"1" doc:"The id of an attack path of this item."`
 }
 
+// ProjectImportRiskValue only keeps the reference of a treatment decision: the import calculates the risk
+// values from the imported ratings, and a decision refers to the calculated risk value of the same impact
+// rating (none if the ratings give none there).
 type ProjectImportRiskValue struct {
-	ID                  ImportKey                  `json:"id,omitempty"`
-	Version             *int32                     `json:"version,omitempty" doc:"Ignored: imported records start at version 1."`
-	ThreatScenarioID    IgnoredField               `json:"threat_scenario_id,omitempty"`
-	ImpactRatingID      string                     `json:"impact_rating_id" minLength:"1" doc:"The id of an impact rating of this item."`
-	RiskScore           int32                      `json:"risk_score" minimum:"1" maximum:"5"`
-	DeterminationMethod db.RiskDeterminationMethod `json:"determination_method" enum:"RISK_MATRIX,RISK_FORMULA"`
+	ID                  ImportKey                   `json:"id,omitempty"`
+	Version             *int32                      `json:"version,omitempty" doc:"Ignored: imported records start at version 1."`
+	ThreatScenarioID    IgnoredField                `json:"threat_scenario_id,omitempty"`
+	ImpactRatingID      string                      `json:"impact_rating_id" minLength:"1" doc:"The id of an impact rating of this item."`
+	RiskScore           *int32                      `json:"risk_score,omitempty" doc:"Ignored: the import calculates the risk values."`
+	DeterminationMethod *db.RiskDeterminationMethod `json:"determination_method,omitempty" doc:"Ignored: the import calculates the risk values."`
 }
 
 type ProjectImportTreatmentDecision struct {
@@ -320,7 +323,7 @@ func importItem(item ProjectImportItem) db.ImportItem {
 	for _, threat := range item.ThreatScenarios {
 		t := db.ImportThreatScenario{Params: db.CreateThreatScenarioParams{
 			Title: threat.Title, CauseOfCompromise: threat.CauseOfCompromise, ElicitationMethod: threat.ElicitationMethod,
-			TechnicalNotes: threat.TechnicalNotes, AggregatedAttackFeasibility: threat.AggregatedAttackFeasibility, MaxRiskScore: threat.MaxRiskScore,
+			TechnicalNotes: threat.TechnicalNotes,
 		}}
 		for _, link := range threat.AssetPropertyLinks {
 			t.PropertyKeys = append(t.PropertyKeys, link.AssetCybersecurityPropertyID)
@@ -333,7 +336,7 @@ func importItem(item ProjectImportItem) db.ImportItem {
 		}
 		for _, risk := range threat.RiskValues {
 			t.RiskValues = append(t.RiskValues, db.ImportRiskValue{
-				Key: string(risk.ID), ImpactRatingKey: risk.ImpactRatingID, RiskScore: risk.RiskScore, Method: risk.DeterminationMethod,
+				Key: string(risk.ID), ImpactRatingKey: risk.ImpactRatingID,
 			})
 		}
 		for _, decision := range threat.RiskTreatmentDecisions {

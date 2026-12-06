@@ -2,6 +2,7 @@
 # The API reaches it through the internal llm network; only this service is in llm-egress and can reach the internet.
 services:
   llm:
+    restart: unless-stopped
     networks: [llm, llm-egress]
     # Same image as the API (backend/Dockerfile builds both binaries); build here too, so a local build never
     # falls back to pulling a published image without /llm.
@@ -16,3 +17,14 @@ services:
       LANGFUSE_HOST: ${LANGFUSE_HOST:-}
       LANGFUSE_PUBLIC_KEY: ${LANGFUSE_PUBLIC_KEY:-}
       LANGFUSE_SECRET_KEY: ${LANGFUSE_SECRET_KEY:-}
+    # Updates replace the service without interrupting the assistant (deploy/roll.sh): the new instance must be
+    # healthy before the old one stops. /health/live answers without asking the model API.
+    healthcheck:
+      test: ["CMD", "/healthcheck", "/health/live"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 30s
+      start_interval: 1s
+    # Running model requests may take up to 60s to finish when the service stops; stopping waits only that long.
+    stop_grace_period: 70s
