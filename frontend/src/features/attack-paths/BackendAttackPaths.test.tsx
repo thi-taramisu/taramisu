@@ -16,14 +16,14 @@ afterAll(() => server.close())
 type Path = components['schemas']['AttackPathBody']
 type Rating = components['schemas']['AttackFeasibilityRatingBody']
 
-async function setup({ readOnly = false, steps }: { readOnly?: boolean; steps?: unknown } = {}) {
+async function setup({ readOnly = false, steps, initialRating = null }: { readOnly?: boolean; steps?: unknown; initialRating?: Rating | null } = {}) {
   const api = createMockItemApi()
   const project = await api.projects.create({ name: 'Backend project' })
   const originalGet = api.projects.get
   if (readOnly) api.projects.get = async (id) => ({ ...await originalGet(id), role: 'VIEWER' })
   const item = { id: 'item-1', name: 'ECU', tara_project_id: project.id, display_id: 'IT-1', version: 1, scope_type: 'ITEM', created_at: '2026-11-29T10:00:00Z' }
-  let paths: Path[] = [{ id: 'path-1', display_id: 'AP-100', item_definition_id: item.id, title: 'Diagnostic exploit', version: 2, is_partial_early_stage: true, initial_rating_method: 'ATTACK_POTENTIAL', ...(steps !== undefined && { attack_steps_and_weaknesses: steps }) }]
-  let rating: Rating | null = null
+  let paths: Path[] = [{ id: 'path-1', display_id: 'AP-100', item_definition_id: item.id, title: 'Diagnostic exploit', version: 2, initial_rating_method: 'ATTACK_POTENTIAL', is_partial_early_stage: true, ...(steps !== undefined && { attack_steps_and_weaknesses: steps }) }]
+  let rating: Rating | null = initialRating
   const patches: object[] = []
   const pathsUrl = `${baseUrl}/api/v1/item-definitions/${item.id}/attack-paths`
   const memberUrl = `${pathsUrl}/:id`
@@ -147,6 +147,16 @@ describe('backend attack path workspace', () => {
     expect(await screen.findByText('5 of 5 factors open')).toBeInTheDocument()
     expect(getRating()).toBeNull()
     expect(screen.queryByRole('button', { name: 'Delete rating' })).not.toBeInTheDocument()
+  })
+
+  it.each(['CVSS', 'ATTACK_VECTOR'] as const)('leaves an existing %s rating read-only', async (method) => {
+    const stored = { id: 'rating-1', attack_path_id: 'path-1', rating_method: method, version: 3, rationale: 'Existing assessment' }
+    const { api, page, getRating } = await setup({ initialRating: stored })
+    renderApp(`${page}/rating`, api)
+    expect(await screen.findByRole('note')).toHaveTextContent(`This rating uses ${method}`)
+    expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Delete rating' })).not.toBeInTheDocument()
+    expect(getRating()).toEqual(stored)
   })
 
   it('keeps the confirmation open after a deletion error and retries without leaving stale tree entries', async () => {

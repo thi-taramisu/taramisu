@@ -2,6 +2,7 @@ import type { ApiClient } from './client'
 import { ApiError, isNotFound } from './errors'
 import { isExampleProject } from './mocks/data/headlamp'
 import type { AttackFeasibilityRating, AttackPath, AttackStep } from './models/attackPath'
+import { readAllPages } from './pagination'
 import type { components } from './schema'
 import type { AttackPathService } from './services/attackPaths'
 import type { ItemService } from './services/items'
@@ -11,7 +12,7 @@ type Schemas = components['schemas']
 const collection = '/api/v1/item-definitions/{item_definition_id}/attack-paths'
 const member = '/api/v1/item-definitions/{item_definition_id}/attack-paths/{id}'
 const ratingPath = '/api/v1/item-definitions/{item_definition_id}/attack-paths/{attack_path_id}/feasibility-rating'
-const PAGE_SIZE = 100
+const key = (projectId: string, id: string) => `${projectId}/${id}`
 
 function isStepList(steps: unknown): steps is AttackStep[] {
   return Array.isArray(steps) && steps.every((step: unknown) =>
@@ -57,53 +58,83 @@ async function unsupportedRelations(): Promise<never> {
 
 /** Real attack paths; headlamp stays in memory. Flat UI URLs resolve the owner only inside the requested project. */
 export function createAttackPathApi(client: ApiClient, items: ItemService, example: AttackPathService): AttackPathService {
+  // Routing hints only: responses still come from the API, and item ownership is checked on every call.
+  const owners = new Map<string, string>()
+  const lookups = new Map<string, Promise<string>>()
+
+  function remember(projectId: string, path: Schemas['AttackPathBody']) {
+    owners.set(key(projectId, path.id), path.item_definition_id)
+    return toPath(path)
+  }
+
   async function list(projectId: string, itemId: string) {
     if (isExampleProject(projectId)) return example.list(projectId, itemId)
     // Checks both project access and ownership before using the item-scoped endpoint.
     await items.get(projectId, itemId)
-    const all: AttackPath[] = []
-    for (;;) {
-      const page = await unwrap(client.GET(collection, { params: { path: { item_definition_id: itemId }, query: { limit: PAGE_SIZE, offset: all.length } } }))
-      all.push(...(page ?? []).map(toPath))
-      if (!page || page.length < PAGE_SIZE) return all
-    }
+    const all = await readAllPages(async (query) => (await unwrap(client.GET(collection, { params: { path: { item_definition_id: itemId }, query } }))) ?? [])
+    return all.map((path) => remember(projectId, path))
   }
 
-  async function find(projectId: string, id: string) {
+  async function findOwner(projectId: string, id: string) {
     for (const item of await items.list(projectId)) {
-      const path = (await list(projectId, item.id)).find((entry) => entry.id === id)
-      if (path) return path
+      await list(projectId, item.id)
+      const owner = owners.get(key(projectId, id))
+      if (owner) return owner
     }
     throw new ApiError(404, 'Attack path not found.')
   }
 
   async function scope(projectId: string, id: string) {
-    const path = await find(projectId, id)
-    return { item_definition_id: path.item_definition_id, id, attack_path_id: id }
+    const cacheKey = key(projectId, id)
+    let owner = owners.get(cacheKey)
+    if (owner) {
+      // A cached item can have been deleted, moved or become inaccessible since it was listed.
+      try {
+        await items.get(projectId, owner)
+      } catch (error) {
+        owners.delete(cacheKey)
+        throw error
+      }
+    } else {
+      let lookup = lookups.get(cacheKey)
+      if (!lookup) {
+        lookup = findOwner(projectId, id).finally(() => lookups.delete(cacheKey))
+        lookups.set(cacheKey, lookup)
+      }
+      owner = await lookup
+    }
+    return { item_definition_id: owner, id, attack_path_id: id }
+  }
+
+  async function get(projectId: string, id: string) {
+    if (isExampleProject(projectId)) return example.get(projectId, id)
+    try {
+      return remember(projectId, await unwrap(client.GET(member, { params: { path: await scope(projectId, id) } })))
+    } catch (error) {
+      if (isNotFound(error)) owners.delete(key(projectId, id))
+      throw error
+    }
   }
 
   return {
     list,
-    get: async (projectId, id) => {
-      if (isExampleProject(projectId)) return example.get(projectId, id)
-      return toPath(await unwrap(client.GET(member, { params: { path: await scope(projectId, id) } })))
-    },
+    get,
     create: async (projectId, body) => {
       if (isExampleProject(projectId)) return example.create(projectId, body)
       if (body.threat_scenario_ids.length) throw new ApiError(501, 'Threat scenario integration is not available yet.')
       await items.get(projectId, body.item_definition_id)
-      return toPath(await unwrap(client.POST(collection, {
+      return remember(projectId, await unwrap(client.POST(collection, {
         params: { path: { item_definition_id: body.item_definition_id } }, body: { title: body.title.trim() },
       })))
     },
     update: async (projectId, id, body, version) => {
       if (isExampleProject(projectId)) return example.update(projectId, id, body, version)
       const headers = versionHeaders(version)
-      const path = await find(projectId, id)
+      const path = await get(projectId, id)
       if (path.unsupported_steps && body.attack_steps_and_weaknesses !== undefined) {
         throw new ApiError(422, 'This attack path uses an unsupported attack step format.')
       }
-      return toPath(await unwrap(client.PATCH(member, {
+      return remember(projectId, await unwrap(client.PATCH(member, {
         params: { path: { item_definition_id: path.item_definition_id, id } }, headers, body,
       })))
     },
@@ -111,10 +142,13 @@ export function createAttackPathApi(client: ApiClient, items: ItemService, examp
       if (isExampleProject(projectId)) return example.delete(projectId, id, version)
       const headers = versionHeaders(version)
       await unwrap(client.DELETE(member, { params: { path: await scope(projectId, id) }, headers }))
+      owners.delete(key(projectId, id))
     },
     rating: async (projectId, id) => {
       if (isExampleProject(projectId)) return example.rating(projectId, id)
-      const path = await scope(projectId, id)
+      // A missing rating is only an empty state while the path itself still exists.
+      const owner = await get(projectId, id)
+      const path = { item_definition_id: owner.item_definition_id, attack_path_id: id }
       try {
         return toRating(await unwrap(client.GET(ratingPath, { params: { path } })))
       } catch (error) {
@@ -126,6 +160,7 @@ export function createAttackPathApi(client: ApiClient, items: ItemService, examp
       if (isExampleProject(projectId)) return example.updateRating(projectId, id, body, version)
       // PUT replaces the rating; omitted optional values clear previous factors and rationale.
       const input: Schemas['FeasibilityRatingInputBody'] = {
+        rating_method: 'ATTACK_POTENTIAL',
         ap_elapsed_time: body.ap_elapsed_time ?? undefined,
         ap_specialist_expertise: body.ap_specialist_expertise ?? undefined,
         ap_knowledge_of_item: body.ap_knowledge_of_item ?? undefined,

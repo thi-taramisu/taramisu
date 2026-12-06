@@ -16,7 +16,7 @@ import { FACTORS, summarize, type Factor, type FactorScores } from './attackFeas
 import { isVersionConflict } from './writeErrors'
 import { FeasibilityBadge } from './FeasibilityBadge'
 
-// The backend supports attack potential only; further methods can be added to this list.
+// This editor currently supports attack potential; the backend also accepts other methods.
 const RATING_METHODS = [{ value: 'ATTACK_POTENTIAL', label: 'ui:attackPotential' }]
 
 interface FormValues {
@@ -51,6 +51,9 @@ export function AttackPathRatingTab() {
     ) : (
       <output className="text-sm text-muted-foreground">{t('ui:loadingRating')}</output>
     )
+  }
+  if (rating.data?.rating_method && rating.data.rating_method !== 'ATTACK_POTENTIAL') {
+    return <p role="note" className="text-sm text-muted-foreground">{t('ui:attackPathApi.unsupportedRatingMethod', { method: rating.data.rating_method })}</p>
   }
   // Remount on attack path change so the form starts from the saved values.
   return <RatingForm key={entityId} projectId={projectId} attackPathId={entityId} rating={rating.data} />

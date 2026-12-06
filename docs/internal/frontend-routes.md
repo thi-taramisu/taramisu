@@ -6,11 +6,9 @@ board](https://whimsical.com/taramisu-concept-MeRaRm6cqUmmG6KBFgjiim), sections 
 
 The additional design reference routes are `/design-system/colors` (all schemes) and `/design-system/colors/:schemeId` (`neutral`, `ocean`,
 `iris`). The project list and workspace link to them. Pages and Filetree navigation render in the browser through React Router.
-Deployment serves the static Vite build with an SPA fallback; see the [frontend
-README](../../frontend/README.md#client-rendering-and-deployment).
+Deployment serves the static Vite build with an SPA fallback; see the [frontend README](../../frontend/README.md#client-rendering-and-deployment).
 
-The interface supports English and German through the header's language selector (#256; [ADR
-0004](adr/0004-frontend-internationalization.md)).
+The interface supports English and German through the header's language selector (#256; [ADR 0004](adr/0004-frontend-internationalization.md)).
 Working navigation, dialogs, forms, validation, and accessibility labels use translations, including controls backed by mock services.
 Stored data, internal design previews, demo diagrams, and unfinished-feature placeholders remain unchanged.
 Switching language keeps the same URLs and entered values. Authentik manages its own language separately.
@@ -33,8 +31,7 @@ tabs. Relations between scenarios are many-to-many (see #43 and PR #29), so an e
 navigation branches do not define ownership.
 
 Assets, damage scenarios, threat scenarios and attack paths each belong to exactly one item through `item_definition_id`, as defined in
-the [data model](architecture/data-model.md) and `backend/db/schema.sql`. In the URL, `projectId` identifies the workspace and
-access-control
+the [data model](architecture/data-model.md) and `backend/db/schema.sql`. In the URL, `projectId` identifies the workspace and access-control
 scope; it does not replace that item ownership. The owning item and breadcrumb context come from entity data. Future API lookups must
 verify that the entity's owning item belongs to the requested project; the current mock routes do not implement authorization guards.
 
@@ -145,8 +142,7 @@ These were the open questions in the first draft of this page. The wireframes an
 
 Search is a shared overlay, without its own URL. It is available from the project-list sidebar, project workspace/settings header,
 and Ctrl/Cmd + K on any route. Opening within `/projects/:projectId/*` applies a removable project filter; other routes start globally.
-Selecting a result closes the overlay and opens `/projects/:projectId` or the existing `entityPath` for that element. Element URLs
-stay flat.
+Selecting a result closes the overlay and opens `/projects/:projectId` or the existing `entityPath` for that element. Element URLs stay flat.
 Accessible mock projects can open an empty workspace as well as the Headlamp example; unknown projects show the not-found page.
 Every project header links to the project's settings.
 

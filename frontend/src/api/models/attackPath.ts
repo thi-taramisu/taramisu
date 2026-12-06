@@ -36,6 +36,7 @@ export type AttackFeasibility = NonNullable<Schemas['AttackFeasibilityRatingBody
 /** Attack-potential-based rating of an attack path; at most one per attack path [RQ-15-10]. */
 export interface AttackFeasibilityRating {
   version?: number
+  rating_method?: Schemas['AttackFeasibilityRatingBody']['rating_method']
   id: string
   attack_path_id: string
   ap_elapsed_time: number | null

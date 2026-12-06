@@ -113,15 +113,16 @@ src/api/
 ```
 
 `ApiProvider` decides between real and mock services: by default it provides the real client, project, item and attack path
-services and the mock asset and scenario services; tests pass mocks through its `api` prop. Once a route is in the spec, implement its service on the
-client (rejecting with `ApiError` and the HTTP status), derive the model from `components['schemas']` in `schema.d.ts`, and use it as the default in
-`ApiProvider`.
+services and the mock asset and scenario services; tests pass mocks through its `api` prop. Once a route is in the spec,
+implement its service on the client (rejecting with `ApiError` and the HTTP status), derive the model from
+`components['schemas']` in `schema.d.ts`, and use it as the default in `ApiProvider`.
 
 Project fields the backend does not have yet (`favorite`, `owner`, `image`) come from `mocks/mockProjectExtras.ts`, kept in
 memory by project ID and reset on reload; each is marked with the issue that moves it to the backend. The example project (`headlamp`) is
 served by the mock project and item APIs until it exists in the backend; the real services hand its calls to them
 (`isExampleProject` in `mocks/data/headlamp.ts`). Real items list their attack paths directly below them. Components ask
-`canShowElements(projectId, type)` (`projectFeatures.ts`) to keep the Assets and Risks tabs as placeholders; "+ New" offers items and attack paths.
+`canShowElements(projectId, type)` (`projectFeatures.ts`) to keep the Assets and Risks tabs as placeholders;
+"+ New" offers items and attack paths.
 The backend archive timestamp is respected, alongside the temporary local archive controls; restoring
 such a project calls the backend's unarchive endpoint.
 The E2E tests run without a backend and stub `/api/v1/projects` and the item routes with `e2e/support/projectsApi.ts` and

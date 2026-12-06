@@ -51,14 +51,99 @@ describe('real attack paths', () => {
     expect(await api.content.attackPaths(projectId, item.id)).toHaveLength(101)
   })
 
+  it('finishes a full page with an empty final page and does not hide pagination errors', async () => {
+    const offsets: number[] = []
+    const all = Array.from({ length: 100 }, (_, i) => ({ ...path, id: `path-${i}` }))
+    server.use(http.get(paths, ({ request }) => {
+      const offset = Number(new URL(request.url).searchParams.get('offset'))
+      offsets.push(offset)
+      return HttpResponse.json(offset === 0 ? all : [])
+    }))
+    const api = createApi()
+    expect(await api.attackPaths.list(projectId, item.id)).toHaveLength(100)
+    expect(offsets).toEqual([0, 100])
+    server.use(http.get(paths, ({ request }) => Number(new URL(request.url).searchParams.get('offset')) === 0
+      ? HttpResponse.json(all)
+      : HttpResponse.json({ detail: 'second page failed' }, { status: 503 })))
+    await expect(api.attackPaths.list(projectId, item.id)).rejects.toMatchObject({ status: 503 })
+  })
+
   it('does not use an item from another project', async () => {
     server.use(http.get(`${baseUrl}/api/v1/projects/other/item-definitions/${item.id}`, () => HttpResponse.json({ detail: 'not found' }, { status: 404 })))
     await expect(createApi().attackPaths.list('other', item.id)).rejects.toMatchObject({ status: 404 })
   })
 
   it('does not resolve another project’s attack path', async () => {
+    const api = createApi()
+    await api.attackPaths.list(projectId, item.id)
     server.use(http.get(`${baseUrl}/api/v1/projects/other/item-definitions`, () => HttpResponse.json([])))
-    await expect(createApi().attackPaths.get('other', path.id)).rejects.toMatchObject({ status: 404 })
+    await expect(api.attackPaths.get('other', path.id)).rejects.toMatchObject({ status: 404 })
+  })
+
+  it('shares one owner lookup across parallel page reads and reuses it for later calls', async () => {
+    let itemLists = 0
+    let pathLists = 0
+    server.use(
+      http.get(`${baseUrl}/api/v1/projects/${projectId}/item-definitions`, () => {
+        itemLists++
+        return HttpResponse.json([item])
+      }),
+      http.get(paths, () => { pathLists++; return HttpResponse.json([path]) }),
+      http.get(ratingUrl, () => HttpResponse.json({ ...ratingBody, id: 'rating-1', attack_path_id: path.id, version: 1 })),
+      http.put(ratingUrl, () => HttpResponse.json({ ...ratingBody, id: 'rating-1', attack_path_id: path.id, version: 2 })),
+    )
+    const api = createApi()
+    const [definition, rating] = await Promise.all([
+      api.attackPaths.get(projectId, path.id), api.attackPaths.rating(projectId, path.id),
+    ])
+    expect(definition.id).toBe(path.id)
+    expect(rating?.version).toBe(1)
+    await api.attackPaths.get(projectId, path.id)
+    await api.attackPaths.updateRating(projectId, path.id, ratingBody, 1)
+    expect({ itemLists, pathLists }).toEqual({ itemLists: 1, pathLists: 1 })
+  })
+
+  it('remembers the owner from a tree list without caching the definition', async () => {
+    const api = createApi()
+    await api.attackPaths.list(projectId, item.id)
+    server.use(
+      http.get(`${baseUrl}/api/v1/projects/${projectId}/item-definitions`, () => HttpResponse.error()),
+      http.get(paths, () => HttpResponse.error()),
+      http.get(url, () => HttpResponse.json({ ...path, title: 'Renamed elsewhere', version: 4 })),
+    )
+    expect(await api.attackPaths.get(projectId, path.id)).toMatchObject({ title: 'Renamed elsewhere', version: 4 })
+  })
+
+  it('remembers the owner of a newly created path', async () => {
+    server.use(http.post(paths, () => HttpResponse.json(path, { status: 201 })))
+    const api = createApi()
+    await api.attackPaths.create(projectId, { item_definition_id: item.id, title: path.title, threat_scenario_ids: [] })
+    server.use(http.get(`${baseUrl}/api/v1/projects/${projectId}/item-definitions`, () => HttpResponse.error()))
+    expect(await api.attackPaths.get(projectId, path.id)).toMatchObject({ id: path.id })
+  })
+
+  it('rechecks project access even when the owner is known', async () => {
+    const api = createApi()
+    await api.attackPaths.list(projectId, item.id)
+    server.use(http.get(`${baseUrl}/api/v1/projects/${projectId}/item-definitions/${item.id}`, () => HttpResponse.json({ detail: 'forbidden' }, { status: 403 })))
+    await expect(api.attackPaths.get(projectId, path.id)).rejects.toMatchObject({ status: 403 })
+  })
+
+  it('allows another lookup after a failed request', async () => {
+    const api = createApi()
+    server.use(http.get(paths, () => HttpResponse.json({ detail: 'temporarily unavailable' }, { status: 503 })))
+    await expect(api.attackPaths.get(projectId, path.id)).rejects.toMatchObject({ status: 503 })
+    server.use(http.get(paths, () => HttpResponse.json([path])))
+    expect(await api.attackPaths.get(projectId, path.id)).toMatchObject({ id: path.id })
+  })
+
+  it('forgets the owner after deleting the path', async () => {
+    const api = createApi()
+    await api.attackPaths.list(projectId, item.id)
+    server.use(http.delete(url, () => new HttpResponse(null, { status: 204 })))
+    await api.attackPaths.delete(projectId, path.id, 3)
+    server.use(http.get(paths, () => HttpResponse.json([])))
+    await expect(api.attackPaths.get(projectId, path.id)).rejects.toMatchObject({ status: 404 })
   })
 
   it('creates a standalone path in its owning item with authentication', async () => {
@@ -101,6 +186,7 @@ describe('real attack paths', () => {
     const patches: unknown[] = []
     server.use(
       http.get(paths, () => HttpResponse.json([legacy, path])),
+      http.get(`${paths}/legacy`, () => HttpResponse.json(legacy)),
       http.patch(`${paths}/legacy`, async ({ request }) => {
         patches.push(await request.json())
         return HttpResponse.json({ ...legacy, title: 'Renamed', version: 4 })
@@ -144,10 +230,33 @@ describe('real feasibility ratings', () => {
     server.use(http.put(ratingUrl, async ({ request }) => {
       expect(request.headers.get('If-None-Match')).toBe('*')
       expect(request.headers.has('If-Match')).toBe(false)
-      expect(await request.json()).toEqual({ ...ratingBody, rationale: undefined })
+      expect(await request.json()).toEqual({ ...ratingBody, rating_method: 'ATTACK_POTENTIAL', rationale: undefined })
       return HttpResponse.json({ ...ratingBody, id: 'rating-1', attack_path_id: path.id, version: 1 })
     }))
     expect(await createApi().attackPaths.updateRating(projectId, path.id, ratingBody)).toMatchObject({ version: 1, rationale: null })
+  })
+
+  it.each(['CVSS', 'ATTACK_VECTOR'] as const)('uses attack potential even when the path inherited %s', async (initialMethod) => {
+    const inherited = { ...path, initial_rating_method: initialMethod }
+    server.use(
+      http.get(paths, () => HttpResponse.json([inherited])),
+      http.get(url, () => HttpResponse.json(inherited)),
+      http.put(ratingUrl, async ({ request }) => {
+        const body = await request.json() as { rating_method?: string }
+        // The backend uses the path's initial method only when the request omits it.
+        const method = body.rating_method ?? initialMethod
+        if (method !== 'ATTACK_POTENTIAL') return HttpResponse.json({ detail: 'Wrong factors for rating method' }, { status: 422 })
+        return HttpResponse.json({ ...body, id: 'rating-1', attack_path_id: path.id, version: 1 })
+      }),
+    )
+    expect(await createApi().attackPaths.updateRating(projectId, path.id, ratingBody)).toMatchObject({ ap_total_score: 4, feasibility_rating: 'HIGH' })
+  })
+
+  it('does not turn a remotely deleted cached path into an empty rating', async () => {
+    const api = createApi()
+    await api.attackPaths.list(projectId, item.id)
+    server.use(http.get(url, () => HttpResponse.json({ detail: 'path not found' }, { status: 404 })))
+    await expect(api.attackPaths.rating(projectId, path.id)).rejects.toMatchObject({ status: 404, message: 'path not found' })
   })
 
   it('replaces a rating with the original version and omits cleared factors from PUT', async () => {
