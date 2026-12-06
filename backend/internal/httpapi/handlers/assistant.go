@@ -337,7 +337,7 @@ func runToolLoop(ctx context.Context, client llm.Client, model string, messages 
 	}
 
 	result := toolLoopResult{toolsUsed: []string{}}
-	traceID := llm.NewTraceID() // one trace for all model calls of this question
+	traceID := questionTraceID(ctx) // one trace for all model calls of this question
 	toolCalls := 0
 	for round := range maxToolRounds {
 		completion, err := client.Complete(ctx, llm.Request{Model: model, Messages: messages, Tools: definitions, TraceID: traceID})
@@ -379,6 +379,17 @@ func runToolLoop(ctx context.Context, client llm.Client, model string, messages 
 		}
 	}
 	return toolLoopResult{}, errToolRoundsExceeded
+}
+
+// questionTraceID returns the trace ID for the model calls of a question. It is the request ID when that has the
+// form of a trace ID, as the IDs of NGINX do: the X-Request-ID response header then names the trace, also for a
+// question that fails, and the trace and the API log lines of a question share one ID. Any other request gets a
+// new ID.
+func questionTraceID(ctx context.Context) string {
+	if id := logging.RequestID(ctx); llm.IsTraceID(id) {
+		return id
+	}
+	return llm.NewTraceID()
 }
 
 // runTool runs one tool call and returns its result as JSON. An unknown tool and a call the tool refuses are a

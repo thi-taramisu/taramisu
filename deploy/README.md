@@ -131,6 +131,8 @@ With the flag on but no `LLM_API_KEY`, the panel is shown and answers that the a
 
 The LLM service can report every model call to a self-hosted [Langfuse](https://langfuse.com): messages, answer, tool calls,
 token usage, duration and errors. All calls of one assistant question form one trace. Langfuse is not part of this stack.
+For a request through the proxy, the trace has the ID of the request: the `X-Request-ID` response header, which the API
+and proxy logs carry too.
 It stores the full prompts, including project data, so only use an instance you run yourself, not Langfuse Cloud.
 
 1. Start Langfuse on your machine with its [Docker Compose setup](https://langfuse.com/self-hosting/deployment/docker-compose).
