@@ -1,4 +1,10 @@
 {
+  "projectBackup": "Projektsicherung",
+  "projectBackupDescription": "Das Projekt und seine Items als JSON herunterladen. Mitglieder und hochgeladene Dateien sind ausgenommen.",
+  "exportProject": "Projekt exportieren",
+  "exportingProject": "Wird exportiert…",
+  "backupAccessDenied": "Du hast keinen Zugriff mehr auf dieses Projekt oder es wurde entfernt.",
+  "backupFailed": "Der Download ist fehlgeschlagen. Versuche es erneut.",
   "colourScheme": "Farbschema",
   "backendPending": "Backend wird geprüft…",
   "backendError": "Backend-Fehler: {{detail}}",
