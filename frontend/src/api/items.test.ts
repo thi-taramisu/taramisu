@@ -168,13 +168,23 @@ describe('createItemApi', () => {
     expect((await rejection(api.items.delete(projectId, ecu.id))).status).toBe(409)
   })
 
-  it('has no risks and scenarios below the items of real projects, without asking the backend', async () => {
+  it('has no risks, damage scenarios and attack paths below the items of real projects, without asking the backend', async () => {
     const api = createApi()
 
     expect(await api.content.risks(projectId, ecu.id)).toEqual([])
-    expect(await api.content.threatScenarios(projectId, ecu.id)).toEqual([])
     expect(await api.content.damageScenarios(projectId, ecu.id)).toEqual([])
     expect(await api.content.attackPaths(projectId, ecu.id)).toEqual([])
+  })
+
+  it('shows the threat scenarios of real items from the backend as unassigned, since damage scenarios are not connected yet', async () => {
+    const threats = `${baseUrl}/api/v1/item-definitions/${ecu.id}/threat-scenarios`
+    const spoofing = { id: 'b1000000-0000-4000-8000-000000000001', item_definition_id: ecu.id, display_id: 'TS-1', version: 1, title: 'Spoofed CAN message' }
+    server.use(http.get(threats, () => HttpResponse.json([spoofing])))
+    const api = createApi()
+
+    const ref = { id: spoofing.id, code: 'TS-1', name: 'Spoofed CAN message' }
+    expect(await api.content.threatScenarios(projectId, ecu.id)).toEqual([ref])
+    expect(await api.content.unassigned(projectId, ecu.id)).toEqual([{ type: 'threat-scenarios', ...ref }])
   })
 
   it('shows the assets of real items from the backend, in the tree without their properties', async () => {

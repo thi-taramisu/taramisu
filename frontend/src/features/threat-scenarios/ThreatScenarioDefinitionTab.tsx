@@ -10,6 +10,7 @@ import { cn } from '@/lib/utils'
 import type { ElicitationMethod, ThreatScenario, ThreatScenarioRelations, ThreatTarget } from '../../api/models/threatScenario'
 import { useSetThreatTargets, useThreatScenario, useThreatScenarioRelations, useUpdateThreatScenario } from '../../api/queries/items'
 import { useProjectAccess } from '../../api/queries/projects'
+import { canShowElements } from '../../api/projectFeatures'
 import { entityPath } from '../workspace/entities'
 import { hasSameTargets } from './targetSelection'
 import { ThreatTargetsField } from './ThreatTargetsField'
@@ -196,15 +197,18 @@ function DefinitionForm({ projectId, scenario, relations }: { projectId: string;
             onChange={(event) => change({ technical_notes: event.target.value })}
           />
         </div>
-        <ThreatTargetsField
-          damageScenarios={relations.damageScenarios}
-          value={currentTargets}
-          onChange={(next) => {
-            setTargets(next)
-            keepPending()
-          }}
-          relationsPath={`${entityPath(projectId, 'threat-scenarios', scenario.id)}/relations`}
-        />
+        {/* The targets are chosen among the causes of the linked damage scenarios, which a project needs first. */}
+        {canShowElements(projectId, 'damage-scenarios') && (
+          <ThreatTargetsField
+            damageScenarios={relations.damageScenarios}
+            value={currentTargets}
+            onChange={(next) => {
+              setTargets(next)
+              keepPending()
+            }}
+            relationsPath={`${entityPath(projectId, 'threat-scenarios', scenario.id)}/relations`}
+          />
+        )}
       </fieldset>
       {canEdit && (
         <div className="flex items-center gap-3">

@@ -65,6 +65,33 @@ describe('threat scenario page', () => {
   })
 })
 
+/** A threat scenario of a project from the backend: its damage scenarios and attack paths are not connected yet (#254). */
+async function renderRealThreatScenario(path = '') {
+  const api = createMockItemApi()
+  const item = await api.items.create('battery-security', { name: 'Battery ECU', scope_type: 'ITEM' })
+  const scenario = await api.threatScenarios.create('battery-security', { item_definition_id: item.id, title: 'Forged cell voltages', damage_scenario_ids: [] })
+  return renderApp(`/projects/battery-security/threat-scenarios/${scenario.id}${path}`, api)
+}
+
+describe('threat scenario of a project from the backend', () => {
+  it('shows it as unassigned in the tree and its fields without targets, which need damage scenarios', async () => {
+    await renderRealThreatScenario()
+
+    expect(await screen.findByLabelText(/Name/)).toHaveValue('Forged cell voltages')
+    expect(screen.queryByRole('group', { name: 'Targeted Assets and Compromised Properties' })).not.toBeInTheDocument()
+    expect(await within(tree()).findByRole('link', { name: /TS-\d+ Forged cell voltages/ })).toBeInTheDocument()
+  })
+
+  it('shows Relations and Risks as placeholders, without the number of relations', async () => {
+    const { user } = await renderRealThreatScenario('/relations')
+
+    expect(await screen.findByText('Relations: not implemented yet')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Relations' })).toBeInTheDocument()
+    await user.click(screen.getByRole('link', { name: 'Risks' }))
+    expect(await screen.findByText('Risks: not implemented yet')).toBeInTheDocument()
+  })
+})
+
 describe('threat scenario definition', () => {
   it('shows the stored fields', async () => {
     renderApp(page)

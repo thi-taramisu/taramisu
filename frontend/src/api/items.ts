@@ -5,12 +5,14 @@ import type { Asset, ItemAsset } from './models/asset'
 import { readAllPages, type PageRequest } from './pagination'
 import type { AssetService } from './services/assets'
 import type { ItemApi, ItemContentService, ItemService } from './services/items'
+import type { ThreatScenarioService } from './services/threatScenarios'
+import { createThreatScenarioApi } from './threatScenarios'
 import { unwrap } from './unwrap'
 import { ifMatch } from './versions'
 
-// REAL: item definitions on `/api/v1/projects/{project_id}/item-definitions` and their assets (`./assets.ts`).
-// Risks and scenarios have no frontend adapter yet, so real items have nothing else below them. The example
-// project is served completely by the mock item API until it lives in the backend.
+// REAL: item definitions on `/api/v1/projects/{project_id}/item-definitions`, their assets (`./assets.ts`) and threat
+// scenarios (`./threatScenarios.ts`). Risks, damage scenarios and attack paths have no frontend adapter yet. The
+// example project is served completely by the mock item API until it lives in the backend.
 
 const collection = '/api/v1/projects/{project_id}/item-definitions'
 const member = '/api/v1/projects/{project_id}/item-definitions/{item_id}'
@@ -57,14 +59,19 @@ export function createItemApi(client: ApiClient, example: ItemApi): ItemApi {
   }
 
   const realAssets = createAssetApi(client, items.list)
+  const realThreats = createThreatScenarioApi(client, items.list)
 
   const content: ItemContentService = {
     children: async (projectId, itemId) => {
       if (isExampleProject(projectId)) return example.content.children(projectId, itemId)
       return (await realAssets.names(projectId, itemId)).map(({ id, code, name }) => ({ type: 'assets' as const, id, code, name }))
     },
-    // Assets are always linked to their item; real projects have no scenarios that could be unassigned yet.
-    unassigned: (projectId, itemId) => (isExampleProject(projectId) ? example.content.unassigned(projectId, itemId) : none()),
+    // Assets are always linked to their item. Without damage scenarios (#350) no threat scenario of a real project is
+    // shown below one, so all of them are unassigned.
+    unassigned: async (projectId, itemId) => {
+      if (isExampleProject(projectId)) return example.content.unassigned(projectId, itemId)
+      return (await realThreats.list(projectId, itemId)).map((threat) => ({ type: 'threat-scenarios' as const, ...threat }))
+    },
     assets: async (projectId, itemId) => {
       if (isExampleProject(projectId)) return example.content.assets(projectId, itemId)
       return (await realAssets.list(projectId, itemId)).map(toItemAsset)
@@ -75,7 +82,7 @@ export function createItemApi(client: ApiClient, example: ItemApi): ItemApi {
     },
     risks: (projectId, itemId) => (isExampleProject(projectId) ? example.content.risks(projectId, itemId) : none()),
     threatScenarios: (projectId, itemId) =>
-      isExampleProject(projectId) ? example.content.threatScenarios(projectId, itemId) : none(),
+      isExampleProject(projectId) ? example.content.threatScenarios(projectId, itemId) : realThreats.list(projectId, itemId),
     damageScenarios: (projectId, itemId) =>
       isExampleProject(projectId) ? example.content.damageScenarios(projectId, itemId) : none(),
     attackPaths: (projectId, itemId) => (isExampleProject(projectId) ? example.content.attackPaths(projectId, itemId) : none()),
@@ -89,13 +96,28 @@ export function createItemApi(client: ApiClient, example: ItemApi): ItemApi {
     delete: (projectId, assetId, version) => assetsOf(projectId).delete(projectId, assetId, version),
   }
 
-  // Scenarios and attack paths only exist in the example project, so their mocks serve every request.
+  const threatsOf = (projectId: string) => (isExampleProject(projectId) ? example.threatScenarios : realThreats.service)
+  const threatScenarios: ThreatScenarioService = {
+    create: (projectId, body) => threatsOf(projectId).create(projectId, body),
+    get: (projectId, id) => threatsOf(projectId).get(projectId, id),
+    update: (projectId, id, body, version) => threatsOf(projectId).update(projectId, id, body, version),
+    delete: (projectId, id, version) => threatsOf(projectId).delete(projectId, id, version),
+    relations: (projectId, id) => threatsOf(projectId).relations(projectId, id),
+    linkDamageScenario: (projectId, id, damageId) => threatsOf(projectId).linkDamageScenario(projectId, id, damageId),
+    unlinkDamageScenario: (projectId, id, damageId) => threatsOf(projectId).unlinkDamageScenario(projectId, id, damageId),
+    linkAttackPath: (projectId, id, pathId) => threatsOf(projectId).linkAttackPath(projectId, id, pathId),
+    unlinkAttackPath: (projectId, id, pathId) => threatsOf(projectId).unlinkAttackPath(projectId, id, pathId),
+    risks: (projectId, id) => threatsOf(projectId).risks(projectId, id),
+    setTargets: (projectId, id, targets) => threatsOf(projectId).setTargets(projectId, id, targets),
+  }
+
+  // Damage scenarios and attack paths only exist in the example project, so their mocks serve every request.
   return {
     items,
     content,
     assets,
     damageScenarios: example.damageScenarios,
-    threatScenarios: example.threatScenarios,
+    threatScenarios,
     attackPaths: example.attackPaths,
   }
 }
