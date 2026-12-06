@@ -32,9 +32,13 @@ check() {
 }
 
 # IP of a service in one of its networks, e.g. ip_of db app-db; fails if the service is not running.
+# Found by its Compose labels: after an update without downtime the container is no longer the one numbered 1.
 ip_of() {
-  local ip
-  ip=$(docker inspect -f "{{with index .NetworkSettings.Networks \"${PROJECT}_$2\"}}{{.IPAddress}}{{end}}" "${PROJECT}-$1-1") || exit 1
+  local id ip
+  id=$(docker ps -q --filter "label=com.docker.compose.project=$PROJECT" --filter "label=com.docker.compose.service=$1" \
+    --filter "label=com.docker.compose.oneoff=False" | head -n 1)
+  [ -n "$id" ] || { echo "$1 is not running; is the stack running?" >&2; exit 1; }
+  ip=$(docker inspect -f "{{with index .NetworkSettings.Networks \"${PROJECT}_$2\"}}{{.IPAddress}}{{end}}" "$id") || exit 1
   [ -n "$ip" ] || { echo "$1 has no address in network $2; is the stack running?" >&2; exit 1; }
   echo "$ip"
 }

@@ -28,6 +28,7 @@ import type { EntityType } from './api/models/tree'
 import { useResetQueriesOnSignOut } from './api/queries/session'
 import { ENTITY_TYPES } from './features/workspace/entities'
 import { EntityPage } from './features/workspace/EntityPage'
+import { AvailableElementsOnly } from './features/workspace/AvailableElementsOnly'
 import { Placeholder } from './features/workspace/Placeholder'
 import { WorkspaceLayout } from './features/workspace/WorkspaceLayout'
 import { AuthCallbackPage } from './pages/AuthCallbackPage'
@@ -45,11 +46,12 @@ const PAGES: Partial<Record<EntityType, ReactNode>> = {
   'attack-paths': <AttackPathPage />,
 }
 
-// Tabs that already have content, everything else renders a placeholder.
+// Tabs that already have content, everything else renders a placeholder. Item tabs that list elements below the item
+// show the placeholder in projects that do not have those elements yet; risks are the risk values of threat scenarios.
 const TAB_CONTENT: Partial<Record<`${EntityType}/${string}`, ReactNode>> = {
   'items/': <ItemDefinitionTab />,
-  'items/assets': <ItemAssetsTab />,
-  'items/risks': <ItemRisksTab />,
+  'items/assets': <AvailableElementsOnly tab="assets" type="assets"><ItemAssetsTab /></AvailableElementsOnly>,
+  'items/risks': <AvailableElementsOnly tab="risks" type="threat-scenarios"><ItemRisksTab /></AvailableElementsOnly>,
   'assets/': <AssetDefinitionTab />,
   'assets/risks': <AssetRisksTab />,
   'assets/relations': <AssetRelationsTab />,
