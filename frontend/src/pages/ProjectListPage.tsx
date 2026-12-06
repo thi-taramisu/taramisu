@@ -13,6 +13,7 @@ import { AppHeader } from '@/components/layout/AppHeader'
 import { AppSidebar } from '@/components/layout/AppSidebar'
 import { ProjectImage } from '@/features/projects/ProjectImage'
 import { ProjectCard } from '@/features/projects/ProjectCard'
+import { ImportProjectDialog } from '@/features/projects/ImportProjectDialog'
 import { CreateProjectDialog } from '@/features/projects/CreateProjectDialog'
 import { ArchiveProjectDialog } from '@/features/projects/ArchiveProjectDialog'
 import { DeleteProjectDialog } from '@/features/projects/DeleteProjectDialog'
@@ -122,7 +123,10 @@ export function ProjectListPage() {
             )}
             {activeView === 'projects' ? (
               <>
-                <h1 className="text-2xl font-semibold">{t('navigation.projects')}</h1>
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <h1 className="text-2xl font-semibold">{t('navigation.projects')}</h1>
+                  {projectsQuery.isSuccess && <ImportProjectDialog />}
+                </div>
                 <section className="space-y-4">
                   <div className="flex justify-end">
                     <Link
