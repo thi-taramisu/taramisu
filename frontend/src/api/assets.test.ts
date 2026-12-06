@@ -31,6 +31,7 @@ const firmware = {
 }
 const assetsOf = (itemId: string) => `${baseUrl}/api/v1/item-definitions/${itemId}/assets`
 const propertiesOf = (itemId: string, assetId: string) => `${assetsOf(itemId)}/${assetId}/cybersecurity-properties`
+const ifMatch = (request: Request) => request.headers.get('If-Match') ?? 'no If-Match'
 
 beforeAll(() => server.listen({ onUnhandledRequest: 'error' }))
 afterEach(() => server.resetHandlers())
@@ -169,7 +170,6 @@ describe('createAssetApi', () => {
 
   it('changes the fields and removes, changes and adds properties one by one with the versions that were shown', async () => {
     const calls: string[] = []
-    const ifMatch = (request: Request) => request.headers.get('If-Match') ?? 'no If-Match'
     server.use(
       http.get(assetsOf(ecu.id), () => HttpResponse.json([firmware])),
       http.patch(`${assetsOf(ecu.id)}/${firmware.id}`, async ({ request }) => {
