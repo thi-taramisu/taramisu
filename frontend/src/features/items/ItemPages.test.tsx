@@ -477,14 +477,14 @@ describe('project from the backend', () => {
   // Items and assets are connected for real projects so far; the example project keeps its mocked scenarios (#250, #251).
   const battery = '/projects/battery-security'
 
-  it('opens the workspace with the items of the project and offers only Item and Asset in the "+ New" menu', async () => {
+  it('opens the workspace with the items of the project and offers Item, Asset and Threat Scenario in the "+ New" menu', async () => {
     const api = createMockItemApi()
     const item = await api.items.create('battery-security', { name: 'Battery ECU', scope_type: 'ITEM' })
     const { user } = renderApp(battery, api)
 
     expect(await within(tree()).findByRole('link', { name: 'Battery ECU' })).toHaveAttribute('href', `${battery}/items/${item.id}`)
     await user.click(within(tree()).getByRole('button', { name: 'New' }))
-    expect(screen.getAllByRole('menuitem').map((entry) => entry.textContent)).toEqual(['Item', 'Asset'])
+    expect(screen.getAllByRole('menuitem').map((entry) => entry.textContent)).toEqual(['Item', 'Asset', 'Threat Scenario'])
   })
 
   it('warns before deleting that everything below the item is deleted too', async () => {
