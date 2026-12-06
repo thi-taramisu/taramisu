@@ -8,6 +8,8 @@
 A feature counts as **missing** if the current frontend or the wireframes need it and the database or data model cannot support it today.
 Compared on 2026-11-08 against `main` at `ae76b8d`.
 
+Project transfer has since been implemented. See the [import and export guide](../external/user-guide/import-export.md).
+
 ## Missing Features
 
 | Category | Feature | Priority | Remark | Ticket |
