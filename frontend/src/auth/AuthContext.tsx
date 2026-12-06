@@ -79,6 +79,7 @@ export function AuthProvider({
   const [tokens, setTokenState] = useState<TokenSet | null>(() => initialSession?.tokens ?? null)
   const currentTokensRef = useRef(tokens)
   const loginId = useRef(initialSession?.loginId)
+  const refreshingTokens = useRef<TokenSet | null>(null)
   const rescheduleRefresh = useRef<(() => void) | null>(null)
   const [dataSession, setDataSession] = useState(0)
   const setTokens = useCallback((next: TokenSet | null) => {
@@ -118,6 +119,7 @@ export function AuthProvider({
   const signOut = useCallback(
     async (options?: SignOutOptions) => {
       if (options?.rejectedToken !== undefined && options.rejectedToken !== currentTokensRef.current?.accessToken) return
+      if (options?.rejectedToken && refreshingTokens.current === currentTokensRef.current) return
       if (options?.rejectedToken) {
         // A fresh login can pass /me but still be rejected by an application endpoint.
         // On consecutive rejections let the user retry instead of looping through SSO.
@@ -254,6 +256,7 @@ export function AuthProvider({
         return
       }
       refreshing = true
+      refreshingTokens.current = tokens
       try {
         const next = await refreshAccessToken(tokens.refreshToken, oidcConfig, fetchImpl)
         if (cancelled || sessionGenerationRef.current !== currentGeneration) {
@@ -288,6 +291,7 @@ export function AuthProvider({
     return () => {
       rescheduleRefresh.current = null
       cancelled = true
+      if (refreshingTokens.current === tokens) refreshingTokens.current = null
       window.clearTimeout(timer)
       window.clearTimeout(expiryTimer)
     }

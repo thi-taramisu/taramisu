@@ -292,6 +292,41 @@ describe('application session guard', () => {
     expect(screen.getByLabelText('Project name')).toHaveValue('Unsubmitted draft')
   })
 
+  it('keeps the open project draft through an overdue refresh of the same login', async () => {
+    const renewal = deferred()
+    const fetchImpl = vi.fn<typeof fetch>(async () => {
+      await renewal.promise
+      return Response.json({ access_token: 'renewed', expires_in: 600 })
+    })
+    sessionStorage.setItem('taramisu.oidc.session', JSON.stringify({ tokens: { ...tokens, refreshToken: 'refresh' } }))
+    const { user } = renderApp('/projects', undefined, undefined, { initialTokens: undefined, fetchImpl })
+    await user.click(await screen.findByRole('button', { name: 'Create Project' }))
+    await user.type(screen.getByLabelText('Project name'), 'Unsubmitted draft')
+    vi.spyOn(Date, 'now').mockReturnValue(tokens.expiresAt + 1)
+    await act(async () => { restorePage() })
+    expect(await screen.findByText('Restoring session…')).toBeVisible()
+    expect(screen.queryByRole('dialog')).toBeNull()
+    await waitFor(() => expect(fetchImpl).toHaveBeenCalledOnce())
+    await act(async () => { renewal.release() })
+    expect(await screen.findByRole('textbox', { name: 'Project name' })).toHaveValue('Unsubmitted draft')
+  })
+
+  it('lets a pending refresh finish when the outgoing token receives a 401', async () => {
+    const renewal = deferred()
+    const onNavigateExternal = vi.fn<(url: string) => void>()
+    const fetchImpl = vi.fn<typeof fetch>(async () => {
+      await renewal.promise
+      return Response.json({ access_token: 'renewed', expires_in: 600 })
+    })
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(null, { status: 401 }))
+    renderGuard({ initialTokens: { ...tokens, refreshToken: 'refresh', expiresAt: Date.now() + 30_000 }, fetchImpl, onNavigateExternal })
+    await waitFor(() => expect(fetchImpl).toHaveBeenCalledOnce())
+    await act(async () => { screen.getByText('Load user').click() })
+    await act(async () => { renewal.release() })
+    expect(JSON.parse(sessionStorage.getItem('taramisu.oidc.session')!).tokens.accessToken).toBe('renewed')
+    expect(onNavigateExternal).not.toHaveBeenCalled()
+  })
+
   it('ends an expired session when its refresh request times out', async () => {
     const controller = new AbortController()
     const timeout = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(controller.signal)
@@ -342,7 +377,7 @@ describe('application session guard', () => {
     expect(fetchImpl).toHaveBeenCalledOnce()
     expect(screen.getByText('Protected page')).toBeInTheDocument()
     await act(async () => { await vi.advanceTimersByTimeAsync(1001) })
-    expect(screen.queryByText('Protected page')).not.toBeInTheDocument()
+    expect(screen.getByText('Protected page')).not.toBeVisible()
     expect(screen.getByText('Restoring session…')).toBeInTheDocument()
     expect(onNavigateExternal).not.toHaveBeenCalled()
     await act(async () => { finishRefresh(new Response(JSON.stringify({ access_token: 'renewed', expires_in: 600 }), { status })) })

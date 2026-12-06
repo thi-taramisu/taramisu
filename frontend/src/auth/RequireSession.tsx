@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { Activity, useEffect, useRef, useState } from 'react'
 import { Outlet, useLocation } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
@@ -32,19 +32,27 @@ export function RequireSession() {
     void signIn(pathname + search).catch(() => setFailed(true))
   }, [pathname, restoration, search, signIn, status])
 
-  if (status === 'authenticated') return <Outlet />
+  // A cold restore must authenticate before mounting any application page.
+  const [wasAuthenticated, setWasAuthenticated] = useState(false)
+  const keepPage = status === 'authenticated' || (wasAuthenticated && status === 'refreshing')
+  if (wasAuthenticated !== keepPage) setWasAuthenticated(keepPage)
 
   const showError = status === 'sign-in-failed' || (failed && status === 'unauthenticated')
   return (
-    <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center gap-4 p-6">
-      <p role={showError ? 'alert' : 'status'}>
-        {t(status === 'signing-out' ? 'ui:signingOut' : status === 'refreshing' ? 'ui:restoringSession' : showError ? 'ui:signInError' : 'ui:redirectingToSignIn')}
-      </p>
-      {showError && (
-        <Button onClick={() => void signIn(pathname + search).catch(() => setFailed(true))}>
-          {t('ui:tryAgain')}
-        </Button>
+    <>
+      {keepPage && <Activity mode={status === 'refreshing' ? 'hidden' : 'visible'}><Outlet /></Activity>}
+      {status !== 'authenticated' && (
+        <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center gap-4 p-6">
+          <p role={showError ? 'alert' : 'status'}>
+            {t(status === 'signing-out' ? 'ui:signingOut' : status === 'refreshing' ? 'ui:restoringSession' : showError ? 'ui:signInError' : 'ui:redirectingToSignIn')}
+          </p>
+          {showError && (
+            <Button onClick={() => void signIn(pathname + search).catch(() => setFailed(true))}>
+              {t('ui:tryAgain')}
+            </Button>
+          )}
+        </main>
       )}
-    </main>
+    </>
   )
 }
