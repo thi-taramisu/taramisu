@@ -15,6 +15,8 @@ function withoutNulls(item: ItemDefinition) {
  */
 export async function stubItemsApi(page: Page) {
   const items = new Map<string, ItemDefinition>()
+  // Numbered per project and never reused, as in the backend.
+  const lastNumber = new Map<string, number>()
   const notFound = { status: 404, json: { status: 404, title: 'Not Found', detail: 'item definition not found' } }
 
   // The workspace also asks for the attack paths of its real items.
@@ -30,12 +32,14 @@ export async function stubItemsApi(page: Page) {
       if (request.method() === 'GET') {
         return route.fulfill({ json: [...items.values()].filter((item) => item.tara_project_id === projectId).map(withoutNulls) })
       }
+      const number = (lastNumber.get(projectId) ?? 0) + 1
+      lastNumber.set(projectId, number)
       const item: ItemDefinition = {
         ...(request.postDataJSON() as ItemBody),
         id: crypto.randomUUID(),
-        display_id: `IT-${items.size + 1}`,
-        version: 1,
         tara_project_id: projectId,
+        display_id: `IT-${number}`,
+        version: 1,
         created_at: new Date().toISOString(),
       }
       items.set(item.id, item)
@@ -43,7 +47,7 @@ export async function stubItemsApi(page: Page) {
     }
     const item = items.get(itemId)
     if (!item || item.tara_project_id !== projectId) return route.fulfill(notFound)
-    if (request.method() === 'PATCH') Object.assign(item, request.postDataJSON())
+    if (request.method() === 'PATCH') Object.assign(item, request.postDataJSON(), { version: item.version + 1 })
     if (request.method() === 'DELETE') {
       items.delete(itemId)
       return route.fulfill({ status: 204 })

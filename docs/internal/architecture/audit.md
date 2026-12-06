@@ -61,7 +61,12 @@ project.
 7. **One event per API operation.** Membership and project events describe what happened (`member.role_changed`). Content
    events store the record as the API returns it, before and after. `project.deleted` also lists the role assignments of
    the project, so it stays visible who had access. Content records deleted by cascade get no event of their own; the deletion
-   event of their parent ends their history.
+   event of their parent ends their history. Likewise, the risk values that the backend calculates get no event of their own:
+   the event of the rating or link change that caused the recalculation records the cause, and the risk values follow from
+   the recorded state ([risk calculation](risk-calculation.md)). A treatment decision that loses
+   its risk value in such a change is a change of a work product, so it gets a `risk_treatment_decision.updated` event of
+   its own, recorded after the event of the operation (`db.Change.Also`). The one-off migration that calculated the
+   existing risk values released decisions without events, as no user made that change.
 8. **Reads are not audit events**, except export, because export moves project data out of Taramisu. The operations log
    still records which user requested which path.
 9. **The log line carries no project data.** Each event is also written as an `audit` log line with IDs and roles only,
@@ -72,8 +77,8 @@ project.
 
 | Area | Event | Before and after | Status |
 | --- | --- | --- | --- |
-| Project | `project.created` | After: name, first Owner | Stored |
-| Project | `project.updated` | Name before and after, whether the description changed; later default rating method, AI toggle | Stored |
+| Project | `project.created` | After: name, first Owner, and default rating method | Stored |
+| Project | `project.updated` | Name and default rating method before and after, whether the description changed; later AI toggle | Stored |
 | Project | `project.deleted` | Before: name and role assignments (role, user or group). Recorded when an Owner requests the deletion | Stored |
 | Project | `project.restored` | After: name and operator. Recorded when an operator restores a deleted project; the actor is the user the operator names, the operator is who ran the restore | Stored |
 | Project | `project.archived`, `project.unarchived` | Archived state before and after | Stored |
@@ -93,17 +98,17 @@ project.
 | Attack feasibility ratings | `attack_feasibility_rating.created`, `.updated`, `.deleted` | API representation before and after | Stored |
 | Threat–damage links | `threat_damage_link.created`, `.deleted` | API representation before and after | Stored |
 | Threat–attack path links | `threat_attack_path_link.created`, `.deleted` | API representation before and after | Stored |
-| Threat scenarios | `threat_scenario.created`, `.updated`, `.deleted` | API representation before and after | With threat scenario write endpoints |
-| Risk values | `risk_value.created`, `.updated`, `.deleted` | API representation before and after | Stored |
+| Threat scenarios | `threat_scenario.created`, `.updated`, `.deleted` | API representation before and after | Stored |
+| Risk values | None: calculated from the recorded ratings and links | — | Not recorded |
 | Risk treatment decisions | `risk_treatment_decision.created`, `.updated`, `.deleted` | API representation before and after | Stored |
 | AI assistant | `ai_suggestion.applied` | Target record, applied fields, model | With the AI assistant |
 | Review | `review.requested`, `review.approved`, `review.rejected` | Reviewed state | With the review workflow |
 
 Analysis content covers item definitions, assets, cybersecurity properties, damage scenarios, impact ratings, threat
-scenarios, attack paths, attack feasibility ratings, threat–damage and threat–attack-path links, risk values, and risk treatment
-decisions. This history makes changes to TARA work products traceable, which helps with the change management of work
-products that [ISO/SAE 21434](../../external/concepts/tara.md) builds on; it does not replace it. Baselines (frozen versions of
-a TARA for a release) are a separate feature and can build on export.
+scenarios, attack paths, attack feasibility ratings, threat–damage and threat–attack-path links, and risk treatment
+decisions; risk values follow from them. This history makes changes to TARA work products traceable, which helps with
+the change management of work products that [ISO/SAE 21434](../../external/concepts/tara.md) builds on; it does not
+replace it. Baselines (frozen versions of a TARA for a release) are a separate feature and can build on export.
 
 Not recorded anywhere: raw request bodies, tokens, and names or email addresses of people from the identity provider.
 

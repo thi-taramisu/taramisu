@@ -52,7 +52,7 @@ func riskError(err error) error {
 	if errors.As(err, &pgerr) {
 		switch pgerr.Code {
 		case "23505":
-			return huma.Error409Conflict("risk value already exists for this threat and impact rating")
+			return huma.Error409Conflict("the risk record already exists")
 		case "23503":
 			return huma.Error409Conflict("resource is referenced or a related record no longer exists")
 		case "23514":

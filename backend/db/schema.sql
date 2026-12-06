@@ -42,6 +42,7 @@ CREATE TABLE tara_project (
     name text NOT NULL,
     description text,
     archived_at timestamptz,
+    default_rating_method text CHECK (default_rating_method IN ('ATTACK_POTENTIAL', 'CVSS', 'ATTACK_VECTOR')),
     created_at timestamptz NOT NULL DEFAULT now(),
     -- Set when an Owner deletes the project. The project is then hidden from everyone and deleted for
     -- good after the grace period, unless an operator restores it (docs/internal/architecture/audit.md).
@@ -206,8 +207,8 @@ CREATE TABLE threat_scenario (
     cause_of_compromise text,
     elicitation_method elicitation_method,
     technical_notes text,
-    aggregated_attack_feasibility attack_feasibility,
-    max_risk_score integer CHECK (max_risk_score BETWEEN 1 AND 5),
+    -- The aggregated attack feasibility and the highest risk value are calculated when read
+    -- (docs/internal/dev-workflow/risk-api.md), so rating changes do not raise the version.
     version integer NOT NULL DEFAULT 1,
     CONSTRAINT threat_scenario_item_definition_fk FOREIGN KEY (item_definition_id, tara_project_id)
         REFERENCES item_definition (id, tara_project_id) ON DELETE CASCADE,
@@ -245,6 +246,7 @@ CREATE TABLE attack_path (
     analysis_approach analysis_approach,
     is_partial_early_stage boolean NOT NULL DEFAULT true,
     attack_steps_and_weaknesses jsonb,
+    initial_rating_method text NOT NULL DEFAULT 'ATTACK_POTENTIAL' CHECK (initial_rating_method IN ('ATTACK_POTENTIAL', 'CVSS', 'ATTACK_VECTOR')),
     version integer NOT NULL DEFAULT 1,
     CONSTRAINT attack_path_item_definition_fk FOREIGN KEY (item_definition_id, tara_project_id)
         REFERENCES item_definition (id, tara_project_id) ON DELETE CASCADE,
@@ -265,6 +267,13 @@ CREATE INDEX threat_attack_path_link_attack_path_id_idx ON threat_attack_path_li
 CREATE TABLE attack_feasibility_rating (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     attack_path_id uuid NOT NULL UNIQUE REFERENCES attack_path (id) ON DELETE CASCADE,
+    rating_method text NOT NULL DEFAULT 'ATTACK_POTENTIAL' CHECK (rating_method IN ('ATTACK_POTENTIAL', 'CVSS', 'ATTACK_VECTOR')),
+    cvss_attack_vector text CHECK (cvss_attack_vector IN ('NETWORK', 'ADJACENT', 'LOCAL', 'PHYSICAL')),
+    cvss_attack_complexity text CHECK (cvss_attack_complexity IN ('LOW', 'HIGH')),
+    cvss_privileges_required text CHECK (cvss_privileges_required IN ('NONE', 'LOW', 'HIGH')),
+    cvss_user_interaction text CHECK (cvss_user_interaction IN ('NONE', 'REQUIRED')),
+    cvss_scope text CHECK (cvss_scope IN ('UNCHANGED', 'CHANGED')),
+    attack_vector text CHECK (attack_vector IN ('NETWORK', 'ADJACENT', 'LOCAL', 'PHYSICAL')),
     ap_elapsed_time integer CHECK (ap_elapsed_time >= 0),
     ap_specialist_expertise integer CHECK (ap_specialist_expertise >= 0),
     ap_knowledge_of_item integer CHECK (ap_knowledge_of_item >= 0),
@@ -273,6 +282,19 @@ CREATE TABLE attack_feasibility_rating (
     ap_total_score integer CHECK (ap_total_score >= 0),
     feasibility_rating attack_feasibility,
     rationale text,
+    -- Only the selected method may have inputs. CVSS needs all five metrics;
+    -- attack vector needs its vector. Attack potential keeps supporting partial drafts.
+    -- num_nonnulls counts populated fields, including numeric values of zero.
+    CONSTRAINT attack_feasibility_method_inputs CHECK (
+        (rating_method = 'ATTACK_POTENTIAL'
+            AND num_nonnulls(cvss_attack_vector, cvss_attack_complexity, cvss_privileges_required, cvss_user_interaction, cvss_scope, attack_vector) = 0)
+        OR (rating_method = 'CVSS'
+            AND num_nonnulls(cvss_attack_vector, cvss_attack_complexity, cvss_privileges_required, cvss_user_interaction, cvss_scope) = 5
+            AND num_nonnulls(ap_elapsed_time, ap_specialist_expertise, ap_knowledge_of_item, ap_window_of_opportunity, ap_equipment, ap_total_score, attack_vector) = 0)
+        OR (rating_method = 'ATTACK_VECTOR' AND attack_vector IS NOT NULL
+            AND num_nonnulls(ap_elapsed_time, ap_specialist_expertise, ap_knowledge_of_item, ap_window_of_opportunity, ap_equipment, ap_total_score,
+                cvss_attack_vector, cvss_attack_complexity, cvss_privileges_required, cvss_user_interaction, cvss_scope) = 0)
+    ),
     version integer NOT NULL DEFAULT 1,
     CONSTRAINT attack_feasibility_rating_total_consistent CHECK (
         ap_total_score IS NULL OR (
@@ -308,9 +330,13 @@ CREATE TABLE risk_treatment_decision (
     decision_rationale text,
     is_cybersecurity_claim boolean NOT NULL DEFAULT false,
     version integer NOT NULL DEFAULT 1,
+    -- The backend releases a decision's reference itself before it removes a risk value (Store.RecalculateRisks,
+    -- Store.ReleaseRiskValues); this only covers direct SQL deletes. The column list must stay: Atlas drops it when it
+    -- generates the constraint, which would also clear the NOT NULL threat_scenario_id (see
+    -- migrations/20261130203004_calculated_risks.sql, written by hand).
     CONSTRAINT risk_treatment_decision_risk_threat_fk
         FOREIGN KEY (risk_value_id, threat_scenario_id)
-        REFERENCES risk_value (id, threat_scenario_id) ON DELETE NO ACTION,
+        REFERENCES risk_value (id, threat_scenario_id) ON DELETE SET NULL (risk_value_id),
     CONSTRAINT risk_treatment_decision_claim_required CHECK (
         treatment_option NOT IN ('RETAINING', 'SHARING') OR is_cybersecurity_claim
     )

@@ -20,12 +20,12 @@ import {
 import {
   addThreatDamageLink,
   linkedThreatScenarios,
-  nextCode,
   removeThreatDamageLink,
   renameNodes,
   run,
   syncLinks,
   titleRef,
+  unassignedNodes,
   validateTitle,
   type StoredItem,
 } from './mockStore'
@@ -110,6 +110,12 @@ export function createMockItemApi(projects: ProjectService = createMockProjectAp
   searchWith: (projects: ProjectService) => SearchService
 } {
   const db = seed()
+  // Last item number per project, from the seeded items on.
+  const lastItemNumber = new Map<string, number>()
+  for (const { item } of db.values()) {
+    const number = Number(item.display_id.slice('IT-'.length))
+    lastItemNumber.set(item.tara_project_id, Math.max(lastItemNumber.get(item.tara_project_id) ?? 0, number))
+  }
 
   function find(projectId: string, itemId: string) {
     const entry = db.get(itemId)
@@ -142,14 +148,17 @@ export function createMockItemApi(projects: ProjectService = createMockProjectAp
     search: createMockSearchService(projects, documents),
     searchWith: (other) => createMockSearchService(other, documents),
     items: {
-      list: (projectId) =>
-        run(() => [...db.values()].map((entry) => entry.item).filter((item) => item.tara_project_id === projectId)),
+      list: (projectId, page) => run(() => {
+        const items = [...db.values()].map((entry) => entry.item).filter((item) => item.tara_project_id === projectId)
+        return page ? items.slice(page.offset, page.offset + page.limit) : items
+      }),
       get: (projectId, itemId) => run(() => find(projectId, itemId).item),
       create: (projectId, body) =>
         run(() => {
+          // Like the backend: numbered per project and never reused, so a deleted item leaves a gap.
+          const number = (lastItemNumber.get(projectId) ?? 0) + 1
+          lastItemNumber.set(projectId, number)
           const item: ItemDefinition = {
-            display_id: nextCode('IT', [...db.values()].map((entry) => entry.item.display_id)),
-            version: 1,
             lifecycle_phase: null,
             item_definition_wp_09_01: null,
             cybersecurity_specs_wp_10_01: null,
@@ -161,6 +170,8 @@ export function createMockItemApi(projects: ProjectService = createMockProjectAp
             name: validateName(body.name)!,
             id: crypto.randomUUID(),
             tara_project_id: projectId,
+            display_id: `IT-${number}`,
+            version: 1,
             created_at: new Date().toISOString(),
           }
           db.set(item.id, {
@@ -185,7 +196,8 @@ export function createMockItemApi(projects: ProjectService = createMockProjectAp
         run(() => {
           const entry = find(projectId, itemId)
           const name = validateName(body.name)
-          entry.item = { ...entry.item, ...body, ...(name === undefined ? {} : { name }) }
+          // Like the backend: every saved change raises the version.
+          entry.item = { ...entry.item, ...body, ...(name === undefined ? {} : { name }), version: entry.item.version + 1 }
           return entry.item
         }),
       // Deletes the elements below the item too; the backend has to cascade the same way.
@@ -197,6 +209,7 @@ export function createMockItemApi(projects: ProjectService = createMockProjectAp
     },
     content: {
       children: (projectId, itemId) => run(() => find(projectId, itemId).children),
+      unassigned: (projectId, itemId) => run(() => unassignedNodes(find(projectId, itemId))),
       assets: (projectId, itemId) =>
         run(() =>
           find(projectId, itemId).assets.map(({ id, code, name, component, properties, damageScenarios, threatScenarios, maxRisk }): ItemAsset => ({

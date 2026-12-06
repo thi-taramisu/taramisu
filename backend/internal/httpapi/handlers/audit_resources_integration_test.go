@@ -199,6 +199,13 @@ func (f resourceAuditFixture) exerciseDamageAudit(itemID string) {
 func (f resourceAuditFixture) exerciseAttackAudit(itemID string) {
 	item := "/api/v1/item-definitions/" + itemID
 	f.exercise(auditResource{
+		target: "threat_scenario", operation: "threat-scenario", path: item + "/threat-scenarios",
+		parentColumn: "item_definition_id", parentID: itemID,
+		create:  `{"title":"Unexpected settings","technical_notes":"Initial notes"}`,
+		replace: `{"title":"Incorrect settings","elicitation_method":"STRIDE"}`,
+		patch:   `{"elicitation_method":null}`,
+	})
+	f.exercise(auditResource{
 		target: "attack_path", operation: "attack-path", path: item + "/attack-paths",
 		parentColumn: "item_definition_id", parentID: itemID,
 		create: "{\"title\":\"Access interface\"}", replace: "{\"title\":\"Access debug interface\",\"analysis_approach\":\"BOTTOM_UP\"}",
@@ -230,13 +237,7 @@ func (f resourceAuditFixture) exerciseRiskAudit(itemID string) {
 	damage := seedDamageScenario(f.t, f.ctx, f.pool, itemID, "Damage")
 	impact := f.seed("INSERT INTO impact_rating (damage_scenario_id, impact_category) VALUES ($1, 'SAFETY') RETURNING id::text", damage)
 	scenario := "/api/v1/threat-scenarios/" + threat
-	f.exercise(auditResource{
-		target: "risk_value", operation: "risk-value", path: scenario + "/risk-values",
-		parentColumn: "threat_scenario_id", parentID: threat,
-		create:  fmt.Sprintf("{\"impact_rating_id\":%q,\"risk_score\":3,\"determination_method\":\"RISK_MATRIX\"}", impact),
-		replace: fmt.Sprintf("{\"impact_rating_id\":%q,\"risk_score\":4,\"determination_method\":\"RISK_MATRIX\"}", impact),
-		patch:   "{\"risk_score\":5}",
-	})
+	// Risk values are calculated and have no audit events of their own; the decision refers to one.
 	value := f.seed("INSERT INTO risk_value (threat_scenario_id, impact_rating_id, risk_score, determination_method) VALUES ($1, $2, 3, 'RISK_MATRIX') RETURNING id::text", threat, impact)
 	f.exercise(auditResource{
 		target: "risk_treatment_decision", operation: "risk-treatment-decision", path: scenario + "/risk-treatment-decisions",

@@ -1,5 +1,6 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useApi } from '../ApiProvider'
+import { useSessionMutation } from './session'
 import type { NewProject, Project, ProjectUpdate } from '../models/project'
 
 // The list has its own key: everything below a project uses the prefix ['projects', projectId] (see
@@ -58,14 +59,14 @@ export function resetFailed(...mutations: { isError: boolean; reset: () => void 
 export function useCreateProject() {
   const api = useApi()
   const store = useStoreProject()
-  return useMutation({ mutationFn: (body: NewProject) => api.projects.create(body), onSuccess: store })
+  return useSessionMutation({ mutationFn: (body: NewProject) => api.projects.create(body), onSuccess: store })
 }
 
 /** Renames a project, i.e. changes its name and description. */
 export function useUpdateProject() {
   const api = useApi()
   const store = useStoreProject()
-  return useMutation({
+  return useSessionMutation({
     mutationFn: ({ projectId, ...body }: ProjectUpdate & { projectId: string }) => api.projects.update(projectId, body),
     onSuccess: store,
   })
@@ -75,7 +76,7 @@ export function useUpdateProject() {
 export function useSetFavorite() {
   const api = useApi()
   const queryClient = useQueryClient()
-  return useMutation({
+  return useSessionMutation({
     mutationFn: ({ projectId, favorite }: { projectId: string; favorite: boolean }) =>
       api.projects.setFavorite(projectId, favorite),
     onMutate: async ({ projectId, favorite }) => {
@@ -97,19 +98,19 @@ export function useSetFavorite() {
 export function useArchiveProject() {
   const api = useApi()
   const store = useStoreProject()
-  return useMutation({ mutationFn: (projectId: string) => api.projects.archive(projectId), onSuccess: store })
+  return useSessionMutation({ mutationFn: (projectId: string) => api.projects.archive(projectId), onSuccess: store })
 }
 
 export function useRestoreProject() {
   const api = useApi()
   const store = useStoreProject()
-  return useMutation({ mutationFn: (projectId: string) => api.projects.restore(projectId), onSuccess: store })
+  return useSessionMutation({ mutationFn: (projectId: string) => api.projects.restore(projectId), onSuccess: store })
 }
 
 export function useDeleteProject() {
   const api = useApi()
   const queryClient = useQueryClient()
-  return useMutation({
+  return useSessionMutation({
     mutationFn: (projectId: string) => api.projects.delete(projectId),
     onSuccess: (_, projectId) => {
       queryClient.setQueryData<Project[]>(keys.list, (projects) => projects?.filter((p) => p.id !== projectId))

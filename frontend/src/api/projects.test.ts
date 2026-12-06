@@ -13,13 +13,14 @@ const projects = `${baseUrl}/api/v1/projects`
 const server = setupServer()
 
 const battery: ProjectBody = {
-  version: 1,
   id: '6f1c2a34-5b6d-4e7f-8a9b-0c1d2e3f4a5b',
   name: 'Battery Security',
   description: 'Battery system TARA',
   role: 'OWNER',
   created_at: '2026-11-10T09:30:00Z',
   archived_at: null,
+  default_rating_method: null,
+  version: 1,
 }
 const shared: ProjectBody = { ...battery, id: '7a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d', name: 'Shared', role: 'EDITOR' }
 

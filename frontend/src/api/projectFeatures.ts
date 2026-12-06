@@ -1,9 +1,12 @@
 import { isExampleProject } from './mocks/data/headlamp'
+import type { EntityType } from './models/tree'
 
 /**
- * Availability of the asset and scenario views. These still belong to the example project;
- * real attack paths have their own adapter and are offered independently of this legacy flag.
+ * Whether the frontend can show and create elements of one type in a project. Items and attack paths work everywhere;
+ * assets and scenarios only in the mocked example project so far. Projects from the backend
+ * get each type once its routes are connected, one by one (e.g. threat scenarios #379, damage scenarios #350), by
+ * adding the type here. Components ask this instead of checking for the example project themselves.
  */
-export function hasContentBelowItems(projectId: string) {
-  return isExampleProject(projectId)
+export function canShowElements(projectId: string, type: EntityType) {
+  return type === 'items' || type === 'attack-paths' || isExampleProject(projectId)
 }

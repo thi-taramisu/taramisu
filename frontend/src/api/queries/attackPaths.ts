@@ -1,5 +1,6 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useApi } from '../ApiProvider'
+import { useSessionMutation } from './session'
 import type { AttackFeasibilityRatingBody, AttackPathBody, PatchAttackPathBody } from '../models/attackPath'
 import type { TreeNode } from '../models/tree'
 
@@ -22,7 +23,7 @@ export function useAttackPath(projectId: string, id: string) {
 export function useCreateAttackPath(projectId: string) {
   const api = useApi()
   const client = useQueryClient()
-  return useMutation({
+  return useSessionMutation({
     mutationFn: (body: AttackPathBody) => api.attackPaths.create(projectId, body),
     onSuccess: (path) => {
       client.setQueryData(key(projectId, path.id), path)
@@ -35,7 +36,7 @@ export function useCreateAttackPath(projectId: string) {
 export function useUpdateAttackPath(projectId: string, id: string, version?: number) {
   const api = useApi()
   const saved = useSaved(projectId, key(projectId, id))
-  return useMutation({ mutationFn: (body: PatchAttackPathBody) => api.attackPaths.update(projectId, id, body, version), onSuccess: saved })
+  return useSessionMutation({ mutationFn: (body: PatchAttackPathBody) => api.attackPaths.update(projectId, id, body, version), onSuccess: saved })
 }
 
 export function useAttackPathRating(projectId: string, id: string) {
@@ -46,19 +47,19 @@ export function useAttackPathRating(projectId: string, id: string) {
 export function useUpdateAttackPathRating(projectId: string, id: string, version?: number) {
   const api = useApi()
   const saved = useSaved(projectId, [...key(projectId, id), 'rating'])
-  return useMutation({ mutationFn: (body: AttackFeasibilityRatingBody) => api.attackPaths.updateRating(projectId, id, body, version), onSuccess: saved })
+  return useSessionMutation({ mutationFn: (body: AttackFeasibilityRatingBody) => api.attackPaths.updateRating(projectId, id, body, version), onSuccess: saved })
 }
 
 export function useDeleteAttackPathRating(projectId: string, id: string, version?: number) {
   const api = useApi()
   const saved = useSaved(projectId, [...key(projectId, id), 'rating'])
-  return useMutation({ mutationFn: () => api.attackPaths.deleteRating(projectId, id, version), onSuccess: () => saved(null) })
+  return useSessionMutation({ mutationFn: () => api.attackPaths.deleteRating(projectId, id, version), onSuccess: () => saved(null) })
 }
 
 export function useDeleteAttackPath(projectId: string, id: string, version?: number) {
   const api = useApi()
   const client = useQueryClient()
-  return useMutation({
+  return useSessionMutation({
     mutationFn: () => api.attackPaths.delete(projectId, id, version),
     onSuccess: async () => {
       const prune = (nodes: TreeNode[]): TreeNode[] => nodes.filter((node) => node.type !== 'attack-paths' || node.id !== id)
@@ -81,7 +82,7 @@ export function useAttackPathRelations(projectId: string, id: string, { enabled 
 export function useSetAttackPathThreatLink(projectId: string, id: string) {
   const api = useApi()
   const saved = useSaved(projectId, [...key(projectId, id), 'relations'])
-  return useMutation({
+  return useSessionMutation({
     mutationFn: ({ id: threatId, linked }: { id: string; linked: boolean }) => linked
       ? api.attackPaths.linkThreatScenario(projectId, id, threatId)
       : api.attackPaths.unlinkThreatScenario(projectId, id, threatId),

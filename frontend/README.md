@@ -57,13 +57,20 @@ entity independently expandable, highlights the active entity on its subpages, a
 Entries show the element name only; the code (e.g. `A-01`) stays in the accessible names of tree links and toggles, so screen readers
 can tell same-named elements apart. The element's page header shows its ID as `#` plus the number (e.g. `A-01` → `#01`) next to the type.
 Branches start expanded; navigating to a hidden descendant reveals its ancestors. Use Tab to reach links and disclosure buttons, Enter to
-follow links, and Enter/Space to toggle branches. Arrow Up/Down and Home/End move between visible links; Arrow Right expands a branch or
-moves to its first child, and Arrow Left collapses it or moves to its parent. Overflowing labels scroll on hover or keyboard focus and reset
-on leave; reduced-motion preferences disable the animation.
+follow links, and Enter/Space to toggle branches. Arrow Up/Down and Home/End move between visible links and "Unassigned" toggles; Arrow
+Right expands a branch or moves to its first child, and Arrow Left collapses it or moves to its parent. Overflowing labels scroll on hover
+or keyboard focus and reset on leave; reduced-motion preferences disable the animation.
+
+An item with elements that have no link upwards yet ends with an "Unassigned" section (Flexible Definition wireframe) that counts them:
+damage scenarios without an asset, threat scenarios without a damage scenario and attack paths without a threat scenario, grouped by type.
+Items without such elements have no section. The mock API derives the section from the links (`ItemContentService.unassigned`), so an
+element moves to its linked positions as soon as it is linked and back once its last link is removed. Damage scenarios created without
+assets start there.
 
 Element detail pages show breadcrumbs from the first matching path in the current project tree (relations can have several parents).
 Segments display the element code and name, or just the name when no code exists (including items). Parent links preserve query
 parameters; long labels wrap without shortening. If the path cannot be loaded, the breadcrumb shows "Path unavailable".
+Elements in an "Unassigned" section get an "Unassigned" step after their item, as in the tree; it has no page, so it is not a link.
 
 ## API client
 
@@ -95,27 +102,26 @@ src/api/
   projects.ts              # REAL: ProjectService on /api/v1/projects, with mocked extras (see below)
   items.ts, attackPaths.ts  # REAL: item definitions, attack paths and feasibility ratings (see below)
   unwrap.ts                # turns openapi-fetch results into data or an ApiError
-  projectFeatures.ts       # availability of asset/scenario views (only the example project so far)
+  projectFeatures.ts       # which element types a project can show
   errors.ts                # ApiError, which every service rejects with
   models/                  # domain types of the views; hand-written until their routes are in the spec
   services/                # service interfaces the views use (e.g. ItemService, ProjectService)
   queries/items.ts, queries/projects.ts # TanStack Query hooks on the services
+  queries/session.ts       # ends the cached data with the session; `useSessionMutation` for all mutations
   ApiProvider.tsx          # provides the client and the service implementations
   mocks/                   # MOCK: in-memory services and their seed data (mocks/data/)
 ```
 
 `ApiProvider` decides between real and mock services: by default it provides the real client, project, item and attack path
-services and the mock
-asset and scenario services; tests pass mocks through its `api` prop. Once a route is in the spec, implement its service on the
-client (rejecting
-with `ApiError` and the HTTP status), derive the model from `components['schemas']` in `schema.d.ts`, and use it as the default in
+services and the mock asset and scenario services; tests pass mocks through its `api` prop. Once a route is in the spec, implement its service on the
+client (rejecting with `ApiError` and the HTTP status), derive the model from `components['schemas']` in `schema.d.ts`, and use it as the default in
 `ApiProvider`.
 
 Project fields the backend does not have yet (`favorite`, `owner`, `image`) come from `mocks/mockProjectExtras.ts`, kept in
 memory by project ID and reset on reload; each is marked with the issue that moves it to the backend. The example project (`headlamp`) is
 served by the mock project and item APIs until it exists in the backend; the real services hand its calls to them
 (`isExampleProject` in `mocks/data/headlamp.ts`). Real items list their attack paths directly below them. Components ask
-`hasContentBelowItems` (`projectFeatures.ts`) to keep the Assets and Risks tabs as placeholders; "+ New" offers items and attack paths.
+`canShowElements(projectId, type)` (`projectFeatures.ts`) to keep the Assets and Risks tabs as placeholders; "+ New" offers items and attack paths.
 The backend archive timestamp is respected, alongside the temporary local archive controls; restoring
 such a project calls the backend's unarchive endpoint.
 The E2E tests run without a backend and stub `/api/v1/projects` and the item routes with `e2e/support/projectsApi.ts` and
@@ -126,6 +132,10 @@ Whether the current user can change a project comes from `useProjectAccess(proje
 instead of checking `archived` or the role themselves: they disable New, hide delete and link actions and show forms disabled.
 Only Owners and Editors can edit; Viewers and Reviewers are read-only. The backend rejects writes to archived projects itself
 (#233), so this only shapes the UI.
+
+When the session ends, `useResetQueriesOnSignOut` (in `App`) cancels and resets all queries, so the ended session's data is not shown
+again. Mutations use `useSessionMutation` instead of `useMutation`: its callbacks, which write responses into the cache or undo optimistic
+changes, are skipped when the session ended while the request ran.
 
 ## Global search
 
@@ -234,17 +244,22 @@ The attack path adapter builds on the project and item services from #314/#345. 
 attack-potential feasibility ratings (load, replace and delete). The example project stays in memory.
 The adapter uses the OpenAPI spec and generated TypeScript types, maps `display_id` to the view's
 `code`, and normalizes omitted optional fields to null without losing zero scores.
+Item and attack-path collections share `src/api/pagination.ts` (`readAllPages`, merged with #381).
+The adapter remembers each path's owning item within its project and shares concurrent owner lookups;
+item access is still checked on every call and definitions are always read from the backend.
 
 Use **+ New → Attack Path** and select its owning item. Real paths appear directly below that item
 so paths without a threat link remain reachable. Definition and rating writes send the version the
 user actually edited as `If-Match`; a new rating sends `If-None-Match: *`. A stale version keeps the
-form input and shows a conflict message. Viewers and archived projects have no edit actions.
+form input and shows a conflict message. Rating saves explicitly send `ATTACK_POTENTIAL`, independent
+of the method inherited from the project when the path was created. Viewers and archived projects have no edit actions.
 Deletion asks for confirmation and removes the path's rating and links, while linked threats stay.
 
 Threat scenario CRUD is still a separate integration (#379). Real projects therefore show a notice
 on the Relations tab instead of mock relations or a false empty state; the example retains its
-existing relation controls. Additional rating methods from #283 are not part of the current main
-API and are not exposed yet. The editable step format is an array of objects containing only
+existing relation controls. The backend supports further rating methods since #283; this editor still
+only offers Attack Potential and leaves existing CVSS/Attack Vector ratings read-only.
+The editable step format is an array of objects containing only
 `description` strings. Paths with other step JSON still load and can be renamed and rated; their
 steps are shown as read-only and left out of every save, so no data is lost.
 

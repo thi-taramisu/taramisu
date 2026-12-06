@@ -285,7 +285,6 @@ func TestConflictingEditsPostgres(t *testing.T) {
 	otherProperty := seed(`INSERT INTO asset_cybersecurity_property (asset_id, property_type) VALUES ($1, 'CONFIDENTIALITY') RETURNING id::text`, asset)
 	damage := seedDamageScenario(t, ctx, pool, contentItem, "Damage")
 	threat := seedThreatScenario(t, ctx, pool, contentItem, "Threat")
-	impact := seed(`INSERT INTO impact_rating (damage_scenario_id, impact_category) VALUES ($1, 'SAFETY') RETURNING id::text`, damage)
 	attackPath := seedAttackPath(t, ctx, pool, contentItem, "Path")
 	otherImpact := seed(`INSERT INTO impact_rating (damage_scenario_id, impact_category) VALUES ($1, 'OPERATIONAL') RETURNING id::text`, damage)
 	riskValue := seed(`INSERT INTO risk_value (threat_scenario_id, impact_rating_id, risk_score, determination_method) VALUES ($1, $2, 3, 'RISK_MATRIX') RETURNING id::text`, threat, otherImpact)
@@ -305,12 +304,10 @@ func TestConflictingEditsPostgres(t *testing.T) {
 			fmt.Sprintf(`{"threat_scenario_id":%q,"asset_cybersecurity_property_id":%q}`, threat, otherProperty),
 			fmt.Sprintf(`{"asset_cybersecurity_property_id":%q}`, property), false},
 		{"damage scenario", content + "/damage-scenarios", `{"title":"Control loss"}`, `{"title":"Steering loss","road_user_harm_description":"Injury"}`, `{"road_user_harm_description":null}`, false},
+		{"threat scenario", content + "/threat-scenarios", `{"title":"Spoofing"}`, `{"title":"CAN spoofing","elicitation_method":"STRIDE"}`, `{"technical_notes":"Gateway"}`, false},
 		{"impact rating", content + "/damage-scenarios/" + damage + "/impact-ratings", `{"impact_category":"FINANCIAL","rating_value":"MAJOR"}`, `{"impact_category":"FINANCIAL","rating_value":"SEVERE"}`, `{"omission_or_rating_rationale":"Costs"}`, false},
 		{"attack path", content + "/attack-paths", `{"title":"Interface"}`, `{"title":"Debug interface","analysis_approach":"BOTTOM_UP"}`, `{"title":"Debug port"}`, false},
 		{"feasibility rating", content + "/attack-paths/" + attackPath + "/feasibility-rating", `{"rationale":"Physical access"}`, `{"rationale":"Debug connector"}`, `{"rationale":null}`, true},
-		{"risk value", "/api/v1/threat-scenarios/" + threat + "/risk-values",
-			fmt.Sprintf(`{"impact_rating_id":%q,"risk_score":3,"determination_method":"RISK_MATRIX"}`, impact),
-			fmt.Sprintf(`{"impact_rating_id":%q,"risk_score":4,"determination_method":"RISK_MATRIX"}`, impact), `{"risk_score":5}`, false},
 		{"treatment decision", "/api/v1/threat-scenarios/" + threat + "/risk-treatment-decisions", `{"treatment_option":"REDUCING"}`,
 			fmt.Sprintf(`{"risk_value_id":%q,"treatment_option":"RETAINING","decision_rationale":"Accepted","is_cybersecurity_claim":true}`, riskValue),
 			`{"risk_value_id":null,"decision_rationale":null,"is_cybersecurity_claim":false,"treatment_option":"REDUCING"}`, false},

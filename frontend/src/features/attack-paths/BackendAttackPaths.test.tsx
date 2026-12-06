@@ -22,7 +22,7 @@ async function setup({ readOnly = false, steps }: { readOnly?: boolean; steps?: 
   const originalGet = api.projects.get
   if (readOnly) api.projects.get = async (id) => ({ ...await originalGet(id), role: 'VIEWER' })
   const item = { id: 'item-1', name: 'ECU', tara_project_id: project.id, display_id: 'IT-1', version: 1, scope_type: 'ITEM', created_at: '2026-11-29T10:00:00Z' }
-  let paths: Path[] = [{ id: 'path-1', display_id: 'AP-100', item_definition_id: item.id, title: 'Diagnostic exploit', version: 2, is_partial_early_stage: true, ...(steps !== undefined && { attack_steps_and_weaknesses: steps }) }]
+  let paths: Path[] = [{ id: 'path-1', display_id: 'AP-100', item_definition_id: item.id, title: 'Diagnostic exploit', version: 2, is_partial_early_stage: true, initial_rating_method: 'ATTACK_POTENTIAL', ...(steps !== undefined && { attack_steps_and_weaknesses: steps }) }]
   let rating: Rating | null = null
   const patches: object[] = []
   const pathsUrl = `${baseUrl}/api/v1/item-definitions/${item.id}/attack-paths`

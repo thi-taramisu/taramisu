@@ -82,7 +82,7 @@ func (q *Queries) ExportAssets(ctx context.Context, projectID pgtype.UUID) ([]As
 }
 
 const exportAttackFeasibilityRatings = `-- name: ExportAttackFeasibilityRatings :many
-SELECT r.id, r.attack_path_id, r.ap_elapsed_time, r.ap_specialist_expertise, r.ap_knowledge_of_item, r.ap_window_of_opportunity, r.ap_equipment, r.ap_total_score, r.feasibility_rating, r.rationale, r.version FROM attack_feasibility_rating r
+SELECT r.id, r.attack_path_id, r.rating_method, r.cvss_attack_vector, r.cvss_attack_complexity, r.cvss_privileges_required, r.cvss_user_interaction, r.cvss_scope, r.attack_vector, r.ap_elapsed_time, r.ap_specialist_expertise, r.ap_knowledge_of_item, r.ap_window_of_opportunity, r.ap_equipment, r.ap_total_score, r.feasibility_rating, r.rationale, r.version FROM attack_feasibility_rating r
 JOIN attack_path a ON a.id = r.attack_path_id
 JOIN item_definition i ON i.id = a.item_definition_id
 WHERE i.tara_project_id = $1
@@ -101,6 +101,13 @@ func (q *Queries) ExportAttackFeasibilityRatings(ctx context.Context, projectID 
 		if err := rows.Scan(
 			&i.ID,
 			&i.AttackPathID,
+			&i.RatingMethod,
+			&i.CvssAttackVector,
+			&i.CvssAttackComplexity,
+			&i.CvssPrivilegesRequired,
+			&i.CvssUserInteraction,
+			&i.CvssScope,
+			&i.AttackVector,
 			&i.ApElapsedTime,
 			&i.ApSpecialistExpertise,
 			&i.ApKnowledgeOfItem,
@@ -122,7 +129,7 @@ func (q *Queries) ExportAttackFeasibilityRatings(ctx context.Context, projectID 
 }
 
 const exportAttackPaths = `-- name: ExportAttackPaths :many
-SELECT a.id, a.item_definition_id, a.tara_project_id, a.display_number, a.title, a.analysis_approach, a.is_partial_early_stage, a.attack_steps_and_weaknesses, a.version FROM attack_path a
+SELECT a.id, a.item_definition_id, a.tara_project_id, a.display_number, a.title, a.analysis_approach, a.is_partial_early_stage, a.attack_steps_and_weaknesses, a.initial_rating_method, a.version FROM attack_path a
 JOIN item_definition i ON i.id = a.item_definition_id
 WHERE i.tara_project_id = $1
 ORDER BY a.title, a.id
@@ -146,6 +153,7 @@ func (q *Queries) ExportAttackPaths(ctx context.Context, projectID pgtype.UUID) 
 			&i.AnalysisApproach,
 			&i.IsPartialEarlyStage,
 			&i.AttackStepsAndWeaknesses,
+			&i.InitialRatingMethod,
 			&i.Version,
 		); err != nil {
 			return nil, err
@@ -469,7 +477,7 @@ func (q *Queries) ExportThreatScenarioAssetProperties(ctx context.Context, proje
 }
 
 const exportThreatScenarios = `-- name: ExportThreatScenarios :many
-SELECT t.id, t.item_definition_id, t.tara_project_id, t.display_number, t.title, t.cause_of_compromise, t.elicitation_method, t.technical_notes, t.aggregated_attack_feasibility, t.max_risk_score, t.version FROM threat_scenario t
+SELECT t.id, t.item_definition_id, t.tara_project_id, t.display_number, t.title, t.cause_of_compromise, t.elicitation_method, t.technical_notes, t.version FROM threat_scenario t
 JOIN item_definition i ON i.id = t.item_definition_id
 WHERE i.tara_project_id = $1
 ORDER BY t.title, t.id
@@ -493,8 +501,6 @@ func (q *Queries) ExportThreatScenarios(ctx context.Context, projectID pgtype.UU
 			&i.CauseOfCompromise,
 			&i.ElicitationMethod,
 			&i.TechnicalNotes,
-			&i.AggregatedAttackFeasibility,
-			&i.MaxRiskScore,
 			&i.Version,
 		); err != nil {
 			return nil, err

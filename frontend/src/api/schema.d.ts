@@ -4,6 +4,26 @@
  */
 
 export interface paths {
+    "/api/v1/assistant": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Report whether the AI assistant is enabled
+         * @description The frontend shows the assistant only when it is enabled (ASSISTANT_ENABLED and LLM_URL).
+         */
+        get: operations["assistant-status"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/groups": {
         parameters: {
             query?: never;
@@ -137,18 +157,27 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get the attack feasibility rating of an attack path */
+        /**
+         * Get the attack feasibility rating of an attack path
+         * @description Rating method and inputs are stored together. CVSS uses v3.1 exploitability. feasibility_rating is derived; any supplied value is ignored. PUT uses the path initial_rating_method when rating_method is omitted.
+         */
         get: operations["get-attack-feasibility-rating"];
-        /** Create or replace the attack feasibility rating of an attack path */
+        /**
+         * Create or replace the attack feasibility rating of an attack path
+         * @description Rating method and inputs are stored together. CVSS uses v3.1 exploitability. feasibility_rating is derived; any supplied value is ignored. PUT uses the path initial_rating_method when rating_method is omitted.
+         */
         put: operations["replace-attack-feasibility-rating"];
         post?: never;
-        /** Delete the attack feasibility rating of an attack path */
+        /**
+         * Delete the attack feasibility rating of an attack path
+         * @description Rating method and inputs are stored together. CVSS uses v3.1 exploitability. feasibility_rating is derived; any supplied value is ignored. PUT uses the path initial_rating_method when rating_method is omitted.
+         */
         delete: operations["delete-attack-feasibility-rating"];
         options?: never;
         head?: never;
         /**
          * Partially update the attack feasibility rating of an attack path
-         * @description Omitted fields remain unchanged. Every field can be cleared with null.
+         * @description Omitted fields remain unchanged. All fields except rating_method can be cleared with null. Method changes must clear incompatible inputs and supply the new method inputs in the same request. feasibility_rating is derived from complete inputs.
          */
         patch: operations["update-attack-feasibility-rating"];
         trace?: never;
@@ -407,6 +436,44 @@ export interface paths {
         patch: operations["update-threat-scenario-asset-property"];
         trace?: never;
     };
+    "/api/v1/item-definitions/{item_definition_id}/threat-scenarios": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List threat scenarios of an item definition (paginated) */
+        get: operations["list-threat-scenarios"];
+        put?: never;
+        /** Create a threat scenario */
+        post: operations["create-threat-scenario"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/item-definitions/{item_definition_id}/threat-scenarios/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get a threat scenario */
+        get: operations["get-threat-scenario"];
+        /** Replace a threat scenario */
+        put: operations["replace-threat-scenario"];
+        post?: never;
+        /** Delete a threat scenario with its risk values, treatment decisions and links */
+        delete: operations["delete-threat-scenario"];
+        options?: never;
+        head?: never;
+        /** Partially update a threat scenario */
+        patch: operations["update-threat-scenario"];
+        trace?: never;
+    };
     "/api/v1/me": {
         parameters: {
             query?: never;
@@ -587,6 +654,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project_id}/assistant": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask the AI assistant about a project (prototype)
+         * @description Read-only. The assistant reads the project through tools and answers; nothing is stored.
+         */
+        post: operations["ask-assistant"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{project_id}/attachments": {
         parameters: {
             query?: never;
@@ -726,11 +813,13 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List risk values */
+        /**
+         * List risk values
+         * @description The backend calculates risk values when an impact rating, a feasibility rating, or a link of the threat scenario changes.
+         */
         get: operations["list-risk-values"];
         put?: never;
-        /** Create risk value */
-        post: operations["create-risk-value"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -746,15 +835,32 @@ export interface paths {
         };
         /** Get risk value */
         get: operations["get-risk-value"];
-        /** Replace risk value */
-        put: operations["replace-risk-value"];
+        put?: never;
         post?: never;
-        /** Delete risk value */
-        delete: operations["delete-risk-value"];
+        delete?: never;
         options?: never;
         head?: never;
-        /** Patch risk value */
-        patch: operations["update-risk-value"];
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/threat-scenarios/{threat_scenario_id}/risks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the calculated risks of a threat scenario
+         * @description The backend calculates risk values when an impact rating, a feasibility rating, or a link of the threat scenario changes. The response also has the aggregated attack feasibility and the highest risk value, which are calculated when read.
+         */
+        get: operations["get-threat-scenario-risks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/health/live": {
@@ -844,6 +950,29 @@ export interface components {
             group_id: string;
             name: string;
         };
+        AssistantInputBody: {
+            messages: components["schemas"]["AssistantMessage"][];
+        };
+        AssistantMessage: {
+            /** @description A user message has at most 4000 characters. */
+            content: string;
+            /** @enum {string} */
+            role: "user" | "assistant";
+        };
+        AssistantOutputBody: {
+            answer: string;
+            tools_used: string[] | null;
+            usage: components["schemas"]["AssistantUsage"];
+        };
+        AssistantStatusOutputBody: {
+            enabled: boolean;
+        };
+        AssistantUsage: {
+            /** Format: int64 */
+            input_tokens: number;
+            /** Format: int64 */
+            output_tokens: number;
+        };
         AttachmentMetadata: {
             content_type: string;
             /** Format: date-time */
@@ -875,9 +1004,23 @@ export interface components {
             /** Format: uuid */
             attack_path_id: string;
             /** @enum {string} */
+            attack_vector?: "NETWORK" | "ADJACENT" | "LOCAL" | "PHYSICAL";
+            /** @enum {string} */
+            cvss_attack_complexity?: "LOW" | "HIGH";
+            /** @enum {string} */
+            cvss_attack_vector?: "NETWORK" | "ADJACENT" | "LOCAL" | "PHYSICAL";
+            /** @enum {string} */
+            cvss_privileges_required?: "NONE" | "LOW" | "HIGH";
+            /** @enum {string} */
+            cvss_scope?: "UNCHANGED" | "CHANGED";
+            /** @enum {string} */
+            cvss_user_interaction?: "NONE" | "REQUIRED";
+            /** @enum {string} */
             feasibility_rating?: "HIGH" | "MEDIUM" | "LOW" | "VERY_LOW";
             /** Format: uuid */
             id: string;
+            /** @enum {string} */
+            rating_method?: "ATTACK_POTENTIAL" | "CVSS" | "ATTACK_VECTOR";
             rationale?: string;
             /**
              * Format: int32
@@ -896,6 +1039,11 @@ export interface components {
             readonly display_id: string;
             /** Format: uuid */
             id: string;
+            /**
+             * @description Creation-time method used when rating PUT omits rating_method; unaffected by later project default changes
+             * @enum {string}
+             */
+            initial_rating_method: "ATTACK_POTENTIAL" | "CVSS" | "ATTACK_VECTOR";
             is_partial_early_stage: boolean;
             /** Format: uuid */
             item_definition_id: string;
@@ -910,6 +1058,18 @@ export interface components {
             /** @enum {string} */
             analysis_approach?: "TOP_DOWN" | "BOTTOM_UP";
             attack_steps_and_weaknesses?: unknown;
+            is_partial_early_stage?: boolean;
+            title: string;
+        };
+        CreateAttackPathInputBody: {
+            /** @enum {string} */
+            analysis_approach?: "TOP_DOWN" | "BOTTOM_UP";
+            attack_steps_and_weaknesses?: unknown;
+            /**
+             * @description Overrides the project default for this new path
+             * @enum {string}
+             */
+            initial_rating_method?: "ATTACK_POTENTIAL" | "CVSS" | "ATTACK_VECTOR";
             is_partial_early_stage?: boolean;
             title: string;
         };
@@ -928,6 +1088,8 @@ export interface components {
             role: "VIEWER" | "EDITOR" | "OWNER";
         };
         CreateTaraProjectInputBody: {
+            /** @enum {string} */
+            default_rating_method?: "ATTACK_POTENTIAL" | "CVSS" | "ATTACK_VECTOR";
             description?: string;
             name: string;
         };
@@ -1043,7 +1205,21 @@ export interface components {
             /** Format: int32 */
             ap_window_of_opportunity?: number;
             /** @enum {string} */
+            attack_vector?: "NETWORK" | "ADJACENT" | "LOCAL" | "PHYSICAL";
+            /** @enum {string} */
+            cvss_attack_complexity?: "LOW" | "HIGH";
+            /** @enum {string} */
+            cvss_attack_vector?: "NETWORK" | "ADJACENT" | "LOCAL" | "PHYSICAL";
+            /** @enum {string} */
+            cvss_privileges_required?: "NONE" | "LOW" | "HIGH";
+            /** @enum {string} */
+            cvss_scope?: "UNCHANGED" | "CHANGED";
+            /** @enum {string} */
+            cvss_user_interaction?: "NONE" | "REQUIRED";
+            /** @enum {string} */
             feasibility_rating?: "HIGH" | "MEDIUM" | "LOW" | "VERY_LOW";
+            /** @enum {string|null} */
+            rating_method?: "ATTACK_POTENTIAL" | "CVSS" | "ATTACK_VECTOR" | null;
             rationale?: string;
         };
         FeasibilityRatingUpdateInputBody: {
@@ -1060,7 +1236,21 @@ export interface components {
             /** Format: int32 */
             ap_window_of_opportunity?: number | null;
             /** @enum {string|null} */
+            attack_vector?: "NETWORK" | "ADJACENT" | "LOCAL" | "PHYSICAL" | null;
+            /** @enum {string|null} */
+            cvss_attack_complexity?: "LOW" | "HIGH" | null;
+            /** @enum {string|null} */
+            cvss_attack_vector?: "NETWORK" | "ADJACENT" | "LOCAL" | "PHYSICAL" | null;
+            /** @enum {string|null} */
+            cvss_privileges_required?: "NONE" | "LOW" | "HIGH" | null;
+            /** @enum {string|null} */
+            cvss_scope?: "UNCHANGED" | "CHANGED" | null;
+            /** @enum {string|null} */
+            cvss_user_interaction?: "NONE" | "REQUIRED" | null;
+            /** @enum {string|null} */
             feasibility_rating?: "HIGH" | "MEDIUM" | "LOW" | "VERY_LOW" | null;
+            /** @enum {string|null} */
+            rating_method?: "ATTACK_POTENTIAL" | "CVSS" | "ATTACK_VECTOR" | null;
             rationale?: string | null;
         };
         ImpactRatingBody: {
@@ -1152,14 +1342,6 @@ export interface components {
             /** @enum {string} */
             treatment_option?: "AVOIDING" | "REDUCING" | "SHARING" | "RETAINING";
         };
-        PatchRiskValueBody: {
-            /** @enum {string} */
-            determination_method?: "RISK_MATRIX" | "RISK_FORMULA";
-            /** Format: uuid */
-            impact_rating_id?: string;
-            /** Format: int32 */
-            risk_score?: number;
-        };
         ProjectExportAsset: {
             cybersecurity_properties: components["schemas"]["AssetCybersecurityProperty"][] | null;
             description: string | null;
@@ -1193,6 +1375,11 @@ export interface components {
             feasibility_rating?: components["schemas"]["AttackFeasibilityRatingBody"];
             /** Format: uuid */
             id: string;
+            /**
+             * @description Creation-time method used when rating PUT omits rating_method; unaffected by later project default changes
+             * @enum {string}
+             */
+            initial_rating_method: "ATTACK_POTENTIAL" | "CVSS" | "ATTACK_VECTOR";
             is_partial_early_stage: boolean;
             /** Format: uuid */
             item_definition_id: string;
@@ -1238,6 +1425,8 @@ export interface components {
         ProjectExportInfo: {
             /** Format: date-time */
             created_at: string;
+            /** @enum {string|null} */
+            default_rating_method: "ATTACK_POTENTIAL" | "CVSS" | "ATTACK_VECTOR" | null;
             description: string | null;
             /** Format: uuid */
             id: string;
@@ -1276,7 +1465,10 @@ export interface components {
             version: number;
         };
         ProjectExportThreatScenario: {
-            /** @enum {string|null} */
+            /**
+             * @description Calculated: the feasibility of the most feasible rated linked attack path; null while none is rated.
+             * @enum {string|null}
+             */
             aggregated_attack_feasibility: "HIGH" | "MEDIUM" | "LOW" | "VERY_LOW" | null;
             asset_property_links: components["schemas"]["ThreatPropertyLink"][] | null;
             attack_path_links: components["schemas"]["ThreatAttackPathLinkBody"][] | null;
@@ -1293,7 +1485,10 @@ export interface components {
             id: string;
             /** Format: uuid */
             item_definition_id: string;
-            /** Format: int32 */
+            /**
+             * Format: int32
+             * @description Calculated: the highest risk value of the threat scenario; null while it has none.
+             */
             max_risk_score: number | null;
             risk_treatment_decisions: components["schemas"]["RiskTreatmentDecision"][] | null;
             risk_values: components["schemas"]["RiskValue"][] | null;
@@ -1341,6 +1536,11 @@ export interface components {
             feasibility_rating?: components["schemas"]["ProjectImportFeasibilityRating"];
             /** @description Key of this record in the document, for example the UUID of an export. Only needed if another record refers to it. The import gives the record a new ID. */
             id?: string;
+            /**
+             * @description The project's default rating method if left out.
+             * @enum {string}
+             */
+            initial_rating_method?: "ATTACK_POTENTIAL" | "CVSS" | "ATTACK_VECTOR";
             is_partial_early_stage?: boolean;
             /** @description Ignored: the position in the document tells where the record belongs. */
             item_definition_id?: string;
@@ -1414,9 +1614,26 @@ export interface components {
             /** @description Ignored: the position in the document tells where the record belongs. */
             attack_path_id?: string;
             /** @enum {string} */
+            attack_vector?: "NETWORK" | "ADJACENT" | "LOCAL" | "PHYSICAL";
+            /** @enum {string} */
+            cvss_attack_complexity?: "LOW" | "HIGH";
+            /** @enum {string} */
+            cvss_attack_vector?: "NETWORK" | "ADJACENT" | "LOCAL" | "PHYSICAL";
+            /** @enum {string} */
+            cvss_privileges_required?: "NONE" | "LOW" | "HIGH";
+            /** @enum {string} */
+            cvss_scope?: "UNCHANGED" | "CHANGED";
+            /** @enum {string} */
+            cvss_user_interaction?: "NONE" | "REQUIRED";
+            /** @enum {string} */
             feasibility_rating?: "HIGH" | "MEDIUM" | "LOW" | "VERY_LOW";
             /** @description Ignored: the position in the document tells where the record belongs. */
             id?: string;
+            /**
+             * @description The initial rating method of the attack path if left out.
+             * @enum {string}
+             */
+            rating_method?: "ATTACK_POTENTIAL" | "CVSS" | "ATTACK_VECTOR";
             rationale?: string;
             /**
              * Format: int32
@@ -1448,6 +1665,8 @@ export interface components {
              * @description Ignored.
              */
             created_at?: string;
+            /** @enum {string|null} */
+            default_rating_method?: "ATTACK_POTENTIAL" | "CVSS" | "ATTACK_VECTOR" | null;
             description?: string | null;
             /** @description Ignored: the position in the document tells where the record belongs. */
             id?: string;
@@ -1486,14 +1705,17 @@ export interface components {
             version?: number;
         };
         ProjectImportRiskValue: {
-            /** @enum {string} */
-            determination_method: "RISK_MATRIX" | "RISK_FORMULA";
+            /** @description Ignored: the import calculates the risk values. */
+            determination_method?: string;
             /** @description Key of this record in the document, for example the UUID of an export. Only needed if another record refers to it. The import gives the record a new ID. */
             id?: string;
             /** @description The id of an impact rating of this item. */
             impact_rating_id: string;
-            /** Format: int32 */
-            risk_score: number;
+            /**
+             * Format: int32
+             * @description Ignored: the import calculates the risk values.
+             */
+            risk_score?: number;
             /** @description Ignored: the position in the document tells where the record belongs. */
             threat_scenario_id?: string;
             /**
@@ -1532,7 +1754,10 @@ export interface components {
             version?: number;
         };
         ProjectImportThreatScenario: {
-            /** @enum {string|null} */
+            /**
+             * @description Ignored: the backend calculates it.
+             * @enum {string|null}
+             */
             aggregated_attack_feasibility?: "HIGH" | "MEDIUM" | "LOW" | "VERY_LOW" | null;
             asset_property_links?: components["schemas"]["ProjectImportThreatPropertyLink"][] | null;
             attack_path_links?: components["schemas"]["ProjectImportThreatAttackLink"][] | null;
@@ -1546,7 +1771,10 @@ export interface components {
             id?: string;
             /** @description Ignored: the position in the document tells where the record belongs. */
             item_definition_id?: string;
-            /** Format: int32 */
+            /**
+             * Format: int32
+             * @description Ignored: the backend calculates it.
+             */
             max_risk_score?: number | null;
             risk_treatment_decisions?: components["schemas"]["ProjectImportTreatmentDecision"][] | null;
             risk_values?: components["schemas"]["ProjectImportRiskValue"][] | null;
@@ -1595,8 +1823,20 @@ export interface components {
             status: string;
         };
         ReplaceTaraProjectInputBody: {
+            /** @enum {string} */
+            default_rating_method?: "ATTACK_POTENTIAL" | "CVSS" | "ATTACK_VECTOR";
             description?: string;
             name: string;
+        };
+        RiskAttackPath: {
+            /**
+             * @description Null while the attack path is not rated.
+             * @enum {string|null}
+             */
+            feasibility_rating: "HIGH" | "MEDIUM" | "LOW" | "VERY_LOW" | null;
+            /** Format: uuid */
+            id: string;
+            is_partial_early_stage: boolean;
         };
         RiskTreatmentDecision: {
             decision_rationale?: string | null;
@@ -1636,17 +1876,9 @@ export interface components {
             threat_scenario_id: string;
             /**
              * Format: int32
-             * @description Raised by every change; send it as If-Match to change or delete the risk value.
+             * @description Raised when a recalculation changes the score.
              */
             version: number;
-        };
-        RiskValueBody: {
-            /** @enum {string} */
-            determination_method: "RISK_MATRIX" | "RISK_FORMULA";
-            /** Format: uuid */
-            impact_rating_id: string;
-            /** Format: int32 */
-            risk_score: number;
         };
         SearchPage: {
             /**
@@ -1693,6 +1925,11 @@ export interface components {
             archived_at: string | null;
             /** Format: date-time */
             created_at: string;
+            /**
+             * @description Default for new attack paths; null falls back to ATTACK_POTENTIAL
+             * @enum {string|null}
+             */
+            default_rating_method: "ATTACK_POTENTIAL" | "CVSS" | "ATTACK_VECTOR" | null;
             description?: string;
             /** Format: uuid */
             id: string;
@@ -1740,6 +1977,56 @@ export interface components {
             /** Format: uuid */
             threat_scenario_id: string;
         };
+        ThreatScenarioBody: {
+            cause_of_compromise?: string;
+            /**
+             * @description Readable ID, unique within the project and never reused; assigned on creation
+             * @example TS-1
+             */
+            readonly display_id: string;
+            /** @enum {string} */
+            elicitation_method?: "GROUP_DISCUSSION" | "MALICIOUS_USE_CASE" | "EVITA" | "TVRA" | "PASTA" | "STRIDE" | "OTHER";
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            item_definition_id: string;
+            technical_notes?: string;
+            title: string;
+            /**
+             * Format: int32
+             * @description Raised by every change; send it as If-Match to change or delete the threat scenario.
+             */
+            version: number;
+        };
+        ThreatScenarioFeasibility: {
+            /**
+             * Format: uuid
+             * @description The decisive attack path; on equal feasibility the first in display order.
+             */
+            attack_path_id: string;
+            /** @enum {string} */
+            rating: "HIGH" | "MEDIUM" | "LOW" | "VERY_LOW";
+        };
+        ThreatScenarioFields: {
+            cause_of_compromise?: string;
+            /** @enum {string} */
+            elicitation_method?: "GROUP_DISCUSSION" | "MALICIOUS_USE_CASE" | "EVITA" | "TVRA" | "PASTA" | "STRIDE" | "OTHER";
+            technical_notes?: string;
+            title: string;
+        };
+        ThreatScenarioRisks: {
+            /** @description Linked attack paths in display order. */
+            attack_paths: components["schemas"]["RiskAttackPath"][];
+            /** @description Aggregated attack feasibility: that of the most feasible rated linked attack path (ISO/SAE 21434 15.8.2 NOTE 2); missing while none is rated. */
+            feasibility?: components["schemas"]["ThreatScenarioFeasibility"];
+            /**
+             * Format: int32
+             * @description Highest risk value of the threat scenario; missing while it has none.
+             */
+            max_risk_score?: number;
+            /** @description One per rated impact rating of a linked damage scenario once the feasibility is known. */
+            risk_values: components["schemas"]["RiskValue"][];
+        };
         UpdateAssetCybersecurityPropertyInputBody: {
             description?: string | null;
             /** @enum {string} */
@@ -1784,6 +2071,8 @@ export interface components {
             role: "VIEWER" | "EDITOR" | "OWNER";
         };
         UpdateTaraProjectInputBody: {
+            /** @enum {string|null} */
+            default_rating_method?: "ATTACK_POTENTIAL" | "CVSS" | "ATTACK_VECTOR" | null;
             description?: string | null;
             name?: string;
         };
@@ -1792,6 +2081,13 @@ export interface components {
             asset_cybersecurity_property_id?: string;
             /** Format: uuid */
             threat_scenario_id?: string;
+        };
+        UpdateThreatScenarioInputBody: {
+            cause_of_compromise?: string | null;
+            /** @enum {string|null} */
+            elicitation_method?: "GROUP_DISCUSSION" | "MALICIOUS_USE_CASE" | "EVITA" | "TVRA" | "PASTA" | "STRIDE" | "OTHER" | null;
+            technical_notes?: string | null;
+            title?: string;
         };
         User: {
             /** Format: email */
@@ -1811,6 +2107,35 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    "assistant-status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantStatusOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
     "list-assignable-groups": {
         parameters: {
             query?: never;
@@ -3057,7 +3382,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["AttackPathInputBody"];
+                "application/json": components["schemas"]["CreateAttackPathInputBody"];
             };
         };
         responses: {
@@ -6431,6 +6756,499 @@ export interface operations {
             };
         };
     };
+    "list-threat-scenarios": {
+        parameters: {
+            query?: {
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path: {
+                item_definition_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ThreatScenarioBody"][] | null;
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "create-threat-scenario": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_definition_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ThreatScenarioFields"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    ETag?: string;
+                    Location?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ThreatScenarioBody"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "get-threat-scenario": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_definition_id: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ThreatScenarioBody"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "replace-threat-scenario": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Version the change is based on, as an entity tag in quotes: the ETag header, or the version field in quotes, for example "3" for version 3. If it is outdated, the change is rejected with 412. Without it, the change is rejected with 428 where the server requires it (REQUIRE_IF_MATCH); otherwise it is not checked. */
+                "If-Match"?: string;
+            };
+            path: {
+                item_definition_id: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ThreatScenarioFields"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ThreatScenarioBody"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Precondition Failed */
+            412: {
+                headers: {
+                    /** @description Current version of the record, to reload it and send with the next change. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Precondition Required */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "delete-threat-scenario": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Version the change is based on, as an entity tag in quotes: the ETag header, or the version field in quotes, for example "3" for version 3. If it is outdated, the change is rejected with 412. Without it, the change is rejected with 428 where the server requires it (REQUIRE_IF_MATCH); otherwise it is not checked. */
+                "If-Match"?: string;
+            };
+            path: {
+                item_definition_id: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Precondition Failed */
+            412: {
+                headers: {
+                    /** @description Current version of the record, to reload it and send with the next change. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Precondition Required */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "update-threat-scenario": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Version the change is based on, as an entity tag in quotes: the ETag header, or the version field in quotes, for example "3" for version 3. If it is outdated, the change is rejected with 412. Without it, the change is rejected with 428 where the server requires it (REQUIRE_IF_MATCH); otherwise it is not checked. */
+                "If-Match"?: string;
+            };
+            path: {
+                item_definition_id: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateThreatScenarioInputBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ThreatScenarioBody"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Precondition Failed */
+            412: {
+                headers: {
+                    /** @description Current version of the record, to reload it and send with the next change. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Precondition Required */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
     "current-user": {
         parameters: {
             query?: never;
@@ -7345,6 +8163,104 @@ export interface operations {
             };
             /** @description Internal Server Error */
             500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "ask-assistant": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssistantInputBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantOutputBody"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -8961,88 +9877,6 @@ export interface operations {
             };
         };
     };
-    "create-risk-value": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                threat_scenario_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["RiskValueBody"];
-            };
-        };
-        responses: {
-            /** @description Created */
-            201: {
-                headers: {
-                    ETag?: string;
-                    Location?: string;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RiskValue"];
-                };
-            };
-            /** @description Unauthorized */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ErrorModel"];
-                };
-            };
-            /** @description Forbidden */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ErrorModel"];
-                };
-            };
-            /** @description Not Found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ErrorModel"];
-                };
-            };
-            /** @description Conflict */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ErrorModel"];
-                };
-            };
-            /** @description Unprocessable Entity */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ErrorModel"];
-                };
-            };
-            /** @description Internal Server Error */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ErrorModel"];
-                };
-            };
-        };
-    };
     "get-risk-value": {
         parameters: {
             query?: never;
@@ -9121,236 +9955,24 @@ export interface operations {
             };
         };
     };
-    "replace-risk-value": {
+    "get-threat-scenario-risks": {
         parameters: {
             query?: never;
-            header?: {
-                /** @description Version the change is based on, as an entity tag in quotes: the ETag header, or the version field in quotes, for example "3" for version 3. If it is outdated, the change is rejected with 412. Without it, the change is rejected with 428 where the server requires it (REQUIRE_IF_MATCH); otherwise it is not checked. */
-                "If-Match"?: string;
-            };
+            header?: never;
             path: {
                 threat_scenario_id: string;
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["RiskValueBody"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    ETag?: string;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RiskValue"];
-                };
-            };
-            /** @description Unauthorized */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ErrorModel"];
-                };
-            };
-            /** @description Forbidden */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ErrorModel"];
-                };
-            };
-            /** @description Not Found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ErrorModel"];
-                };
-            };
-            /** @description Conflict */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ErrorModel"];
-                };
-            };
-            /** @description Precondition Failed */
-            412: {
-                headers: {
-                    /** @description Current version of the record, to reload it and send with the next change. */
-                    ETag?: string;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ErrorModel"];
-                };
-            };
-            /** @description Unprocessable Entity */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ErrorModel"];
-                };
-            };
-            /** @description Precondition Required */
-            428: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ErrorModel"];
-                };
-            };
-            /** @description Internal Server Error */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ErrorModel"];
-                };
-            };
-        };
-    };
-    "delete-risk-value": {
-        parameters: {
-            query?: never;
-            header?: {
-                /** @description Version the change is based on, as an entity tag in quotes: the ETag header, or the version field in quotes, for example "3" for version 3. If it is outdated, the change is rejected with 412. Without it, the change is rejected with 428 where the server requires it (REQUIRE_IF_MATCH); otherwise it is not checked. */
-                "If-Match"?: string;
-            };
-            path: {
-                threat_scenario_id: string;
-                id: string;
             };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description No Content */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Unauthorized */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ErrorModel"];
-                };
-            };
-            /** @description Forbidden */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ErrorModel"];
-                };
-            };
-            /** @description Not Found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ErrorModel"];
-                };
-            };
-            /** @description Conflict */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ErrorModel"];
-                };
-            };
-            /** @description Precondition Failed */
-            412: {
-                headers: {
-                    /** @description Current version of the record, to reload it and send with the next change. */
-                    ETag?: string;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ErrorModel"];
-                };
-            };
-            /** @description Unprocessable Entity */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ErrorModel"];
-                };
-            };
-            /** @description Precondition Required */
-            428: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ErrorModel"];
-                };
-            };
-            /** @description Internal Server Error */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ErrorModel"];
-                };
-            };
-        };
-    };
-    "update-risk-value": {
-        parameters: {
-            query?: never;
-            header?: {
-                /** @description Version the change is based on, as an entity tag in quotes: the ETag header, or the version field in quotes, for example "3" for version 3. If it is outdated, the change is rejected with 412. Without it, the change is rejected with 428 where the server requires it (REQUIRE_IF_MATCH); otherwise it is not checked. */
-                "If-Match"?: string;
-            };
-            path: {
-                threat_scenario_id: string;
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["PatchRiskValueBody"];
-            };
-        };
-        responses: {
             /** @description OK */
             200: {
                 headers: {
-                    ETag?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["RiskValue"];
+                    "application/json": components["schemas"]["ThreatScenarioRisks"];
                 };
             };
             /** @description Unauthorized */
@@ -9389,28 +10011,8 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ErrorModel"];
                 };
             };
-            /** @description Precondition Failed */
-            412: {
-                headers: {
-                    /** @description Current version of the record, to reload it and send with the next change. */
-                    ETag?: string;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ErrorModel"];
-                };
-            };
             /** @description Unprocessable Entity */
             422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ErrorModel"];
-                };
-            };
-            /** @description Precondition Required */
-            428: {
                 headers: {
                     [name: string]: unknown;
                 };
