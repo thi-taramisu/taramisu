@@ -14,6 +14,7 @@ from urllib.parse import urlencode, urlsplit
 LABEL_WEBHOOKS = {
     "backend": "DISCORD_BACKEND_WEBHOOK",
     "frontend": "DISCORD_FRONTEND_WEBHOOK",
+    "documentation": "DISCORD_DOCS_WEBHOOK",
     "devops": "DISCORD_DEVOPS_WEBHOOK",
     "IAM": "DISCORD_DEVOPS_WEBHOOK",
     "infrastructure": "DISCORD_DEVOPS_WEBHOOK",

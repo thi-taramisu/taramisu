@@ -13,6 +13,7 @@ import (
 
 type ThreatDamageLinkStore interface {
 	Auditor
+	RiskCalculator
 	GetThreatDamageLinkForDelete(context.Context, db.GetThreatDamageLinkForDeleteParams) (db.ThreatDamageLink, error)
 	CreateThreatDamageLink(context.Context, db.CreateThreatDamageLinkParams) (db.ThreatDamageLink, error)
 	ListThreatDamageLinks(context.Context, db.ListThreatDamageLinksParams) ([]db.ThreatDamageLink, error)
@@ -96,6 +97,9 @@ func (h *ThreatDamageLink) Create(ctx context.Context, in *CreateThreatDamageLin
 	}
 	var l db.ThreatDamageLink
 	err = audit(ctx, h.store, func(ctx context.Context) (db.Change, error) {
+		if err := h.store.LockRiskInputs(ctx, itemID); err != nil {
+			return db.Change{}, err
+		}
 		var err error
 		l, err = h.store.CreateThreatDamageLink(ctx, db.CreateThreatDamageLinkParams{
 			ThreatScenarioID: threatID, DamageScenarioID: damageID, ItemDefinitionID: itemID,
@@ -103,7 +107,13 @@ func (h *ThreatDamageLink) Create(ctx context.Context, in *CreateThreatDamageLin
 		if err != nil {
 			return db.Change{}, err
 		}
-		return db.Created(db.TargetThreatDamageLink, projectIDFromContext(ctx), l.ID, toThreatDamageLinkBody(l)), nil
+		also, err := recalculateRisks(ctx, h.store, l.ThreatScenarioID)
+		if err != nil {
+			return db.Change{}, err
+		}
+		change := db.Created(db.TargetThreatDamageLink, projectIDFromContext(ctx), l.ID, toThreatDamageLinkBody(l))
+		change.Also = also
+		return change, nil
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, huma.Error422UnprocessableEntity("threat scenario or damage scenario not found in this item definition")
@@ -147,6 +157,9 @@ func (h *ThreatDamageLink) Delete(ctx context.Context, in *ThreatDamageLinkIDInp
 		return nil, err
 	}
 	err = audit(ctx, h.store, func(ctx context.Context) (db.Change, error) {
+		if err := h.store.LockRiskInputs(ctx, itemID); err != nil {
+			return db.Change{}, err
+		}
 		before, err := h.store.GetThreatDamageLinkForDelete(ctx, db.GetThreatDamageLinkForDeleteParams{ID: id, ItemDefinitionID: itemID})
 		if err != nil {
 			return db.Change{}, err
@@ -158,7 +171,13 @@ func (h *ThreatDamageLink) Delete(ctx context.Context, in *ThreatDamageLinkIDInp
 		if n == 0 {
 			return db.Change{}, pgx.ErrNoRows
 		}
-		return db.Deleted(db.TargetThreatDamageLink, projectIDFromContext(ctx), before.ID, toThreatDamageLinkBody(before)), nil
+		also, err := recalculateRisks(ctx, h.store, before.ThreatScenarioID)
+		if err != nil {
+			return db.Change{}, err
+		}
+		change := db.Deleted(db.TargetThreatDamageLink, projectIDFromContext(ctx), before.ID, toThreatDamageLinkBody(before))
+		change.Also = also
+		return change, nil
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, huma.Error404NotFound("link not found")

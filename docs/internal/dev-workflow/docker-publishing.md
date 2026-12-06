@@ -34,7 +34,12 @@ git tag -a v1.2.3 -m "Release v1.2.3"
 git push origin v1.2.3
 ```
 
-Runs on the same branch or tag are serialized regardless of the selected image.
+Runs on the same branch or tag are serialized regardless of the selected image. While one run is in progress, GitHub keeps
+only the newest waiting run and cancels older waiting ones, so after quick successive merges not every commit on `main`
+gets images, only the newest one (unless its build fails).
+
+The dev VM installs the `sha-` images of the newest commit on `main` automatically; release hosts install release tags.
+See [server setup and updates](../../../deploy/README.md#server-vm-setup-and-updates).
 
 ## Tags and rollbacks
 

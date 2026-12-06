@@ -1,7 +1,7 @@
 import type { ApiClient } from './client'
 import { ApiError } from './errors'
 import { isExampleProject } from './mocks/data/headlamp'
-import type { ItemDefinition } from './models/item'
+import { readAllPages, type PageRequest } from './pagination'
 import type { ItemApi, ItemContentService, ItemService } from './services/items'
 import { unwrap } from './unwrap'
 import { ifMatch } from './versions'
@@ -16,20 +16,15 @@ const member = '/api/v1/projects/{project_id}/item-definitions/{item_id}'
 const inProject = (projectId: string) => ({ params: { path: { project_id: projectId } } })
 const inItem = (projectId: string, itemId: string) => ({ params: { path: { project_id: projectId, item_id: itemId } } })
 const none = async () => []
-// The backend answers at most 100 items per request (50 without a limit), so the list is read page by page.
-const PAGE_SIZE = 100
 
 export function createItemApi(client: ApiClient, example: ItemApi): ItemApi {
   const items: ItemService = {
-    list: async (projectId) => {
-      if (isExampleProject(projectId)) return example.items.list(projectId)
-      const all: ItemDefinition[] = []
-      for (;;) {
-        const query = { limit: PAGE_SIZE, offset: all.length }
-        const page = (await unwrap(client.GET(collection, { params: { path: { project_id: projectId }, query } }))) ?? []
-        all.push(...page)
-        if (page.length < PAGE_SIZE) return all
-      }
+    list: async (projectId, page) => {
+      if (isExampleProject(projectId)) return example.items.list(projectId, page)
+      const readPage = async (query: PageRequest) => (await unwrap(client.GET(collection, {
+        params: { ...inProject(projectId).params, query },
+      }))) ?? []
+      return page ? readPage(page) : readAllPages(readPage)
     },
     get: (projectId, itemId) => {
       if (isExampleProject(projectId)) return example.items.get(projectId, itemId)
