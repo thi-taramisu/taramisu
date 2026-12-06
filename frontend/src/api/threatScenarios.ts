@@ -1,7 +1,7 @@
 import type { ApiClient } from './client'
 import { ApiError } from './errors'
 import type { ItemDefinition } from './models/item'
-import type { ThreatScenario, ThreatScenarioRelations } from './models/threatScenario'
+import type { ThreatScenario, ThreatScenarioRelations, ThreatScenarioRisks } from './models/threatScenario'
 import type { EntityRef } from './models/tree'
 import { createOwnerLookup } from './owners'
 import { readAllPages } from './pagination'
@@ -17,6 +17,8 @@ type BackendThreatScenario = components['schemas']['ThreatScenarioBody']
 
 const collection = '/api/v1/item-definitions/{item_definition_id}/threat-scenarios'
 const member = '/api/v1/item-definitions/{item_definition_id}/threat-scenarios/{id}'
+const risks = '/api/v1/threat-scenarios/{threat_scenario_id}/risks'
+const attackPaths = '/api/v1/item-definitions/{item_definition_id}/attack-paths'
 
 const inItem = (itemId: string) => ({ params: { path: { item_definition_id: itemId } } })
 const inThreat = (itemId: string, id: string) => ({ params: { path: { item_definition_id: itemId, id } } })
@@ -63,6 +65,33 @@ export function createThreatScenarioApi(client: ApiClient, listItems: (projectId
     return { damageScenarios: [], attackPaths: [], targets: [] }
   }
 
+  /**
+   * The risks as the backend calculates them (#413). The damage scenarios with their impact ratings follow with the
+   * damage scenario adapter (#350); the attack paths are named from the item's attack paths.
+   */
+  async function riskOf(projectId: string, id: string): Promise<ThreatScenarioRisks> {
+    // The route is not scoped to the item, so the lookup also makes sure the threat scenario is one of the project.
+    const itemId = await owners.itemOf(projectId, id)
+    const result = await unwrap(client.GET(risks, { params: { path: { threat_scenario_id: id } } }))
+    const paths = result.attack_paths.length === 0 ? [] : await readAllPages(async (query) =>
+      (await unwrap(client.GET(attackPaths, { params: { ...inItem(itemId).params, query } }))) ?? [])
+    return {
+      damageScenarios: [],
+      attackPaths: result.attack_paths.map((path) => {
+        const named = paths.find((entry) => entry.id === path.id)
+        return {
+          id: path.id,
+          code: named?.display_id ?? '',
+          name: named?.title ?? '',
+          feasibility: path.feasibility_rating,
+          isPartial: path.is_partial_early_stage,
+        }
+      }),
+      feasibility: result.feasibility ? { rating: result.feasibility.rating, attackPathId: result.feasibility.attack_path_id } : null,
+      riskValues: result.risk_values,
+    }
+  }
+
   const service: ThreatScenarioService = {
     create: async (projectId, { item_definition_id: itemId, title, damage_scenario_ids }) => {
       if (damage_scenario_ids.length > 0) return notConnected()
@@ -89,7 +118,7 @@ export function createThreatScenarioApi(client: ApiClient, listItems: (projectId
     unlinkDamageScenario: notConnected,
     linkAttackPath: notConnected,
     unlinkAttackPath: notConnected,
-    risks: notConnected,
+    risks: riskOf,
     setTargets: notConnected,
   }
 

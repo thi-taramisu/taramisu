@@ -157,6 +157,49 @@ describe('createThreatScenarioApi', () => {
     expect((await rejection(api.service.get(projectId, spoofing.id))).status).toBe(404)
   })
 
+  it('reads the risks the backend calculated and names the attack paths they come from', async () => {
+    const risksOf = `${baseUrl}/api/v1/threat-scenarios/${spoofing.id}/risks`
+    const pathId = 'c1000000-0000-4000-8000-000000000001'
+    const value = { id: 'r-1', threat_scenario_id: spoofing.id, impact_rating_id: 'ir-1', risk_score: 4, determination_method: 'RISK_MATRIX', version: 1 }
+    server.use(
+      http.get(threatsOf(ecu.id), () => HttpResponse.json([spoofing])),
+      http.get(risksOf, () => HttpResponse.json({
+        attack_paths: [{ id: pathId, feasibility_rating: 'HIGH', is_partial_early_stage: false }],
+        feasibility: { rating: 'HIGH', attack_path_id: pathId },
+        max_risk_score: 4,
+        risk_values: [value],
+      })),
+      http.get(`${baseUrl}/api/v1/item-definitions/${ecu.id}/attack-paths`, () =>
+        HttpResponse.json([{ id: pathId, item_definition_id: ecu.id, display_id: 'AP-1', version: 1, title: 'Inject via OBD' }])),
+    )
+    const { api } = createApi()
+
+    expect(await api.service.risks(projectId, spoofing.id)).toEqual({
+      damageScenarios: [],
+      attackPaths: [{ id: pathId, code: 'AP-1', name: 'Inject via OBD', feasibility: 'HIGH', isPartial: false }],
+      feasibility: { rating: 'HIGH', attackPathId: pathId },
+      riskValues: [value],
+    })
+  })
+
+  it('reads no attack paths for risks without one and has no feasibility then', async () => {
+    server.use(
+      http.get(threatsOf(ecu.id), () => HttpResponse.json([spoofing])),
+      http.get(`${baseUrl}/api/v1/threat-scenarios/${spoofing.id}/risks`, () => HttpResponse.json({ attack_paths: [], risk_values: [] })),
+    )
+    const { api } = createApi()
+
+    // The attack path route is not stubbed: asking for it would fail the test.
+    expect(await api.service.risks(projectId, spoofing.id)).toEqual({ damageScenarios: [], attackPaths: [], feasibility: null, riskValues: [] })
+  })
+
+  it('rejects the risks of a threat scenario of another project with 404, without asking for them', async () => {
+    server.use(http.get(threatsOf(ecu.id), () => HttpResponse.json([])))
+    const { api } = createApi()
+
+    expect((await rejection(api.service.risks(projectId, spoofing.id))).status).toBe(404)
+  })
+
   it('has no links to damage scenarios and attack paths, which are not connected yet', async () => {
     server.use(http.get(threatsOf(ecu.id), () => HttpResponse.json([spoofing])))
     const { api } = createApi()
