@@ -38,7 +38,7 @@ const testOidcConfig: OidcConfig = {
   authority: 'http://auth.test/auth/application/o/taramisu',
   clientId: 'taramisu',
   redirectUri: 'http://localhost/auth/callback',
-  postLogoutRedirectUri: 'http://localhost/projects',
+  postLogoutRedirectUri: 'http://localhost/signed-out',
   authorizeEndpoint: 'http://auth.test/auth/application/o/authorize/',
   tokenEndpoint: 'http://auth.test/auth/application/o/token/',
   endSessionEndpoint: 'http://auth.test/auth/application/o/taramisu/end-session/',

@@ -9,7 +9,7 @@ import { AuthCallbackPage } from '@/pages/AuthCallbackPage'
 import { createMockProjectApi } from '@/api/mocks/mockProjectApi'
 import { deferred } from '@/test/deferred'
 import { renderApp } from '@/test/renderApp'
-import { buildAuthorizationUrl } from './oidc'
+import { buildAuthorizationUrl, getOidcConfig } from './oidc'
 import { useAuth } from './useAuth'
 
 const path = '/projects/headlamp/items/i-01?view=graph&graphMode=minimal'
@@ -79,6 +79,17 @@ describe('application session guard', () => {
     await screen.findByRole('heading', { level: 1 })
     expect(screen.queryByText('Redirecting to sign in…')).not.toBeInTheDocument()
     expect(onNavigateExternal).not.toHaveBeenCalled()
+  })
+
+  it('waits for an explicit sign-in on the default logout destination', async () => {
+    const onNavigateExternal = vi.fn<(url: string) => void>()
+    const destination = new URL(getOidcConfig().postLogoutRedirectUri!)
+    const { user } = renderApp(destination.pathname, undefined, undefined, { initialTokens: null, onNavigateExternal })
+    expect(screen.getByRole('heading', { name: 'You’re signed out of TARAmisu.' })).toBeVisible()
+    expect(onNavigateExternal).not.toHaveBeenCalled()
+    await user.click(screen.getByRole('link', { name: 'Sign in' }))
+    await waitFor(() => expect(onNavigateExternal).toHaveBeenCalledOnce())
+    expect(JSON.parse(sessionStorage.getItem('taramisu.oidc.pkce')!).returnTo).toBe('/projects')
   })
 
   it('keeps callback failures public without automatically retrying', async () => {

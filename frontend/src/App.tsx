@@ -35,6 +35,7 @@ import { WorkspaceLayout } from './features/workspace/WorkspaceLayout'
 import { RequireSession } from './auth/RequireSession'
 import { AuthCallbackPage } from './pages/AuthCallbackPage'
 import { ColorSchemesPage } from './pages/ColorSchemesPage'
+import { SignedOutPage } from './pages/SignedOutPage'
 import { NotFoundPage } from './pages/NotFoundPage'
 import { ProjectListPage } from './pages/ProjectListPage'
 import { ProjectSettingsPage } from './pages/ProjectSettingsPage'
@@ -75,6 +76,7 @@ export default function App(props: SessionDataOptions) {
   const { search } = useLocation()
   return (
     <Routes>
+      <Route path="/signed-out" element={<SignedOutPage />} />
       <Route path="/auth/callback" element={<AuthCallbackPage />} />
       <Route element={<SessionData key={dataSession} {...props}><SearchProvider><Outlet /></SearchProvider></SessionData>}>
         <Route path="/design-sheet.html" element={<Navigate to="/design-system/colors" replace />} />

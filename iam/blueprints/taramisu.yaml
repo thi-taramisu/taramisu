@@ -48,7 +48,7 @@ entries:
           url: !Env OIDC_POST_LOGOUT_REDIRECT_URI
           redirect_uri_type: logout
         - matching_mode: strict
-          url: http://localhost:5173/projects
+          url: http://localhost:5173/signed-out
           redirect_uri_type: logout
       property_mappings:
         - !Find [authentik_providers_oauth2.scopemapping, [managed, goauthentik.io/providers/oauth2/scope-openid]]

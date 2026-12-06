@@ -1,4 +1,5 @@
 {
+  "signedOut": "You’re signed out of TARAmisu.",
   "restoringSession": "Restoring session…",
   "signingOut": "Signing out…",
   "redirectingToSignIn": "Redirecting to sign in…",

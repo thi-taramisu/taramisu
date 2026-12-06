@@ -40,6 +40,7 @@ verify that the entity's owning item belongs to the requested project; the curre
 | Route | Page | Wireframe | Auth |
 | --- | --- | --- | --- |
 | `/` | Redirect to `/projects` | | user |
+| `/signed-out` | Sign-out confirmation with a link to sign in again | | public |
 | `/auth/callback` | OIDC callback and sign-in errors | | public |
 | `/design-system/*`, `/design-sheet.html` | Design previews and legacy redirect | | public |
 | `/projects` | Project list | Project / Start | user |

@@ -392,7 +392,7 @@ class EnrollmentTest(unittest.TestCase):
                               params=logout_params, allow_redirects=False, timeout=20)
         self.assertEqual(response.status_code, 400)
         self.assertTrue(AccessToken.objects.filter(user=user).exists())
-        logout_params["post_logout_redirect_uri"] = "http://localhost/projects"
+        logout_params["post_logout_redirect_uri"] = "http://localhost/signed-out"
         response = client.get(f"{BASE}/application/o/taramisu/end-session/",
                               params=logout_params, allow_redirects=False, timeout=20)
         self.assertEqual(response.status_code, 302)
@@ -402,7 +402,7 @@ class EnrollmentTest(unittest.TestCase):
         result = client.get(f"{BASE}/api/v3/flows/executor/{target.path.rstrip('/').split('/')[-1]}/",
                             params={"query": target.query}, timeout=20).json()
         self.assertEqual(result["component"], "xak-flow-redirect")
-        self.assertEqual(result["to"], "http://localhost/projects")
+        self.assertEqual(result["to"], "http://localhost/signed-out")
 
 
 suite = unittest.defaultTestLoader.loadTestsFromTestCase(EnrollmentTest)
