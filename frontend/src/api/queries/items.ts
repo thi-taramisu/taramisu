@@ -346,8 +346,29 @@ export function useUpdateThreatScenario(projectId: string, threatScenarioId: str
   const api = useApi()
   const storeSaved = useStoreSaved(projectId, keys.threatScenario(projectId, threatScenarioId))
   return useSessionMutation({
-    mutationFn: (body: PatchThreatScenarioBody) => api.threatScenarios.update(projectId, threatScenarioId, body),
+    mutationFn: ({ body, version }: { body: PatchThreatScenarioBody; version?: number }) =>
+      api.threatScenarios.update(projectId, threatScenarioId, body, version),
     onSuccess: storeSaved,
+  })
+}
+
+/**
+ * Deletes a threat scenario. Its own queries are left out of the refresh: refetching them would end in a 404 while
+ * its page is still mounted. If the page is opened again, the refetch shows the not-found state.
+ */
+export function useDeleteThreatScenario(projectId: string, threatScenarioId: string) {
+  const api = useApi()
+  const queryClient = useQueryClient()
+  return useSessionMutation({
+    mutationFn: (version?: number) => api.threatScenarios.delete(projectId, threatScenarioId, version),
+    onSuccess: () => {
+      const own = keys.threatScenario(projectId, threatScenarioId)
+      void queryClient.invalidateQueries({ queryKey: ['search'] })
+      return queryClient.invalidateQueries({
+        queryKey: keys.project(projectId),
+        predicate: (query) => !own.every((part, index) => query.queryKey[index] === part),
+      })
+    },
   })
 }
 

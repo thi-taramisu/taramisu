@@ -15,6 +15,14 @@ const section = (name: string) => within(screen.getByRole('region', { name }))
 const findSection = async (name: string) => within(await screen.findByRole('region', { name }))
 const findTargets = async () => within(await screen.findByRole('group', { name: 'Targeted Assets and Compromised Properties' }))
 const fail = () => Promise.reject(new ApiError(500, 'Server error'))
+const conflict = 'This record has changed. Reload the page and review the latest version before trying again.'
+
+/** The mock threat scenarios have no version; the backend's raise theirs with every change. */
+function withVersion(api: ReturnType<typeof createMockItemApi>, version: number) {
+  const get = api.threatScenarios.get
+  api.threatScenarios.get = async (projectId, id) => ({ ...await get(projectId, id), version })
+  return api
+}
 
 async function removeLink(user: ReturnType<typeof renderApp>['user'], sectionName: string, name: string) {
   await user.click((await findSection(sectionName)).getByRole('button', { name: `Remove link to ${name}` }))
@@ -62,6 +70,62 @@ describe('threat scenario page', () => {
     renderApp(page, api)
 
     expect(await screen.findByText('The threat scenario could not be loaded.')).toBeInTheDocument()
+  })
+})
+
+describe('delete threat scenario', () => {
+  const title = 'Spoofed headlamp command on the CAN bus'
+
+  it('names the threat scenario and what is deleted with it, and keeps it on cancel', async () => {
+    const { user, api } = renderApp(page)
+
+    await user.click(await screen.findByRole('button', { name: 'Delete threat scenario' }))
+    const dialog = screen.getByRole('alertdialog', { name: `Delete "${title}"?` })
+    expect(dialog).toHaveTextContent('the damage scenarios and attack paths themselves remain.')
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+    expect((await api.threatScenarios.get('headlamp', 'ts-01')).title).toBe(title)
+  })
+
+  it('deletes the threat scenario, removes it from the tree and returns to its item', async () => {
+    const { user, api } = renderApp(page)
+
+    await user.click(await screen.findByRole('button', { name: 'Delete threat scenario' }))
+    await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Delete threat scenario' }))
+
+    await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent(new RegExp(`^${project}/items/i-01$`)))
+    await waitFor(() => expect(within(tree()).queryByRole('link', { name: new RegExp(title) })).not.toBeInTheDocument())
+    await expect(api.threatScenarios.get('headlamp', 'ts-01')).rejects.toMatchObject({ status: 404 })
+  })
+
+  it('keeps the dialog open and shows an error when deleting fails', async () => {
+    const api = createMockItemApi()
+    api.threatScenarios.delete = fail
+    const { user } = renderApp(page, api)
+
+    await user.click(await screen.findByRole('button', { name: 'Delete threat scenario' }))
+    const dialog = screen.getByRole('alertdialog')
+    await user.click(within(dialog).getByRole('button', { name: 'Delete threat scenario' }))
+
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('The threat scenario could not be deleted.')
+  })
+
+  it('deletes the version that was shown and reports when the threat scenario changed meanwhile', async () => {
+    const api = withVersion(createMockItemApi(), 7)
+    let deleted: number | undefined
+    api.threatScenarios.delete = async (_projectId, _id, version) => {
+      deleted = version
+      throw new ApiError(412, 'Precondition Failed')
+    }
+    const { user } = renderApp(page, api)
+
+    await user.click(await screen.findByRole('button', { name: 'Delete threat scenario' }))
+    const dialog = screen.getByRole('alertdialog')
+    await user.click(within(dialog).getByRole('button', { name: 'Delete threat scenario' }))
+
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(conflict)
+    expect(deleted).toBe(7)
   })
 })
 
@@ -140,6 +204,22 @@ describe('threat scenario definition', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent('could not be saved')
     expect(screen.getByLabelText('Cause of Compromise')).toHaveDisplayValue('Spoofing of CAN messages via gateway')
+  })
+
+  it('saves against the version that was shown and reports when the threat scenario changed meanwhile', async () => {
+    const api = withVersion(createMockItemApi(), 7)
+    let saved: number | undefined
+    api.threatScenarios.update = async (_projectId, _id, _body, version) => {
+      saved = version
+      throw new ApiError(412, 'Precondition Failed')
+    }
+    const { user } = renderApp(page, api)
+
+    await user.type(await screen.findByLabelText('Technical Notes'), '!')
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(conflict)
+    expect(saved).toBe(7)
   })
 
   it('keeps Save disabled while saving the fields and keeps the edits made meanwhile', async () => {

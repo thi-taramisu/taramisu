@@ -11,6 +11,7 @@ import type { ElicitationMethod, ThreatScenario, ThreatScenarioRelations, Threat
 import { useSetThreatTargets, useThreatScenario, useThreatScenarioRelations, useUpdateThreatScenario } from '../../api/queries/items'
 import { useProjectAccess } from '../../api/queries/projects'
 import { canShowElements } from '../../api/projectFeatures'
+import { isVersionConflict } from '../../api/versions'
 import { entityPath } from '../workspace/entities'
 import { hasSameTargets } from './targetSelection'
 import { ThreatTargetsField } from './ThreatTargetsField'
@@ -71,6 +72,8 @@ function DefinitionForm({ projectId, scenario, relations }: { projectId: string;
   const currentTargets = targets.filter(isCause)
   const [titleError, setTitleError] = useState<string>()
   const updateScenario = useUpdateThreatScenario(projectId, scenario.id)
+  // Keep the version that the fields were populated from, including during a background refetch.
+  const [version, setVersion] = useState(scenario.version)
   const saveTargets = useSetThreatTargets(projectId, scenario.id)
   const { canEdit } = useProjectAccess(projectId)
   const [status, setStatus] = useState<SaveStatus>('idle')
@@ -115,11 +118,15 @@ function DefinitionForm({ projectId, scenario, relations }: { projectId: string;
     if (fieldsDirty) {
       try {
         const result = await updateScenario.mutateAsync({
-          title,
-          cause_of_compromise: values.cause_of_compromise || null,
-          elicitation_method: values.elicitation_method || null,
-          technical_notes: values.technical_notes || null,
+          version,
+          body: {
+            title,
+            cause_of_compromise: values.cause_of_compromise || null,
+            elicitation_method: values.elicitation_method || null,
+            technical_notes: values.technical_notes || null,
+          },
         })
+        setVersion(result.version)
         // Takes over the saved values only where nothing was edited while saving.
         setValues((current) => (current === values ? toValues(result) : current))
         setSaved(toValues(result))
@@ -217,7 +224,9 @@ function DefinitionForm({ projectId, scenario, relations }: { projectId: string;
             {status === 'saved' && !dirty && t('ui:saved')}
           </output>
           {status === 'fields-failed' && (
-            <p role="alert" className="text-sm text-destructive">{t('ui:saveThreatError')}</p>
+            <p role="alert" className="text-sm text-destructive">
+              {t(isVersionConflict(updateScenario.error) ? 'ui:recordVersionConflict' : 'ui:saveThreatError')}
+            </p>
           )}
           {status === 'targets-failed' && (
             <p role="alert" className="text-sm text-destructive">
