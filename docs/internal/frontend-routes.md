@@ -84,9 +84,11 @@ Threat scenarios (#254): projects from the backend create, show, edit and delete
 `/api/v1/item-definitions/{item_definition_id}/threat-scenarios`; saving and deleting send the version that was shown (`If-Match`), so a
 change made meanwhile is reported instead of overwritten. "+ New" offers items, assets and threat scenarios. Without damage scenarios
 (#350) a real threat scenario is listed as "Unassigned", and the targets field, the Risks and Relations tabs and the Risks tabs of items
-and assets stay hidden or placeholders. The service already reads and replaces the targets
-(`threat-scenario-asset-properties`) and reads the risks (`/api/v1/threat-scenarios/{threat_scenario_id}/risks`, #413) for when they are
-shown. The threat scenario page has "Delete threat scenario", which returns to the item.
+and assets stay hidden or placeholders. The service reads and replaces the targets (`threat-scenario-asset-properties`) and reads the
+attack paths, feasibility and risk values of the risks (`/api/v1/threat-scenarios/{threat_scenario_id}/risks`, #413). The damage
+scenarios of the relations and risks and the links to damage scenarios and attack paths (`threat-damage-links`,
+`threat-attack-path-links`) are not connected yet: they follow with #350 and #397, before those tabs are shown. The threat scenario page
+has "Delete threat scenario", which returns to the item.
 
 Implemented with content: the item pages (#94): "+ New → Item" dialog, delete confirmation, and the Definition, Assets and Risks tabs.
 The local graph prototype (#184) adds a relation view for every element via `?view=graph`, with

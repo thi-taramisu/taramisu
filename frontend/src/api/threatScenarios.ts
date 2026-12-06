@@ -111,7 +111,8 @@ export function createThreatScenarioApi(
 
   /**
    * The risks as the backend calculates them (#413). The damage scenarios with their impact ratings follow with the
-   * damage scenario adapter (#350); the attack paths are named from the item's attack paths.
+   * damage scenario adapter (#350); the attack paths are named from the item's attack paths, until the attack path
+   * adapter (#397) can name them.
    */
   async function riskOf(projectId: string, id: string): Promise<ThreatScenarioRisks> {
     // The route is not scoped to the item, so the lookup also makes sure the threat scenario is one of the project.
