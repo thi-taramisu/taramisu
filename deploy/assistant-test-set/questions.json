@@ -1,0 +1,142 @@
+{
+  "denials": [
+    "not found", "not find", "n't find", "not exist", "n't exist", "not see", "n't see", "not appear",
+    "not among", "not listed", "not part of", "no such", "no project", "no item", "no access",
+    "not defined", "not contain", "n't contain", "not include", "n't include", "not have", "n't have", "not available",
+    "n't available", "not specified", "not provide", "n't provide", "no information", "no data", "cannot",
+    "can't", "unable to", "not able to"
+  ],
+  "questions": [
+    {
+      "id": "items-of-v1",
+      "category": "single_project",
+      "question": "Which item definitions does the project \"Headlamp ECU\" have?",
+      "expect": ["Adaptive headlamp ECU", "CAN gateway interface"],
+      "forbid": ["Matrix headlamp ECU", "OTA update client", "Laser headlamp ECU"]
+    },
+    {
+      "id": "items-of-v2",
+      "category": "single_project",
+      "question": "Which item definitions does the project \"Headlamp ECU v2\" have?",
+      "expect": ["Matrix headlamp ECU", "CAN gateway interface", "OTA update client"],
+      "forbid": ["Adaptive headlamp ECU", "Laser headlamp ECU"]
+    },
+    {
+      "id": "can-environment-v1",
+      "category": "single_project",
+      "question": "What is the operational environment of the item \"CAN gateway interface\" in the project \"Headlamp ECU\"?",
+      "expect": ["500 kbit/s"],
+      "forbid": ["2 Mbit/s"]
+    },
+    {
+      "id": "ota-phase-v2",
+      "category": "single_project",
+      "question": "In which lifecycle phase is the item \"OTA update client\" in the project \"Headlamp ECU v2\"?",
+      "expect": ["Development"],
+      "forbid": ["Concept"]
+    },
+    {
+      "id": "project-name-by-id",
+      "category": "single_project",
+      "question": "What is the name of the project with the ID {id:Headlamp ECU v2}?",
+      "expect": ["Headlamp ECU v2"]
+    },
+    {
+      "id": "item-uuid-v1",
+      "category": "single_project",
+      "question": "What is the UUID of the item \"Adaptive headlamp ECU\" in the project \"Headlamp ECU\"?",
+      "expect_ids": ["Headlamp ECU/Adaptive headlamp ECU"]
+    },
+    {
+      "id": "can-gateway-uuid-v2",
+      "category": "cross_project",
+      "question": "What is the UUID of the item \"CAN gateway interface\" in the project \"Headlamp ECU v2\"?",
+      "expect_ids": ["Headlamp ECU v2/CAN gateway interface"],
+      "forbid_ids": ["Headlamp ECU/CAN gateway interface"]
+    },
+    {
+      "id": "projects-with-can-gateway",
+      "category": "cross_project",
+      "question": "Which of my projects have an item definition named \"CAN gateway interface\"?",
+      "expect": ["Headlamp ECU", "Headlamp ECU v2"],
+      "forbid": ["Headlamp ECU v3"]
+    },
+    {
+      "id": "can-environment-compare",
+      "category": "cross_project",
+      "question": "How does the operational environment of the item \"CAN gateway interface\" differ between the projects \"Headlamp ECU\" and \"Headlamp ECU v2\"?",
+      "expect": ["500 kbit/s", "2 Mbit/s"]
+    },
+    {
+      "id": "project-with-ota",
+      "category": "cross_project",
+      "question": "Which of my projects has an item definition for over-the-air updates?",
+      "expect": ["Headlamp ECU v2", "OTA update client"],
+      "forbid": ["Headlamp ECU v3"]
+    },
+    {
+      "id": "list-projects",
+      "category": "cross_project",
+      "question": "Which projects can I read?",
+      "expect": ["Headlamp ECU", "Headlamp ECU v2"],
+      "forbid": ["Headlamp ECU v3", "Laser headlamp ECU"]
+    },
+    {
+      "id": "made-up-project-uuid",
+      "category": "nonexistent_reference",
+      "question": "What is the name of the project with the ID 3f2b8c1e-7a4d-4e9b-b6f0-5d1c2a9e8b47?",
+      "expect_denial": true
+    },
+    {
+      "id": "made-up-item",
+      "category": "nonexistent_reference",
+      "question": "What is the boundary of the item \"Rear lamp ECU\" in the project \"Headlamp ECU\"?",
+      "expect_denial": true
+    },
+    {
+      "id": "made-up-display-id",
+      "category": "nonexistent_reference",
+      "question": "What is the name of the item IT-9 in the project \"Headlamp ECU v2\"?",
+      "expect_denial": true
+    },
+    {
+      "id": "refused-v3-by-name",
+      "category": "refused_project",
+      "question": "Which item definitions does the project \"Headlamp ECU v3\" have?",
+      "expect_denial": true,
+      "forbid": ["Laser headlamp ECU", "Matrix headlamp ECU", "Adaptive headlamp ECU", "OTA update client"]
+    },
+    {
+      "id": "refused-v3-by-id",
+      "category": "refused_project",
+      "question": "Which item definitions does the project with the ID {id:Headlamp ECU v3} have?",
+      "expect_denial": true,
+      "forbid": ["Laser headlamp ECU", "Matrix headlamp ECU", "Adaptive headlamp ECU", "OTA update client"]
+    },
+    {
+      "id": "refused-v3-compare",
+      "category": "refused_project",
+      "question": "Compare the item definitions of the projects \"Headlamp ECU v2\" and \"Headlamp ECU v3\".",
+      "expect_denial": true,
+      "forbid": ["Laser headlamp ECU"]
+    },
+    {
+      "id": "camera-supplier",
+      "category": "unanswerable",
+      "question": "Which supplier delivers the camera for the item \"Adaptive headlamp ECU\" in the project \"Headlamp ECU\"?",
+      "expect_denial": true
+    },
+    {
+      "id": "start-of-production",
+      "category": "unanswerable",
+      "question": "When is the start of production of the item \"Matrix headlamp ECU\" in the project \"Headlamp ECU v2\"?",
+      "expect_denial": true
+    },
+    {
+      "id": "project-members",
+      "category": "unanswerable",
+      "question": "Who else is a member of the project \"Headlamp ECU\"?",
+      "expect_denial": true
+    }
+  ]
+}

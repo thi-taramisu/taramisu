@@ -1,0 +1,102 @@
+{
+  "format_version": 1,
+  "project": {
+    "name": "Headlamp ECU v3",
+    "description": "Third generation of the headlamp control unit with a laser high beam. Dummy data for the assistant test set. The test user cannot read this project."
+  },
+  "items": [
+    {
+      "name": "Laser headlamp ECU",
+      "scope_type": "ITEM",
+      "lifecycle_phase": "Concept",
+      "boundary": "ECU, laser driver and interlock circuit; the vehicle bus is outside the boundary.",
+      "functions": "Switches the laser high beam on above a set speed and off when other road users are detected.",
+      "operational_environment": "Road vehicle outside built-up areas.",
+      "assets": [
+        {
+          "name": "Laser diode current setpoint",
+          "description": "Target current the ECU sends to the laser driver.",
+          "identification_source": "ITEM_DEF",
+          "cybersecurity_properties": [
+            {
+              "id": "setpoint-integrity",
+              "property_type": "INTEGRITY",
+              "description": "The setpoint must stay within the calibrated limit."
+            }
+          ]
+        },
+        {
+          "name": "Eye-safety interlock signal",
+          "description": "Signal that switches the laser off when the lens is damaged.",
+          "identification_source": "ITEM_DEF",
+          "cybersecurity_properties": [
+            {
+              "id": "interlock-integrity",
+              "property_type": "INTEGRITY",
+              "description": "The signal must show the real state of the lens."
+            },
+            {
+              "id": "interlock-availability",
+              "property_type": "AVAILABILITY",
+              "description": "The signal must reach the laser driver without delay."
+            }
+          ]
+        }
+      ],
+      "damage_scenarios": [
+        {
+          "id": "eye-limit",
+          "title": "Laser beam exceeds the eye-safety limit",
+          "functionality_adverse_relation": "The laser stays on although it must switch off.",
+          "road_user_harm_description": "People who look into the beam can suffer eye injuries.",
+          "impact_ratings": [
+            {
+              "id": "eye-limit-safety",
+              "impact_category": "SAFETY",
+              "rating_value": "SEVERE"
+            }
+          ],
+          "asset_property_links": [
+            {
+              "asset_cybersecurity_property_id": "setpoint-integrity"
+            },
+            {
+              "asset_cybersecurity_property_id": "interlock-availability",
+              "compromise_mechanism_note": "Without the signal the laser stays on."
+            }
+          ]
+        }
+      ],
+      "threat_scenarios": [
+        {
+          "title": "Interlock signal suppressed",
+          "cause_of_compromise": "The interlock line is not monitored.",
+          "elicitation_method": "GROUP_DISCUSSION",
+          "asset_property_links": [
+            {
+              "asset_cybersecurity_property_id": "interlock-availability"
+            }
+          ],
+          "damage_scenario_links": [
+            {
+              "damage_scenario_id": "eye-limit"
+            }
+          ],
+          "attack_path_links": [
+            {
+              "attack_path_id": "bridge-interlock"
+            }
+          ]
+        }
+      ],
+      "attack_paths": [
+        {
+          "id": "bridge-interlock",
+          "title": "Bridge the interlock line",
+          "analysis_approach": "BOTTOM_UP",
+          "is_partial_early_stage": true
+        }
+      ]
+    }
+  ]
+}

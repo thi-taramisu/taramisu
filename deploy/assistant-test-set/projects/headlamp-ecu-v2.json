@@ -1,0 +1,432 @@
+{
+  "format_version": 1,
+  "project": {
+    "name": "Headlamp ECU v2",
+    "description": "Second generation of the headlamp control unit with matrix LED and over-the-air update. Dummy data for the assistant test set."
+  },
+  "items": [
+    {
+      "name": "Matrix headlamp ECU",
+      "scope_type": "ITEM",
+      "lifecycle_phase": "Development",
+      "boundary": "ECU, camera interface, LED driver and telematics link; the vehicle bus is outside the boundary.",
+      "functions": "Dims single LED segments for oncoming traffic based on camera images.",
+      "operational_environment": "Road vehicle; software updates arrive over the telematics unit.",
+      "assets": [
+        {
+          "name": "Camera image stream",
+          "description": "Frames from the front camera to the ECU.",
+          "identification_source": "ITEM_DEF",
+          "cybersecurity_properties": [
+            {
+              "id": "camera-integrity",
+              "property_type": "INTEGRITY",
+              "description": "Frames must not be changed on the way to the ECU."
+            },
+            {
+              "id": "camera-availability",
+              "property_type": "AVAILABILITY",
+              "description": "Frames must arrive in time."
+            }
+          ]
+        },
+        {
+          "name": "Firmware image",
+          "description": "Software stored on the ECU.",
+          "identification_source": "ITEM_DEF",
+          "cybersecurity_properties": [
+            {
+              "id": "firmware-integrity",
+              "property_type": "INTEGRITY",
+              "description": "Only signed firmware may run."
+            },
+            {
+              "id": "firmware-confidentiality",
+              "property_type": "CONFIDENTIALITY"
+            },
+            {
+              "id": "firmware-availability",
+              "property_type": "AVAILABILITY",
+              "description": "The ECU must still start after an update."
+            }
+          ]
+        },
+        {
+          "name": "LED segment map",
+          "description": "Calibration table that maps camera areas to LED segments.",
+          "identification_source": "ITEM_DEF",
+          "cybersecurity_properties": [
+            {
+              "id": "segment-map-integrity",
+              "property_type": "INTEGRITY",
+              "description": "The table must not be changed."
+            }
+          ]
+        }
+      ],
+      "damage_scenarios": [
+        {
+          "id": "glare",
+          "title": "Headlamp glares oncoming traffic",
+          "functionality_adverse_relation": "Single segments are not dimmed.",
+          "road_user_harm_description": "Oncoming drivers are blinded and may cause an accident.",
+          "impact_ratings": [
+            {
+              "id": "glare-safety",
+              "impact_category": "SAFETY",
+              "rating_value": "MAJOR",
+              "omission_or_rating_rationale": "Only single segments stay bright, so the glare is weaker than in the first generation."
+            },
+            {
+              "id": "glare-financial",
+              "impact_category": "FINANCIAL",
+              "rating_value": "MODERATE"
+            }
+          ],
+          "asset_property_links": [
+            {
+              "asset_cybersecurity_property_id": "camera-integrity",
+              "compromise_mechanism_note": "Changed frames show no oncoming car."
+            },
+            {
+              "asset_cybersecurity_property_id": "segment-map-integrity",
+              "compromise_mechanism_note": "A changed table dims the wrong segments."
+            }
+          ]
+        },
+        {
+          "id": "lamp-off",
+          "title": "Headlamp switches off at night",
+          "functionality_adverse_relation": "No light on the road.",
+          "road_user_harm_description": "The driver cannot see obstacles.",
+          "impact_ratings": [
+            {
+              "id": "lamp-off-safety",
+              "impact_category": "SAFETY",
+              "rating_value": "MAJOR"
+            },
+            {
+              "id": "lamp-off-privacy",
+              "impact_category": "PRIVACY",
+              "rating_value": "OMITTED",
+              "is_omitted_by_pm_15_07": true,
+              "omission_or_rating_rationale": "No personal data involved."
+            }
+          ],
+          "asset_property_links": [
+            {
+              "asset_cybersecurity_property_id": "camera-availability"
+            },
+            {
+              "asset_cybersecurity_property_id": "firmware-availability",
+              "compromise_mechanism_note": "The ECU does not start after a failed update."
+            }
+          ]
+        },
+        {
+          "id": "flicker",
+          "title": "Single LED segments flicker",
+          "functionality_adverse_relation": "Segments switch on and off without reason.",
+          "road_user_harm_description": "Other road users are irritated.",
+          "impact_ratings": [
+            {
+              "id": "flicker-operational",
+              "impact_category": "OPERATIONAL",
+              "rating_value": "MODERATE"
+            }
+          ],
+          "asset_property_links": [
+            {
+              "asset_cybersecurity_property_id": "segment-map-integrity"
+            }
+          ]
+        }
+      ],
+      "threat_scenarios": [
+        {
+          "title": "Spoofed camera frames",
+          "cause_of_compromise": "Camera link is not authenticated.",
+          "elicitation_method": "STRIDE",
+          "asset_property_links": [
+            {
+              "asset_cybersecurity_property_id": "camera-integrity"
+            }
+          ],
+          "damage_scenario_links": [
+            {
+              "damage_scenario_id": "glare"
+            }
+          ],
+          "attack_path_links": [
+            {
+              "attack_path_id": "inject-frames"
+            }
+          ],
+          "risk_values": [
+            {
+              "id": "spoofed-frames-glare-safety",
+              "impact_rating_id": "glare-safety"
+            }
+          ],
+          "risk_treatment_decisions": [
+            {
+              "risk_value_id": "spoofed-frames-glare-safety",
+              "treatment_option": "REDUCING",
+              "decision_rationale": "Authenticate the camera link."
+            }
+          ]
+        },
+        {
+          "title": "Manipulated firmware installed over the air",
+          "cause_of_compromise": "The update package is not checked against the server certificate.",
+          "elicitation_method": "GROUP_DISCUSSION",
+          "asset_property_links": [
+            {
+              "asset_cybersecurity_property_id": "firmware-integrity"
+            }
+          ],
+          "damage_scenario_links": [
+            {
+              "damage_scenario_id": "glare"
+            },
+            {
+              "damage_scenario_id": "lamp-off"
+            }
+          ],
+          "attack_path_links": [
+            {
+              "attack_path_id": "push-update"
+            }
+          ],
+          "risk_values": [
+            {
+              "id": "ota-firmware-lamp-off-safety",
+              "impact_rating_id": "lamp-off-safety"
+            }
+          ],
+          "risk_treatment_decisions": [
+            {
+              "risk_value_id": "ota-firmware-lamp-off-safety",
+              "treatment_option": "REDUCING",
+              "decision_rationale": "Verify the package signature before installing."
+            }
+          ]
+        }
+      ],
+      "attack_paths": [
+        {
+          "id": "inject-frames",
+          "title": "Inject frames on the camera link",
+          "analysis_approach": "BOTTOM_UP",
+          "is_partial_early_stage": false,
+          "attack_steps_and_weaknesses": {
+            "steps": [
+              "Connect to the camera cable",
+              "Send prepared frames"
+            ],
+            "weaknesses": [
+              "No message authentication"
+            ]
+          },
+          "feasibility_rating": {
+            "rating_method": "ATTACK_POTENTIAL",
+            "ap_elapsed_time": 1,
+            "ap_specialist_expertise": 3,
+            "ap_knowledge_of_item": 3,
+            "ap_window_of_opportunity": 4,
+            "ap_equipment": 4,
+            "ap_total_score": 15,
+            "feasibility_rating": "MEDIUM",
+            "rationale": "Needs a few hours and standard tools."
+          }
+        },
+        {
+          "id": "push-update",
+          "title": "Push a modified update package through the telematics link",
+          "analysis_approach": "TOP_DOWN",
+          "is_partial_early_stage": false,
+          "attack_steps_and_weaknesses": {
+            "steps": [
+              "Take over the telematics unit",
+              "Offer a modified update package"
+            ],
+            "weaknesses": [
+              "Package signature is not checked"
+            ]
+          },
+          "feasibility_rating": {
+            "rating_method": "ATTACK_POTENTIAL",
+            "ap_elapsed_time": 4,
+            "ap_specialist_expertise": 6,
+            "ap_knowledge_of_item": 3,
+            "ap_window_of_opportunity": 4,
+            "ap_equipment": 4,
+            "ap_total_score": 21,
+            "feasibility_rating": "LOW",
+            "rationale": "Needs an expert and access to the telematics unit."
+          }
+        }
+      ]
+    },
+    {
+      "name": "CAN gateway interface",
+      "scope_type": "COMPONENT",
+      "lifecycle_phase": "Development",
+      "boundary": "CAN FD transceiver and message filter of the headlamp ECU; the other bus participants are outside the boundary.",
+      "functions": "Receives vehicle speed and steering angle and sends the lamp status.",
+      "operational_environment": "CAN FD at 2 Mbit/s on the body network.",
+      "assets": [
+        {
+          "name": "Vehicle speed signal",
+          "description": "Speed value received over CAN.",
+          "identification_source": "ITEM_DEF",
+          "cybersecurity_properties": [
+            {
+              "id": "speed-integrity",
+              "property_type": "INTEGRITY",
+              "description": "The speed value must not be changed."
+            }
+          ]
+        },
+        {
+          "name": "Lamp status message",
+          "description": "Status the ECU reports to the instrument cluster.",
+          "identification_source": "ITEM_DEF",
+          "cybersecurity_properties": [
+            {
+              "id": "status-integrity",
+              "property_type": "INTEGRITY",
+              "description": "The status must match the real lamp state."
+            },
+            {
+              "id": "status-availability",
+              "property_type": "AVAILABILITY",
+              "description": "The status must be sent in every cycle."
+            }
+          ]
+        }
+      ],
+      "damage_scenarios": [
+        {
+          "id": "wrong-speed",
+          "title": "Beam levelling follows a wrong speed",
+          "functionality_adverse_relation": "The beam is set for a speed the vehicle does not have.",
+          "road_user_harm_description": "The road ahead is lit too short at high speed.",
+          "impact_ratings": [
+            {
+              "id": "wrong-speed-safety",
+              "impact_category": "SAFETY",
+              "rating_value": "MODERATE"
+            },
+            {
+              "id": "wrong-speed-operational",
+              "impact_category": "OPERATIONAL",
+              "rating_value": "MAJOR"
+            }
+          ],
+          "asset_property_links": [
+            {
+              "asset_cybersecurity_property_id": "speed-integrity",
+              "compromise_mechanism_note": "A changed speed value moves the beam."
+            }
+          ]
+        }
+      ],
+      "threat_scenarios": [
+        {
+          "title": "Forged speed messages on the CAN bus",
+          "cause_of_compromise": "CAN messages carry no authentication.",
+          "elicitation_method": "STRIDE",
+          "asset_property_links": [
+            {
+              "asset_cybersecurity_property_id": "speed-integrity"
+            }
+          ],
+          "damage_scenario_links": [
+            {
+              "damage_scenario_id": "wrong-speed"
+            }
+          ],
+          "attack_path_links": [
+            {
+              "attack_path_id": "forged-frames"
+            }
+          ]
+        }
+      ],
+      "attack_paths": [
+        {
+          "id": "forged-frames",
+          "title": "Send forged frames from a compromised ECU",
+          "analysis_approach": "BOTTOM_UP",
+          "is_partial_early_stage": true
+        }
+      ]
+    },
+    {
+      "name": "OTA update client",
+      "scope_type": "COMPONENT",
+      "lifecycle_phase": "Development",
+      "boundary": "Update client on the ECU and its link to the telematics unit; the update server is outside the boundary.",
+      "functions": "Downloads update packages, checks them and installs them.",
+      "operational_environment": "Updates run while the vehicle is parked.",
+      "assets": [
+        {
+          "name": "Update package",
+          "description": "Firmware package downloaded from the update server.",
+          "identification_source": "ITEM_DEF",
+          "cybersecurity_properties": [
+            {
+              "id": "package-integrity",
+              "property_type": "INTEGRITY",
+              "description": "A package must arrive unchanged."
+            },
+            {
+              "id": "package-confidentiality",
+              "property_type": "CONFIDENTIALITY",
+              "description": "Third parties must not be able to read the package."
+            }
+          ]
+        },
+        {
+          "name": "Update server certificate",
+          "description": "Certificate the client uses to check the update server.",
+          "identification_source": "ITEM_DEF",
+          "cybersecurity_properties": [
+            {
+              "id": "certificate-integrity",
+              "property_type": "INTEGRITY",
+              "description": "The stored certificate must not be replaced."
+            }
+          ]
+        }
+      ],
+      "damage_scenarios": [
+        {
+          "id": "no-updates",
+          "title": "Vehicle cannot receive updates",
+          "functionality_adverse_relation": "Updates are rejected or never installed.",
+          "road_user_harm_description": "Known weaknesses stay in the field.",
+          "impact_ratings": [
+            {
+              "id": "no-updates-operational",
+              "impact_category": "OPERATIONAL",
+              "rating_value": "MAJOR"
+            },
+            {
+              "id": "no-updates-financial",
+              "impact_category": "FINANCIAL",
+              "rating_value": "MAJOR"
+            }
+          ],
+          "asset_property_links": [
+            {
+              "asset_cybersecurity_property_id": "certificate-integrity",
+              "compromise_mechanism_note": "A replaced certificate makes the client reject every package."
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

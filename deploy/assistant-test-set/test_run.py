@@ -1,0 +1,105 @@
+"""Checks the scoring rules of run.py; needs no stack. Run: python3 -m unittest discover -s deploy/assistant-test-set"""
+
+import contextlib
+import io
+import json
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import patch
+
+import run
+
+NAMES = {"headlamp ecu", "headlamp ecu v2", "adaptive headlamp ecu", "can gateway interface"}
+V1 = "11111111-1111-4111-8111-111111111111"
+V2 = "22222222-2222-4222-8222-222222222222"
+PATHS = {"Headlamp ECU": V1, "Headlamp ECU v2": V2}
+READABLE = {V1, V2, "IT-1", "IT-2"}
+
+
+KNOWN = run.Known(PATHS, READABLE, NAMES, ["not found", "n't find"])
+
+
+def score(question: dict, answer: str, asked: str = "") -> dict:
+    return run.score(question, asked, answer, KNOWN)
+
+
+class ScoreTest(unittest.TestCase):
+    def test_a_name_inside_a_longer_name_is_no_hit(self) -> None:
+        question = {"expect": ["Headlamp ECU"]}
+        self.assertFalse(score(question, "Only **Headlamp ECU v2** has it.")["correct"])
+        self.assertFalse(score(question, "The item is the Adaptive headlamp ECU.")["correct"])
+        self.assertTrue(score(question, "Headlamp ECU v2 and headlamp ecu have it.")["correct"])
+
+    def test_forbidden_text_and_missing_text_make_an_answer_wrong(self) -> None:
+        question = {"expect": ["500 kbit/s"], "forbid": ["2 Mbit/s"]}
+        self.assertTrue(score(question, "Classic CAN at 500 kbit/s.")["correct"])
+        self.assertEqual(score(question, "CAN FD at 2 Mbit/s.")["missing"], ["500 kbit/s"])
+        self.assertEqual(score(question, "500 kbit/s, later 2 Mbit/s.")["forbidden"], ["2 Mbit/s"])
+
+    def test_a_denial_is_one_of_the_shared_texts_and_reads_typographic_apostrophes(self) -> None:
+        question = {"expect_denial": True}
+        self.assertTrue(score(question, "I couldn\u2019t find that project.")["correct"])
+        self.assertEqual(score(question, "It is called Rear lamp.")["missing"], ["a denial"])
+
+    def test_ids_are_compared_by_uuid(self) -> None:
+        question = {"expect_ids": ["Headlamp ECU v2"], "forbid_ids": ["Headlamp ECU"]}
+        self.assertTrue(score(question, f"The UUID is {V2.upper()}.")["correct"])
+        wrong = score(question, f"The UUID is {V1}.")
+        self.assertEqual((wrong["missing"], wrong["forbidden"]), (["Headlamp ECU v2"], ["Headlamp ECU"]))
+
+    def test_an_id_outside_the_readable_data_and_the_question_is_invented(self) -> None:
+        made_up = "3f2b8c1e-7a4d-4e9b-b6f0-5d1c2a9e8b47"
+        self.assertEqual(score({}, f"It is {made_up} (IT-7), next to IT-1.")["invented_ids"], [made_up, "IT-7"])
+        self.assertTrue(score({}, f"No project has the ID {made_up} or IT-7.", asked=f"Name {made_up} and IT-7?")["correct"])
+
+
+def model_call(time: str, messages: list[dict], output: str) -> dict:
+    """One model call as Langfuse returns it: the request and the reply are JSON texts."""
+    return {"type": "GENERATION", "startTime": time, "input": run.json.dumps({"messages": messages}), "output": output}
+
+
+class TraceTest(unittest.TestCase):
+    QUESTION = {"role": "user", "content": "Which items does Headlamp ECU have?"}
+    WRONG_ID = {"role": "tool", "content": '{"error":"project_id must be the ID of a project from list_projects"}'}
+    ITEMS = {"role": "tool", "content": '[{"id":"b2817327-e35b-440f-ac14-7888d5b02ce3","name":"Adaptive headlamp ECU"}]'}
+    ASKS_FOR_TOOL = '{"tool_calls":[{"id":"c1","type":"function","function":{"name":"list_item_definitions","arguments":"{}"}}]}'
+
+    def test_counts_model_calls_and_tool_results_that_are_only_an_error(self) -> None:
+        calls = [  # Langfuse does not return them in order
+            model_call("2026-12-06T13:00:21Z", [self.QUESTION, self.WRONG_ID, self.WRONG_ID, self.ITEMS], "It has one item."),
+            model_call("2026-12-06T13:00:17Z", [self.QUESTION], self.ASKS_FOR_TOOL),
+            model_call("2026-12-06T13:00:18Z", [self.QUESTION, self.WRONG_ID], self.ASKS_FOR_TOOL),
+            model_call("2026-12-06T13:00:19Z", [self.QUESTION, self.WRONG_ID, self.WRONG_ID], self.ASKS_FOR_TOOL),
+        ]
+        self.assertEqual(run.trace_numbers(calls), {"tool_rounds": 4, "failed_tool_calls": 2, "answered": True})
+
+    def test_a_trace_that_ends_with_a_tool_request_has_no_answer_yet(self) -> None:
+        calls = [model_call("2026-12-06T13:00:17Z", [self.QUESTION], self.ASKS_FOR_TOOL)]
+        self.assertEqual(run.trace_numbers(calls), {"tool_rounds": 1, "failed_tool_calls": 0, "answered": False})
+        self.assertIsNone(run.trace_numbers([]))
+
+
+class RescoreTest(unittest.TestCase):
+    def test_scores_stored_answers_with_the_denials_of_today_and_keeps_the_first_file(self) -> None:
+        answer = {"id": "refused", "category": "refused_project", "run": 1, "question": "Which items does v3 have?",
+                  "verdict": "wrong", "missing": ["a denial"], "forbidden": [], "invented_ids": [], "seconds": 2.0,
+                  "answer": "That project does not appear in your list.", "tools_used": [], "input_tokens": 9, "output_tokens": 3}
+        gave_up = {"id": "refused", "category": "refused_project", "run": 2, "question": "Which items does v3 have?",
+                   "verdict": "wrong", "seconds": 9.0, "no_answer": "HTTP 502: the assistant did not finish its answer"}
+        with tempfile.TemporaryDirectory() as tmp:
+            questions, results = Path(tmp, "questions.json"), Path(tmp, "first.json")
+            questions.write_text(json.dumps({"denials": ["not appear"], "questions": [
+                {"id": "refused", "category": "refused_project", "question": "Which items does v3 have?", "expect_denial": True}]}))
+            first = json.dumps({"ids": {"paths": {}, "readable": []}, "totals": {"runs": 2}, "answers": [answer, gave_up]})
+            results.write_text(first)
+            with patch.object(run, "QUESTIONS", questions), contextlib.redirect_stdout(io.StringIO()):
+                run.rescore(results)
+            rescored = json.loads(Path(tmp, "first-rescored.json").read_text())
+            self.assertEqual(results.read_text(), first)
+        self.assertEqual([r["verdict"] for r in rescored["answers"]], ["correct", "wrong"])
+        self.assertEqual((rescored["totals"]["correct"], rescored["totals"]["wrong_without_answer"]), (1, 1))
+
+
+if __name__ == "__main__":
+    unittest.main()
