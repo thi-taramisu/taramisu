@@ -372,12 +372,15 @@ export function useDeleteThreatScenario(projectId: string, threatScenarioId: str
   })
 }
 
+/** Refreshes the views after a failure too: the backend changes the targets link by link, so part can be saved. */
 export function useSetThreatTargets(projectId: string, threatScenarioId: string) {
   const api = useApi()
   const storeSaved = useStoreSaved(projectId, keys.threatScenarioRelations(projectId, threatScenarioId))
+  const invalidate = useInvalidateProject(projectId)
   return useSessionMutation({
     mutationFn: (targets: ThreatTarget[]) => api.threatScenarios.setTargets(projectId, threatScenarioId, targets),
     onSuccess: storeSaved,
+    onError: invalidate,
   })
 }
 

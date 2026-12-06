@@ -375,6 +375,30 @@ describe('threat scenario definition', () => {
     expect(field.getByRole('checkbox', { name: /· Availability/ })).toBeChecked()
   })
 
+  it('refreshes the saved targets when saving them fails after part was saved', async () => {
+    const api = createMockItemApi()
+    const setTargets = api.threatScenarios.setTargets
+    // The backend removes the old link before it fails to add the new one.
+    api.threatScenarios.setTargets = async (projectId, id) => {
+      await setTargets(projectId, id, [])
+      throw new ApiError(500, 'Server error')
+    }
+    const { user } = renderApp(page, api)
+    const field = await findTargets()
+    await user.click(field.getByRole('checkbox', { name: /· Availability/ }))
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('could not be saved')
+
+    // Going back to the targets shown before is a change now, since the backend has none of them anymore.
+    await user.click(field.getByRole('checkbox', { name: /· Availability/ }))
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled())
+    api.threatScenarios.setTargets = setTargets
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+
+    expect(await screen.findByText('Saved.')).toBeInTheDocument()
+    expect((await api.threatScenarios.relations('headlamp', 'ts-01')).targets).toEqual([{ assetId: 'a-01', property: 'I' }])
+  })
+
   it('keeps Save disabled while saving the targets and keeps the selection made meanwhile', async () => {
     const api = createMockItemApi()
     const setTargets = holdRequest(api.threatScenarios.setTargets)
