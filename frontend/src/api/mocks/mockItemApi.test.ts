@@ -271,6 +271,18 @@ describe('createMockItemApi', () => {
       await expect(api.threatScenarios.update(project, 'ts-01', { title: ' ' })).rejects.toMatchObject({ status: 422 })
     })
 
+    it('deletes a threat scenario with its links, so its attack paths become unassigned', async () => {
+      const api = createMockItemApi()
+
+      await api.threatScenarios.delete(project, 'ts-01')
+
+      await expect(api.threatScenarios.get(project, 'ts-01')).rejects.toMatchObject({ status: 404 })
+      expect((await treeBelow(api, 'a-01'))![0].children).toBeUndefined()
+      expect((await api.damageScenarios.relations(project, 'ds-01')).threatScenarios).toEqual([])
+      expect((await unassigned(api)).map((node) => node.code)).toEqual(expect.arrayContaining(['AP-1', 'AP-2']))
+      await expect(api.threatScenarios.delete(project, 'ts-01')).rejects.toMatchObject({ status: 404 })
+    })
+
     it('returns 404 for unknown threat scenarios and other projects', async () => {
       const { threatScenarios } = createMockItemApi()
 
