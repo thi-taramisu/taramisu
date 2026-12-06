@@ -7,9 +7,12 @@ import type { Asset, AssetRelations, PatchAssetBody } from '../models/asset'
  */
 export interface AssetService {
   get(projectId: string, assetId: string): Promise<Asset>
-  /** Rejects with 409 if a removed property still leads to a damage scenario. */
-  update(projectId: string, assetId: string, body: PatchAssetBody): Promise<Asset>
+  /**
+   * Rejects with 409 if a removed property still leads to a damage scenario, and with 412 if the asset or one of its
+   * properties changed since `seen` was loaded. Without `seen`, the current asset is the base.
+   */
+  update(projectId: string, assetId: string, body: PatchAssetBody, seen?: Asset): Promise<Asset>
   relations(projectId: string, assetId: string): Promise<AssetRelations>
   /** Deletes the asset with its properties and their links to damage and threat scenarios. */
-  delete(projectId: string, assetId: string): Promise<void>
+  delete(projectId: string, assetId: string, version?: number): Promise<void>
 }

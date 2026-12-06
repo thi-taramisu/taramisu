@@ -84,9 +84,9 @@ export function createItemApi(client: ApiClient, example: ItemApi): ItemApi {
   const assetsOf = (projectId: string) => (isExampleProject(projectId) ? example.assets : realAssets.service)
   const assets: AssetService = {
     get: (projectId, assetId) => assetsOf(projectId).get(projectId, assetId),
-    update: (projectId, assetId, body) => assetsOf(projectId).update(projectId, assetId, body),
+    update: (projectId, assetId, body, seen) => assetsOf(projectId).update(projectId, assetId, body, seen),
     relations: (projectId, assetId) => assetsOf(projectId).relations(projectId, assetId),
-    delete: (projectId, assetId) => assetsOf(projectId).delete(projectId, assetId),
+    delete: (projectId, assetId, version) => assetsOf(projectId).delete(projectId, assetId, version),
   }
 
   // Scenarios and attack paths only exist in the example project, so their mocks serve every request.

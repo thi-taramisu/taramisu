@@ -25,7 +25,7 @@ const firmware = {
   id: 'a1000000-0000-4000-8000-000000000001',
   item_definition_id: ecu.id,
   display_id: 'AS-1',
-  version: 1,
+  version: 4,
   name: 'Firmware',
   description: 'Signed image',
 }
@@ -56,8 +56,8 @@ describe('createAssetApi', () => {
       http.get(assetsOf(ecu.id), () => HttpResponse.json([firmware])),
       http.get(propertiesOf(ecu.id, firmware.id), () =>
         HttpResponse.json([
-          { id: 'p-1', asset_id: firmware.id, property_type: 'INTEGRITY' },
-          { id: 'p-2', asset_id: firmware.id, property_type: 'CONFIDENTIALITY', description: 'Keys in the image' },
+          { id: 'p-1', version: 1, asset_id: firmware.id, property_type: 'INTEGRITY' },
+          { id: 'p-2', version: 2, asset_id: firmware.id, property_type: 'CONFIDENTIALITY', description: 'Keys in the image' },
         ]),
       ),
     )
@@ -66,14 +66,15 @@ describe('createAssetApi', () => {
     expect(await api.list(projectId, ecu.id)).toEqual([
       {
         id: firmware.id,
+        version: 4,
         item_definition_id: ecu.id,
         code: 'AS-1',
         name: 'Firmware',
         description: 'Signed image',
         identification_source: null,
         properties: [
-          { property: 'C', description: 'Keys in the image' },
-          { property: 'I', description: null },
+          { property: 'C', description: 'Keys in the image', id: 'p-2', version: 2 },
+          { property: 'I', description: null, id: 'p-1', version: 1 },
         ],
       },
     ])
@@ -166,36 +167,37 @@ describe('createAssetApi', () => {
     expect(created.properties.map((p) => p.property)).toEqual(['C', 'A'])
   })
 
-  it('changes the fields and removes, changes and adds properties one by one', async () => {
+  it('changes the fields and removes, changes and adds properties one by one with the versions that were shown', async () => {
     const calls: string[] = []
+    const ifMatch = (request: Request) => request.headers.get('If-Match') ?? 'no If-Match'
     server.use(
       http.get(assetsOf(ecu.id), () => HttpResponse.json([firmware])),
       http.patch(`${assetsOf(ecu.id)}/${firmware.id}`, async ({ request }) => {
-        calls.push(`PATCH asset ${JSON.stringify(await request.json())}`)
+        calls.push(`PATCH asset ${ifMatch(request)} ${JSON.stringify(await request.json())}`)
         return HttpResponse.json(firmware)
       }),
       http.get(`${assetsOf(ecu.id)}/${firmware.id}`, () => HttpResponse.json(firmware)),
       http.get(propertiesOf(ecu.id, firmware.id), () =>
         HttpResponse.json([
-          { id: 'p-i', asset_id: firmware.id, property_type: 'INTEGRITY', description: 'old' },
-          { id: 'p-a', asset_id: firmware.id, property_type: 'AVAILABILITY' },
+          { id: 'p-i', version: 2, asset_id: firmware.id, property_type: 'INTEGRITY', description: 'old' },
+          { id: 'p-a', version: 3, asset_id: firmware.id, property_type: 'AVAILABILITY' },
         ]),
       ),
-      http.delete(`${propertiesOf(ecu.id, firmware.id)}/:id`, ({ params }) => {
-        calls.push(`DELETE ${String(params.id)}`)
+      http.delete(`${propertiesOf(ecu.id, firmware.id)}/:id`, ({ params, request }) => {
+        calls.push(`DELETE ${String(params.id)} ${ifMatch(request)}`)
         return new HttpResponse(null, { status: 204 })
       }),
       http.patch(`${propertiesOf(ecu.id, firmware.id)}/:id`, async ({ params, request }) => {
-        calls.push(`PATCH ${String(params.id)} ${JSON.stringify(await request.json())}`)
+        calls.push(`PATCH ${String(params.id)} ${ifMatch(request)} ${JSON.stringify(await request.json())}`)
         return HttpResponse.json({})
       }),
       http.post(propertiesOf(ecu.id, firmware.id), async ({ request }) => {
-        calls.push(`POST ${JSON.stringify(await request.json())}`)
+        calls.push(`POST ${ifMatch(request)} ${JSON.stringify(await request.json())}`)
         return HttpResponse.json({}, { status: 201 })
       }),
     )
     const { api } = createApi()
-    await api.list(projectId, ecu.id)
+    const [shown] = await api.list(projectId, ecu.id)
 
     await api.service.update(projectId, firmware.id, {
       name: ' Firmware image ',
@@ -203,13 +205,33 @@ describe('createAssetApi', () => {
         { property: 'C', description: null },
         { property: 'I', description: 'new' },
       ],
-    })
+    }, shown)
     expect(calls).toEqual([
-      'PATCH asset {"name":"Firmware image"}',
-      'PATCH p-i {"description":"new"}',
-      'DELETE p-a',
-      'POST {"property_type":"CONFIDENTIALITY","description":null}',
+      'PATCH asset "4" {"name":"Firmware image"}',
+      'PATCH p-i "2" {"description":"new"}',
+      'DELETE p-a "3"',
+      'POST no If-Match {"property_type":"CONFIDENTIALITY","description":null}',
     ])
+  })
+
+  it('stops at a changed asset and leaves its properties untouched', async () => {
+    let propertyWritten = false
+    server.use(
+      http.get(assetsOf(ecu.id), () => HttpResponse.json([firmware])),
+      http.get(propertiesOf(ecu.id, firmware.id), () => HttpResponse.json([])),
+      http.patch(`${assetsOf(ecu.id)}/${firmware.id}`, () =>
+        HttpResponse.json({ status: 412, title: 'Precondition Failed' }, { status: 412 })),
+      http.post(propertiesOf(ecu.id, firmware.id), () => {
+        propertyWritten = true
+        return HttpResponse.json({}, { status: 201 })
+      }),
+    )
+    const { api } = createApi()
+    const [shown] = await api.list(projectId, ecu.id)
+
+    const update = api.service.update(projectId, firmware.id, { name: 'Firmware', properties: [{ property: 'A', description: null }] }, shown)
+    expect((await rejection(update)).status).toBe(412)
+    expect(propertyWritten).toBe(false)
   })
 
   it('does not change the asset itself when only its properties change', async () => {
@@ -230,19 +252,19 @@ describe('createAssetApi', () => {
     expect(assetPatched).toBe(false)
   })
 
-  it('deletes the asset and forgets its item', async () => {
-    let deleted = false
+  it('deletes the version of the asset that was shown and forgets its item', async () => {
+    let deleted: string | null = null
     server.use(
       http.get(assetsOf(ecu.id), () => HttpResponse.json(deleted ? [] : [firmware])),
-      http.delete(`${assetsOf(ecu.id)}/${firmware.id}`, () => {
-        deleted = true
+      http.delete(`${assetsOf(ecu.id)}/${firmware.id}`, ({ request }) => {
+        deleted = request.headers.get('If-Match')
         return new HttpResponse(null, { status: 204 })
       }),
     )
     const { api } = createApi()
 
-    await api.service.delete(projectId, firmware.id)
-    expect(deleted).toBe(true)
+    await api.service.delete(projectId, firmware.id, 4)
+    expect(deleted).toBe('"4"')
     expect((await rejection(api.service.get(projectId, firmware.id))).status).toBe(404)
   })
 

@@ -6,6 +6,7 @@ import type { components } from './schema'
 import type { AssetService } from './services/assets'
 import { readAllPages } from './pagination'
 import { unwrap } from './unwrap'
+import { ifMatch } from './versions'
 
 // REAL: assets on `/api/v1/item-definitions/{item_definition_id}/assets` with their cybersecurity properties
 // as a sub-resource. Relations need the damage and threat scenarios, which are not connected yet, so real
@@ -66,6 +67,7 @@ export function createAssetApi(client: ApiClient, listItems: (projectId: string)
     const byProperty = new Map(declared.map((p) => [TO_CIA[p.property_type], p]))
     return {
       id: entry.id,
+      version: entry.version,
       item_definition_id: itemId,
       code: entry.display_id,
       name: entry.name,
@@ -73,7 +75,9 @@ export function createAssetApi(client: ApiClient, listItems: (projectId: string)
       identification_source: entry.identification_source ?? null,
       properties: CIA_ORDER.flatMap((p): AssetProperty[] => {
         const declaredProperty = byProperty.get(p)
-        return declaredProperty ? [{ property: p, description: declaredProperty.description ?? null }] : []
+        if (!declaredProperty) return []
+        const { id, version, description } = declaredProperty
+        return [{ property: p, description: description ?? null, id, version }]
       }),
     }
   }
@@ -107,25 +111,28 @@ export function createAssetApi(client: ApiClient, listItems: (projectId: string)
 
   const service: AssetService = {
     get,
-    update: async (projectId, assetId, { properties: wanted, ...fields }) => {
+    update: async (projectId, assetId, { properties: wanted, ...fields }, seen) => {
       const itemId = await itemIdOf(projectId, assetId)
+      // The versions of what the form showed, so a change by someone else since then is rejected with 412.
+      const base = seen ?? await get(projectId, assetId)
       if (Object.keys(fields).length > 0) {
         const body = fields.name === undefined ? fields : { ...fields, name: fields.name.trim() }
-        await unwrap(client.PATCH(asset, { ...inAsset(itemId, assetId), body }))
+        await unwrap(client.PATCH(asset, { ...inAsset(itemId, assetId), headers: ifMatch(base.version), body }))
       }
       if (wanted) {
         // The backend keeps each property as its own record: remove, change and add them one by one.
-        const current = await rawProperties(itemId, assetId)
-        for (const existing of current) {
-          const next = wanted.find((p) => FROM_CIA[p.property] === existing.property_type)
+        for (const existing of base.properties) {
+          if (!existing.id) continue
+          const next = wanted.find((p) => p.property === existing.property)
+          const params = { ...inProperty(itemId, assetId, existing.id), headers: ifMatch(existing.version) }
           if (!next) {
-            await unwrap(client.DELETE(property, inProperty(itemId, assetId, existing.id)))
-          } else if ((existing.description ?? null) !== next.description) {
-            await unwrap(client.PATCH(property, { ...inProperty(itemId, assetId, existing.id), body: { description: next.description } }))
+            await unwrap(client.DELETE(property, params))
+          } else if (existing.description !== next.description) {
+            await unwrap(client.PATCH(property, { ...params, body: { description: next.description } }))
           }
         }
         for (const next of wanted) {
-          if (current.some((p) => p.property_type === FROM_CIA[next.property])) continue
+          if (base.properties.some((p) => p.property === next.property)) continue
           const body = { property_type: FROM_CIA[next.property], description: next.description }
           await unwrap(client.POST(properties, { ...ofAsset(itemId, assetId), body }))
         }
@@ -136,9 +143,9 @@ export function createAssetApi(client: ApiClient, listItems: (projectId: string)
       await itemIdOf(projectId, assetId)
       return { damageScenarios: [], threatScenarios: [] }
     },
-    delete: async (projectId, assetId) => {
+    delete: async (projectId, assetId, version) => {
       const itemId = await itemIdOf(projectId, assetId)
-      await unwrap(client.DELETE(asset, inAsset(itemId, assetId)))
+      await unwrap(client.DELETE(asset, { ...inAsset(itemId, assetId), headers: ifMatch(version) }))
       itemOf.delete(key(projectId, assetId))
     },
   }
