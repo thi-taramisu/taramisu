@@ -40,13 +40,19 @@ function toValues(scenario: ThreatScenario): FormValues {
   }
 }
 
+// The relations of a project without damage scenarios, which has no targets to choose from.
+const NO_RELATIONS: ThreatScenarioRelations = { damageScenarios: [], attackPaths: [], targets: [] }
+
 /** Definition tab of a threat scenario ("TS Definition" wireframe): the fields of the data model and the targets, saved together. */
 export function ThreatScenarioDefinitionTab() {
   const { t } = useTranslation()
   const { projectId = '', entityId = '' } = useParams()
   const { data: scenario } = useThreatScenario(projectId, entityId)
-  const relations = useThreatScenarioRelations(projectId, entityId)
+  // The targets are chosen among the causes of the linked damage scenarios, which a project needs first.
+  const withTargets = canShowElements(projectId, 'damage-scenarios')
+  const relations = useThreatScenarioRelations(projectId, entityId, withTargets)
   if (!scenario) return null
+  if (!withTargets) return <DefinitionForm key={scenario.id} projectId={projectId} scenario={scenario} relations={NO_RELATIONS} withTargets={false} />
   if (!relations.data) {
     return relations.isError ? (
       <p role="alert" className="text-sm text-destructive">{t('ui:loadTargetsError')}</p>
@@ -55,10 +61,15 @@ export function ThreatScenarioDefinitionTab() {
     )
   }
   // Remount on threat scenario change so the form starts from the saved values.
-  return <DefinitionForm key={scenario.id} projectId={projectId} scenario={scenario} relations={relations.data} />
+  return <DefinitionForm key={scenario.id} projectId={projectId} scenario={scenario} relations={relations.data} withTargets />
 }
 
-function DefinitionForm({ projectId, scenario, relations }: { projectId: string; scenario: ThreatScenario; relations: ThreatScenarioRelations }) {
+function DefinitionForm({ projectId, scenario, relations, withTargets }: {
+  projectId: string
+  scenario: ThreatScenario
+  relations: ThreatScenarioRelations
+  withTargets: boolean
+}) {
   const { t } = useTranslation()
   const id = useId()
   const [values, setValues] = useState(() => toValues(scenario))
@@ -204,8 +215,7 @@ function DefinitionForm({ projectId, scenario, relations }: { projectId: string;
             onChange={(event) => change({ technical_notes: event.target.value })}
           />
         </div>
-        {/* The targets are chosen among the causes of the linked damage scenarios, which a project needs first. */}
-        {canShowElements(projectId, 'damage-scenarios') && (
+        {withTargets && (
           <ThreatTargetsField
             damageScenarios={relations.damageScenarios}
             value={currentTargets}

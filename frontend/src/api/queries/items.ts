@@ -400,11 +400,13 @@ export function useThreatScenariosRisks(projectId: string, threatScenarioIds: st
   })
 }
 
-export function useThreatScenarioRelations(projectId: string, threatScenarioId: string) {
+/** @param enabled false where the view shows nothing of the relations, so they are not requested */
+export function useThreatScenarioRelations(projectId: string, threatScenarioId: string, enabled = true) {
   const api = useApi()
   return useQuery({
     queryKey: keys.threatScenarioRelations(projectId, threatScenarioId),
     queryFn: () => api.threatScenarios.relations(projectId, threatScenarioId),
+    enabled,
   })
 }
 

@@ -9,10 +9,10 @@ import { DeleteThreatScenarioDialog } from './DeleteThreatScenarioDialog'
 export function ThreatScenarioPage() {
   const { projectId = '', entityId = '' } = useParams()
   const scenario = useThreatScenario(projectId, entityId)
-  const relations = useThreatScenarioRelations(projectId, entityId)
   const { canEdit } = useProjectAccess(projectId)
   // Projects without damage scenarios or attack paths show the Relations tab as a placeholder, without a count.
   const withLinks = canShowElements(projectId, 'damage-scenarios') && canShowElements(projectId, 'attack-paths')
+  const relations = useThreatScenarioRelations(projectId, entityId, withLinks)
 
   return (
     <EntityDataPage

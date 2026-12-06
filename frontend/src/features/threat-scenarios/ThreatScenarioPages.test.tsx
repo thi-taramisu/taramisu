@@ -130,8 +130,7 @@ describe('delete threat scenario', () => {
 })
 
 /** A threat scenario of a project from the backend: its damage scenarios and attack paths are not connected yet (#254). */
-async function renderRealThreatScenario(path = '') {
-  const api = createMockItemApi()
+async function renderRealThreatScenario(path = '', api = createMockItemApi()) {
   const item = await api.items.create('battery-security', { name: 'Battery ECU', scope_type: 'ITEM' })
   const scenario = await api.threatScenarios.create('battery-security', { item_definition_id: item.id, title: 'Forged cell voltages', damage_scenario_ids: [] })
   return renderApp(`/projects/battery-security/threat-scenarios/${scenario.id}${path}`, api)
@@ -144,6 +143,23 @@ describe('threat scenario of a project from the backend', () => {
     expect(await screen.findByLabelText(/Name/)).toHaveValue('Forged cell voltages')
     expect(screen.queryByRole('group', { name: 'Targeted Assets and Compromised Properties' })).not.toBeInTheDocument()
     expect(await within(tree()).findByRole('link', { name: /TS-\d+ Forged cell voltages/ })).toBeInTheDocument()
+  })
+
+  it('edits the fields without requesting the relations, which it does not show', async () => {
+    const api = createMockItemApi()
+    const relations = api.threatScenarios.relations
+    let requests = 0
+    api.threatScenarios.relations = (...args) => {
+      requests += 1
+      return relations(...args)
+    }
+    const { user } = await renderRealThreatScenario('', api)
+
+    await user.type(await screen.findByLabelText('Technical Notes'), 'Needs access to the BMS bus')
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+
+    expect(await screen.findByText('Saved.')).toBeInTheDocument()
+    expect(requests).toBe(0)
   })
 
   it('shows Relations and Risks as placeholders, without the number of relations', async () => {
