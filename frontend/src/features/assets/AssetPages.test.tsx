@@ -12,6 +12,14 @@ const tree = () => screen.getByRole('navigation', { name: 'Project elements' })
 const section = (name: string) => within(screen.getByRole('region', { name }))
 const findSection = async (name: string) => within(await screen.findByRole('region', { name }))
 const fail = () => Promise.reject(new ApiError(500, 'Server error'))
+const conflict = 'This record has changed. Reload the page and review the latest version before trying again.'
+
+/** The mock assets have no version; the backend's raise theirs with every change. */
+function withVersion(api: ReturnType<typeof createMockItemApi>, version: number) {
+  const get = api.assets.get
+  api.assets.get = async (projectId, assetId) => ({ ...await get(projectId, assetId), version })
+  return api
+}
 
 /** A second damage scenario of the item, linked to AS-3 only, so AS-1 can link it. */
 async function apiWithSecondScenario() {
@@ -85,6 +93,23 @@ describe('delete asset', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Delete asset' }))
 
     expect(await within(dialog).findByRole('alert')).toHaveTextContent('The asset could not be deleted.')
+  })
+
+  it('deletes the version that was shown and reports when the asset changed meanwhile', async () => {
+    const api = withVersion(createMockItemApi(), 7)
+    let deleted: number | undefined
+    api.assets.delete = async (_projectId, _assetId, version) => {
+      deleted = version
+      throw new ApiError(412, 'Precondition Failed')
+    }
+    const { user } = renderApp(page, api)
+
+    await user.click(await screen.findByRole('button', { name: 'Delete asset' }))
+    const dialog = screen.getByRole('alertdialog')
+    await user.click(within(dialog).getByRole('button', { name: 'Delete asset' }))
+
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(conflict)
+    expect(deleted).toBe(7)
   })
 })
 
@@ -215,6 +240,22 @@ describe('asset definition', () => {
     await user.click(screen.getByRole('button', { name: 'Save' }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent('The asset could not be saved. Please try again.')
+  })
+
+  it('saves against the version that was shown and reports when the asset changed meanwhile', async () => {
+    const api = withVersion(createMockItemApi(), 7)
+    let seen: number | undefined
+    api.assets.update = async (_projectId, _assetId, _body, shown) => {
+      seen = shown?.version
+      throw new ApiError(412, 'Precondition Failed')
+    }
+    const { user } = renderApp(page, api)
+
+    await user.type(await screen.findByLabelText('Description'), '!')
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(conflict)
+    expect(seen).toBe(7)
   })
 
   it('shows what was saved before a later request of the save failed', async () => {

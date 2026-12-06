@@ -2,7 +2,7 @@ import { useQueries, useQuery, useQueryClient, type QueryKey } from '@tanstack/r
 import { useApi } from '../ApiProvider'
 import { useSessionMutation } from './session'
 import { isNotFound } from '../errors'
-import type { CiaProperty, NewAsset, PatchAssetBody } from '../models/asset'
+import type { Asset, CiaProperty, NewAsset, PatchAssetBody } from '../models/asset'
 import type { AttackFeasibilityRatingBody, AttackPathBody, PatchAttackPathBody } from '../models/attackPath'
 import type { DamageScenarioBody, ImpactRatingBody, PatchDamageScenarioBody } from '../models/damageScenario'
 import type { ItemDefinitionBody, PatchItemDefinitionBody } from '../models/item'
@@ -175,7 +175,10 @@ export function useAsset(projectId: string, assetId: string) {
 export function useUpdateAsset(projectId: string, assetId: string) {
   const api = useApi()
   const invalidate = useInvalidateProject(projectId)
-  return useSessionMutation({ mutationFn: (body: PatchAssetBody) => api.assets.update(projectId, assetId, body), onSettled: invalidate })
+  return useSessionMutation({
+    mutationFn: ({ body, seen }: { body: PatchAssetBody; seen?: Asset }) => api.assets.update(projectId, assetId, body, seen),
+    onSettled: invalidate,
+  })
 }
 
 /**
@@ -186,7 +189,7 @@ export function useDeleteAsset(projectId: string, assetId: string) {
   const api = useApi()
   const queryClient = useQueryClient()
   return useSessionMutation({
-    mutationFn: () => api.assets.delete(projectId, assetId),
+    mutationFn: (version?: number) => api.assets.delete(projectId, assetId, version),
     onSuccess: () => {
       const own = keys.asset(projectId, assetId)
       void queryClient.invalidateQueries({ queryKey: ['search'] })

@@ -16,12 +16,15 @@ import {
 import { Button } from '@/components/ui/button'
 import type { Asset } from '../../api/models/asset'
 import { useDeleteAsset } from '../../api/queries/items'
+import { isVersionConflict } from '../../api/versions'
 import { entityPath } from '../workspace/entities'
 
 /** Confirmation before deleting an asset, built like the one for items; returns to the asset's item. */
 export function DeleteAssetDialog({ projectId, asset }: { projectId: string; asset: Asset }) {
   const { t } = useTranslation()
-  const [open, setOpen] = useState(false)
+  // The asset as shown when the dialog opened, so a refetch meanwhile does not change the version that is deleted.
+  const [deleteTarget, setDeleteTarget] = useState<Asset>()
+  const open = deleteTarget !== undefined
   const navigate = useNavigate()
   const deleteAsset = useDeleteAsset(projectId, asset.id)
 
@@ -31,7 +34,7 @@ export function DeleteAssetDialog({ projectId, asset }: { projectId: string; ass
       onOpenChange={(next) => {
         if (deleteAsset.isPending) return
         deleteAsset.reset()
-        setOpen(next)
+        setDeleteTarget(next ? asset : undefined)
       }}
     >
       <AlertDialogTrigger asChild>
@@ -42,7 +45,7 @@ export function DeleteAssetDialog({ projectId, asset }: { projectId: string; ass
       </AlertDialogTrigger>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>{t('ui:deleteAssetTitle', { name: asset.name })}</AlertDialogTitle>
+          <AlertDialogTitle>{t('ui:deleteAssetTitle', { name: (deleteTarget ?? asset).name })}</AlertDialogTitle>
           <AlertDialogDescription>
             {t('ui:deleteAssetLinks')}
             {t('ui:cannotUndo')}
@@ -50,7 +53,7 @@ export function DeleteAssetDialog({ projectId, asset }: { projectId: string; ass
         </AlertDialogHeader>
         {deleteAsset.isError && (
           <p role="alert" className="text-sm text-destructive">
-            {t('ui:deleteAssetError')}
+            {t(isVersionConflict(deleteAsset.error) ? 'ui:recordVersionConflict' : 'ui:deleteAssetError')}
           </p>
         )}
         <AlertDialogFooter>
@@ -61,7 +64,7 @@ export function DeleteAssetDialog({ projectId, asset }: { projectId: string; ass
             onClick={(event) => {
               // Keep the dialog open until the request finished.
               event.preventDefault()
-              deleteAsset.mutate(undefined, { onSuccess: () => navigate(entityPath(projectId, 'items', asset.item_definition_id)) })
+              deleteAsset.mutate(deleteTarget?.version, { onSuccess: () => navigate(entityPath(projectId, 'items', asset.item_definition_id)) })
             }}
           >
             {t('ui:deleteAsset')}
