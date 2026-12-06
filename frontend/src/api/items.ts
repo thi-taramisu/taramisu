@@ -2,9 +2,9 @@ import { createAssetApi } from './assets'
 import type { ApiClient } from './client'
 import { isExampleProject } from './mocks/data/headlamp'
 import type { Asset, ItemAsset } from './models/asset'
+import { readAllPages, type PageRequest } from './pagination'
 import type { AssetService } from './services/assets'
 import type { ItemApi, ItemContentService, ItemService } from './services/items'
-import { readAllPages } from './pagination'
 import { unwrap } from './unwrap'
 
 // REAL: item definitions on `/api/v1/projects/{project_id}/item-definitions` and their assets (`./assets.ts`).
@@ -25,9 +25,12 @@ function toItemAsset({ id, code, name, properties }: Asset): ItemAsset {
 
 export function createItemApi(client: ApiClient, example: ItemApi): ItemApi {
   const items: ItemService = {
-    list: async (projectId) => {
-      if (isExampleProject(projectId)) return example.items.list(projectId)
-      return readAllPages(async (query) => (await unwrap(client.GET(collection, { params: { path: { project_id: projectId }, query } }))) ?? [])
+    list: async (projectId, page) => {
+      if (isExampleProject(projectId)) return example.items.list(projectId, page)
+      const readPage = async (query: PageRequest) => (await unwrap(client.GET(collection, {
+        params: { ...inProject(projectId).params, query },
+      }))) ?? []
+      return page ? readPage(page) : readAllPages(readPage)
     },
     get: (projectId, itemId) => {
       if (isExampleProject(projectId)) return example.items.get(projectId, itemId)
