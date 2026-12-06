@@ -30,6 +30,7 @@ export function useImportProject() {
   const cache = useQueryClient()
   const navigate = useNavigate()
   const upload = useSessionMutation({
+    networkMode: 'always',
     mutationFn: async (file: File) => {
       if (file.size > 10 * 1024 * 1024) throw new ApiError(413, 'File too large')
       const json = await file.text()

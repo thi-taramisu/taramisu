@@ -22,12 +22,12 @@ export function ProjectSettingsPage() {
     <div className="flex h-screen flex-col">
       <ProjectHeader projectId={projectId} />
       <ArchivedProjectBanner projectId={projectId} />
-      <div className="flex min-h-0 flex-1">
-        <nav aria-label={t('navigation.settings')} className="w-56 shrink-0 space-y-1 border-r p-3">
-          <Link to={`/projects/${projectId}`} className="mb-3 block text-sm text-muted-foreground hover:underline">
+      <div className="flex min-h-0 flex-1 flex-col sm:flex-row">
+        <nav aria-label={t('navigation.settings')} className="flex shrink-0 flex-wrap items-center gap-1 border-b p-3 sm:block sm:w-56 sm:space-y-1 sm:border-r sm:border-b-0">
+          <Link to={`/projects/${projectId}`} className="mr-auto block sm:mb-3 text-sm text-muted-foreground hover:underline">
             ← {t('navigation.back')}
           </Link>
-          <h2 className="mb-1 px-2 text-xs font-medium text-muted-foreground">{t('navigation.settings')}</h2>
+          <h2 className="sr-only sm:not-sr-only sm:mb-1 sm:px-2 text-xs font-medium text-muted-foreground">{t('navigation.settings')}</h2>
           {SECTIONS.map((s) => (
             <NavLink
               key={s.path}

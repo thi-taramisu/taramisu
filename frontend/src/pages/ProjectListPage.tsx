@@ -37,7 +37,7 @@ type MainView = 'projects' | 'archive'
 /** Start page: project overview, favorites, and archived projects. */
 export function ProjectListPage() {
   const { t } = useTranslation()
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(() => window.matchMedia?.('(max-width: 639px)').matches ?? false)
   const [activeView, setActiveView] = useState<MainView>('projects')
   const [createDialogOpen, setCreateDialogOpen] = useState(false)
   const [createDialogOpener, setCreateDialogOpener] =
@@ -125,7 +125,7 @@ export function ProjectListPage() {
               <>
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <h1 className="text-2xl font-semibold">{t('navigation.projects')}</h1>
-                  {projectsQuery.isSuccess && <ImportProjectDialog />}
+                  {!isUnauthorized(projectsQuery.error) && <ImportProjectDialog />}
                 </div>
                 <section className="space-y-4">
                   <div className="flex justify-end">

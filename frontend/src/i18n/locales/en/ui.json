@@ -1,4 +1,6 @@
 {
+  "chooseProjectFile": "Choose file",
+  "downloadStarted": "Download started.",
   "invalidProjectField": "The project file contains an invalid value or reference at {{field}}.",
   "unsupportedProjectVersion": "This server does not support the file’s format version.",
   "invalidProjectFile": "Choose a valid project JSON file.",
