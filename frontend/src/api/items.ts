@@ -6,6 +6,7 @@ import { readAllPages, type PageRequest } from './pagination'
 import type { AssetService } from './services/assets'
 import type { ItemApi, ItemContentService, ItemService } from './services/items'
 import { unwrap } from './unwrap'
+import { ifMatch } from './versions'
 
 // REAL: item definitions on `/api/v1/projects/{project_id}/item-definitions` and their assets (`./assets.ts`).
 // Risks and scenarios have no frontend adapter yet, so real items have nothing else below them. The example
@@ -40,14 +41,18 @@ export function createItemApi(client: ApiClient, example: ItemApi): ItemApi {
       if (isExampleProject(projectId)) return example.items.create(projectId, body)
       return unwrap(client.POST(collection, { ...inProject(projectId), body: { ...body, name: body.name.trim() } }))
     },
-    update: (projectId, itemId, body) => {
+    update: (projectId, itemId, body, version) => {
       if (isExampleProject(projectId)) return example.items.update(projectId, itemId, body)
       const name = body.name?.trim()
-      return unwrap(client.PATCH(member, { ...inItem(projectId, itemId), body: name === undefined ? body : { ...body, name } }))
+      return unwrap(client.PATCH(member, {
+        ...inItem(projectId, itemId),
+        headers: ifMatch(version),
+        body: name === undefined ? body : { ...body, name },
+      }))
     },
-    delete: async (projectId, itemId) => {
+    delete: async (projectId, itemId, version) => {
       if (isExampleProject(projectId)) return example.items.delete(projectId, itemId)
-      await unwrap(client.DELETE(member, inItem(projectId, itemId)))
+      await unwrap(client.DELETE(member, { ...inItem(projectId, itemId), headers: ifMatch(version) }))
     },
   }
 
