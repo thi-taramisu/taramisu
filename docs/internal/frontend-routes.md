@@ -80,6 +80,14 @@ offers items and assets. The asset table of an item leaves out component, scenar
 tabs are placeholders until the scenarios are connected. The asset page has "Delete asset", which returns to the item. Real assets have
 no display ID yet; it follows with `display_id` from the backend.
 
+Threat scenarios (#254): projects from the backend create, show, edit and delete their threat scenarios through
+`/api/v1/item-definitions/{item_definition_id}/threat-scenarios`; saving and deleting send the version that was shown (`If-Match`), so a
+change made meanwhile is reported instead of overwritten. "+ New" offers items, assets and threat scenarios. Without damage scenarios
+(#350) a real threat scenario is listed as "Unassigned", and the targets field, the Risks and Relations tabs and the Risks tabs of items
+and assets stay hidden or placeholders. The service already reads and replaces the targets
+(`threat-scenario-asset-properties`) and reads the risks (`/api/v1/threat-scenarios/{threat_scenario_id}/risks`, #413) for when they are
+shown. The threat scenario page has "Delete threat scenario", which returns to the item.
+
 Implemented with content: the item pages (#94): "+ New → Item" dialog, delete confirmation, and the Definition, Assets and Risks tabs.
 The local graph prototype (#184) adds a relation view for every element via `?view=graph`, with
 `&graphMode=minimal` for compact node labels. Other unimplemented views render placeholders.

@@ -48,8 +48,8 @@ src/
 
 All routes from the concept exist, most of them as placeholders. Start at `/projects` and open a project, or the hard-coded example project,
 e.g. `/projects/headlamp/items/i-01` for the item pages. The project list and the items of a project come from the backend
-(`/api/v1/projects`, `/api/v1/projects/{project_id}/item-definitions`); assets, risks and scenarios exist only in the example project,
-which the mock APIs serve, so its changes last until reload.
+(`/api/v1/projects`, `/api/v1/projects/{project_id}/item-definitions`), and so do their assets and threat scenarios; risks, damage
+scenarios and attack paths exist only in the example project, which the mock APIs serve, so its changes last until reload.
 The route concept is in [`docs/internal/frontend-routes.md`](../docs/internal/frontend-routes.md).
 
 The workspace `Filetree` takes a project ID and `TreeNode` entries. It uses shadcn/ui disclosure controls, keeps each occurrence of a shared
@@ -97,9 +97,11 @@ src/api/
   projects.ts              # REAL: ProjectService on /api/v1/projects, with mocked extras (see below)
   items.ts                 # REAL: ItemService on /api/v1/projects/{project_id}/item-definitions (see below)
   assets.ts                # REAL: AssetService on /api/v1/item-definitions/{item_definition_id}/assets and their properties
+  threatScenarios.ts       # REAL: ThreatScenarioService on .../threat-scenarios, their asset property links and risks
+  owners.ts                # finds the item of an element on item-scoped routes, whose page URL has only the element ID
   pagination.ts            # reads all pages of a list route
   unwrap.ts                # turns openapi-fetch results into data or an ApiError
-  projectFeatures.ts       # which element types a project can show (scenarios only the example project so far)
+  projectFeatures.ts       # which element types a project can show (damage scenarios and attack paths only in the example project so far)
   errors.ts                # ApiError, which every service rejects with
   models/                  # domain types of the views; hand-written until their routes are in the spec
   services/                # service interfaces the views use (e.g. ItemService, ProjectService)
@@ -109,21 +111,22 @@ src/api/
   mocks/                   # MOCK: in-memory services and their seed data (mocks/data/)
 ```
 
-`ApiProvider` decides between real and mock services: by default it provides the real client, project, item and asset services and
-the mock scenario services; tests pass mocks through its `api` prop. Once a route is in the spec, implement its service on the client (rejecting
-with `ApiError` and the HTTP status), derive the model from `components['schemas']` in `schema.d.ts`, and use it as the default in
-`ApiProvider`.
+`ApiProvider` decides between real and mock services: by default it provides the real client, project, item, asset and threat
+scenario services and the mock damage scenario and attack path services; tests pass mocks through its `api` prop. Once a route is in the
+spec, implement its service on the client (rejecting with `ApiError` and the HTTP status), derive the model from `components['schemas']`
+in `schema.d.ts`, and use it as the default in `ApiProvider`.
 
 Project fields the backend does not have yet (`favorite`, `archived`, `owner`, `image`) come from `mocks/mockProjectExtras.ts`, kept in
 memory by project ID and reset on reload; each is marked with the issue that moves it to the backend. The example project (`headlamp`) is
 served by the mock project and item APIs until it exists in the backend; the real services hand its calls to them
-(`isExampleProject` in `mocks/data/headlamp.ts`). Real items have only their assets below them: components ask
+(`isExampleProject` in `mocks/data/headlamp.ts`). Real items have only their assets and threat scenarios below them; the threat
+scenarios stay "Unassigned" until damage scenarios are connected (#350). Components ask
 `canShowElements(projectId, type)` (`projectFeatures.ts`) per element type, e.g. to show the tabs built on the scenarios (Risks, asset
 Relations) as placeholders and to offer in "+ New" only the types the project has; `hasScenarios` hides the scenario columns of the
 asset table. Backend projects get each type there once its routes are connected. The E2E tests run without a backend and stub
-`/api/v1/projects`, the item and the asset routes with `e2e/support/projectsApi.ts`, `e2e/support/itemsApi.ts` and
-`e2e/support/assetsApi.ts`. Components never import from `mocks/` except for data that has no service yet (project settings, example
-project).
+`/api/v1/projects`, the item, asset and threat scenario routes with `e2e/support/projectsApi.ts`, `e2e/support/itemsApi.ts`,
+`e2e/support/assetsApi.ts` and `e2e/support/threatScenariosApi.ts`. Components never import from `mocks/` except for data that has no
+service yet (project settings, example project).
 
 Whether the current user can change a project comes from `useProjectAccess(projectId).canEdit` in `queries/projects.ts`. Components use it
 instead of checking `archived` or the role themselves: they disable New, hide delete and link actions and show forms disabled. Read-only roles
