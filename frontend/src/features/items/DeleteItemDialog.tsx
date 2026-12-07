@@ -20,6 +20,7 @@ import { canShowElements } from '../../api/projectFeatures'
 import type { EntityType, TreeNode } from '../../api/models/tree'
 import { useDeleteItem, useItemChildren, useItemUnassigned } from '../../api/queries/items'
 import { ENTITY_TYPES } from '../workspace/entities'
+import { isVersionConflict } from '../../api/versions'
 
 /** Each element once by type and id, also when the tree shows it below several parents. */
 function collectElements(nodes: readonly TreeNode[], found = new Map<string, TreeNode>()) {
@@ -54,7 +55,8 @@ function deletedWithItem(t: TFunction, language: string, elements: readonly Tree
 export function DeleteItemDialog({ item }: { item: ItemDefinition }) {
   const { t, i18n } = useTranslation()
   const projectId = item.tara_project_id
-  const [open, setOpen] = useState(false)
+  const [deleteTarget, setDeleteTarget] = useState<ItemDefinition>()
+  const open = deleteTarget !== undefined
   const navigate = useNavigate()
   // The warning must name what is deleted, so the action waits for the counts. They are loaded
   // separately because the tree shows a failed request as an item with nothing below it.
@@ -69,7 +71,7 @@ export function DeleteItemDialog({ item }: { item: ItemDefinition }) {
   const loaded = children.isSuccess && unassigned.isSuccess
 
   function handleDelete() {
-    deleteItem.mutate(undefined, { onSuccess: () => navigate(`/projects/${projectId}`) })
+    deleteItem.mutate(deleteTarget?.version, { onSuccess: () => navigate(`/projects/${projectId}`) })
   }
 
   return (
@@ -78,7 +80,7 @@ export function DeleteItemDialog({ item }: { item: ItemDefinition }) {
       onOpenChange={(next) => {
         if (deleteItem.isPending) return
         deleteItem.reset()
-        setOpen(next)
+        setDeleteTarget(next ? item : undefined)
       }}
     >
       <AlertDialogTrigger asChild>
@@ -89,7 +91,7 @@ export function DeleteItemDialog({ item }: { item: ItemDefinition }) {
       </AlertDialogTrigger>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>{t('ui:deleteItemTitle', { name: item.name })}</AlertDialogTitle>
+          <AlertDialogTitle>{t('ui:deleteItemTitle', { name: (deleteTarget ?? item).name })}</AlertDialogTitle>
           <AlertDialogDescription>
             {!knowsContent
               ? t('ui:deleteItemContentUnknown')
@@ -117,7 +119,7 @@ export function DeleteItemDialog({ item }: { item: ItemDefinition }) {
         )}
         {deleteItem.isError && (
           <p role="alert" className="text-sm text-destructive">
-            {t('ui:deleteItemError')}
+            {t(isVersionConflict(deleteItem.error) ? 'ui:recordVersionConflict' : 'ui:deleteItemError')}
           </p>
         )}
         <AlertDialogFooter>
