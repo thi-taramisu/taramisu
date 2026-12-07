@@ -34,6 +34,13 @@ case " $* " in
     *" printenv OIDC_REDIRECT_URI "*) echo 'http://localhost/auth/callback' ;;
     *" proxy nginx -t "*) exit "${PROXY_CONFIG_FAIL:-0}" ;;
     *" proxy nginx -s reload "*) exit "${PROXY_RELOAD_FAIL:-0}" ;;
+    # The one-shot backup services.
+    *" run "*" authentik-db-backup "*|*" run "*" db-backup "*)
+        "$REAL_DOCKER" compose --env-file ../iam/.env -f compose.yaml -f compose.dev.yaml config --quiet
+        case " $* " in
+            *" authentik-db-backup "*) exit "${AUTHENTIK_BACKUP_FAIL:-0}" ;;
+            *) exit "${DB_BACKUP_FAIL:-0}" ;;
+        esac ;;
     *" up "*|*" run --rm migrate "*|*" down "*)
         "$REAL_DOCKER" compose --env-file ../iam/.env -f compose.yaml -f compose.dev.yaml config --quiet
         case " $* " in
@@ -56,6 +63,7 @@ unset APP_URL OIDC_ISSUER OIDC_JWKS_URL OIDC_CLIENT_ID PG_PASS
 unset AUTHENTIK_SECRET_KEY DEV_PASSWORD AUTHENTIK_BOOTSTRAP_PASSWORD AUTHENTIK_API_TOKEN
 unset COMPOSE_PROJECT_NAME COMPOSE_FILE COMPOSE_PROFILES
 unset IAM_FAIL API_FAIL WEB_FAIL BLUEPRINT_FAIL READY_FAIL DB_FAIL
+unset AUTHENTIK_BACKUP_FAIL DB_BACKUP_FAIL BACKUP_UID BACKUP_GID
 unset PROXY_CONFIG_FAIL PROXY_RELOAD_FAIL
 unset EXISTING_IAM_VOLUME DOCKER_UNAVAILABLE
 
@@ -84,11 +92,15 @@ unset DOCKER_UNAVAILABLE
 # Initialization works independently of the application and keeps secrets private.
 run --init
 ! grep -q ' up ' "$COMMAND_LOG"
+! grep -q ' run ' "$COMMAND_LOG"
 test -n "$(find "$scratch/iam/.env" -perm 600)"
 original=$(cksum "$scratch/iam/.env")
 run
+# Both databases are backed up after the Authentik database is up and before Authentik starts
 awk '
-    /up .* authentik-db$/ { db = NR }
+    / up .*authentik-db($| )/ { db = NR }
+    / run .*authentik-db-backup$/ { authentik_backup = NR }
+    / run .* db-backup$/ { app_backup = NR }
     /up .*authentik-server authentik-worker/ { iam = NR }
     /ak apply_blueprint/ { provision = NR }
     /up .* api$/ { api = NR }
@@ -96,7 +108,11 @@ awk '
     /proxy nginx -t$/ { validate = NR }
     /proxy nginx -s reload$/ { reload = NR }
     /^readiness$/ { ready = NR }
-    END { exit !(db > 0 && db < iam && iam < provision && provision < api && api < web && web < validate && validate < reload && reload < ready) }
+    END {
+        exit !(db > 0 && authentik_backup > 0 && app_backup > 0 \
+            && db < authentik_backup && authentik_backup < iam && app_backup < iam \
+            && iam < provision && provision < api && api < web && web < validate && validate < reload && reload < ready)
+    }
 ' "$COMMAND_LOG"
 grep -q '/blueprints/custom/enrollment.yaml' "$COMMAND_LOG"
 grep -q '/blueprints/default/flow-default-user-settings-flow.yaml' "$COMMAND_LOG"
@@ -133,6 +149,14 @@ grep -Fxq 'compose --env-file ../iam/.env -f compose.yaml -f compose.dev.yaml ru
 ! grep -q ' up .*authentik-server' "$COMMAND_LOG"
 test "$(cksum "$scratch/iam/.env")" = "$original"
 
+# "make backup" runs both one-shot backup services and starts nothing else.
+: > "$COMMAND_LOG"
+make -C "$scratch/deploy" backup > "$scratch/output" 2>&1
+grep -Eq ' run .*[ ]db-backup$' "$COMMAND_LOG"
+grep -Eq ' run .*authentik-db-backup$' "$COMMAND_LOG"
+! grep -q ' up .*authentik-server' "$COMMAND_LOG"
+test "$(cksum "$scratch/iam/.env")" = "$original"
+
 # Reject incomplete .env files without replacing them or starting containers.
 sed 's/^PG_PASS=$/PG_PASS=keep-existing/' ../iam/.env.example > "$scratch/iam/.env"
 partial=$(cksum "$scratch/iam/.env")
@@ -158,8 +182,21 @@ export DB_FAIL=1
 expect_failure
 unset DB_FAIL
 ! grep -q ' up .*authentik-server' "$COMMAND_LOG"
+! grep -q ' run .*-backup' "$COMMAND_LOG"
 ! grep -q 'ak apply_blueprint' "$COMMAND_LOG"
 grep -q 'existing volume keeps its original database password' "$scratch/output"
+
+# A failed backup stops everything before Authentik starts, is provisioned, or any migration runs
+for failure in AUTHENTIK_BACKUP_FAIL DB_BACKUP_FAIL; do
+    export "$failure=1"
+    : > "$COMMAND_LOG"
+    expect_failure
+    unset "$failure"
+    ! grep -q ' up .*authentik-server' "$COMMAND_LOG"
+    ! grep -q 'ak apply_blueprint' "$COMMAND_LOG"
+    ! grep -q ' up .* api$' "$COMMAND_LOG"
+    grep -qi 'backup' "$scratch/output"
+done
 
 export IAM_FAIL=1
 : > "$COMMAND_LOG"
@@ -207,10 +244,11 @@ root = Path(sys.argv[1]).resolve()
 model = json.loads((root / 'model.json').read_text())
 services = model['services']
 assert model['name'] == 'taramisu'
-assert set(services) == {'api', 'db', 'dev-db', 'db-backup', 'migrate', 'pgadmin', 'frontend', 'proxy', 'docs',
+assert set(services) == {'api', 'db', 'dev-db', 'db-backup', 'authentik-db-backup', 'migrate', 'pgadmin', 'frontend', 'proxy', 'docs',
                          'authentik-server', 'authentik-worker', 'authentik-db'}
 expected_networks = {
     'api': {'proxy', 'app-db'},
+    'authentik-db-backup': {'iam-db'},
     'db-backup': {'app-db'},
     'db': {'app-db'}, 'dev-db': {'app-db'}, 'migrate': {'app-db'}, 'pgadmin': {'app-db'},
     'frontend': {'proxy'}, 'proxy': {'edge', 'proxy'},
@@ -252,8 +290,6 @@ assert api['environment']['OIDC_JWKS_URL'] == 'http://authentik-server:9000/auth
 assert api['depends_on']['migrate']['condition'] == 'service_completed_successfully'
 assert 'authentik-server' not in api['depends_on']
 assert services['pgadmin']['profiles'] == ['tools']
-assert services['db-backup']['profiles'] == ['tools']
-assert 'db-backup' not in services['migrate']['depends_on']
 probe = services['authentik-db']['healthcheck']['test']
 assert probe[0] == 'CMD-SHELL'
 assert 'POSTGRES_PASSWORD' in probe[1] and 'psql -h authentik-db' in probe[1]
@@ -263,6 +299,39 @@ assert Path(services['docs']['build']['context']).resolve() == root
 assert 'docs' in services['proxy']['depends_on']
 assert not services['docs'].get('ports')
 assert not api.get('ports')
+
+# The one-shot backup services: explicit calls only (profile tools), nothing depends on them,
+# credentials of the database they back up, nothing but the script and the backup folder mounted.
+backup_services = {'db-backup': 'db', 'authentik-db-backup': 'authentik-db'}
+for name, database in backup_services.items():
+    svc = services[name]
+    env, db_env = svc['environment'], services[database]['environment']
+    assert svc['profiles'] == ['tools'], name
+    assert ':' in svc['user'], name  # runs as the checkout owner, not as root
+    assert not svc.get('ports'), name
+    assert svc.get('restart', 'no') == 'no', name
+    assert svc['depends_on'][database]['condition'] == 'service_healthy', name
+    assert env['DB_HOST'] == database, name
+    for key in ('POSTGRES_USER', 'POSTGRES_DB', 'POSTGRES_PASSWORD'):
+        assert env.get(key), (name, key)
+        if key in db_env:
+            assert env[key] == db_env[key], (name, key)
+    mounts = {v['target']: v for v in svc['volumes']}
+    assert {'/backup_restore.sh', '/backups'} <= set(mounts), name
+    assert all(v['type'] == 'bind' for v in svc['volumes']), name  # never the data volume itself
+    assert mounts['/backup_restore.sh'].get('read_only') is True, name
+    # Backups go to ../backups. The folder does not exist in the test copy, so there is no exists() check.
+    assert Path(mounts['/backups']['source']).resolve() == root / 'backups', name
+    for other in ('migrate', 'api', 'authentik-server', 'authentik-worker', 'proxy'):
+        assert name not in services[other].get('depends_on', {}), (name, other)
+# Retention works per database name, so the two names must differ.
+assert services['db-backup']['environment']['POSTGRES_DB'] != services['authentik-db-backup']['environment']['POSTGRES_DB']
+# Both services encrypt for the same recipients, and only public keys are in the model.
+recipients = {n: services[n]['environment']['TARAMISU_BACKUP_PUBLIC_KEYS'] for n in backup_services}
+assert recipients['db-backup'] == recipients['authentik-db-backup'] != ''
+assert all(key.strip().startswith('age1') for key in recipients['db-backup'].split(','))
+assert 'AGE-SECRET-KEY' not in json.dumps(model)
+
 blueprint_text = (root / 'iam/blueprints/taramisu.yaml').read_text()
 assert 'matching_mode: regex' not in blueprint_text
 assert 'url: http://localhost:5173/auth/callback' in blueprint_text
@@ -275,9 +344,6 @@ for service, target, source in [
     mount = next(v for v in services[service]['volumes'] if v['target'] == target)
     assert Path(mount['source']).resolve() == source, (service, mount)
     assert source.exists()
-# Backups go to ../backups. The folder does not exist in the test copy, so there is no exists() check.
-backup_mount = next(v for v in services['db-backup']['volumes'] if v['target'] == '/backups')
-assert Path(backup_mount['source']).resolve() == root / 'backups', backup_mount
 expected_volumes = {
     'postgres_data': 'taramisu-backend_postgres_data',
     'pgadmin_data': 'taramisu-backend_pgadmin_data',
@@ -347,4 +413,4 @@ grep -q '^ *access_token_validity: minutes=10$' ../iam/blueprints/taramisu.yaml
 python3 -I stack_test.py --self-check >/dev/null
 make -n test-stack >/dev/null
 
-echo 'PASS: unified Compose model, access token lifetime, segmented networks and ports, isolated networks/volumes, startup order, commands, secrets, and failures.'
+echo 'PASS: unified Compose model, access token lifetime, segmented networks and ports, isolated networks/volumes, startup order, backups, commands, secrets, and failures.'
