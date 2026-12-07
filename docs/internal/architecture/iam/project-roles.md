@@ -226,10 +226,9 @@ described in [Audit and logging](../audit.md).
 - The project list contains only projects with a role and shows the caller's role.
 - The interface hides or disables actions the caller's role does not allow. The backend still enforces every rule.
 - The project settings page (General) is available to Owners only.
-- The members page is available to every role, read-only. Only Owners see the controls to add members, change roles, and
-  remove members.
-- The members page lists users and groups as separate rows. "Leave" appears only for the caller's own direct assignment. If
-  the caller also has access through a group, the page says that this access remains.
+- Every project member can view user and group assignments. Owners can add, change, and remove assignments.
+  Other members can remove their own direct assignment. The last direct user Owner must remain.
+- The removal confirmation explains that other assignments can still grant access.
 - A `403` shows "You do not have permission for this action"; a `404` shows the normal "not found" page.
 
 ## Storage
@@ -246,7 +245,7 @@ The database still stores no names or email addresses. Member lists get them fro
 
 ## Open questions
 
-- **Reviewer role.** The data model and the members page mock list a Reviewer role, but no feature is specified for it yet. The
+- **Reviewer role.** The mock project model includes Reviewer. The membership API supports Viewer, Editor and Owner. The
   frontend team is asked in the PR which functions are planned (for example the item review tab). If functions are named, Reviewer
   gets its own column; otherwise `REVIEWER` is removed. The role is defined only once its workflow is agreed. If a Reviewer may
   approve without editing, approving becomes a separate permission rather than a level between Viewer and Editor.

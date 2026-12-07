@@ -1,5 +1,8 @@
-import { Link, NavLink, Outlet, useParams } from 'react-router-dom'
+import type { MembershipAccessCheck } from '@/features/project-settings/MembersSettings'
+import { useState } from 'react'
+import { Link, Navigate, NavLink, Outlet, useLocation, useParams } from 'react-router-dom'
 import { isNotFound } from '../api/errors'
+import { useAuth } from '@/auth/useAuth'
 import { useProject } from '../api/queries/projects'
 import { ArchivedProjectBanner } from '../features/projects/ArchivedProjectBanner'
 import { ProjectHeader } from '../features/workspace/ProjectHeader'
@@ -13,10 +16,20 @@ const SECTIONS = [
 
 /** Project settings with "General" and "Members" sections as child routes. */
 export function ProjectSettingsPage() {
+  const { user } = useAuth()
+  return <ProjectSettings key={user?.sub} />
+}
+
+function ProjectSettings() {
   const { t } = useTranslation()
   const { projectId = '' } = useParams()
   const project = useProject(projectId)
-  if (isNotFound(project.error)) return <NotFoundPage />
+  const { key } = useLocation()
+  const [removalLocation, setRemovalLocation] = useState<string | null>(null)
+  const checkingRemoval = removalLocation === key
+  if (isNotFound(project.error)) {
+    return checkingRemoval ? <Navigate to="/projects" replace /> : <NotFoundPage />
+  }
 
   return (
     <div className="flex h-screen flex-col">
@@ -42,7 +55,10 @@ export function ProjectSettingsPage() {
           ))}
         </nav>
         <main className="min-w-0 flex-1 overflow-y-auto p-6">
-          <Outlet />
+          <Outlet context={{
+            checkingRemoval,
+            setCheckingRemoval: (checking) => setRemovalLocation((current) => checking ? key : current === key ? null : current),
+          } satisfies MembershipAccessCheck} />
         </main>
       </div>
     </div>

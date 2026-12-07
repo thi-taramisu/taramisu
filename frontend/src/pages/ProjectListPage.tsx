@@ -19,6 +19,7 @@ import { ArchiveProjectDialog } from '@/features/projects/ArchiveProjectDialog'
 import { DeleteProjectDialog } from '@/features/projects/DeleteProjectDialog'
 import { isExampleProject } from '@/api/mocks/data/headlamp'
 import { isUnauthorized } from '@/api/errors'
+import { isVersionConflict } from '@/api/versions'
 import { SignInPrompt } from '@/auth/SignInPrompt'
 import type { Project } from '@/api/models/project'
 import { useTranslation } from 'react-i18next'
@@ -76,7 +77,7 @@ export function ProjectListPage() {
     // A second confirm while the request runs would delete twice and report the second 404.
     if (!projectToDelete || deleteProject.isPending) return
     resetFailed(...mutations)
-    deleteProject.mutate(projectToDelete.id, { onSettled: () => setProjectToDelete(null) })
+    deleteProject.mutate(projectToDelete, { onSettled: () => setProjectToDelete(null) })
   }
 
   const projects = projectsQuery.data ?? []
@@ -119,7 +120,9 @@ export function ProjectListPage() {
               </div>
             )}
             {actionFailed && (
-              <p role="alert" className="text-sm text-destructive">{t('ui:theChangeCouldNotBeSavedPleaseTryAgain')}</p>
+              <p role="alert" className="text-sm text-destructive">
+                {t(isVersionConflict(failedMutation.error) ? 'ui:recordVersionConflict' : 'ui:theChangeCouldNotBeSavedPleaseTryAgain')}
+              </p>
             )}
             {activeView === 'projects' ? (
               <>

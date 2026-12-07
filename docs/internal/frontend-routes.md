@@ -43,7 +43,7 @@ verify that the entity's owning item belongs to the requested project; the curre
 | `/login` | Login | | public, depends on the IAM decision (#46), not routed yet |
 | `/projects` | Project list | Project / Start | user |
 | `/projects/:projectId/settings` | Project settings, General | Project Settings (1) | manage |
-| `/projects/:projectId/settings/members` | Project settings, Members | Project Settings (2) | read, changes need manage |
+| `/projects/:projectId/settings/members` | Backend project settings, Members | Project Settings (2) | owners manage assignments; leaving returns to the project list if access ends |
 | `/projects/:projectId` | Project workspace (header, element tree, empty content) | Add Items / Layout | read |
 | `/projects/:projectId/items/:itemId` | Item: Definition (form, supporting files, React Flow diagram) | Items / Item Definition | read, edit needs write |
 | `…/items/:itemId/assets` | Item: Assets table | Items / Item Assets | read |
@@ -67,9 +67,9 @@ Owner, manage for Owner only. Route guards follow with the frontend role ticket.
 Project files (#415): import a JSON export from the project list to open the newly created project.
 General settings offers a JSON download for server-backed projects.
 
-Projects (#248): the list, creating, renaming (Settings, General) and deleting use `/api/v1/projects`. Favorites, archive, owner and
-image are mocked in memory until they are connected (#361 archive, #375 favorites). Every project opens its workspace and has its
-settings, and the settings' Back link leads to the workspace.
+Projects (#248): the list, creating, renaming (Settings, General), archiving, restoring (#361) and deleting use `/api/v1/projects`.
+Favorites, owner and image are mocked in memory until they are connected (#375 favorites). Every project opens its workspace and has
+its settings, and the settings' Back link leads to the workspace.
 
 Items (#250): projects from the backend show their items from `/api/v1/projects/{project_id}/item-definitions` in the tree, without
 elements below them. "+ New" offers only items, and the Assets and Risks tabs are placeholders. The Definition tab edits every field
