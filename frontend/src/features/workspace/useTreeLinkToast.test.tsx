@@ -23,8 +23,11 @@ const TS1 = 'TS-1 Spoofed headlamp command on the CAN bus'
 const toast = (text: string | RegExp) => screen.findByText(text)
 /** Undo of the toast with the given title; sonner keeps closed toasts a moment for their exit animation. */
 async function undo(title: string | RegExp) {
+  await clickInToast(title, 'Undo')
+}
+async function clickInToast(title: string | RegExp, button: string) {
   const card = (await toast(title)).closest('[data-sonner-toast]') as HTMLElement
-  fireEvent.click(within(card).getByRole('button', { name: 'Undo' }))
+  fireEvent.click(within(card).getByRole('button', { name: button }))
 }
 
 // Sonner keeps its toasts outside React, so they would carry over into the next test.
@@ -75,6 +78,60 @@ describe('linking by drag and drop in the tree', () => {
     await waitFor(() => expect(within(tree()).getAllByRole('link', { name: TS1 })).toHaveLength(2))
     fireEvent.dragStart(within(row('DS-1 Headlamp turns off while driving at night').parentElement!).getByRole('link', { name: TS1 }).closest('[data-filetree-row]')!)
     expect(row(/ Glare$/)).not.toHaveAttribute('data-drop', 'target')
+  })
+
+  it('moves the element instead when asked in the toast and undoes the move', async () => {
+    const api = createMockItemApi()
+    const glare = await api.damageScenarios.create('headlamp', { item_definition_id: 'i-01', title: 'Glare', asset_properties: [{ asset_id: 'a-03', property: 'I' }] })
+    const linkedTo = async () => (await api.threatScenarios.relations('headlamp', 'ts-01')).damageScenarios.map((d) => d.id).toSorted()
+    renderApp(project, api)
+    await within(tree()).findByRole('link', { name: / Glare$/ })
+
+    dragOnto(TS1, / Glare$/)
+    // The move comes first, the undo stays next to it.
+    const added = /^Threat Scenario TS-1 also linked to Damage Scenario DS-\d+$/
+    const card = (await toast(added)).closest('[data-sonner-toast]') as HTMLElement
+    expect(within(card).getAllByRole('button').map((button) => button.textContent)).toEqual(['Move here', 'Undo'])
+    await clickInToast(added, 'Move here')
+
+    expect(await toast(/^Threat Scenario TS-1 moved from Damage Scenario DS-1 to Damage Scenario DS-\d+$/)).toBeInTheDocument()
+    expect(await linkedTo()).toEqual([glare.id])
+    await waitFor(() => expect(within(tree()).getAllByRole('link', { name: TS1 })).toHaveLength(1))
+    expect(within(row(/ Glare$/).parentElement!).getByRole('link', { name: TS1 })).toBeInTheDocument()
+
+    await undo(/moved from Damage Scenario DS-1/)
+    expect(await toast('Undone, the links are as before.')).toBeInTheDocument()
+    expect(await linkedTo()).toEqual(['ds-01'])
+  })
+
+  it('gives a moved damage scenario its properties back on undo', async () => {
+    const api = createMockItemApi()
+    const glare = await api.damageScenarios.create('headlamp', { item_definition_id: 'i-01', title: 'Glare', asset_properties: [{ asset_id: 'a-03', property: 'I' }] })
+    const assetLinks = async () => (await api.damageScenarios.relations('headlamp', glare.id)).assets.map((a) => [a.id, a.linkedProperties])
+    renderApp(project, api)
+    await within(tree()).findByRole('link', { name: / Glare$/ })
+
+    dragOnto(/ Glare$/, 'AS-4 Diagnostic session key')
+    await clickInToast(/also linked to Asset AS-4$/, 'Move here')
+    expect(await toast(/^Damage Scenario DS-\d+ moved from Asset AS-3 to Asset AS-4$/)).toBeInTheDocument()
+    expect((await assetLinks()).map(([asset]) => asset)).toEqual(['a-04'])
+
+    await undo(/moved from Asset AS-3/)
+    await waitFor(async () => expect(await assetLinks()).toEqual([['a-03', ['I']]]))
+  })
+
+  it('keeps both links and shows an error when the move fails', async () => {
+    const api = createMockItemApi()
+    const glare = await api.damageScenarios.create('headlamp', { item_definition_id: 'i-01', title: 'Glare', asset_properties: [{ asset_id: 'a-03', property: 'I' }] })
+    api.threatScenarios.unlinkDamageScenario = () => Promise.reject(new ApiError(500, 'server'))
+    renderApp(project, api)
+    await within(tree()).findByRole('link', { name: / Glare$/ })
+
+    dragOnto(TS1, / Glare$/)
+    await clickInToast(/^Threat Scenario TS-1 also linked/, 'Move here')
+
+    expect(await toast(/^The move could not be saved\. Threat Scenario TS-1 stays linked to Damage Scenario DS-1 and Damage Scenario DS-\d+\./)).toBeInTheDocument()
+    expect((await api.threatScenarios.relations('headlamp', 'ts-01')).damageScenarios.map((d) => d.id).toSorted()).toEqual(['ds-01', glare.id].toSorted())
   })
 
   it('offers no asset without C / I / A properties as a target', async () => {

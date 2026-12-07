@@ -476,6 +476,40 @@ export function useLinkInTree(projectId: string) {
   })
 }
 
+/** The link to the parent a dropped element was dragged from (#349). */
+export interface TreeUnlink {
+  type: TreeLink['type']
+  id: string
+  from: string
+}
+
+/**
+ * Removes the link to the parent an element was dragged from, which turns a link made in the tree into a move. Resolves
+ * with the step that restores the link; a damage scenario gets back the properties it was linked with.
+ */
+export function useUnlinkInTree(projectId: string) {
+  const api = useApi()
+  const invalidate = useInvalidateProject(projectId)
+  return useSessionMutation({
+    mutationFn: async ({ type, id, from }: TreeUnlink) => {
+      switch (type) {
+        case 'damage-scenarios': {
+          const properties = (await api.damageScenarios.relations(projectId, id)).assets.find((asset) => asset.id === from)?.linkedProperties ?? []
+          await api.damageScenarios.unlinkAsset(projectId, id, from)
+          return { undo: async () => { await api.damageScenarios.linkAsset(projectId, id, from, properties) } }
+        }
+        case 'threat-scenarios':
+          await api.threatScenarios.unlinkDamageScenario(projectId, id, from)
+          return { undo: async () => { await api.threatScenarios.linkDamageScenario(projectId, id, from) } }
+        case 'attack-paths':
+          await api.attackPaths.unlinkThreatScenario(projectId, id, from)
+          return { undo: async () => { await api.attackPaths.linkThreatScenario(projectId, id, from) } }
+      }
+    },
+    onSettled: invalidate,
+  })
+}
+
 /** Runs the undo step of a link made in the tree and reloads what it changed. */
 export function useUndoTreeLink(projectId: string) {
   const invalidate = useInvalidateProject(projectId)
