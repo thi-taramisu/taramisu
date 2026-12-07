@@ -83,7 +83,7 @@ export function useTreeLinkToast(projectId: string) {
       icon: Link2,
       title: t('ui:treeAdded', names),
       description,
-      actions: [{ label: t('ui:treeMoveHere'), icon: MoveRight, onClick: () => void moveInstead(source) }, undoAction],
+      actions: [{ label: t('ui:treeMove'), icon: MoveRight, onClick: () => void moveInstead(source) }, undoAction],
     })
   }
 }

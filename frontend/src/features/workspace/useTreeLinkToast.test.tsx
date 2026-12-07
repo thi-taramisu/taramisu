@@ -91,8 +91,8 @@ describe('linking by drag and drop in the tree', () => {
     // The move comes first, the undo stays next to it.
     const added = /^Threat Scenario TS-1 also linked to Damage Scenario DS-\d+$/
     const card = (await toast(added)).closest('[data-sonner-toast]') as HTMLElement
-    expect(within(card).getAllByRole('button').map((button) => button.textContent)).toEqual(['Move here', 'Undo'])
-    await clickInToast(added, 'Move here')
+    expect(within(card).getAllByRole('button').map((button) => button.textContent)).toEqual(['Move', 'Undo'])
+    await clickInToast(added, 'Move')
 
     expect(await toast(/^Threat Scenario TS-1 moved from Damage Scenario DS-1 to Damage Scenario DS-\d+$/)).toBeInTheDocument()
     expect(await linkedTo()).toEqual([glare.id])
@@ -112,7 +112,7 @@ describe('linking by drag and drop in the tree', () => {
     await within(tree()).findByRole('link', { name: / Glare$/ })
 
     dragOnto(/ Glare$/, 'AS-4 Diagnostic session key')
-    await clickInToast(/also linked to Asset AS-4$/, 'Move here')
+    await clickInToast(/also linked to Asset AS-4$/, 'Move')
     expect(await toast(/^Damage Scenario DS-\d+ moved from Asset AS-3 to Asset AS-4$/)).toBeInTheDocument()
     expect((await assetLinks()).map(([asset]) => asset)).toEqual(['a-04'])
 
@@ -128,7 +128,7 @@ describe('linking by drag and drop in the tree', () => {
     await within(tree()).findByRole('link', { name: / Glare$/ })
 
     dragOnto(TS1, / Glare$/)
-    await clickInToast(/^Threat Scenario TS-1 also linked/, 'Move here')
+    await clickInToast(/^Threat Scenario TS-1 also linked/, 'Move')
 
     expect(await toast(/^The move could not be saved\. Threat Scenario TS-1 stays linked to Damage Scenario DS-1 and Damage Scenario DS-\d+\./)).toBeInTheDocument()
     expect((await api.threatScenarios.relations('headlamp', 'ts-01')).damageScenarios.map((d) => d.id).toSorted()).toEqual(['ds-01', glare.id].toSorted())

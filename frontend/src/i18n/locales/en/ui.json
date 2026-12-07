@@ -223,7 +223,7 @@
   "treeAdded": "{{elementType}} {{element}} also linked to {{targetType}} {{target}}",
   "treeLinkedProperties": "Linked with {{properties}}; change them on the Relations tab.",
   "treeUndo": "Undo",
-  "treeMoveHere": "Move here",
+  "treeMove": "Move",
   "treeMoved": "{{elementType}} {{element}} moved from {{sourceType}} {{source}} to {{targetType}} {{target}}",
   "treeMoveError": "The move could not be saved. {{elementType}} {{element}} stays linked to {{sourceType}} {{source}} and {{targetType}} {{target}}. Please try again on the Relations tab.",
   "treeUndone": "Undone, the links are as before.",

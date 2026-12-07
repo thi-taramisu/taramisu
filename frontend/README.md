@@ -75,7 +75,7 @@ Drag and drop in the tree (#349) adds links:
   type, ID and name.
 - A drop links right away; existing links stay, as elements can have several parents. A toast names both elements by type and ID and
   offers an undo, so there is nothing to confirm. An asset link gets all properties of the asset; they are refined on the Relations tab.
-- An element dragged from below a parent (not from "Unassigned") gets **Move here** before the undo in its toast: it removes the link
+- An element dragged from below a parent (not from "Unassigned") gets **Move** before the undo in its toast: it removes the link
   to that parent. The undo of the move restores the old link, for a damage scenario with its properties, and removes the new one.
 - While an item is dragged, a delete zone appears at the bottom centre. Dropping the item there opens its delete confirmation, which stays
   a dialog because deleting cannot be undone. `isDeletable` in `treeDragDrop.ts` decides what the zone offers; only items so far, so it

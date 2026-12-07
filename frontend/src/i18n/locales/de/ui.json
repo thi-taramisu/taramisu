@@ -223,7 +223,7 @@
   "treeAdded": "{{elementType}} {{element}} zusätzlich mit {{targetType}} {{target}} verknüpft",
   "treeLinkedProperties": "Verknüpft mit {{properties}}; ändern im Tab „Verknüpfungen“.",
   "treeUndo": "Rückgängig",
-  "treeMoveHere": "Hierher verschieben",
+  "treeMove": "Verschieben",
   "treeMoved": "{{elementType}} {{element}} von {{sourceType}} {{source}} zu {{targetType}} {{target}} verschoben",
   "treeMoveError": "Das Verschieben konnte nicht gespeichert werden. {{elementType}} {{element}} bleibt mit {{sourceType}} {{source}} und {{targetType}} {{target}} verknüpft. Bitte versuche es im Tab „Verknüpfungen“ erneut.",
   "treeUndone": "Rückgängig gemacht, die Verknüpfungen sind wie vorher.",
