@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next'
-import { Archive, FolderOpen, Plus } from 'lucide-react'
+import { Archive, FolderOpen } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { SearchTrigger } from '@/features/search/SearchTrigger'
 
@@ -8,7 +8,7 @@ type AppSidebarProps = {
   activeView: 'projects' | 'archive'
   onShowProjects: () => void
   onShowArchive: () => void
-  onCreateProject: (opener: HTMLButtonElement) => void
+  children: React.ReactNode
 }
 
 export function AppSidebar({
@@ -16,7 +16,7 @@ export function AppSidebar({
   activeView,
   onShowProjects,
   onShowArchive,
-  onCreateProject,
+  children,
 }: AppSidebarProps) {
   const { t } = useTranslation()
   return (
@@ -57,19 +57,7 @@ export function AppSidebar({
         </Button>
       </nav>
 
-      <div className="mt-auto pt-4">
-        <Button
-          type="button"
-          variant="outline"
-          className="w-full"
-          onClick={(event) => onCreateProject(event.currentTarget)}
-          aria-label={t('navigation.createProject')}
-          title={collapsed ? t('navigation.createProject') : undefined}
-        >
-          <Plus size={16} />
-          {!collapsed && <span>{t('navigation.createProject')}</span>}
-        </Button>
-      </div>
+      {!collapsed && children}
     </aside>
   )
 }

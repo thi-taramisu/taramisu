@@ -125,7 +125,7 @@ it.each(['en', 'de'])('uses %s throughout the create-project dialog and preserve
   await user.type(screen.getByLabelText(de ? 'Projektname' : 'Project name'), 'Mein TARA-Projekt')
   await user.click(screen.getByRole('button', { name: de ? /^Erstellen$/ : /^Create$/ }))
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-  expect(screen.getByText('Mein TARA-Projekt')).toBeInTheDocument()
+  expect(await screen.findByRole('link', { name: de ? 'Mein TARA-Projekt öffnen' : 'Open Mein TARA-Projekt' })).toBeInTheDocument()
 })
 
 it('switches an existing validation error without changing the form data', async () => {

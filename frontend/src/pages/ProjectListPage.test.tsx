@@ -16,6 +16,67 @@ async function renderAt(path: string) {
 }
 
 describe('Main Page project management', () => {
+  it('filters projects and opens the matching grid card', async () => {
+    const user = userEvent.setup()
+    await renderAt('/projects')
+    const main = within(screen.getByRole('main'))
+    await user.click(main.getByRole('button', { name: 'Coverage stages' }))
+    const legend = screen.getByRole('list', { name: 'TARA coverage' })
+    expect(within(legend).getAllByRole('listitem').map(item => item.textContent)).toEqual([
+      'Items', 'Assets', 'Damage', 'Threats', 'Attack Paths',
+    ])
+    await user.keyboard('{Escape}')
+    await user.click(main.getByRole('button', { name: 'Grid view' }))
+    expect(main.getByRole('list', { name: 'Risk distribution' })).toBeVisible()
+    const card = main.getByRole('link', { name: 'Open Headlamp System' }).closest<HTMLElement>('[data-slot=card]')!
+    expect(within(card).getByText('Risk distribution')).toBeVisible()
+    expect(within(card).getByRole('figure', { name: /Not rated: 2/ })).toBeVisible()
+    expect(main.getByRole('button', { name: 'Grid view' })).toHaveAttribute('aria-pressed', 'true')
+    await user.type(main.getByRole('textbox', { name: 'Filter projects…' }), 'headlamp')
+    expect(main.queryByText('Battery Security')).not.toBeInTheDocument()
+    await user.click(main.getByRole('link', { name: 'Open Headlamp System' }))
+    await waitFor(() => expect(screen.getByTestId('location').textContent).toMatch(/^\/projects\/headlamp/))
+  })
+
+  it('previews three empty projects and expands the rest in the workspace', async () => {
+    const projects = createMockProjectApi([])
+    for (let i = 1; i <= 5; i++) await projects.create({ name: `Empty project ${i}` })
+    const { user } = renderApp('/projects', createMockItemApi(projects))
+    const heading = await screen.findByRole('heading', { name: 'Not started · 5' })
+    const group = within(heading.parentElement!)
+    expect(group.getAllByText('No item yet')).toHaveLength(3)
+    await user.click(group.getByRole('button', { name: '+2 more not started' }))
+    expect(group.getAllByText('No item yet')).toHaveLength(5)
+    await user.click(group.getByRole('button', { name: 'Show fewer' }))
+    expect(group.getAllByText('No item yet')).toHaveLength(3)
+  })
+
+  it('creates the first item from a project in the not-started group', async () => {
+    const { user } = renderApp('/projects')
+    const heading = await screen.findByRole('heading', { name: /^Not started ·/ })
+    const group = within(heading.parentElement!)
+    const project = group.getAllByRole('link')[0]
+    const path = project.getAttribute('href')
+    const row = within(project.closest<HTMLElement>('[data-slot=card]')!)
+    await user.click(row.getByRole('button', { name: 'Define the first item' }))
+    const dialog = within(screen.getByRole('dialog'))
+    await user.type(dialog.getByLabelText(/Name/), 'Gateway controller')
+    await user.click(dialog.getByRole('button', { name: 'Create & open' }))
+    await waitFor(() => expect(screen.getByTestId('location').textContent).toContain(`${path}/items/`))
+  })
+
+  it('opens coverage details in place and shows the unrated threat count', async () => {
+    const { user } = renderApp('/projects')
+    const row = (await screen.findByRole('link', { name: 'Open Headlamp System' })).closest('[data-slot=card]')!
+    const controls = within(row as HTMLElement)
+    expect(controls.getByTitle('Threat scenarios without a risk score')).toHaveTextContent('2')
+    await user.click(controls.getByRole('button', { name: 'TARA coverage' }))
+    const details = within(screen.getByRole('dialog'))
+    expect(details.getByText('Assets linked to damage').nextElementSibling).toHaveTextContent('1/4')
+    await user.keyboard('{Escape}')
+    expect(screen.getByTestId('location').textContent).toBe('/projects')
+  })
+
   it('creates a project with a generated image when no file is uploaded', async () => {
     const user = userEvent.setup()
     await renderAt('/projects')
@@ -329,11 +390,11 @@ describe('Main Page project management', () => {
     expect(screen.getByRole('menuitem', { name: 'Delete Project' })).not.toHaveAttribute('data-disabled')
   })
 
-  it('opens the workspace of every project', async () => {
-    await renderAt('/projects')
-
-    expect(screen.getByRole('link', { name: 'Headlamp System (example)' })).toHaveAttribute('href', '/projects/headlamp')
-    expect(screen.getByRole('link', { name: 'Battery Security' })).toHaveAttribute('href', '/projects/battery-security')
+  it('opens the project directly from its row', async () => {
+    const { user } = renderApp('/projects')
+    const row = await screen.findByRole('link', { name: 'Open Headlamp System' })
+    await user.click(within(row).getByText('Headlamp System'))
+    await waitFor(() => expect(screen.getByTestId('location').textContent).toMatch(/^\/projects\/headlamp/))
   })
 
   it.each([401, 500])('offers a retry when the projects request fails with %s and the session is still active', async (status) => {

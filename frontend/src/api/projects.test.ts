@@ -58,7 +58,11 @@ async function rejection(promise: Promise<unknown>) {
 
 describe('createProjectApi', () => {
   it('lists the backend projects with default extras and appends the example project', async () => {
-    serveProjects(battery)
+    const summary = {
+      items: 1, items_with_assets: 1, assets: 2, assets_with_damage: 1, damages: 1, damages_with_threats: 1,
+      threats: 2, threats_with_paths: 1, paths: 1, unrated: 1, max_risk: 3, risk_counts: [0, 0, 1, 0, 0],
+    }
+    serveProjects({ ...battery, updated_at: '2026-12-01T10:00:00Z', summary })
 
     const list = await createApi().list()
 
@@ -68,7 +72,8 @@ describe('createProjectApi', () => {
         name: 'Battery Security',
         description: 'Battery system TARA',
         role: 'OWNER',
-        updatedAt: '2026-11-10T09:30:00Z',
+        updatedAt: '2026-12-01T10:00:00Z',
+        summary,
         favorite: false,
         archived: false,
         owner: 'Demo User',

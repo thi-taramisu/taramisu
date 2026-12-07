@@ -48,7 +48,7 @@ export function createMockProjectApi(seed: Project[] = mockProjects): ProjectSer
           favorite: false,
           archived: false,
           owner: 'Demo User',
-          updatedAt: new Date().toISOString().slice(0, 10),
+          updatedAt: new Date().toISOString(),
         }
         db.set(project.id, project)
         return project
@@ -58,6 +58,7 @@ export function createMockProjectApi(seed: Project[] = mockProjects): ProjectSer
         const project = findOwned(projectId)
         project.name = validateName(name)
         project.description = description
+        project.updatedAt = new Date().toISOString()
         return project
       }),
     setFavorite: (projectId, favorite) =>

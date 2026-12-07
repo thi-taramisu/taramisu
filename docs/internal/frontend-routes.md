@@ -5,13 +5,19 @@ board](https://whimsical.com/taramisu-concept-MeRaRm6cqUmmG6KBFgjiim), sections 
 "Graph Concept". Backend endpoints are out of scope here.
 
 The additional design reference routes are `/design-system/colors` (all schemes) and `/design-system/colors/:schemeId` (`neutral`, `ocean`,
-`iris`). The project list and workspace link to them. Pages and Filetree navigation render in the browser through React Router.
+`iris`). The project workspace header links to the comparison page. Pages and Filetree navigation render in the browser through React Router.
 Deployment serves the static Vite build with an SPA fallback; see the [frontend README](../../frontend/README.md#client-rendering-and-deployment).
 
 The interface supports English and German through the header's language selector (#256; [ADR 0004](adr/0004-frontend-internationalization.md)).
 Working navigation, dialogs, forms, validation, and accessibility labels use translations, including controls backed by mock services.
 Stored data, internal design previews, demo diagrams, and unfinished-feature placeholders remain unchanged.
 Switching language keeps the same URLs and entered values. Authentik manages its own language separately.
+
+On `/projects`, select a project row, a grid card, or a sidebar favorite to open its workspace directly.
+The five TARA coverage segments show whether the project has an item, then the share of items with assets, assets linked to damage
+scenarios, damage scenarios linked to threats, and threats linked to attack paths. Select the segments to see each fraction.
+Max. risk is the highest calculated score. **Unrated threats** counts distinct threat scenarios without a risk score.
+In card view, Risk distribution groups threats by their highest risk score. Gray represents unrated threats.
 
 ## Basis
 
@@ -42,7 +48,7 @@ verify that the entity's owning item belongs to the requested project; the curre
 | `/` | Redirect to `/projects` | | user |
 | `/auth/callback` | OIDC callback and sign-in errors | | public |
 | `/design-system/*`, `/design-sheet.html` | Design previews and legacy redirect | | public |
-| `/projects` | Project list | Project / Start | user |
+| `/projects` | Project list. Owners and editors can add a first item to an empty project. | Project / Start | user |
 | `/projects/:projectId/settings` | Project settings, General | Project Settings (1) | user (planned: manage) |
 | `/projects/:projectId/settings/members` | Project settings, Members | Project Settings (2) | user (planned: read, changes need manage) |
 | `/projects/:projectId` | Project workspace (header, element tree, empty content) | Add Items / Layout | user (planned: read) |

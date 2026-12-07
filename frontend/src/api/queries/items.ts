@@ -1,4 +1,5 @@
 import { useQueries, useQuery, useQueryClient, type QueryKey } from '@tanstack/react-query'
+import { projectListKey } from './projects'
 import { useApi } from '../ApiProvider'
 import { useSessionMutation } from './session'
 import { isNotFound } from '../errors'
@@ -117,6 +118,7 @@ function useInvalidateProject(projectId: string) {
   const queryClient = useQueryClient()
   return () => Promise.all([
     queryClient.invalidateQueries({ queryKey: keys.project(projectId) }),
+    queryClient.invalidateQueries({ queryKey: projectListKey }),
     queryClient.invalidateQueries({ queryKey: ['search'] }),
   ])
 }
@@ -146,6 +148,7 @@ export function useDeleteItem(projectId: string, itemId: string) {
       // its page is still mounted. If the item page is opened again (browser back), its refetch
       // gets the 404 without retries and shows the not-found state.
       queryClient.setQueryData<TreeNode[]>(keys.tree(projectId), (tree) => tree?.filter((node) => node.id !== itemId))
+      void queryClient.invalidateQueries({ queryKey: projectListKey })
       void queryClient.invalidateQueries({ queryKey: ['search'] })
       return queryClient.invalidateQueries({ queryKey: keys.tree(projectId) })
     },

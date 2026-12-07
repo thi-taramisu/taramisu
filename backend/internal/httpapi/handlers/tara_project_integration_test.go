@@ -87,6 +87,10 @@ func TestTaraProjectPostgresCRUD(t *testing.T) {
 		t.Fatalf("put must clear omitted fields and keep created_at: %+v", got)
 	}
 
+	// All requests share this transaction, so age the creation time to distinguish it from the audit time.
+	if _, err := tx.Exec(ctx, "UPDATE tara_project SET created_at = created_at - interval '1 day' WHERE id = $1", project.ID); err != nil {
+		t.Fatal(err)
+	}
 	req := httptest.NewRequest(http.MethodGet, collection, http.NoBody)
 	req.Header.Set("Authorization", bearer)
 	rr := httptest.NewRecorder()
@@ -97,7 +101,12 @@ func TestTaraProjectPostgresCRUD(t *testing.T) {
 	}
 	found := false
 	for _, p := range list {
-		found = found || p.ID == project.ID
+		if p.ID == project.ID {
+			found = true
+			if p.UpdatedAt == nil || !p.UpdatedAt.After(p.CreatedAt) {
+				t.Fatalf("list did not report later project activity: %+v", p)
+			}
+		}
 	}
 	if !found {
 		t.Fatalf("created project missing from list: %s", rr.Body.String())

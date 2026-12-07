@@ -10,8 +10,8 @@ describe('routing', () => {
   it('redirects / to the project list', async () => {
     renderAt('/')
 
-    expect(screen.getByRole('heading', { name: 'Projects' })).toBeInTheDocument()
-    expect(await screen.findByRole('link', { name: /headlamp system \(example\)/i })).toHaveAttribute('href', project)
+    expect(screen.getByRole('heading', { name: 'All Projects' })).toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: 'Open Headlamp System' })).toBeInTheDocument()
   })
 
   it('shows the workspace with the element tree', async () => {

@@ -1,22 +1,22 @@
-import { useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
-import { Archive, ArchiveRestore, Ellipsis, Star, Trash2 } from 'lucide-react'
+import { ProjectFilterChip } from '@/features/projects/ProjectFilterChip'
+import { PROJECT_ROLES } from '@/features/project-settings/roles'
+import { ProjectListHeader } from '@/features/projects/ProjectListHeader'
+import { useEffect, useState } from 'react'
+import { ArchiveRestore, Info, List, LayoutGrid, Search, Star } from 'lucide-react'
 import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
 import { AppHeader } from '@/components/layout/AppHeader'
 import { AppSidebar } from '@/components/layout/AppSidebar'
 import { ProjectImage } from '@/features/projects/ProjectImage'
-import { ProjectCard } from '@/features/projects/ProjectCard'
+import { Link } from 'react-router-dom'
 import { CreateProjectDialog } from '@/features/projects/CreateProjectDialog'
 import { ArchiveProjectDialog } from '@/features/projects/ArchiveProjectDialog'
 import { DeleteProjectDialog } from '@/features/projects/DeleteProjectDialog'
-import { isExampleProject } from '@/api/mocks/data/headlamp'
+import { ProjectRiskLegend } from '@/features/projects/ProjectRiskBar'
+import { CreateItemDialog } from '@/features/items/CreateItemDialog'
+import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover'
+import { ProjectCoverageLegend } from '@/features/projects/ProjectMetrics'
+import { ProjectRow } from '@/features/projects/ProjectRow'
 import type { Project } from '@/api/models/project'
 import { useTranslation } from 'react-i18next'
 import {
@@ -33,24 +33,33 @@ type MainView = 'projects' | 'archive'
 
 /** Start page: project overview, favorites, and archived projects. */
 export function ProjectListPage() {
-  const { t } = useTranslation()
+  const [now, setNow] = useState(() => new Date())
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(new Date()), 60_000)
+    return () => window.clearInterval(timer)
+  }, [])
+
+  const { t, i18n } = useTranslation()
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
   const [activeView, setActiveView] = useState<MainView>('projects')
   const [createDialogOpen, setCreateDialogOpen] = useState(false)
-  const [createDialogOpener, setCreateDialogOpener] =
-    useState<HTMLButtonElement | null>(null)
+  const [createDialogOpener, setCreateDialogOpener] = useState<HTMLButtonElement | null>(null)
+  const [tab, setTab] = useState<'all' | 'favorites' | 'shared'>('all')
+  const [filter, setFilter] = useState('')
+  const [role, setRole] = useState('')
+  const [sort, setSort] = useState('date')
+  const [grid, setGrid] = useState(false)
+  const [showAllEmpty, setShowAllEmpty] = useState(false)
+  const [firstItem, setFirstItem] = useState<{ project: Project; opener: HTMLButtonElement } | null>(null)
   const projectsQuery = useProjects()
   const createProject = useCreateProject()
   const setFavorite = useSetFavorite()
   const archiveProject = useArchiveProject()
   const restoreProject = useRestoreProject()
   const deleteProject = useDeleteProject()
-  const actionsButtons = useRef(new Map<string, HTMLButtonElement>())
-  const [deleteDialogOpener, setDeleteDialogOpener] =
-    useState<HTMLButtonElement | null>(null)
+  const [deleteDialogOpener, setDeleteDialogOpener] = useState<HTMLButtonElement | null>(null)
   const [projectToDelete, setProjectToDelete] = useState<Project | null>(null)
-  const [archiveDialogOpener, setArchiveDialogOpener] =
-    useState<HTMLButtonElement | null>(null)
+  const [archiveDialogOpener, setArchiveDialogOpener] = useState<HTMLButtonElement | null>(null)
   const [projectToArchive, setProjectToArchive] = useState<Project | null>(null)
 
   const mutations = [createProject, setFavorite, archiveProject, restoreProject, deleteProject]
@@ -59,7 +68,14 @@ export function ProjectListPage() {
     resetFailed(...mutations)
     createProject.mutate(
       { name, description: t('ui:newProjectDescription'), image },
-      { onSuccess: () => setActiveView('projects') },
+      {
+        onSuccess: () => {
+          setActiveView('projects')
+          setTab('all')
+          setRole('')
+          setFilter('')
+        },
+      },
     )
   }
 
@@ -79,8 +95,47 @@ export function ProjectListPage() {
   const projects = projectsQuery.data ?? []
   const activeProjects = projects.filter((project) => !project.archived)
   const archivedProjects = projects.filter((project) => project.archived)
+  const favorites = activeProjects.filter((project) => project.favorite)
+  const shared = activeProjects.filter((project) => project.role !== 'OWNER')
+  const tabs = { all: activeProjects, favorites, shared }
+  const visible = tabs[tab]
+    .filter(
+      (project) =>
+        (!role || project.role === role) &&
+        (project.name + ' ' + project.description).toLocaleLowerCase().includes(filter.trim().toLocaleLowerCase()),
+    )
+    .toSorted((a, b) =>
+      sort === 'name' ? a.name.localeCompare(b.name, i18n.language) : b.updatedAt.localeCompare(a.updatedAt),
+    )
   const failedMutation = mutations.find((mutation) => mutation.isError)
   const actionFailed = failedMutation !== undefined
+
+  const started = visible.filter(project => project.summary?.items !== 0)
+  const groups = grid ? [{ label: 'grid', projects: visible }] : [
+    { label: 'started', projects: started },
+    { label: 'empty', projects: visible.filter(project => project.summary?.items === 0) },
+  ]
+
+  function renderProject(project: Project) {
+    return (
+      <ProjectRow
+        key={project.id}
+        project={project}
+        grid={grid}
+        onFirstItem={(opener) => setFirstItem({ project, opener })}
+        now={now}
+        onFavorite={() => handleToggleFavorite(project)}
+        onArchive={(opener) => {
+          setArchiveDialogOpener(opener)
+          setProjectToArchive(project)
+        }}
+        onDelete={(opener) => {
+          setDeleteDialogOpener(opener)
+          setProjectToDelete(project)
+        }}
+      />
+    )
+  }
 
   return (
     <>
@@ -93,164 +148,158 @@ export function ProjectListPage() {
         <AppSidebar
           collapsed={sidebarCollapsed}
           activeView={activeView}
-          onShowProjects={() => setActiveView('projects')}
+          onShowProjects={() => {
+            setActiveView('projects')
+            setTab('all')
+            setRole('')
+            setFilter('')
+          }}
           onShowArchive={() => setActiveView('archive')}
-          onCreateProject={(opener) => {
-          setCreateDialogOpener(opener)
-          setCreateDialogOpen(true)
-        }}
-        />
+        >
+          <section>
+            <h2 className="mb-3 px-2 text-xs font-semibold tracking-wider text-muted-foreground uppercase">
+              {t('navigation.favorites')}
+            </h2>
+            {favorites.map((project) => (
+              <div key={project.id} data-slot="card" className="group flex items-center gap-1">
+                <Link
+                  to={`/projects/${project.id}`}
+                  className="flex min-w-0 flex-1 items-center gap-2 rounded-md p-2 text-left text-sm hover:bg-accent"
+                >
+                  <ProjectImage projectId={project.id} image={project.image} className="size-6 rounded-md" />
+                  <span className="truncate">{project.name}</span>
+                </Link>
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
+                  aria-label={t('ui:removeFavorite', { name: project.name })}
+                  onClick={() => handleToggleFavorite(project)}
+                >
+                  <Star className="size-3" />
+                </Button>
+              </div>
+            ))}
+          </section>
+        </AppSidebar>
 
-        <main className="min-w-0 flex-1 p-6">
-          <div className="mx-auto max-w-4xl space-y-8">
-            {projectsQuery.isPending && (
-              <p className="text-sm text-muted-foreground">{t('ui:loadingProjects')}</p>
-            )}
+        <main className="min-w-0 flex-1 p-3 sm:p-6 2xl:p-8">
+          <div className="space-y-4">
+            {projectsQuery.isPending && <p className="text-sm text-muted-foreground">{t('ui:loadingProjects')}</p>}
             {projectsQuery.isError && (
               <div className="flex items-center justify-between gap-2">
-                <p role="alert" className="text-sm text-destructive">{t('ui:theProjectsCouldNotBeLoaded')}</p>
-                <Button variant="outline" size="sm" onClick={() => void projectsQuery.refetch()}>{t('ui:retry')}</Button>
+                <p role="alert" className="text-sm text-destructive">
+                  {t('ui:theProjectsCouldNotBeLoaded')}
+                </p>
+                <Button variant="outline" size="sm" onClick={() => void projectsQuery.refetch()}>
+                  {t('ui:retry')}
+                </Button>
               </div>
             )}
             {actionFailed && (
-              <p role="alert" className="text-sm text-destructive">{t('ui:theChangeCouldNotBeSavedPleaseTryAgain')}</p>
+              <p role="alert" className="text-sm text-destructive">
+                {t('ui:theChangeCouldNotBeSavedPleaseTryAgain')}
+              </p>
             )}
             {activeView === 'projects' ? (
-              <>
-                <h1 className="text-2xl font-semibold">{t('navigation.projects')}</h1>
-                <section className="space-y-4">
-                  <div className="flex justify-end">
-                    <Link
-                      to="/design-system/colors"
-                      className="text-sm underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring"
+              <section className="space-y-4">
+                <ProjectListHeader
+                  onCreate={(button) => {
+                    setCreateDialogOpener(button)
+                    setCreateDialogOpen(true)
+                  }}
+                  onImported={() => {
+                    setFilter('')
+                    setRole('')
+                    setTab('all')
+                  }}
+                />
+                <div className="flex flex-wrap gap-4 border-b">
+                  {(Object.keys(tabs) as (keyof typeof tabs)[]).map((key) => (
+                    <button
+                      key={key}
+                      aria-pressed={tab === key}
+                      className="border-b-2 border-transparent py-2 text-sm text-muted-foreground aria-pressed:border-foreground aria-pressed:text-foreground"
+                      onClick={() => setTab(key)}
                     >
-                      {t('navigation.colourSchemes')}
-                    </Link>
+                      {t(key === 'favorites' ? 'navigation.favorites' : `workspace.${key}`)}{' '}
+                      <small className="rounded-full bg-muted px-1.5">{tabs[key].length}</small>
+                    </button>
+                  ))}
+                </div>
+                <div className="flex flex-wrap items-center gap-2 text-sm">
+                  <label className="flex w-[220px] max-w-full items-center gap-2 rounded-md border px-2">
+                    <Search size={15} />
+                    <input
+                      aria-label={t('workspace.filter')}
+                      placeholder={t('workspace.filter')}
+                      className="h-8 w-full min-w-20 bg-transparent"
+                      value={filter}
+                      onChange={(e) => setFilter(e.target.value)}
+                    />
+                  </label>
+                  <ProjectFilterChip label={t('workspace.role')} value={role} onChange={setRole}
+                    options={[{ value: '', label: t('workspace.any') },
+                      ...PROJECT_ROLES.map(option => ({ value: option.value, label: t(option.label) }))]} />
+                  <ProjectFilterChip label={t('workspace.sort')} value={sort} onChange={setSort}
+                    options={[{ value: 'date', label: t('workspace.lastUpdated') }, { value: 'name', label: t('workspace.name') }]} />
+                  <div className="ml-auto flex rounded-lg border p-0.5">
+                    <Button
+                      size="icon-sm"
+                      variant={grid ? 'ghost' : 'secondary'}
+                      aria-label={t('workspace.list')}
+                      aria-pressed={!grid}
+                      onClick={() => setGrid(false)}
+                    >
+                      <List />
+                    </Button>
+                    <Button
+                      size="icon-sm"
+                      variant={grid ? 'secondary' : 'ghost'}
+                      aria-label={t('workspace.grid')}
+                      aria-pressed={grid}
+                      onClick={() => setGrid(true)}
+                    >
+                      <LayoutGrid />
+                    </Button>
                   </div>
-                  <h2 className="text-xl font-semibold">{t('navigation.favorites')}</h2>
-
-                  <div className="flex flex-wrap gap-4">
-                    {activeProjects
-                      .filter((project) => project.favorite)
-                      .map((project) => (
-                        <ProjectCard
-                          key={project.id}
-                          projectId={project.id}
-                          name={project.name}
-                          description={project.description}
-                          image={project.image}
-                          favorite={project.favorite}
-                          onToggleFavorite={() =>
-                            handleToggleFavorite(project)
-                          }
-                        />
-                      ))}
+                </div>
+                {projectsQuery.isSuccess && visible.length === 0 && (
+                  <p className="py-8 text-sm text-muted-foreground">{t('search.noProjects')}</p>
+                )}
+                {!grid && started.length > 0 && (
+                  <div className="hidden items-center gap-2 px-2 text-xs font-medium text-muted-foreground lg:grid lg:project-table-columns">
+                    <span className="col-start-2">{t('search.types.projects')}</span>
+                    <Popover>
+                      <PopoverTrigger aria-label={t('workspace.coverageStages')} className="flex w-fit items-center gap-1">{t('workspace.taraCoverage')}<Info size={13} /></PopoverTrigger>
+                      <PopoverContent><ProjectCoverageLegend /></PopoverContent>
+                    </Popover>
+                    <span>{t('workspace.maxRisk')}</span>
+                    <span>{t('workspace.role')}</span>
+                    <span className="text-right">{t('workspace.updated')}</span>
                   </div>
-                </section>
-
-                <section className="space-y-4">
-                  <h2 className="text-xl font-semibold">{t('navigation.allProjects')}</h2>
-
-                  <div className="space-y-3">
-                    {activeProjects.map((project) => {
-                      const projectDetails = (
-                        <div className="min-w-0 flex-1">
-                          <CardTitle>{project.name}</CardTitle>
-                          <CardDescription>
-                            {project.description} &middot; {project.owner}
-                          </CardDescription>
-                        </div>
-                      )
-
-                      return (
-                        <Card key={project.id} className="py-3">
-                          <CardHeader className="flex flex-row items-center gap-4">
-                            <ProjectImage projectId={project.id} image={project.image} className="size-14 rounded-md" />
-                            <Link
-                              to={`/projects/${project.id}`}
-                              aria-label={isExampleProject(project.id) ? t('ui:exampleProjectName', { name: project.name }) : project.name}
-                              className="min-w-0 flex-1 hover:opacity-80"
-                            >
-                              {projectDetails}
-                            </Link>
-
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="icon"
-                              className="shrink-0"
-                              onClick={() => handleToggleFavorite(project)}
-                              aria-label={
-                                project.favorite
-                                  ? t('ui:removeFavorite', { name: project.name })
-                                  : t('ui:addFavorite', { name: project.name })
-                              }
-                              aria-pressed={project.favorite}
-                            >
-                              <Star
-                                className="size-5"
-                                fill={project.favorite ? 'currentColor' : 'none'}
-                              />
-                            </Button>
-
-                            <DropdownMenu>
-                              <DropdownMenuTrigger asChild>
-                                <Button
-                                  type="button"
-                                  variant="ghost"
-                                  size="icon"
-                                  className="shrink-0"
-                                  ref={(button) => {
-                                    if (button) {
-                                      actionsButtons.current.set(project.id, button)
-                                    } else {
-                                      actionsButtons.current.delete(project.id)
-                                    }
-                                  }}
-                                  aria-label={t('ui:projectActions', { name: project.name })}
-                                >
-                                  <Ellipsis className="size-5" />
-                                </Button>
-                              </DropdownMenuTrigger>
-
-                              <DropdownMenuContent align="end" className="w-max">
-                                <DropdownMenuItem
-                                  onSelect={() => {
-                                    setArchiveDialogOpener(actionsButtons.current.get(project.id) ?? null)
-                                    setProjectToArchive(project)
-                                  }}
-                                >
-                                  <Archive className="size-4" />
-                                  {t('ui:archiveProject')}
-                                </DropdownMenuItem>
-
-                                <DropdownMenuItem
-                                  variant="destructive"
-                                  onSelect={() => {
-                                    setDeleteDialogOpener(actionsButtons.current.get(project.id) ?? null)
-                                    setProjectToDelete(project)
-                                  }}
-                                >
-                                  <Trash2 className="size-4" />
-                                  {t('ui:deleteProject')}
-                                </DropdownMenuItem>
-                              </DropdownMenuContent>
-                            </DropdownMenu>
-                          </CardHeader>
-                        </Card>
-                      )
-                    })}
+                )}
+                {groups.map(({ label, projects: rows }) => rows.length > 0 && (
+                  <div key={label}>
+                    {label === 'empty' && <h2 className="mb-2 mt-5 text-sm font-semibold">{t('workspace.notStarted')} · {rows.length}</h2>}
+                    <div className={grid ? 'grid grid-cols-[repeat(auto-fill,minmax(min(100%,22rem),1fr))] gap-4' : 'divide-y border-y'}>
+                      {(label === 'empty' && !showAllEmpty ? rows.slice(0, 3) : rows).map(renderProject)}
+                    </div>
+                    {label === 'empty' && rows.length > 3 && (
+                      <Button variant="ghost" size="sm" aria-expanded={showAllEmpty} onClick={() => setShowAllEmpty(!showAllEmpty)}>
+                        {showAllEmpty ? t('workspace.showFewer') : t('workspace.moreEmpty', { count: rows.length - 3 })}
+                      </Button>
+                    )}
                   </div>
-                </section>
-              </>
+                ))}
+                {grid && visible.length > 0 && <ProjectRiskLegend />}
+              </section>
             ) : (
               <section className="space-y-4">
                 <h1 className="text-xl font-semibold">{t('navigation.archive')}</h1>
 
                 {archivedProjects.length === 0 ? (
-                  <p className="text-sm text-muted-foreground">
-                    {t('ui:noArchivedProjects')}
-                  </p>
+                  <p className="text-sm text-muted-foreground">{t('ui:noArchivedProjects')}</p>
                 ) : (
                   <div className="space-y-3">
                     {archivedProjects.map((project) => (
@@ -286,6 +335,9 @@ export function ProjectListPage() {
           </div>
         </main>
       </div>
+
+      {firstItem && <CreateItemDialog projectId={firstItem.project.id} projectName={firstItem.project.name}
+        open returnFocusTo={firstItem.opener} onOpenChange={(open) => { if (!open) setFirstItem(null) }} />}
 
       <CreateProjectDialog
         open={createDialogOpen}

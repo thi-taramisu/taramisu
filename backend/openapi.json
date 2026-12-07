@@ -2882,6 +2882,85 @@
         ],
         "type": "object"
       },
+      "ProjectSummary": {
+        "additionalProperties": false,
+        "properties": {
+          "assets": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "assets_with_damage": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "damages": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "damages_with_threats": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "items": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "items_with_assets": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "max_risk": {
+            "description": "Highest calculated risk score in the project, or null when no score exists.",
+            "format": "int32",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "paths": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "risk_counts": {
+            "description": "Threat counts for risk levels 1 through 5, using each threat’s highest score.",
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "maxItems": 5,
+            "minItems": 5,
+            "type": "array"
+          },
+          "threats": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "threats_with_paths": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "unrated": {
+            "description": "Threat scenarios without a calculated risk value.",
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "risk_counts",
+          "items",
+          "assets",
+          "damages",
+          "threats",
+          "paths",
+          "items_with_assets",
+          "assets_with_damage",
+          "damages_with_threats",
+          "threats_with_paths",
+          "unrated",
+          "max_risk"
+        ],
+        "type": "object"
+      },
       "ReadyOutputBody": {
         "additionalProperties": false,
         "properties": {
@@ -3233,6 +3312,15 @@
               "EDITOR",
               "OWNER"
             ],
+            "type": "string"
+          },
+          "summary": {
+            "$ref": "#/components/schemas/ProjectSummary",
+            "description": "Coverage and risk totals returned by the project list."
+          },
+          "updated_at": {
+            "description": "Latest recorded project activity, returned by the project list.",
+            "format": "date-time",
             "type": "string"
           },
           "version": {

@@ -42,12 +42,11 @@ export function ApiProvider({
 }) {
   const { accessToken, signOut } = useAuth()
   // Created once, so the mocked parts of the projects survive a new token (and with it a new client).
+  const defaultMocks = useMemo(() => createMockItemApi(createExampleProjectApi()), [])
   const projectMocks = useMemo(
-    () => ({ extras: createMockProjectExtras(), example: createExampleProjectApi() }),
-    [],
+    () => ({ extras: createMockProjectExtras(), example: defaultMocks.projects }),
+    [defaultMocks],
   )
-  // Created once, so edits in the item mocks survive a new token (and with it a new project service).
-  const defaultMocks = useMemo(() => createMockItemApi(), [])
 
   const client = useMemo(
     () =>

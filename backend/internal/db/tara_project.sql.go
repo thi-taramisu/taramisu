@@ -149,14 +149,49 @@ func (q *Queries) ListPurgeableTaraProjects(ctx context.Context, cutoff pgtype.T
 }
 
 const listTaraProjects = `-- name: ListTaraProjects :many
-SELECT p.id, p.name, p.description, p.archived_at, p.default_rating_method, p.created_at, p.version, max(a.project_role)::project_role AS role
-FROM tara_project p
-JOIN project_role_assignment a ON a.tara_project_id = p.id
-LEFT JOIN iam_group g ON g.id = a.group_id
-WHERE p.deleted_at IS NULL
-  AND (a.user_id = $1 OR g.external_iam_group_id = ANY($2::text[]))
-  AND ($3::boolean IS NULL OR (p.archived_at IS NOT NULL) = $3::boolean)
-GROUP BY p.id
+WITH visible AS (
+    SELECT p.id, p.name, p.description, p.archived_at, p.default_rating_method, p.created_at, p.version, max(a.project_role)::project_role AS role
+    FROM tara_project p
+    JOIN project_role_assignment a ON a.tara_project_id = p.id
+    LEFT JOIN iam_group g ON g.id = a.group_id
+    WHERE p.deleted_at IS NULL
+      AND (a.user_id = $1 OR g.external_iam_group_id = ANY($2::text[]))
+      AND ($3::boolean IS NULL OR (p.archived_at IS NOT NULL) = $3::boolean)
+    GROUP BY p.id
+)
+SELECT p.id, p.name, p.description, p.archived_at, p.default_rating_method, p.created_at, p.version, p.role,
+    GREATEST(p.created_at, (SELECT max(e.occurred_at) FROM audit_event e WHERE e.tara_project_id = p.id))::timestamptz AS updated_at,
+    (SELECT count(*) FROM item_definition i WHERE i.tara_project_id = p.id) AS items,
+    (SELECT count(*) FROM asset a WHERE a.tara_project_id = p.id) AS assets,
+    (SELECT count(DISTINCT a.item_definition_id) FROM asset a WHERE a.tara_project_id = p.id) AS items_with_assets,
+    (SELECT count(*) FROM damage_scenario d WHERE d.tara_project_id = p.id) AS damages,
+    (SELECT count(DISTINCT a.id) FROM asset a
+     JOIN asset_cybersecurity_property c ON c.asset_id = a.id
+     JOIN damage_scenario_asset_property l ON l.asset_cybersecurity_property_id = c.id
+     WHERE a.tara_project_id = p.id) AS assets_with_damage,
+    (SELECT count(*) FROM threat_scenario t WHERE t.tara_project_id = p.id) AS threats,
+    (SELECT count(DISTINCT d.id) FROM damage_scenario d
+     JOIN threat_damage_link l ON l.damage_scenario_id = d.id
+     WHERE d.tara_project_id = p.id) AS damages_with_threats,
+    (SELECT count(*) FROM attack_path a WHERE a.tara_project_id = p.id) AS paths,
+    (SELECT count(DISTINCT t.id) FROM threat_scenario t
+     JOIN threat_attack_path_link l ON l.threat_scenario_id = t.id
+     WHERE t.tara_project_id = p.id) AS threats_with_paths,
+    risks.unrated, risks.highest_risk, risks.risk_counts
+FROM visible p
+CROSS JOIN LATERAL (
+    SELECT count(*) FILTER (WHERE score IS NULL) AS unrated,
+        coalesce(max(score), 0)::integer AS highest_risk,
+        ARRAY[count(*) FILTER (WHERE score = 1), count(*) FILTER (WHERE score = 2),
+              count(*) FILTER (WHERE score = 3), count(*) FILTER (WHERE score = 4),
+              count(*) FILTER (WHERE score = 5)]::bigint[] AS risk_counts
+    FROM (
+        SELECT max(r.risk_score) AS score
+        FROM threat_scenario t LEFT JOIN risk_value r ON r.threat_scenario_id = t.id
+        WHERE t.tara_project_id = p.id
+        GROUP BY t.id
+    ) AS threat_scores
+) AS risks
 ORDER BY p.created_at DESC, p.id
 `
 
@@ -175,6 +210,19 @@ type ListTaraProjectsRow struct {
 	CreatedAt           pgtype.Timestamptz
 	Version             int32
 	Role                ProjectRole
+	UpdatedAt           pgtype.Timestamptz
+	Items               int64
+	Assets              int64
+	ItemsWithAssets     int64
+	Damages             int64
+	AssetsWithDamage    int64
+	Threats             int64
+	DamagesWithThreats  int64
+	Paths               int64
+	ThreatsWithPaths    int64
+	Unrated             int64
+	HighestRisk         int32
+	RiskCounts          []int64
 }
 
 // List only projects the caller has a role in, with the caller's highest role. Projects marked as
@@ -197,6 +245,19 @@ func (q *Queries) ListTaraProjects(ctx context.Context, arg ListTaraProjectsPara
 			&i.CreatedAt,
 			&i.Version,
 			&i.Role,
+			&i.UpdatedAt,
+			&i.Items,
+			&i.Assets,
+			&i.ItemsWithAssets,
+			&i.Damages,
+			&i.AssetsWithDamage,
+			&i.Threats,
+			&i.DamagesWithThreats,
+			&i.Paths,
+			&i.ThreatsWithPaths,
+			&i.Unrated,
+			&i.HighestRisk,
+			&i.RiskCounts,
 		); err != nil {
 			return nil, err
 		}

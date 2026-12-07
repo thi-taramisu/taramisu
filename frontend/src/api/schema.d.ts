@@ -1818,6 +1818,38 @@ export interface components {
              */
             version: number;
         };
+        ProjectSummary: {
+            /** Format: int64 */
+            assets: number;
+            /** Format: int64 */
+            assets_with_damage: number;
+            /** Format: int64 */
+            damages: number;
+            /** Format: int64 */
+            damages_with_threats: number;
+            /** Format: int64 */
+            items: number;
+            /** Format: int64 */
+            items_with_assets: number;
+            /**
+             * Format: int32
+             * @description Highest calculated risk score in the project, or null when no score exists.
+             */
+            max_risk: number | null;
+            /** Format: int64 */
+            paths: number;
+            /** @description Threat counts for risk levels 1 through 5, using each threat’s highest score. */
+            risk_counts: number[];
+            /** Format: int64 */
+            threats: number;
+            /** Format: int64 */
+            threats_with_paths: number;
+            /**
+             * Format: int64
+             * @description Threat scenarios without a calculated risk value.
+             */
+            unrated: number;
+        };
         ReadyOutputBody: {
             message: string;
             status: string;
@@ -1936,6 +1968,13 @@ export interface components {
             name: string;
             /** @enum {string} */
             role: "VIEWER" | "EDITOR" | "OWNER";
+            /** @description Coverage and risk totals returned by the project list. */
+            summary?: components["schemas"]["ProjectSummary"];
+            /**
+             * Format: date-time
+             * @description Latest recorded project activity, returned by the project list.
+             */
+            updated_at?: string;
             /**
              * Format: int32
              * @description Raised by every change of the settings; send it as If-Match to change or delete the project.

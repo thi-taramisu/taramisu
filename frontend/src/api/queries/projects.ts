@@ -5,8 +5,10 @@ import type { NewProject, Project, ProjectUpdate } from '../models/project'
 
 // The list has its own key: everything below a project uses the prefix ['projects', projectId] (see
 // `items.ts`), and refreshing the list must not refetch every project's tree.
+export const projectListKey = ['project-list'] as const
+
 const keys = {
-  list: ['project-list'] as const,
+  list: projectListKey,
   project: (projectId: string) => ['projects', projectId, 'details'] as const,
 }
 
@@ -34,7 +36,7 @@ export function useProjectAccess(projectId: string) {
   }
 }
 
-/** Writes a changed or new project into its query and the list, without refetching the list. */
+/** Keep edits visible immediately and refresh the list-only coverage data. */
 function useStoreProject() {
   const queryClient = useQueryClient()
   return (project: Project) => {
@@ -43,9 +45,10 @@ function useStoreProject() {
     queryClient.setQueryData<Project[]>(keys.list, (projects) => {
       if (!projects) return projects
       return projects.some((p) => p.id === project.id)
-        ? projects.map((p) => (p.id === project.id ? project : p))
+        ? projects.map((p) => (p.id === project.id ? { ...project, summary: project.summary ?? p.summary } : p))
         : [...projects, project]
     })
+    void queryClient.invalidateQueries({ queryKey: keys.list })
   }
 }
 
@@ -60,6 +63,26 @@ export function useCreateProject() {
   const api = useApi()
   const store = useStoreProject()
   return useSessionMutation({ mutationFn: (body: NewProject) => api.projects.create(body), onSuccess: store })
+}
+
+/** Import a project export atomically. The backend validates its format and references. */
+export function useImportProject() {
+  const { client } = useApi()
+  const queryClient = useQueryClient()
+  return useSessionMutation({
+    mutationFn: async (file: File) => {
+      const body = JSON.parse(await file.text())
+      const result = await client.POST('/api/v1/projects/import', { body })
+      if (!result.data) throw new Error(result.error?.detail ?? result.response.statusText)
+      return result.data.id
+    },
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: keys.list }),
+        queryClient.invalidateQueries({ queryKey: ['search'] }),
+      ])
+    },
+  })
 }
 
 /** Renames a project, i.e. changes its name and description. */

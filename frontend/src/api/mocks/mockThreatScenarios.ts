@@ -86,6 +86,27 @@ function updateRiskValues(
   return values
 }
 
+export function threatRisks(entry: StoredItem, threatId: string): ThreatScenarioRisks {
+  const relations = relationsOf(entry, threatId)
+  const damageScenarios = relations.damageScenarios.map(({ id, code, name, causes }) => ({
+    id,
+    code,
+    name,
+    targetedCauses: causes.filter((cause) => relations.targets.some((target) => target.assetId === cause.asset.id && target.property === cause.property)),
+    impactRatings: entry.impactRatings
+      .filter((rating) => rating.damage_scenario_id === id)
+      .map(({ id: ratingId, impact_category, rating_value }) => ({ id: ratingId, impact_category, rating_value })),
+  }))
+  const attackPaths = relations.attackPaths.map((path) => ({
+    ...path,
+    feasibility: entry.attackFeasibilityRatings.find((rating) => rating.attack_path_id === path.id)?.feasibility_rating ?? null,
+    isPartial: entry.attackPaths.find((ap) => ap.id === path.id)?.is_partial_early_stage ?? false,
+  }))
+  const feasibility = aggregateFeasibility(attackPaths)
+  const riskValues = updateRiskValues(entry, threatId, damageScenarios, feasibility?.rating)
+  return { damageScenarios, attackPaths, feasibility, riskValues }
+}
+
 /** MOCK: threat scenario service on the stored data of the in-memory item API. */
 export function createMockThreatScenarioService(db: Map<string, StoredItem>): ThreatScenarioService {
   function findThreatScenario(projectId: string, threatScenarioId: string) {
@@ -134,24 +155,7 @@ export function createMockThreatScenarioService(db: Map<string, StoredItem>): Th
     risks: (projectId, threatScenarioId) =>
       run((): ThreatScenarioRisks => {
         const { entry, scenario } = findThreatScenario(projectId, threatScenarioId)
-        const relations = relationsOf(entry, scenario.id)
-        const damageScenarios = relations.damageScenarios.map(({ id, code, name, causes }) => ({
-          id,
-          code,
-          name,
-          targetedCauses: causes.filter((cause) => relations.targets.some((target) => target.assetId === cause.asset.id && target.property === cause.property)),
-          impactRatings: entry.impactRatings
-            .filter((rating) => rating.damage_scenario_id === id)
-            .map(({ id: ratingId, impact_category, rating_value }) => ({ id: ratingId, impact_category, rating_value })),
-        }))
-        const attackPaths = relations.attackPaths.map((path) => ({
-          ...path,
-          feasibility: entry.attackFeasibilityRatings.find((rating) => rating.attack_path_id === path.id)?.feasibility_rating ?? null,
-          isPartial: entry.attackPaths.find((ap) => ap.id === path.id)?.is_partial_early_stage ?? false,
-        }))
-        const feasibility = aggregateFeasibility(attackPaths)
-        const riskValues = updateRiskValues(entry, scenario.id, damageScenarios, feasibility?.rating)
-        return { damageScenarios, attackPaths, feasibility, riskValues }
+        return threatRisks(entry, scenario.id)
       }),
     linkDamageScenario: (projectId, threatScenarioId, damageScenarioId) =>
       run(() => {

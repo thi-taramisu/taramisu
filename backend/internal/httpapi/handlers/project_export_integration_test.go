@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 
@@ -231,4 +232,32 @@ func TestProjectExportPostgres(t *testing.T) {
 			t.Fatalf("status = %d, want 403 or 404", rr.Code)
 		}
 	})
+	t.Run("list summary counts unique covered parents and unrated threats", func(t *testing.T) {
+		if _, err := tx.Exec(ctx, `INSERT INTO threat_scenario (item_definition_id, tara_project_id, display_number, title)
+            SELECT item_definition_id, tara_project_id, 3, 'Unrated' FROM threat_scenario WHERE tara_project_id=$1 LIMIT 1`, exportProjectID); err != nil {
+			t.Fatal(err)
+		}
+		req := httptest.NewRequest(http.MethodGet, "/api/v1/projects", http.NoBody)
+		req.Header.Set("Authorization", alice)
+		rr := httptest.NewRecorder()
+		handler.ServeHTTP(rr, req)
+		var projects []handlers.TaraProjectBody
+		if err := json.Unmarshal(rr.Body.Bytes(), &projects); err != nil || rr.Code != http.StatusOK {
+			t.Fatal(rr.Body.String())
+		}
+		for _, p := range projects {
+			if p.ID != exportProjectID {
+				continue
+			}
+			s := p.Summary
+			if s == nil || s.Items != 1 || s.Assets != 2 || s.Damages != 2 || s.Threats != 3 || s.Paths != 2 ||
+				s.ItemsWithAssets != 1 || s.AssetsWithDamage != 1 || s.DamagesWithThreats != 2 || s.ThreatsWithPaths != 2 ||
+				s.MaxRisk == nil || *s.MaxRisk != 4 || s.Unrated != 1 || !slices.Equal(s.RiskCounts, []int64{0, 0, 0, 2, 0}) {
+				t.Fatalf("unexpected summary: %+v", s)
+			}
+			return
+		}
+		t.Fatal("missing fixture project")
+	})
+
 }

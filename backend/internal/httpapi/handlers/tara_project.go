@@ -65,13 +65,31 @@ func (h *TaraProject) Register(api huma.API) {
 	Register(api, del, project(PermManage).AllowArchived(), h.Delete)
 }
 
+// ProjectSummary counts each entity once regardless of how many links or ratings it has.
+type ProjectSummary struct {
+	RiskCounts         []int64 `json:"risk_counts" nullable:"false" minItems:"5" maxItems:"5" doc:"Threat counts for risk levels 1 through 5, using each threat’s highest score."`
+	Items              int64   `json:"items"`
+	Assets             int64   `json:"assets"`
+	Damages            int64   `json:"damages"`
+	Threats            int64   `json:"threats"`
+	Paths              int64   `json:"paths"`
+	ItemsWithAssets    int64   `json:"items_with_assets"`
+	AssetsWithDamage   int64   `json:"assets_with_damage"`
+	DamagesWithThreats int64   `json:"damages_with_threats"`
+	ThreatsWithPaths   int64   `json:"threats_with_paths"`
+	Unrated            int64   `json:"unrated" doc:"Threat scenarios without a calculated risk value."`
+	MaxRisk            *int32  `json:"max_risk" doc:"Highest calculated risk score in the project, or null when no score exists."`
+}
+
 type TaraProjectBody struct {
-	ArchivedAt          *time.Time `json:"archived_at" doc:"Archive timestamp; null for an active project"`
-	DefaultRatingMethod *string    `json:"default_rating_method" enum:"ATTACK_POTENTIAL,CVSS,ATTACK_VECTOR" doc:"Default for new attack paths; null falls back to ATTACK_POTENTIAL"`
-	ID                  string     `json:"id" format:"uuid"`
-	Name                string     `json:"name"`
-	Description         *string    `json:"description,omitempty"`
-	CreatedAt           time.Time  `json:"created_at"`
+	UpdatedAt           *time.Time      `json:"updated_at,omitempty" doc:"Latest recorded project activity, returned by the project list."`
+	Summary             *ProjectSummary `json:"summary,omitempty" doc:"Coverage and risk totals returned by the project list."`
+	ArchivedAt          *time.Time      `json:"archived_at" doc:"Archive timestamp; null for an active project"`
+	DefaultRatingMethod *string         `json:"default_rating_method" enum:"ATTACK_POTENTIAL,CVSS,ATTACK_VECTOR" doc:"Default for new attack paths; null falls back to ATTACK_POTENTIAL"`
+	ID                  string          `json:"id" format:"uuid"`
+	Name                string          `json:"name"`
+	Description         *string         `json:"description,omitempty"`
+	CreatedAt           time.Time       `json:"created_at"`
 	// Role is the caller's highest role in the project.
 	Role    db.ProjectRole `json:"role" enum:"VIEWER,EDITOR,OWNER"`
 	Version int32          `json:"version" doc:"Raised by every change of the settings; send it as If-Match to change or delete the project."`
@@ -178,9 +196,19 @@ func (h *TaraProject) List(ctx context.Context, in *ListTaraProjectsInput) (*Tar
 	}
 	out := &TaraProjectListOutput{Body: make([]TaraProjectBody, 0, len(projects))}
 	for _, p := range projects {
-		out.Body = append(out.Body, toTaraProjectBody(db.TaraProject{
+		body := toTaraProjectBody(db.TaraProject{
 			ID: p.ID, Name: p.Name, Description: p.Description, CreatedAt: p.CreatedAt, DefaultRatingMethod: p.DefaultRatingMethod, ArchivedAt: p.ArchivedAt, Version: p.Version,
-		}, p.Role))
+		}, p.Role)
+		body.UpdatedAt = &p.UpdatedAt.Time
+		body.Summary = &ProjectSummary{
+			Items: p.Items, Assets: p.Assets, Damages: p.Damages, Threats: p.Threats, Paths: p.Paths,
+			ItemsWithAssets: p.ItemsWithAssets, AssetsWithDamage: p.AssetsWithDamage,
+			DamagesWithThreats: p.DamagesWithThreats, ThreatsWithPaths: p.ThreatsWithPaths, Unrated: p.Unrated, RiskCounts: p.RiskCounts,
+		}
+		if p.HighestRisk > 0 {
+			body.Summary.MaxRisk = &p.HighestRisk
+		}
+		out.Body = append(out.Body, body)
 	}
 	return out, nil
 }

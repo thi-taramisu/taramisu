@@ -7,6 +7,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { ApiProvider } from '../ApiProvider'
 import { createApiClient } from '../client'
 import { createMockItemApi } from '../mocks/mockItemApi'
+import { useImportProject } from './projects'
 import { useCurrentUser } from './backend'
 
 const baseUrl = 'http://api.test'
@@ -46,4 +47,15 @@ describe('useCurrentUser', () => {
 
     await waitFor(() => expect(result.current.error?.status).toBe(401))
   })
+})
+
+it('sends an exported document to the import endpoint and returns the new project ID', async () => {
+  const document = { format_version: 1, project: { name: 'Gateway' }, items: [] }
+  server.use(http.post(`${baseUrl}/api/v1/projects/import`, async ({request}) => {
+    expect(await request.json()).toEqual(document)
+    return HttpResponse.json({ id: 'imported' }, {status: 201})
+  }))
+  const { result } = renderHook(() => useImportProject(), { wrapper })
+  await expect(result.current.mutateAsync(new File([JSON.stringify(document)], 'project.json'))).resolves.toBe('imported')
+  await expect(result.current.mutateAsync(new File(['invalid'], 'invalid.json'))).rejects.toThrow(SyntaxError)
 })

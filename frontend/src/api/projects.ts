@@ -33,7 +33,8 @@ export function createProjectApi(
       name: body.name,
       description: body.description ?? '',
       role: body.role,
-      updatedAt: body.created_at,
+      updatedAt: body.updated_at ?? body.created_at,
+      summary: body.summary,
       ...extras.get(body.id),
     }
   }

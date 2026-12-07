@@ -31,6 +31,7 @@ import {
 } from './mockStore'
 import { createMockAssetService } from './mockAssets'
 import { createMockAttackPathService } from './mockAttackPaths'
+import { summarizeMockProject } from './mockProjectSummary'
 import { createMockThreatScenarioService } from './mockThreatScenarios'
 
 // MOCK: in-memory item API for tests and the example project, which the real item service (`../items.ts`)
@@ -143,9 +144,16 @@ export function createMockItemApi(projects: ProjectService = createMockProjectAp
     ]
   })
 
+  const summaryFor = (id: string) => summarizeMockProject([...db.values()].filter(entry => entry.item.tara_project_id === id))
+  const projectList: ProjectService = {
+    ...projects,
+    list: async () => (await projects.list()).map(project => ({
+      ...project, summary: summaryFor(project.id),
+    })),
+  }
   return {
-    projects,
-    search: createMockSearchService(projects, documents),
+    projects: projectList,
+    search: createMockSearchService(projectList, documents),
     searchWith: (other) => createMockSearchService(other, documents),
     items: {
       list: (projectId, page) => run(() => {
