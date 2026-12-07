@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next'
-import type { FormEvent } from 'react'
+import { useState, type FormEvent } from 'react'
 import { useParams } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -7,6 +7,7 @@ import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { generatedProjectImage } from '../projects/projectImageSource'
 import { ApiError, isNotFound } from '../../api/errors'
+import { isVersionConflict } from '../../api/versions'
 import type { Project } from '../../api/models/project'
 import { resetFailed, useProject, useProjectAccess, useUpdateProject } from '../../api/queries/projects'
 import { ProjectImageInput } from './ProjectImageInput'
@@ -14,6 +15,7 @@ import { ProjectLifecycleSettings } from './ProjectLifecycleSettings'
 
 /** Translation key of the message for a failed save. */
 function saveError(error: unknown) {
+  if (isVersionConflict(error)) return 'ui:recordVersionConflict'
   if (error instanceof ApiError && error.status === 403) return 'ui:onlyOwnersCanChangeTheProject'
   return 'ui:theProjectCouldNotBeSavedPleaseTryAgain'
 }
@@ -24,6 +26,8 @@ function DetailsForm({ project }: { project: Project }) {
   // The backend lets only owners change the project settings (`update-tara-project`).
   const canEdit = useProjectAccess(project.id).canEdit && project.role === 'OWNER'
   const updateProject = useUpdateProject()
+  // Keep the version that the uncontrolled fields were populated from, including during a background refetch.
+  const [version, setVersion] = useState(project.version)
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -31,9 +35,10 @@ function DetailsForm({ project }: { project: Project }) {
     const form = new FormData(event.currentTarget)
     updateProject.mutate({
       projectId: project.id,
+      version,
       name: String(form.get('name') ?? ''),
       description: String(form.get('description') ?? ''),
-    })
+    }, { onSuccess: (saved) => setVersion(saved.version) })
   }
 
   return (
@@ -98,8 +103,9 @@ export function GeneralSettings() {
           </Button>
         </div>
       )}
-      {/* Keyed by the project, so the fields show its values when another project's settings open. */}
-      {project.data && <DetailsForm key={project.data.id} project={project.data} />}
+      {/* Keyed by the project, so the fields show its values when another project's settings open, and by its
+          archived state: archiving and unarchiving raise the version, and the read-only form has no draft to keep. */}
+      {project.data && <DetailsForm key={`${project.data.id}:${project.data.archived}`} project={project.data} />}
       {/* Outside the form, so its buttons do not submit it. */}
       <ProjectLifecycleSettings projectId={projectId} />
     </div>
