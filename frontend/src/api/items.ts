@@ -1,15 +1,18 @@
 import { QueryClient } from '@tanstack/react-query'
+import { createAssetApi } from './assets'
 import type { ApiClient } from './client'
-import { ApiError } from './errors'
 import { isExampleProject } from './mocks/data/headlamp'
+import type { Asset, ItemAsset } from './models/asset'
 import { readAllPages, type PageRequest } from './pagination'
+import type { AssetService } from './services/assets'
 import type { ItemApi, ItemContentService, ItemService } from './services/items'
 import { createDamageScenarioApi } from './damageScenarios'
 import { unwrap } from './unwrap'
 import { ifMatch } from './versions'
 
-// REAL: item definitions and damage scenarios use their backend routes. The Headlamp example
-// is served entirely by the mock API. Other entity adapters are added in their own tickets.
+// REAL: item definitions on `/api/v1/projects/{project_id}/item-definitions` and their assets (`./assets.ts`).
+// Damage scenarios also use their backend routes; risks, threats and attack paths remain unavailable. The example
+// project is served completely by the mock item API until it lives in the backend.
 
 const collection = '/api/v1/projects/{project_id}/item-definitions'
 const member = '/api/v1/projects/{project_id}/item-definitions/{item_id}'
@@ -17,6 +20,11 @@ const member = '/api/v1/projects/{project_id}/item-definitions/{item_id}'
 const inProject = (projectId: string) => ({ params: { path: { project_id: projectId } } })
 const inItem = (projectId: string, itemId: string) => ({ params: { path: { project_id: projectId, item_id: itemId } } })
 const none = async () => []
+
+/** Asset row of the item views. Scenarios are not connected yet, so real assets have no counts or risk. */
+function toItemAsset({ id, code, name, properties }: Asset): ItemAsset {
+  return { id, code, name, component: '', properties: properties.map((p) => p.property), damageScenarios: 0, threatScenarios: 0, maxRisk: null }
+}
 
 export function createItemApi(client: ApiClient, example: ItemApi, queryClient = new QueryClient()): ItemApi {
   const items: ItemService = {
@@ -51,16 +59,23 @@ export function createItemApi(client: ApiClient, example: ItemApi, queryClient =
   }
 
   const damage = createDamageScenarioApi(client, items, example.damageScenarios, queryClient)
+  const realAssets = createAssetApi(client, items.list)
 
   const content: ItemContentService = {
-    children: (projectId, itemId) => isExampleProject(projectId)
-      ? example.content.children(projectId, itemId) : damage.tree(projectId, itemId).then((tree) => tree.children),
-    unassigned: (projectId, itemId) => isExampleProject(projectId)
-      ? example.content.unassigned(projectId, itemId) : damage.tree(projectId, itemId).then((tree) => tree.unassigned),
-    assets: (projectId, itemId) => (isExampleProject(projectId) ? example.content.assets(projectId, itemId) : damage.assets(projectId, itemId)),
+    children: async (projectId, itemId) => {
+      if (isExampleProject(projectId)) return example.content.children(projectId, itemId)
+      const [assets, scenarios] = await Promise.all([realAssets.names(projectId, itemId), damage.tree(projectId, itemId)])
+      return [...assets.map(({ id, code, name }) => ({ type: 'assets' as const, id, code, name })), ...scenarios.children]
+    },
+    // Damage scenarios without asset property links appear under Unassigned.
+    unassigned: (projectId, itemId) => (isExampleProject(projectId) ? example.content.unassigned(projectId, itemId) : damage.tree(projectId, itemId).then((tree) => tree.unassigned)),
+    assets: async (projectId, itemId) => {
+      if (isExampleProject(projectId)) return example.content.assets(projectId, itemId)
+      return (await realAssets.list(projectId, itemId)).map(toItemAsset)
+    },
     addAsset: async (projectId, itemId, asset) => {
       if (isExampleProject(projectId)) return example.content.addAsset(projectId, itemId, asset)
-      throw new ApiError(501, 'Assets cannot be added to this project yet.')
+      return toItemAsset(await realAssets.create(projectId, itemId, asset))
     },
     risks: (projectId, itemId) => (isExampleProject(projectId) ? example.content.risks(projectId, itemId) : none()),
     threatScenarios: (projectId, itemId) =>
@@ -70,11 +85,19 @@ export function createItemApi(client: ApiClient, example: ItemApi, queryClient =
     attackPaths: (projectId, itemId) => (isExampleProject(projectId) ? example.content.attackPaths(projectId, itemId) : none()),
   }
 
-  // Other entity services remain mocked until their separate adapters are integrated.
+  const assetsOf = (projectId: string) => (isExampleProject(projectId) ? example.assets : realAssets.service)
+  const assets: AssetService = {
+    get: (projectId, assetId) => assetsOf(projectId).get(projectId, assetId),
+    update: (projectId, assetId, body, seen) => assetsOf(projectId).update(projectId, assetId, body, seen),
+    relations: (projectId, assetId) => assetsOf(projectId).relations(projectId, assetId),
+    delete: (projectId, assetId, version) => assetsOf(projectId).delete(projectId, assetId, version),
+  }
+
+  // Scenarios and attack paths only exist in the example project, so their mocks serve every request.
   return {
     items,
     content,
-    assets: example.assets,
+    assets,
     damageScenarios: damage.service,
     threatScenarios: example.threatScenarios,
     attackPaths: example.attackPaths,

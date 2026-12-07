@@ -1,4 +1,4 @@
-import { ApiError } from '../../api/errors'
+import { isVersionConflict } from '../../api/versions'
 import { useTranslation } from 'react-i18next'
 import { useId, useState, type FormEvent } from 'react'
 import { useParams } from 'react-router-dom'
@@ -123,7 +123,7 @@ function DefinitionForm({ projectId, scenario }: { projectId: string; scenario: 
             {update.isSuccess && !dirty && t('ui:saved')}
           </output>
           {update.isError && (
-            <p role="alert" className="text-sm text-destructive">{t(update.error instanceof ApiError && update.error.status === 412 ? 'ui:concurrentChange' : 'ui:saveDamageError')}</p>
+            <p role="alert" className="text-sm text-destructive">{t(isVersionConflict(update.error) ? 'ui:concurrentChange' : 'ui:saveDamageError')}</p>
           )}
         </div>
       )}

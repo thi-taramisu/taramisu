@@ -61,7 +61,7 @@ function api() {
       return HttpResponse.json(row)
     }),
     http.get(`${base}/assets`, () =>
-      HttpResponse.json([{ id: 'asset-real', item_definition_id: itemId, name: 'Firmware' }]),
+      HttpResponse.json([{ id: 'asset-real', display_id: 'AS-1', item_definition_id: itemId, name: 'Firmware' }]),
     ),
     http.get(`${base}/assets/asset-real/cybersecurity-properties`, () =>
       HttpResponse.json([{ id: 'property-real', asset_id: 'asset-real', property_type: 'INTEGRITY' }]),
@@ -120,7 +120,10 @@ describe('damage scenario backend integration', () => {
     const [children, unassigned] = await Promise.all([
       service.content.children(projectId, itemId), service.content.unassigned(projectId, itemId),
     ])
-    expect(children).toEqual([{ type: 'damage-scenarios', id: scenario.id, name: scenario.title, code: 'DS-1' }])
+    expect(children).toEqual([
+      { type: 'assets', id: 'asset-real', name: 'Firmware', code: 'AS-1' },
+      { type: 'damage-scenarios', id: scenario.id, name: scenario.title, code: 'DS-1' },
+    ])
     expect(unassigned).toEqual([])
     expect(loads).toBe(1)
   })

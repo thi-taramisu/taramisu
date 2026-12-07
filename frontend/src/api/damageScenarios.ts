@@ -8,7 +8,8 @@ import type { DamageScenario, DamageScenarioRelations, ImpactRating } from './mo
 import type { DamageScenarioService } from './services/damageScenarios'
 import type { ItemService } from './services/items'
 import { isExampleProject } from './mocks/data/headlamp'
-import { allPages, unwrap } from './unwrap'
+import { unwrap } from './unwrap'
+import { readAllPages, type PageRequest } from './pagination'
 
 type Schemas = components['schemas']
 const collection = '/api/v1/item-definitions/{item_definition_id}/damage-scenarios'
@@ -23,8 +24,8 @@ const threatLinkMember = '/api/v1/item-definitions/{item_definition_id}/threat-d
 const propertyNames = { CONFIDENTIALITY: 'C', INTEGRITY: 'I', AVAILABILITY: 'A' } as const
 
 const inItem = (itemId: string) => ({ params: { path: { item_definition_id: itemId } } })
-const pageInItem = (itemId: string, offset: number) => ({
-  params: { path: { item_definition_id: itemId }, query: { limit: 100, offset } },
+const pageInItem = (itemId: string, query: PageRequest) => ({
+  params: { path: { item_definition_id: itemId }, query },
 })
 const ifMatch = requireVersion
 const inScenario = (itemId: string, id: string) => ({ params: { path: { item_definition_id: itemId, id } } })
@@ -56,17 +57,17 @@ export function createDamageScenarioApi(client: ApiClient, items: ItemService, e
   const list = async (projectId: string, itemId: string) => (await scope.list(projectId, itemId)).map(scenarioView)
   async function loadAssets(projectId: string, itemId: string) {
     await scope.checkItem(projectId, itemId)
-    const rows = await allPages((offset) =>
-      unwrap(client.GET('/api/v1/item-definitions/{item_definition_id}/assets', pageInItem(itemId, offset))),
+    const rows = await readAllPages((query) =>
+      unwrap(client.GET('/api/v1/item-definitions/{item_definition_id}/assets', pageInItem(itemId, query))).then((page) => page ?? []),
     )
     return Promise.all(
       rows.map(async (asset) => {
-        const properties = await allPages((offset) =>
+        const properties = await readAllPages((query) =>
           unwrap(
             client.GET('/api/v1/item-definitions/{item_definition_id}/assets/{asset_id}/cybersecurity-properties', {
-              params: { path: { item_definition_id: itemId, asset_id: asset.id }, query: { limit: 100, offset } },
+              params: { path: { item_definition_id: itemId, asset_id: asset.id }, query },
             }),
-          ),
+          ).then((page) => page ?? []),
         )
         return { asset, properties }
       }),
@@ -92,8 +93,8 @@ export function createDamageScenarioApi(client: ApiClient, items: ItemService, e
     const itemId = await scope.resolve(projectId, id, itemHint)
     const [allAssets, propertyLinks, threats] = await Promise.all([
       assets(projectId, itemId),
-      allPages((offset) => unwrap(client.GET(links, pageInItem(itemId, offset)))),
-      allPages((offset) => unwrap(client.GET(threatLinks, pageInItem(itemId, offset)))),
+      readAllPages((query) => unwrap(client.GET(links, pageInItem(itemId, query))).then((page) => page ?? [])),
+      readAllPages((query) => unwrap(client.GET(threatLinks, pageInItem(itemId, query))).then((page) => page ?? [])),
     ])
     return {
       assets: allAssets.flatMap(({ asset, properties }) => {
@@ -127,7 +128,7 @@ export function createDamageScenarioApi(client: ApiClient, items: ItemService, e
     const desired = asset.properties.filter((p) => selected.includes(propertyNames[p.property_type]))
     if (new Set(selected).size !== selected.length || desired.length !== selected.length)
       throw new ApiError(422, 'Invalid asset properties.')
-    const existing = (await allPages((offset) => unwrap(client.GET(links, pageInItem(itemId, offset))))).filter(
+    const existing = (await readAllPages((query) => unwrap(client.GET(links, pageInItem(itemId, query))).then((page) => page ?? []))).filter(
       (link) =>
         link.damage_scenario_id === id && asset.properties.some((p) => p.id === link.asset_cybersecurity_property_id),
     )
@@ -242,7 +243,7 @@ export function createDamageScenarioApi(client: ApiClient, items: ItemService, e
     },
     unlinkThreatScenario: async (projectId, id, threatId, itemHint) => {
       const itemId = await scope.resolve(projectId, id, itemHint)
-      const existing = await allPages((offset) => unwrap(client.GET(threatLinks, pageInItem(itemId, offset))))
+      const existing = await readAllPages((query) => unwrap(client.GET(threatLinks, pageInItem(itemId, query))).then((page) => page ?? []))
       for (const link of existing.filter(
         (row) => row.damage_scenario_id === id && row.threat_scenario_id === threatId,
       )) {
@@ -270,7 +271,7 @@ export function createDamageScenarioApi(client: ApiClient, items: ItemService, e
     queryFn: async () => {
       const [rows, propertyLinks] = await Promise.all([
         list(projectId, itemId),
-        allPages((offset) => unwrap(client.GET(links, pageInItem(itemId, offset)))),
+        readAllPages((query) => unwrap(client.GET(links, pageInItem(itemId, query))).then((page) => page ?? [])),
       ])
       const linked = new Set(propertyLinks.map((link) => link.damage_scenario_id))
       const nodes = rows.map((row) => ({ type: 'damage-scenarios' as const, id: row.id, name: row.title, code: row.code }))

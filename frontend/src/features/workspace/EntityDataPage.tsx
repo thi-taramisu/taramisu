@@ -1,5 +1,5 @@
-import { useTranslation } from 'react-i18next'
 import type { ReactNode } from 'react'
+import { useTranslation } from 'react-i18next'
 import type { UseQueryResult } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import { isNotFound } from '../../api/errors'
@@ -12,8 +12,9 @@ interface EntityDataPageProps {
   projectId: string
   /** Scenarios and attack paths have a title, assets a name. */
   entity: UseQueryResult<{ code: string } & ({ title: string } | { name: string })>
-  actions?: ReactNode
   tabCounts?: Record<string, number>
+  /** Actions in the header once the element is loaded, e.g. Delete. */
+  actions?: ReactNode
 }
 
 /** Page of an element loaded from its API, with the not-found, loading and error states around `EntityPage`. */
@@ -47,13 +48,13 @@ export function EntityDataPage({ type, projectId, entity, tabCounts, actions }: 
       tabCounts={tabCounts}
       actions={
         <>
-        {actions}
-        {/* A failed refetch keeps the loaded element, so unsaved edits in the tabs survive. */}
-        {entity.isError && (
-          <p role="alert" className="self-center text-sm text-destructive">
-            {t(`ui:entityStates.${type}.refreshError`)}
-          </p>
-        )}
+          {/* A failed refetch keeps the loaded element, so unsaved edits in the tabs survive. */}
+          {entity.isError && (
+            <p role="alert" className="self-center text-sm text-destructive">
+              {t(`ui:entityStates.${type}.refreshError`)}
+            </p>
+          )}
+          {actions}
         </>
       }
     />

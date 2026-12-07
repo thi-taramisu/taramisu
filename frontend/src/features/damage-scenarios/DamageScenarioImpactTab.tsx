@@ -1,4 +1,4 @@
-import { ApiError } from '../../api/errors'
+import { isVersionConflict } from '../../api/versions'
 import { useTranslation } from 'react-i18next'
 import { useId, useState, type FormEvent } from 'react'
 import { ChevronDown, Eraser, MessageSquareText } from 'lucide-react'
@@ -89,7 +89,7 @@ function ImpactForm({ projectId, damageScenarioId, ratings }: { projectId: strin
   const update = useUpdateImpactRatings(projectId, damageScenarioId)
   const { canEdit } = useProjectAccess(projectId)
   const [recovered, setRecovered] = useState<{ ratings: ImpactRating[]; error: Error }>()
-  if (update.isError && !(update.error instanceof ApiError && update.error.status === 412)
+  if (update.isError && !(isVersionConflict(update.error))
     && (recovered?.ratings !== ratings || recovered.error !== update.error)) {
     setRecovered({ ratings, error: update.error })
     // Recover persisted versions after partial saves while keeping the user's draft.
@@ -129,7 +129,10 @@ function ImpactForm({ projectId, damageScenarioId, ratings }: { projectId: strin
       {
         // Takes over the saved values only where nothing was edited while saving.
         onSuccess: (updated) => {
-          setValues((current) => (current === values ? toValues(updated) : current))
+          const persisted = toValues(updated)
+          setValues((current) => current === values ? persisted : Object.fromEntries(IMPACT_CATEGORIES.map(({ value }) => [
+            value, { ...current[value], version: persisted[value].version },
+          ])) as FormValues)
           setSaved(toValues(updated))
         },
       },
@@ -158,7 +161,7 @@ function ImpactForm({ projectId, damageScenarioId, ratings }: { projectId: strin
             {update.isSuccess && !dirty && t('ui:saved')}
           </output>
           {update.isError && (
-            <p role="alert" className="text-sm text-destructive">{t(update.error instanceof ApiError && update.error.status === 412 ? 'ui:concurrentChange' : 'ui:partialRatingsError')}</p>
+            <p role="alert" className="text-sm text-destructive">{t(isVersionConflict(update.error) ? 'ui:concurrentChange' : 'ui:partialRatingsError')}</p>
           )}
         </div>
       )}

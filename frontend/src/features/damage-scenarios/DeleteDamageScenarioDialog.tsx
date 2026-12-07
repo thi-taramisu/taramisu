@@ -1,4 +1,4 @@
-import { ApiError } from '../../api/errors'
+import { isVersionConflict } from '../../api/versions'
 import { useTranslation } from 'react-i18next'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
@@ -41,7 +41,7 @@ export function DeleteDamageScenarioDialog({ projectId, scenario }: { projectId:
           <AlertDialogTitle>{t('ui:deleteDamageScenarioTitle', { name: scenario.title })}</AlertDialogTitle>
           <AlertDialogDescription>{t('ui:deleteDamageScenarioWarning')}</AlertDialogDescription>
         </AlertDialogHeader>
-        {remove.isError && <p role="alert">{t(remove.error instanceof ApiError && remove.error.status === 412 ? 'ui:concurrentChange' : 'ui:deleteDamageScenarioError')}</p>}
+        {remove.isError && <p role="alert">{t(isVersionConflict(remove.error) ? 'ui:concurrentChange' : 'ui:deleteDamageScenarioError')}</p>}
         <AlertDialogFooter>
           <AlertDialogCancel disabled={remove.isPending}>{t('ui:cancel')}</AlertDialogCancel>
           <AlertDialogAction

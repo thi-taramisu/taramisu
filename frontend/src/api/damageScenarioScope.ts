@@ -1,11 +1,12 @@
 import type { ApiClient } from './client'
 import { ApiError } from './errors'
 import type { ItemService } from './services/items'
-import { allPages, unwrap } from './unwrap'
+import { unwrap } from './unwrap'
+import { readAllPages, type PageRequest } from './pagination'
 
 export const scenarioCollection = '/api/v1/item-definitions/{item_definition_id}/damage-scenarios'
 export const itemParams = (itemId: string) => ({ params: { path: { item_definition_id: itemId } } })
-export const pageParams = (itemId: string, offset: number) => ({ params: { path: { item_definition_id: itemId }, query: { limit: 100, offset } } })
+export const pageParams = (itemId: string, query: PageRequest) => ({ params: { path: { item_definition_id: itemId }, query } })
 // Example records may omit backend metadata; real writes require the original version.
 export type RecordMetadata = { version?: number; display_id?: string }
 export const metadata = (row: object): RecordMetadata => row as RecordMetadata
@@ -32,7 +33,7 @@ export function createScenarioScope(client: ApiClient, items: ItemService) {
   }
   async function list(projectId: string, itemId: string) {
     await checkItem(projectId, itemId)
-    const rows = await allPages((offset) => unwrap(client.GET(scenarioCollection, pageParams(itemId, offset))))
+    const rows = await readAllPages((query) => unwrap(client.GET(scenarioCollection, pageParams(itemId, query))).then((page) => page ?? []))
     for (const row of rows) remember(projectId, row.id, itemId)
     return rows
   }
