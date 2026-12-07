@@ -1,3 +1,4 @@
+import { ApiError } from '../../api/errors'
 import { useTranslation } from 'react-i18next'
 import { useId, useState, type FormEvent } from 'react'
 import { ChevronDown, Eraser, MessageSquareText } from 'lucide-react'
@@ -20,6 +21,7 @@ interface RatingOption {
 const OMITTED: RatingOption = { value: 'OMITTED', label: 'ui:omitted' }
 
 interface CategoryValues {
+  version?: number
   rating: ImpactRatingValue | null
   rationale: string
   /** Not editable for now; kept so saving does not reset the stored flag. */
@@ -35,6 +37,7 @@ function toValues(ratings: ImpactRating[]): FormValues {
       return [
         value,
         {
+          version: rating?.version,
           rating: rating?.rating_value ?? null,
           rationale: rating?.omission_or_rating_rationale ?? '',
           reusedFromFunctionalSafety: rating?.reused_from_functional_safety ?? false,
@@ -85,6 +88,18 @@ function ImpactForm({ projectId, damageScenarioId, ratings }: { projectId: strin
   const [errors, setErrors] = useState<FormErrors>({})
   const update = useUpdateImpactRatings(projectId, damageScenarioId)
   const { canEdit } = useProjectAccess(projectId)
+  const [recovered, setRecovered] = useState<{ ratings: ImpactRating[]; error: Error }>()
+  if (update.isError && !(update.error instanceof ApiError && update.error.status === 412)
+    && (recovered?.ratings !== ratings || recovered.error !== update.error)) {
+    setRecovered({ ratings, error: update.error })
+    // Recover persisted versions after partial saves while keeping the user's draft.
+    const persisted = toValues(ratings)
+    setSaved(persisted)
+    setValues((current) => Object.fromEntries(IMPACT_CATEGORIES.map(({ value }) => [
+      value, { ...current[value], version: persisted[value].version },
+    ])) as FormValues)
+  }
+
   const dirty = IMPACT_CATEGORIES.some(({ value }) =>
     (Object.keys(values[value]) as (keyof CategoryValues)[]).some((key) => values[value][key] !== saved[value][key]),
   )
@@ -105,6 +120,7 @@ function ImpactForm({ projectId, damageScenarioId, ratings }: { projectId: strin
     update.mutate(
       IMPACT_CATEGORIES.map(({ value }) => ({
         impact_category: value,
+        expectedVersion: values[value].version,
         rating_value: values[value].rating,
         is_omitted_by_pm_15_07: values[value].rating === 'OMITTED',
         omission_or_rating_rationale: values[value].rationale.trim() || null,
@@ -142,7 +158,7 @@ function ImpactForm({ projectId, damageScenarioId, ratings }: { projectId: strin
             {update.isSuccess && !dirty && t('ui:saved')}
           </output>
           {update.isError && (
-            <p role="alert" className="text-sm text-destructive">{t('ui:saveImpactError')}</p>
+            <p role="alert" className="text-sm text-destructive">{t(update.error instanceof ApiError && update.error.status === 412 ? 'ui:concurrentChange' : 'ui:partialRatingsError')}</p>
           )}
         </div>
       )}

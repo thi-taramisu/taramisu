@@ -179,3 +179,10 @@ Shared elements can appear below several parents. Breadcrumbs list every availab
 their own occurrence. The optional `hierarchy` query parameter stores the sequence of element types and technical IDs; labels and
 relations are still read from the current tree. Tab and graph switches preserve the selection. A missing path falls back to the
 first available path, or the existing unavailable state when no path remains.
+
+## Damage scenarios in real projects (#252)
+
+Damage-scenario links retain the flat route and include `?itemId=…`; tab navigation preserves this hint.
+Older links resolve the owning item once through the selected project's item definitions. Requests use item-scoped backend routes.
+Real unlinked scenarios are visible in their item’s "Unassigned" section.
+Deleting returns to that item. The Headlamp example stays in its separate mock store.
