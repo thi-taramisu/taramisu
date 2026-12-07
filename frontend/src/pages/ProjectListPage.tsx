@@ -16,8 +16,9 @@ import { ProjectCard } from '@/features/projects/ProjectCard'
 import { CreateProjectDialog } from '@/features/projects/CreateProjectDialog'
 import { ArchiveProjectDialog } from '@/features/projects/ArchiveProjectDialog'
 import { DeleteProjectDialog } from '@/features/projects/DeleteProjectDialog'
-import { exampleProject } from '@/api/mocks/data/headlamp'
+import { isExampleProject } from '@/api/mocks/data/headlamp'
 import { isUnauthorized } from '@/api/errors'
+import { isVersionConflict } from '@/api/versions'
 import { SignInPrompt } from '@/auth/SignInPrompt'
 import type { Project } from '@/api/models/project'
 import { useTranslation } from 'react-i18next'
@@ -75,7 +76,7 @@ export function ProjectListPage() {
     // A second confirm while the request runs would delete twice and report the second 404.
     if (!projectToDelete || deleteProject.isPending) return
     resetFailed(...mutations)
-    deleteProject.mutate(projectToDelete.id, { onSettled: () => setProjectToDelete(null) })
+    deleteProject.mutate(projectToDelete, { onSettled: () => setProjectToDelete(null) })
   }
 
   const projects = projectsQuery.data ?? []
@@ -118,7 +119,9 @@ export function ProjectListPage() {
               </div>
             )}
             {actionFailed && (
-              <p role="alert" className="text-sm text-destructive">{t('ui:theChangeCouldNotBeSavedPleaseTryAgain')}</p>
+              <p role="alert" className="text-sm text-destructive">
+                {t(isVersionConflict(failedMutation.error) ? 'ui:recordVersionConflict' : 'ui:theChangeCouldNotBeSavedPleaseTryAgain')}
+              </p>
             )}
             {activeView === 'projects' ? (
               <>
@@ -173,7 +176,7 @@ export function ProjectListPage() {
                             <ProjectImage projectId={project.id} image={project.image} className="size-14 rounded-md" />
                             <Link
                               to={`/projects/${project.id}`}
-                              aria-label={project.id === exampleProject.id ? t('ui:exampleProjectName', { name: project.name }) : project.name}
+                              aria-label={isExampleProject(project.id) ? t('ui:exampleProjectName', { name: project.name }) : project.name}
                               className="min-w-0 flex-1 hover:opacity-80"
                             >
                               {projectDetails}

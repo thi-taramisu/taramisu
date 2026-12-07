@@ -14,6 +14,7 @@ import (
 
 type AttackPathStore interface {
 	Auditor
+	RiskCalculator
 	GetAttackPathForUpdate(context.Context, db.GetAttackPathForUpdateParams) (db.AttackPath, error)
 	GetAttackPathForDelete(context.Context, db.GetAttackPathForDeleteParams) (db.AttackPath, error)
 	CreateAttackPath(context.Context, db.CreateAttackPathParams) (db.AttackPath, error)
@@ -274,11 +275,19 @@ func (h *AttackPath) Delete(ctx context.Context, in *DeleteAttackPathInput) (*st
 		return nil, err
 	}
 	err = audit(ctx, h.store, func(ctx context.Context) (db.Change, error) {
+		if err := h.store.LockRiskInputs(ctx, itemID); err != nil {
+			return db.Change{}, err
+		}
 		before, err := h.store.GetAttackPathForDelete(ctx, db.GetAttackPathForDeleteParams{ID: id, ItemDefinitionID: itemID})
 		if err != nil {
 			return db.Change{}, err
 		}
 		if err := in.check(before.Version); err != nil {
+			return db.Change{}, err
+		}
+		// The deletion removes the path's links and rating, so its threat scenarios are found before.
+		threats, err := h.store.ThreatScenariosAffectedByRiskInputs(ctx, db.ThreatScenariosAffectedByRiskInputsParams{AttackPathID: id})
+		if err != nil {
 			return db.Change{}, err
 		}
 		n, err := h.store.DeleteAttackPath(ctx, db.DeleteAttackPathParams{ID: id, ItemDefinitionID: itemID})
@@ -288,7 +297,13 @@ func (h *AttackPath) Delete(ctx context.Context, in *DeleteAttackPathInput) (*st
 		if n == 0 {
 			return db.Change{}, pgx.ErrNoRows
 		}
-		return db.Deleted(db.TargetAttackPath, projectIDFromContext(ctx), before.ID, toAttackPathBody(before)), nil
+		also, err := recalculateRisks(ctx, h.store, threats...)
+		if err != nil {
+			return db.Change{}, err
+		}
+		change := db.Deleted(db.TargetAttackPath, projectIDFromContext(ctx), before.ID, toAttackPathBody(before))
+		change.Also = also
+		return change, nil
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, huma.Error404NotFound("attack path not found")

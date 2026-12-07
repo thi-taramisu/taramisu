@@ -43,7 +43,7 @@ verify that the entity's owning item belongs to the requested project; the curre
 | `/login` | Login | | public, depends on the IAM decision (#46), not routed yet |
 | `/projects` | Project list | Project / Start | user |
 | `/projects/:projectId/settings` | Project settings, General | Project Settings (1) | manage |
-| `/projects/:projectId/settings/members` | Project settings, Members | Project Settings (2) | read, changes need manage |
+| `/projects/:projectId/settings/members` | Backend project settings, Members | Project Settings (2) | owners manage assignments; leaving returns to the project list if access ends |
 | `/projects/:projectId` | Project workspace (header, element tree, empty content) | Add Items / Layout | read |
 | `/projects/:projectId/items/:itemId` | Item: Definition (form, supporting files, React Flow diagram) | Items / Item Definition | read, edit needs write |
 | `…/items/:itemId/assets` | Item: Assets table | Items / Item Assets | read |
@@ -64,16 +64,22 @@ Auth values: public means no login, user means logged in, and read, write and ma
 [project roles](architecture/iam/project-roles.md#permissions): read for Viewer, Editor and Owner, write (`edit`) for Editor and
 Owner, manage for Owner only. Route guards follow with the frontend role ticket.
 
-Projects (#248): the list, creating, renaming (Settings, General) and deleting use `/api/v1/projects`. Favorites, archive, owner and
-image are mocked in memory until they are connected (#361 archive, #375 favorites). Every project opens its workspace, which stays empty
-for backend projects until their items come from the backend (#250); every project has its settings.
+Projects (#248): the list, creating, renaming (Settings, General), archiving, restoring (#361) and deleting use `/api/v1/projects`.
+Favorites, owner and image are mocked in memory until they are connected (#375 favorites). Every project opens its workspace and has
+its settings, and the settings' Back link leads to the workspace.
+
+Items (#250): projects from the backend show their items from `/api/v1/projects/{project_id}/item-definitions` in the tree, without
+elements below them. "+ New" offers only items, and the Assets and Risks tabs are placeholders. The Definition tab edits every field
+of the item: name, boundary, functions and operational environment (marked * as needed for a complete item definition), scope type,
+lifecycle phase, and the optional unstructured item definition [WP-09-01], cybersecurity specifications [WP-10-01] and architectural
+design. The example project (`headlamp`) keeps its mocked content.
 
 Implemented with content: the item pages (#94): "+ New → Item" dialog, delete confirmation, and the Definition, Assets and Risks tabs.
 The local graph prototype (#184) adds a relation view for every element via `?view=graph`, with
 `&graphMode=minimal` for compact node labels. Other unimplemented views render placeholders.
-Items come from the item API in `frontend/src/api/`, an in-memory mock
-(`frontend/src/api/mocks/`) seeded with the headlamp example (`frontend/src/api/mocks/data/headlamp.ts`, project id `headlamp`) until the
-item routes (#83) are in `backend/openapi.json`. The tab list per element type is in `frontend/src/features/workspace/entities.ts`.
+Items come from the item API in `frontend/src/api/`: the backend's item routes, and for the example project an in-memory mock
+(`frontend/src/api/mocks/`) seeded with the headlamp example (`frontend/src/api/mocks/data/headlamp.ts`, project id `headlamp`).
+The tab list per element type is in `frontend/src/features/workspace/entities.ts`.
 
 The damage scenario Relations tab (#185) links assets (with C / I / A) and threat scenarios of the owning item through the mock API. It is
 built from `frontend/src/features/relations/`, which the threat scenario and attack path Relations tabs can reuse. Elements without a
@@ -168,3 +174,8 @@ The canvas handles pointer updates internally and saves positions when the drag 
 are determined by the default relation layout and remain fixed when nodes move, including across a neighbor.
 Moving a node never changes the source/target entities, arrow direction, or risk of a relation.
 It does not edit relations, calculate risk, persist layout, or connect to a graph backend. It is a local prototype for wireframe review.
+
+Shared elements can appear below several parents. Breadcrumbs list every available path in a dropdown (#255), and tree links select
+their own occurrence. The optional `hierarchy` query parameter stores the sequence of element types and technical IDs; labels and
+relations are still read from the current tree. Tab and graph switches preserve the selection. A missing path falls back to the
+first available path, or the existing unavailable state when no path remains.

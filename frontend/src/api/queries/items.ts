@@ -86,9 +86,9 @@ export function useItem(projectId: string, itemId: string) {
   return useQuery({ queryKey: keys.item(projectId, itemId), queryFn: () => api.items.get(projectId, itemId) })
 }
 
-export function useItemAssets(projectId: string, itemId: string) {
+export function useItemAssets(projectId: string, itemId: string, { enabled = true } = {}) {
   const api = useApi()
-  return useQuery({ queryKey: keys.assets(projectId, itemId), queryFn: () => api.content.assets(projectId, itemId) })
+  return useQuery({ enabled, queryKey: keys.assets(projectId, itemId), queryFn: () => api.content.assets(projectId, itemId) })
 }
 
 export function useItemRisks(projectId: string, itemId: string) {
@@ -131,7 +131,8 @@ export function useUpdateItem(projectId: string, itemId: string) {
   const api = useApi()
   const invalidate = useInvalidateProject(projectId)
   return useSessionMutation({
-    mutationFn: (body: PatchItemDefinitionBody) => api.items.update(projectId, itemId, body),
+    mutationFn: ({ body, version }: { body: PatchItemDefinitionBody; version?: number }) =>
+      api.items.update(projectId, itemId, body, version),
     onSuccess: invalidate,
   })
 }
@@ -140,7 +141,7 @@ export function useDeleteItem(projectId: string, itemId: string) {
   const api = useApi()
   const queryClient = useQueryClient()
   return useSessionMutation({
-    mutationFn: () => api.items.delete(projectId, itemId),
+    mutationFn: (version?: number) => api.items.delete(projectId, itemId, version),
     onSuccess: () => {
       // Only the tree is refreshed: refetching the item's own queries would end in a 404 while
       // its page is still mounted. If the item page is opened again (browser back), its refetch

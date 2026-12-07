@@ -16,6 +16,7 @@ import (
 // The write queries calculate feasibility; table constraints validate method inputs.
 type AttackFeasibilityRatingStore interface {
 	Auditor
+	RiskCalculator
 	GetAttackFeasibilityRatingForUpdate(context.Context, pgtype.UUID) (db.AttackFeasibilityRating, error)
 	GetAttackFeasibilityRatingForDelete(context.Context, pgtype.UUID) (db.AttackFeasibilityRating, error)
 	LockAttackPathForRating(context.Context, db.LockAttackPathForRatingParams) (pgtype.UUID, error)
@@ -182,6 +183,9 @@ func (h *AttackFeasibilityRating) Upsert(ctx context.Context, in *FeasibilityRat
 	// feasibility_rating; constraints reject missing or incompatible method inputs.
 	var r db.AttackFeasibilityRating
 	err = audit(ctx, h.store, func(ctx context.Context) (db.Change, error) {
+		if err := h.store.LockRiskInputs(ctx, itemID); err != nil {
+			return db.Change{}, err
+		}
 		if _, err := h.store.LockAttackPathForRating(ctx, db.LockAttackPathForRatingParams{ID: id, ItemDefinitionID: itemID}); err != nil {
 			if errors.Is(err, pgx.ErrNoRows) {
 				return db.Change{}, huma.Error404NotFound("attack path not found")
@@ -218,11 +222,17 @@ func (h *AttackFeasibilityRating) Upsert(ctx context.Context, in *FeasibilityRat
 		if err != nil {
 			return db.Change{}, err
 		}
-		if created {
-			return db.Created(db.TargetAttackFeasibilityRating, projectIDFromContext(ctx), r.ID, toRatingBody(r)), nil
+		also, err := recalculateRisksOf(ctx, h.store, db.ThreatScenariosAffectedByRiskInputsParams{AttackPathID: id})
+		if err != nil {
+			return db.Change{}, err
 		}
 		var change db.Change
-		change, r = updated(db.TargetAttackFeasibilityRating, projectIDFromContext(ctx), r.ID, before, r, toRatingBody)
+		if created {
+			change = db.Created(db.TargetAttackFeasibilityRating, projectIDFromContext(ctx), r.ID, toRatingBody(r))
+		} else {
+			change, r = updated(db.TargetAttackFeasibilityRating, projectIDFromContext(ctx), r.ID, before, r, toRatingBody)
+		}
+		change.Also = also
 		return change, nil
 	})
 	if err != nil {
@@ -232,7 +242,7 @@ func (h *AttackFeasibilityRating) Upsert(ctx context.Context, in *FeasibilityRat
 }
 
 func (h *AttackFeasibilityRating) Update(ctx context.Context, in *FeasibilityRatingUpdateInput) (*AttackFeasibilityRatingOutput, error) {
-	id, _, err := h.ratingPath(ctx, &in.FeasibilityRatingPath)
+	id, itemID, err := h.ratingPath(ctx, &in.FeasibilityRatingPath)
 	if err != nil {
 		return nil, err
 	}
@@ -246,6 +256,9 @@ func (h *AttackFeasibilityRating) Update(ctx context.Context, in *FeasibilityRat
 	// must clear old inputs and supply the new inputs together to satisfy constraints.
 	var r db.AttackFeasibilityRating
 	err = audit(ctx, h.store, func(ctx context.Context) (db.Change, error) {
+		if err := h.store.LockRiskInputs(ctx, itemID); err != nil {
+			return db.Change{}, err
+		}
 		before, err := h.store.GetAttackFeasibilityRatingForUpdate(ctx, id)
 		if err != nil {
 			return db.Change{}, err
@@ -290,8 +303,13 @@ func (h *AttackFeasibilityRating) Update(ctx context.Context, in *FeasibilityRat
 		if err != nil {
 			return db.Change{}, err
 		}
+		also, err := recalculateRisksOf(ctx, h.store, db.ThreatScenariosAffectedByRiskInputsParams{AttackPathID: id})
+		if err != nil {
+			return db.Change{}, err
+		}
 		var change db.Change
 		change, r = updated(db.TargetAttackFeasibilityRating, projectIDFromContext(ctx), r.ID, before, r, toRatingBody)
+		change.Also = also
 		return change, nil
 	})
 	if err != nil {
@@ -301,11 +319,14 @@ func (h *AttackFeasibilityRating) Update(ctx context.Context, in *FeasibilityRat
 }
 
 func (h *AttackFeasibilityRating) Delete(ctx context.Context, in *DeleteFeasibilityRatingInput) (*struct{}, error) {
-	id, _, err := h.ratingPath(ctx, &in.FeasibilityRatingPath)
+	id, itemID, err := h.ratingPath(ctx, &in.FeasibilityRatingPath)
 	if err != nil {
 		return nil, err
 	}
 	err = audit(ctx, h.store, func(ctx context.Context) (db.Change, error) {
+		if err := h.store.LockRiskInputs(ctx, itemID); err != nil {
+			return db.Change{}, err
+		}
 		before, err := h.store.GetAttackFeasibilityRatingForDelete(ctx, id)
 		if err != nil {
 			return db.Change{}, err
@@ -320,7 +341,13 @@ func (h *AttackFeasibilityRating) Delete(ctx context.Context, in *DeleteFeasibil
 		if n == 0 {
 			return db.Change{}, pgx.ErrNoRows
 		}
-		return db.Deleted(db.TargetAttackFeasibilityRating, projectIDFromContext(ctx), before.ID, toRatingBody(before)), nil
+		also, err := recalculateRisksOf(ctx, h.store, db.ThreatScenariosAffectedByRiskInputsParams{AttackPathID: id})
+		if err != nil {
+			return db.Change{}, err
+		}
+		change := db.Deleted(db.TargetAttackFeasibilityRating, projectIDFromContext(ctx), before.ID, toRatingBody(before))
+		change.Also = also
+		return change, nil
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, huma.Error404NotFound("attack feasibility rating not found")

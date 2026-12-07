@@ -16,9 +16,11 @@ import {
 } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
 import type { ItemDefinition } from '../../api/models/item'
+import { canShowElements } from '../../api/projectFeatures'
 import type { EntityType, TreeNode } from '../../api/models/tree'
 import { useDeleteItem, useItemChildren, useItemUnassigned } from '../../api/queries/items'
 import { ENTITY_TYPES } from '../workspace/entities'
+import { isVersionConflict } from '../../api/versions'
 
 /** Each element once by type and id, also when the tree shows it below several parents. */
 function collectElements(nodes: readonly TreeNode[], found = new Map<string, TreeNode>()) {
@@ -53,7 +55,8 @@ function deletedWithItem(t: TFunction, language: string, elements: readonly Tree
 export function DeleteItemDialog({ item }: { item: ItemDefinition }) {
   const { t, i18n } = useTranslation()
   const projectId = item.tara_project_id
-  const [open, setOpen] = useState(false)
+  const [deleteTarget, setDeleteTarget] = useState<ItemDefinition>()
+  const open = deleteTarget !== undefined
   const navigate = useNavigate()
   // The warning must name what is deleted, so the action waits for the counts. They are loaded
   // separately because the tree shows a failed request as an item with nothing below it.
@@ -62,11 +65,13 @@ export function DeleteItemDialog({ item }: { item: ItemDefinition }) {
   const unassigned = useItemUnassigned(projectId, item.id, { enabled: open })
   const deleteItem = useDeleteItem(projectId, item.id)
 
+  // Projects from the backend can have elements below the item of types the frontend does not load yet; they are deleted too.
+  const knowsContent = (Object.keys(ENTITY_TYPES) as EntityType[]).every((type) => canShowElements(projectId, type))
   const elements = [...collectElements([...(children.data ?? []), ...(unassigned.data ?? [])]).values()]
   const loaded = children.isSuccess && unassigned.isSuccess
 
   function handleDelete() {
-    deleteItem.mutate(undefined, { onSuccess: () => navigate(`/projects/${projectId}`) })
+    deleteItem.mutate(deleteTarget?.version, { onSuccess: () => navigate(`/projects/${projectId}`) })
   }
 
   return (
@@ -75,7 +80,7 @@ export function DeleteItemDialog({ item }: { item: ItemDefinition }) {
       onOpenChange={(next) => {
         if (deleteItem.isPending) return
         deleteItem.reset()
-        setOpen(next)
+        setDeleteTarget(next ? item : undefined)
       }}
     >
       <AlertDialogTrigger asChild>
@@ -86,10 +91,12 @@ export function DeleteItemDialog({ item }: { item: ItemDefinition }) {
       </AlertDialogTrigger>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>{t('ui:deleteItemTitle', { name: item.name })}</AlertDialogTitle>
+          <AlertDialogTitle>{t('ui:deleteItemTitle', { name: (deleteTarget ?? item).name })}</AlertDialogTitle>
           <AlertDialogDescription>
-            {/* Counts from only one of the two requests would leave out part of what is deleted. */}
-            {loaded && deletedWithItem(t, i18n.resolvedLanguage ?? 'en', elements)}
+            {!knowsContent
+              ? t('ui:deleteItemContentUnknown')
+              : /* Counts from only one of the two requests would leave out part of what is deleted. */
+                loaded && deletedWithItem(t, i18n.resolvedLanguage ?? 'en', elements)}
             {t('ui:cannotUndo')}
           </AlertDialogDescription>
         </AlertDialogHeader>
@@ -112,7 +119,7 @@ export function DeleteItemDialog({ item }: { item: ItemDefinition }) {
         )}
         {deleteItem.isError && (
           <p role="alert" className="text-sm text-destructive">
-            {t('ui:deleteItemError')}
+            {t(isVersionConflict(deleteItem.error) ? 'ui:recordVersionConflict' : 'ui:deleteItemError')}
           </p>
         )}
         <AlertDialogFooter>

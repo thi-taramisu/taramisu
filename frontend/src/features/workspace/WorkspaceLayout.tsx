@@ -48,7 +48,7 @@ export function WorkspaceLayout() {
   const tree = useProjectTree(projectId, { enabled: Boolean(project.data) })
   const { canEdit } = useProjectAccess(projectId)
 
-  // Deleted and unknown projects have no workspace.
+  // A deleted or unknown project has no workspace.
   if (isNotFound(project.error)) return <NotFoundPage />
 
   return (
@@ -57,7 +57,12 @@ export function WorkspaceLayout() {
         <Switch
           id="graph-view"
           checked={graphView}
-          onCheckedChange={(checked) => setSearchParams(checked ? { view: 'graph' } : {})}
+          onCheckedChange={(checked) => {
+            const next = new URLSearchParams(searchParams)
+            if (checked) next.set('view', 'graph')
+            else next.delete('view')
+            setSearchParams(next)
+          }}
         />
         <Label htmlFor="graph-view">{t('navigation.graph')}</Label>
         {assistantEnabled && (
