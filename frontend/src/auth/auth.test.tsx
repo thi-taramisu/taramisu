@@ -232,7 +232,7 @@ describe('AuthProvider, AppHeader, and AuthCallbackPage', () => {
     )
 
     await waitFor(() => {
-      expect(screen.getByText('Dev User')).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Dev User' })).toBeInTheDocument()
     })
 
     // Simulate full browser page refresh (remounting the React tree from scratch)
@@ -249,8 +249,12 @@ describe('AuthProvider, AppHeader, and AuthCallbackPage', () => {
       </MemoryRouter>,
     )
 
-    expect(screen.getByText('Dev User')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Dev User' })).toBeInTheDocument()
 
+    await user.click(screen.getByRole('button', { name: 'Dev User' }))
+    await user.click(screen.getByRole('button', { name: 'Dark' }))
+    expect(document.documentElement).toHaveClass('dark')
+    await user.click(screen.getByRole('button', { name: 'Light' }))
     const signOutBtn = screen.getByRole('button', { name: /sign out/i })
     await user.click(signOutBtn)
 

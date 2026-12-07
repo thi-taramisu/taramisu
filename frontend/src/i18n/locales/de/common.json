@@ -3,6 +3,8 @@
   "navigation": {
     "projects": "Projekte",
     "archive": "Archiv",
+    "documentation": "Dokumentation",
+    "feedback": "Feedback geben",
     "favorites": "Favoriten",
     "allProjects": "Alle Projekte",
     "settings": "Einstellungen",
@@ -135,6 +137,9 @@
     "list": "Listenansicht",
     "grid": "Rasteransicht",
     "owner": "Eigentümer",
+    "appearance": "Darstellung",
+    "light": "Hell",
+    "dark": "Dunkel",
     "taraCoverage": "TARA-Abdeckung",
     "maxRisk": "Max. Risiko",
     "unratedThreatCount": "Unbewertete Bedrohungen",

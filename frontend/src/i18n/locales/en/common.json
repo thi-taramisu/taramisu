@@ -3,6 +3,8 @@
   "navigation": {
     "projects": "Projects",
     "archive": "Archive",
+    "documentation": "Documentation",
+    "feedback": "Give feedback",
     "favorites": "Favorites",
     "allProjects": "All Projects",
     "settings": "Settings",
@@ -135,6 +137,9 @@
     "list": "List view",
     "grid": "Grid view",
     "owner": "Owner",
+    "appearance": "Appearance",
+    "light": "Light",
+    "dark": "Dark",
     "taraCoverage": "TARA coverage",
     "maxRisk": "Max. risk",
     "unratedThreatCount": "Unrated threats",

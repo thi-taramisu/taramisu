@@ -8,7 +8,7 @@ The additional design reference routes are `/design-system/colors` (all schemes)
 `iris`). The project workspace header links to the comparison page. Pages and Filetree navigation render in the browser through React Router.
 Deployment serves the static Vite build with an SPA fallback; see the [frontend README](../../frontend/README.md#client-rendering-and-deployment).
 
-The interface supports English and German through the header's language selector (#256; [ADR 0004](adr/0004-frontend-internationalization.md)).
+The interface supports English and German through the account menu (#256; [ADR 0004](adr/0004-frontend-internationalization.md)).
 Working navigation, dialogs, forms, validation, and accessibility labels use translations, including controls backed by mock services.
 Stored data, internal design previews, demo diagrams, and unfinished-feature placeholders remain unchanged.
 Switching language keeps the same URLs and entered values. Authentik manages its own language separately.
@@ -18,6 +18,8 @@ The five TARA coverage segments show whether the project has an item, then the s
 scenarios, damage scenarios linked to threats, and threats linked to attack paths. Select the segments to see each fraction.
 Max. risk is the highest calculated score. **Unrated threats** counts distinct threat scenarios without a risk score.
 In card view, Risk distribution groups threats by their highest risk score. Gray represents unrated threats.
+The sidebar footer opens the archive, the user documentation at `/docs/`, and the repository’s GitHub issue chooser for feedback.
+The project list, workspace, and settings share a header with search and an account menu for appearance, language, and sign-out.
 
 ## Basis
 
@@ -147,7 +149,7 @@ These were the open questions in the first draft of this page. The wireframes an
 
 ## Global Spotlight search (#193)
 
-Search is a shared overlay, without its own URL. It is available from the project-list sidebar, project workspace/settings header,
+Search is a shared overlay, without its own URL. It is available from the shared project header
 and Ctrl/Cmd + K on any route. Opening within `/projects/:projectId/*` applies a removable project filter; other routes start globally.
 Selecting a result closes the overlay and opens `/projects/:projectId` or the existing `entityPath` for that element. Element URLs stay flat.
 Accessible mock projects can open an empty workspace as well as the Headlamp example; unknown projects show the not-found page.

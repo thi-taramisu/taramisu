@@ -93,7 +93,9 @@ describe('Spotlight search', () => {
 
   it('uses German search controls and keeps entity names and routes unchanged', async () => {
     const { user } = renderApp('/projects/headlamp/items/i-01')
+    await user.click(screen.getByRole('button', { name: 'Authenticated User' }))
     await user.selectOptions(screen.getByRole('combobox', { name: 'Language' }), 'de')
+    await user.keyboard('{Escape}')
     await user.click(screen.getByRole('button', { name: 'Projekte und Elemente suchen' }))
     const dialog = screen.getByRole('dialog', { name: 'Projekte und Elemente suchen' })
     const input = within(dialog).getByRole('combobox', { name: 'Nach Name oder ID suchen' })

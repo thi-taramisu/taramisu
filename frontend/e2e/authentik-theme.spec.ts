@@ -13,7 +13,8 @@ test('an open login and a new enrollment form follow the frontend appearance', a
 
   await stubProjectsApi(page)
   await page.goto('/projects')
-  await page.getByRole('button', { name: 'Dark mode' }).click()
+  await page.getByRole('button', { name: 'Authenticated User' }).click()
+  await page.getByRole('button', { name: 'Dark', exact: true }).click()
   await page.goto('/design-system/colors')
   await page.getByRole('combobox', { name: 'Colour scheme' }).selectOption('ocean')
   const primary = await page.getByRole('link', { name: 'Compare all', exact: true })

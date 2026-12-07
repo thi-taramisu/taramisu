@@ -155,6 +155,7 @@ export function ProjectListPage() {
             setFilter('')
           }}
           onShowArchive={() => setActiveView('archive')}
+          archiveCount={archivedProjects.length}
         >
           <section>
             <h2 className="mb-3 px-2 text-xs font-semibold tracking-wider text-muted-foreground uppercase">

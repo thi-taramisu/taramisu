@@ -4,8 +4,9 @@ import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import { useSearch } from './SearchContext'
 
-export function SearchTrigger({ compact = false, className }: { compact?: boolean; className?: string }) {
+export function SearchTrigger({ compact = false, className, label }: { compact?: boolean; className?: string; label?: string }) {
   const { t } = useTranslation()
+  const shortcut = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘K' : 'Ctrl K'
   const { openSearch } = useSearch()
   return (
     <Button
@@ -17,8 +18,8 @@ export function SearchTrigger({ compact = false, className }: { compact?: boolea
       className={cn('justify-start gap-2 text-muted-foreground', compact && 'justify-center', className)}
       onClick={openSearch}
     >
-      <Search aria-hidden="true" className="size-4 shrink-0" />
-      {!compact && <><span>{t('ui:search')}</span><kbd className="ml-auto hidden text-[10px] opacity-70 sm:inline">Ctrl / ⌘ K</kbd></>}
+      <Search aria-hidden="true" className={cn('size-4 shrink-0', label && 'size-[18px]')} />
+      {!compact && <><span className="truncate">{label ?? t('ui:search')}</span><kbd className="ml-auto hidden shrink-0 rounded border px-1.5 py-0.5 text-xs sm:inline">{shortcut}</kbd></>}
     </Button>
   )
 }

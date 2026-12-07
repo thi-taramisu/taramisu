@@ -329,6 +329,12 @@ describe('Main Page project management', () => {
       within(favorites).queryByText('Battery Security'),
     ).not.toBeInTheDocument()
 
+    const sidebar = within(screen.getByRole('complementary', { name: 'Sidebar' }))
+    expect(sidebar.getByRole('link', { name: 'Documentation' })).toHaveAttribute('href', '/docs/')
+    expect(sidebar.getByRole('link', { name: 'Give feedback' })).toHaveAttribute(
+      'href', 'https://github.com/thi-taramisu/taramisu/issues/new/choose',
+    )
+
     // Switch to the archive view.
     await user.click(
       screen.getByRole('button', { name: 'Archive' }),

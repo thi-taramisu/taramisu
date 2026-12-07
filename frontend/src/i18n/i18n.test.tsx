@@ -66,8 +66,9 @@ describe('language selector', () => {
 
   it.each(['/projects', '/projects/headlamp', '/projects/headlamp/settings'])(
     'is available in the header at %s',
-    (path) => {
-      renderApp(path)
+    async (path) => {
+      const { user } = renderApp(path)
+      await user.click(screen.getByRole('button', { name: 'Authenticated User' }))
       expect(screen.getByRole('combobox', { name: 'Language' })).toHaveValue('en')
     },
   )
@@ -82,7 +83,9 @@ describe('language selector', () => {
     const { user } = renderApp('/projects/headlamp/items/i-01/assets')
     expect(await screen.findByRole('link', { name: 'Assets (4)' })).toBeInTheDocument()
 
+    await user.click(screen.getByRole('button', { name: 'Authenticated User' }))
     await user.selectOptions(screen.getByRole('combobox', { name: 'Language' }), 'de')
+    await user.keyboard('{Escape}')
     expect(screen.getByRole('navigation', { name: 'Projektelemente' })).toBeInTheDocument()
     expect(screen.getByRole('separator', { name: 'Breite der Seitenleiste ändern' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Assets (4)' })).toHaveAttribute('aria-current', 'page')
@@ -95,7 +98,9 @@ describe('language selector', () => {
     expect(await screen.findByText('Reduzieren')).toBeInTheDocument()
     expect(screen.getAllByText('Mittel')).toHaveLength(2)
 
+    await user.click(screen.getByRole('button', { name: 'Authenticated User' }))
     await user.selectOptions(screen.getByRole('combobox', { name: 'Sprache' }), 'en')
+    await user.keyboard('{Escape}')
     expect(screen.getByRole('link', { name: 'Risks' })).toHaveAttribute('aria-current', 'page')
   })
 })
@@ -134,7 +139,9 @@ it('switches an existing validation error without changing the form data', async
   await user.clear(name)
   await user.click(screen.getByRole('button', { name: 'Save' }))
   expect(screen.getByRole('alert')).toHaveTextContent('Name is required.')
+  await user.click(screen.getByRole('button', { name: 'Authenticated User' }))
   await user.selectOptions(screen.getByRole('combobox', { name: 'Language' }), 'de')
+  await user.keyboard('{Escape}')
   expect(screen.getByRole('alert')).toHaveTextContent('Bitte einen Namen eingeben.')
   expect(name).toHaveValue('')
   expect((screen.getByLabelText('Systemgrenze *') as HTMLTextAreaElement).value).toContain('Headlamp system')
@@ -148,14 +155,18 @@ it('updates existing native validation messages when switching languages', async
   await user.click(screen.getByRole('button', { name: 'Save' }))
   expect(name.validationMessage).toBe('Please fill out this field.')
 
+  await user.click(screen.getByRole('button', { name: 'Authenticated User' }))
   await user.selectOptions(screen.getByRole('combobox', { name: 'Language' }), 'de')
+  await user.keyboard('{Escape}')
   expect(name.validationMessage).toBe('Bitte fülle dieses Feld aus.')
   expect(name).toHaveValue('')
 
   await user.type(name, '   ')
   await user.click(screen.getByRole('button', { name: 'Speichern' }))
   expect(name.validationMessage).toBe('Bitte gib einen gültigen Wert ein.')
+  await user.click(screen.getByRole('button', { name: 'Authenticated User' }))
   await user.selectOptions(screen.getByRole('combobox', { name: 'Sprache' }), 'en')
+  await user.keyboard('{Escape}')
   expect(name.validationMessage).toBe('Please enter a valid value.')
   expect(name).toHaveValue('   ')
 
@@ -171,7 +182,9 @@ it('keeps the threat definition and relations translated when switching with an 
   await user.click(screen.getByRole('button', { name: 'Save' }))
   expect(screen.getByRole('alert')).toHaveTextContent('Name is required.')
 
+  await user.click(screen.getByRole('button', { name: 'Authenticated User' }))
   await user.selectOptions(screen.getByRole('combobox', { name: 'Language' }), 'de')
+  await user.keyboard('{Escape}')
   expect(screen.getByRole('alert')).toHaveTextContent('Bitte einen Namen eingeben.')
   expect(screen.getByRole('navigation', { name: 'Navigationspfad' })).toBeInTheDocument()
   expect(screen.getByLabelText('Ursache der Kompromittierung')).toHaveValue('Spoofing of CAN messages')
@@ -200,7 +213,9 @@ it.each([
 it('translates the attack potential factors and keeps the selected score', async () => {
   const { user } = renderApp('/projects/headlamp/attack-paths/ap-01/rating')
   expect(await screen.findByRole('radio', { name: '≤6 months 17 points' })).toBeChecked()
+  await user.click(screen.getByRole('button', { name: 'Authenticated User' }))
   await user.selectOptions(screen.getByRole('combobox', { name: 'Language' }), 'de')
+  await user.keyboard('{Escape}')
   expect(screen.getByRole('radiogroup', { name: 'Verstrichene Zeit' })).toBeInTheDocument()
   expect(screen.getByRole('radio', { name: '≤6 Monate 17 Punkte' })).toBeChecked()
   expect(screen.getByText('21 Punkte')).toBeInTheDocument()
