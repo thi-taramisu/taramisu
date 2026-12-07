@@ -123,6 +123,7 @@ unset DOCKER_UNAVAILABLE
 # Initialization works independently of the application and keeps secrets private.
 run_ok --init
 ! grep -q ' up ' "$COMMAND_LOG"
+! grep -q ' run ' "$COMMAND_LOG"
 test -n "$(find "$scratch/iam/.env" -perm 600)"
 # taramisu-ctl.sh refuses empty variables on the server, so optional settings must stay commented out.
 empty=$(grep -E '^[A-Z_]+=$' "$scratch/iam/.env" || true)
@@ -130,7 +131,9 @@ test -z "$empty" || { echo "empty variables in iam/.env: $empty" >&2; exit 1; }
 original=$(cksum "$scratch/iam/.env")
 run_ok
 awk '
-    /up .* authentik-db$/ { db = NR }
+    / up .*authentik-db($| )/ { db = NR }
+    / run .*authentik-db-backup$/ { authentik_backup = NR }
+    / run .* db-backup$/ { app_backup = NR }
     /up .*authentik-server authentik-worker/ { iam = NR }
     /ak shell$/ { settled = NR }
     /ak apply_blueprint/ { provision = NR }
@@ -275,8 +278,21 @@ export DB_FAIL=1
 expect_failure
 unset DB_FAIL
 ! grep -q ' up .*authentik-server' "$COMMAND_LOG"
+! grep -q ' run .*-backup' "$COMMAND_LOG"
 ! grep -q 'ak apply_blueprint' "$COMMAND_LOG"
 grep -q 'existing volume keeps its original database password' "$scratch/output"
+
+# A failed backup stops everything before Authentik starts, is provisioned, or any migration runs
+for failure in AUTHENTIK_BACKUP_FAIL DB_BACKUP_FAIL; do
+    export "$failure=1"
+    : > "$COMMAND_LOG"
+    expect_failure
+    unset "$failure"
+    ! grep -q ' up .*authentik-server' "$COMMAND_LOG"
+    ! grep -q 'ak apply_blueprint' "$COMMAND_LOG"
+    ! grep -q ' up .* api$' "$COMMAND_LOG"
+    grep -qi 'backup' "$scratch/output"
+done
 
 export IAM_FAIL=1
 : > "$COMMAND_LOG"
@@ -423,8 +439,6 @@ assert api['depends_on']['sentry-ingest']['condition'] == 'service_healthy'
 assert not services['sentry-ingest'].get('ports')
 assert 'authentik-server' not in api['depends_on']
 assert services['pgadmin']['profiles'] == ['tools']
-assert services['db-backup']['profiles'] == ['tools']
-assert 'db-backup' not in services['migrate']['depends_on']
 probe = services['authentik-db']['healthcheck']['test']
 assert probe[0] == 'CMD-SHELL'
 assert 'POSTGRES_PASSWORD' in probe[1] and 'psql -h authentik-db' in probe[1]
@@ -490,9 +504,6 @@ for service, target, source in [
     mount = next(v for v in services[service]['volumes'] if v['target'] == target)
     assert Path(mount['source']).resolve() == source, (service, mount)
     assert source.exists()
-# Backups go to ../backups. The folder does not exist in the test copy, so there is no exists() check.
-backup_mount = next(v for v in services['db-backup']['volumes'] if v['target'] == '/backups')
-assert Path(backup_mount['source']).resolve() == root / 'backups', backup_mount
 expected_volumes = {
     'storage_data': 'taramisu-storage_data',
     'storage_config': 'taramisu-storage_config',
