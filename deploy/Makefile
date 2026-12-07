@@ -30,3 +30,7 @@ test-stack:
 	python3 stack_test.py
 check-networks:
 	./check-networks.sh
+
+.PHONY: loadtest
+loadtest:
+	@python3 run_loadtest.py
