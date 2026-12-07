@@ -126,9 +126,9 @@ Whether the current user can change a project comes from `useProjectAccess(proje
 instead of checking `archived` or the role themselves: they disable New, hide delete and link actions and show forms disabled. Read-only roles
 can later be added there in one place. The backend rejects writes to archived projects itself (#233), so this only shapes the UI.
 
-When the session ends, `useResetQueriesOnSignOut` (in `App`) cancels and resets all queries, so the ended session's data is not shown
-again. Mutations use `useSessionMutation` instead of `useMutation`: its callbacks, which write responses into the cache or undo optimistic
-changes, are skipped when the session ended while the request ran.
+Each login owns a query client. Signing out or restoring a different session discards the old cache and mounted page state.
+Refreshing the current login keeps its cache. Mutations use `useSessionMutation` to skip cache updates and optimistic rollbacks
+when the session ends before a request completes.
 
 ## Global search
 

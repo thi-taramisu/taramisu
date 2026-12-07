@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './fixtures.js'
 
 test.describe('Project element sidebar', () => {
   test('resizes by dragging, gives the space to the content, and keeps the width after a reload', async ({ page }) => {

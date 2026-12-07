@@ -31,6 +31,9 @@ export interface AuthProviderProps {
   onNavigateExternal?: (url: string) => void
 }
 
+const manualRetryUntilKey = 'taramisu.oidc.manualRetryUntil'
+const requiresManualRetry = () => Number(sessionStorage.getItem(manualRetryUntilKey)) > Date.now()
+
 function defaultNavigateExternal(url: string) {
   window.location.assign(url)
 }
@@ -62,23 +65,83 @@ export function AuthProvider({
 }: AuthProviderProps) {
   const oidcConfig = useMemo(() => config ?? getOidcConfig(), [config])
   const sessionGenerationRef = useRef(0)
+  const [signInFailed, setSignInFailed] = useState(requiresManualRetry)
+  const [endingSession, setEndingSession] = useState(false)
   const initialSession = useMemo<StoredSession | null>(() => {
     if (initialTokens !== undefined) {
-      return initialTokens ? { tokens: initialTokens } : null
+      return initialTokens ? { tokens: initialTokens, loginId: crypto.randomUUID() } : null
     }
     return loadStoredSession()
   }, [initialTokens])
-  const [tokens, setTokens] = useState<TokenSet | null>(() => initialSession?.tokens ?? null)
+  const [restoringSession, setRestoringSession] = useState(() =>
+    Boolean(initialSession?.tokens && initialSession.tokens.expiresAt <= Date.now()),
+  )
+  const [tokens, setTokenState] = useState<TokenSet | null>(() => initialSession?.tokens ?? null)
+  const currentTokensRef = useRef(tokens)
+  const loginId = useRef(initialSession?.loginId)
+  const refreshingTokens = useRef<TokenSet | null>(null)
+  const rescheduleRefresh = useRef<(() => void) | null>(null)
+  const [dataSession, setDataSession] = useState(0)
+  const setTokens = useCallback((next: TokenSet | null) => {
+    currentTokensRef.current = next
+    setTokenState(next)
+  }, [])
   const [user, setUser] = useState<AuthenticatedUser | null>(() =>
     deriveUserFromTokens(initialSession?.tokens ?? null, initialSession?.userId),
   )
 
+  useEffect(() => {
+    // Another document in this tab may have signed in or out while this one was cached.
+    const resume = (event: PageTransitionEvent) => {
+      if (!event.persisted) return
+      const restored = loadStoredSession()
+      const current = currentTokensRef.current
+      setEndingSession(false)
+      setSignInFailed(!restored && requiresManualRetry())
+      const sameLogin = restored?.loginId === loginId.current
+      if (sameLogin && current && restored && current.accessToken === restored.tokens.accessToken &&
+        current.refreshToken === restored.tokens.refreshToken && current.expiresAt === restored.tokens.expiresAt) {
+        setRestoringSession(current.expiresAt <= Date.now())
+        rescheduleRefresh.current?.()
+        return
+      }
+      sessionGenerationRef.current += 1
+      if (!sameLogin) setDataSession(previous => previous + 1)
+      loginId.current = restored?.loginId
+      setRestoringSession(Boolean(restored?.tokens && restored.tokens.expiresAt <= Date.now()))
+      setTokens(restored?.tokens ?? null)
+      setUser(deriveUserFromTokens(restored?.tokens ?? null, restored?.userId))
+    }
+    window.addEventListener('pageshow', resume)
+    return () => window.removeEventListener('pageshow', resume)
+  }, [setTokens])
+
   const signOut = useCallback(
     async (options?: SignOutOptions) => {
+      if (options?.rejectedToken !== undefined && options.rejectedToken !== currentTokensRef.current?.accessToken) return
+      if (options?.rejectedToken && refreshingTokens.current === currentTokensRef.current) return
+      if (options?.rejectedToken) {
+        // A fresh login can pass /me but still be rejected by an application endpoint.
+        // On consecutive rejections let the user retry instead of looping through SSO.
+        const key = 'taramisu.oidc.lastRejection'
+        const previous = Number(sessionStorage.getItem(key))
+        const now = Date.now()
+        const repeated = previous > 0 && now - previous < 60_000
+        setSignInFailed(repeated)
+        if (repeated) sessionStorage.setItem(manualRetryUntilKey, String(now + 60_000))
+        sessionStorage.setItem(key, String(now))
+      } else {
+        setSignInFailed(false)
+      }
+      if (!options?.localOnly) setEndingSession(true)
       sessionGenerationRef.current += 1
-      const currentTokens = tokens
+      const generation = sessionGenerationRef.current
+      const currentTokens = currentTokensRef.current
+      setDataSession(previous => previous + 1)
 
+      loginId.current = undefined
       clearStoredSession()
+      setRestoringSession(false)
       setTokens(null)
       setUser(null)
 
@@ -93,26 +156,34 @@ export function AuthProvider({
         }
       }
 
-      if (!options?.localOnly) {
-        const url = buildEndSessionUrl(
-          oidcConfig,
-          currentTokens?.idToken,
-          options?.postLogoutRedirectUri,
-        )
-        onNavigateExternal(url)
+      if (!options?.localOnly && sessionGenerationRef.current === generation) {
+        try {
+          const url = buildEndSessionUrl(
+            oidcConfig,
+            currentTokens?.idToken,
+            options?.postLogoutRedirectUri,
+          )
+          onNavigateExternal(url)
+        } catch {
+          setSignInFailed(true)
+          setEndingSession(false)
+        }
       }
     },
-    [fetchImpl, oidcConfig, onNavigateExternal, tokens],
+    [fetchImpl, oidcConfig, onNavigateExternal, setTokens],
   )
 
   const accessToken = tokens?.accessToken ?? null
 
   const signIn = useCallback(
     async (returnTo = '/projects') => {
+      // Let the explicit end-session redirect finish before starting another login.
+      if (endingSession) return
+      const generation = sessionGenerationRef.current
       const url = await buildAuthorizationUrl(returnTo, oidcConfig)
-      onNavigateExternal(url)
+      if (sessionGenerationRef.current === generation) onNavigateExternal(url)
     },
-    [oidcConfig, onNavigateExternal],
+    [endingSession, oidcConfig, onNavigateExternal],
   )
 
   const completeCallback = useCallback(
@@ -127,23 +198,29 @@ export function AuthProvider({
       if (sessionGenerationRef.current !== generation) {
         return returnTo
       }
+      setRestoringSession(false)
+      sessionStorage.removeItem(manualRetryUntilKey)
+      const callbackLogin = crypto.randomUUID()
+      loginId.current = callbackLogin
+      setSignInFailed(false)
+      setDataSession(previous => previous + 1)
       setTokens(exchanged)
       const initialUser = deriveUserFromTokens(exchanged)
-      saveStoredSession(exchanged)
+      saveStoredSession(exchanged, callbackLogin)
       setUser(initialUser)
 
       const callbackClient = createApiClient({
         baseUrl: apiBaseUrl,
         getToken: () => exchanged.accessToken,
         onUnauthorized: () => {
-          void signOut({ localOnly: true })
+          void signOut({ localOnly: true, rejectedToken: exchanged.accessToken })
         },
       })
 
       try {
         const { data } = await callbackClient.GET('/api/v1/me')
-        if (data && sessionGenerationRef.current === generation) {
-          saveStoredSession(exchanged, data.id)
+        if (data && sessionGenerationRef.current === generation && currentTokensRef.current?.accessToken === exchanged.accessToken) {
+          saveStoredSession(exchanged, callbackLogin, data.id)
           setUser({
             id: data.id,
             sub: data.subject,
@@ -155,57 +232,84 @@ export function AuthProvider({
         // Keep claims parsed from the JWT if /api/v1/me is temporarily unreachable
       }
 
+      if (sessionGenerationRef.current !== generation && !loadStoredSession()) {
+        throw new Error('Session rejected during sign-in')
+      }
       return returnTo
     },
-    [apiBaseUrl, fetchImpl, oidcConfig, signOut],
+    [apiBaseUrl, fetchImpl, oidcConfig, setTokens, signOut],
   )
 
   useEffect(() => {
-    if (!tokens?.refreshToken) return undefined
+    if (!tokens) return undefined
 
     const currentGeneration = sessionGenerationRef.current
-    const refreshLeadMs = 60_000
-    const delayMs = Math.max(0, tokens.expiresAt - Date.now() - refreshLeadMs)
+    const refreshLeadMs = tokens.refreshToken ? 60_000 : 0
     let cancelled = false
-
-    const timer = window.setTimeout(async () => {
+    let refreshing = false
+    let timer: number | undefined
+    let expiryTimer: number | undefined
+    const refresh = async () => {
+      if (cancelled || sessionGenerationRef.current !== currentGeneration) return
+      if (!tokens.refreshToken) {
+        void signOut({ localOnly: true })
+        return
+      }
+      refreshing = true
+      refreshingTokens.current = tokens
       try {
-        const next = await refreshAccessToken(tokens.refreshToken!, oidcConfig, fetchImpl)
+        const next = await refreshAccessToken(tokens.refreshToken, oidcConfig, fetchImpl)
         if (cancelled || sessionGenerationRef.current !== currentGeneration) {
           return
         }
+        window.clearTimeout(expiryTimer)
+        setRestoringSession(false)
         setTokens(next)
-        setUser((prev) => {
-          if (cancelled || sessionGenerationRef.current !== currentGeneration) {
-            return null
-          }
-          const derived = deriveUserFromTokens(next, prev?.id)
-          saveStoredSession(next, prev?.id)
-          return derived ?? prev
-        })
+        const userId = loadStoredSession()?.userId
+        if (loginId.current) saveStoredSession(next, loginId.current, userId)
+        setUser(deriveUserFromTokens(next, userId))
       } catch {
         if (!cancelled && sessionGenerationRef.current === currentGeneration) {
           void signOut({ localOnly: true })
         }
       }
-    }, delayMs)
-
-    return () => {
-      cancelled = true
-      window.clearTimeout(timer)
     }
-  }, [fetchImpl, oidcConfig, signOut, tokens])
+    const schedule = () => {
+      window.clearTimeout(timer)
+      window.clearTimeout(expiryTimer)
+      const remaining = Math.max(0, tokens.expiresAt - Date.now())
+      if (tokens.refreshToken && remaining === 0) setRestoringSession(true)
+      if (tokens.refreshToken && remaining > 0) {
+        expiryTimer = window.setTimeout(() => {
+          if (!cancelled && sessionGenerationRef.current === currentGeneration) setRestoringSession(true)
+        }, remaining)
+      }
+      if (!refreshing) timer = window.setTimeout(refresh, Math.max(0, remaining - refreshLeadMs))
+    }
+    rescheduleRefresh.current = schedule
+    schedule()
+    return () => {
+      rescheduleRefresh.current = null
+      cancelled = true
+      if (refreshingTokens.current === tokens) refreshingTokens.current = null
+      window.clearTimeout(timer)
+      window.clearTimeout(expiryTimer)
+    }
+  }, [fetchImpl, oidcConfig, setTokens, signOut, tokens])
 
   const value = useMemo<AuthContextValue>(
     () => ({
-      status: tokens ? 'authenticated' : 'unauthenticated',
+      status: endingSession ? 'signing-out'
+        : !tokens ? (signInFailed ? 'sign-in-failed' : 'unauthenticated')
+          : restoringSession ? 'refreshing' : 'authenticated',
       user,
+      dataSession,
       accessToken,
       signIn,
       signOut,
       completeCallback,
     }),
-    [accessToken, completeCallback, signIn, signOut, tokens, user],
+    [accessToken, completeCallback, dataSession, endingSession, restoringSession, signIn, signInFailed, signOut, tokens, user],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

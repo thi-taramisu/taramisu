@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './fixtures.js'
 import { stubItemsApi } from './support/itemsApi.ts'
 import { stubProjectsApi } from './support/projectsApi.ts'
 

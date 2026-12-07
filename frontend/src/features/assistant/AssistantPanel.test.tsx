@@ -210,15 +210,11 @@ describe('AssistantPanel', () => {
     expect(screen.getByRole('button', { name: 'Send' })).toBeDisabled()
   })
 
-  it('asks to sign in instead of loading projects when signed out', async () => {
+  it('disables the assistant without loading projects when signed out', async () => {
     let projectRequests = 0
     server.use(http.get(`${baseUrl}/api/v1/projects`, () => { projectRequests++; return HttpResponse.json([]) }))
-    const signIn = vi.fn<AuthContextValue['signIn']>(async () => {})
-    const user = renderPanel(() => {}, { ...defaultAuthContext, signIn })
-
-    await user.click(screen.getByRole('button', { name: 'Sign in' }))
-
-    expect(signIn).toHaveBeenCalledWith('/projects/headlamp')
+    renderPanel(() => {}, defaultAuthContext)
+    expect(screen.queryByRole('button', { name: 'Sign in' })).not.toBeInTheDocument()
     expect(screen.getByRole('textbox', { name: 'Message to the assistant' })).toBeDisabled()
     expect(projectRequests).toBe(0)
   })

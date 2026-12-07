@@ -1,21 +1,26 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { matchPath, useLocation } from 'react-router-dom'
+import { useAuth } from '@/auth/useAuth'
 import { SearchContext } from './SearchContext'
 import { SearchDialog } from './SearchDialog'
 
 /** One search session across all routes; opening starts with that route's project filter. */
 export function SearchProvider({ children }: { children: ReactNode }) {
+  const { status } = useAuth()
+  const signedIn = status === 'authenticated'
   const { pathname } = useLocation()
   const [session, setSession] = useState({ key: 0, open: false, projectId: '' })
   const opener = useRef<HTMLElement | null>(null)
   const openSearch = useCallback(() => {
+    if (!signedIn) return
     opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
     const projectId = matchPath('/projects/:projectId/*', pathname)?.params.projectId ?? ''
     setSession((previous) => ({ key: previous.key + 1, open: true, projectId }))
-  }, [pathname])
+  }, [pathname, signedIn])
   const context = useMemo(() => ({ openSearch }), [openSearch])
 
   useEffect(() => {
+    if (!signedIn) return
     function shortcut(event: KeyboardEvent) {
       if (event.defaultPrevented || event.repeat || event.altKey || !(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 'k') return
       // Do not open a second modal over an edit or confirmation dialog.
@@ -26,19 +31,21 @@ export function SearchProvider({ children }: { children: ReactNode }) {
     }
     window.addEventListener('keydown', shortcut)
     return () => window.removeEventListener('keydown', shortcut)
-  }, [openSearch, session.open])
+  }, [openSearch, session.open, signedIn])
 
-  // Reset only on a real route change; reopening on that route starts a new session.
+  // Close the dialog when the route changes or the signed-in session ends.
   const [previousPath, setPreviousPath] = useState(pathname)
   if (previousPath !== pathname) {
     setPreviousPath(pathname)
-    if (session.open) setSession((previous) => ({ ...previous, open: false }))
+  }
+  if ((previousPath !== pathname || !signedIn) && session.open) {
+    setSession((previous) => ({ ...previous, open: false }))
   }
 
   return (
     <SearchContext.Provider value={context}>
       {children}
-      {session.key > 0 && (
+      {signedIn && session.key > 0 && (
         <SearchDialog
           key={session.key}
           sessionId={session.key}

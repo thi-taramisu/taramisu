@@ -1,5 +1,6 @@
 /// <reference lib="dom" />
-import { expect, test } from '@playwright/test'
+import { expect, test } from './fixtures.js'
+import { stubProjectsApi } from './support/projectsApi.ts'
 
 test.skip(!process.env.AUTHENTIK_THEME_TEST_URL, 'Requires a provisioned Authentik stack')
 const loginPath = '/auth/if/flow/default-authentication-flow/'
@@ -10,6 +11,7 @@ test('an open login and a new enrollment form follow the frontend appearance', a
   const button = login.getByRole('button', { name: 'Log in', exact: true })
   await expect(button).toBeVisible()
 
+  await stubProjectsApi(page)
   await page.goto('/projects')
   await page.getByRole('button', { name: 'Dark mode' }).click()
   await page.goto('/design-system/colors')

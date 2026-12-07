@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './fixtures.js'
 
 test('explores risk-colored paths, switches display modes and jumps to related elements', async ({ page }) => {
   await page.goto('/projects/headlamp/threat-scenarios/ts-01?view=graph')

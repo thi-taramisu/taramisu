@@ -35,7 +35,21 @@ interface PkceHandshakeState {
 const PKCE_STORAGE_KEY = 'taramisu.oidc.pkce'
 const SESSION_STORAGE_KEY = 'taramisu.oidc.session'
 
+/** Capture the destination before the callback consumes the one-use PKCE handshake. */
+export function getPendingReturnTo(): string {
+  try {
+    const handshake = JSON.parse(sessionStorage.getItem(PKCE_STORAGE_KEY) ?? 'null') as PkceHandshakeState | null
+    const returnTo = handshake?.returnTo
+    return typeof returnTo === 'string' && returnTo.startsWith('/') && !returnTo.startsWith('//')
+      ? returnTo
+      : '/projects'
+  } catch {
+    return '/projects'
+  }
+}
+
 export interface StoredSession {
+  loginId: string
   tokens: TokenSet
   userId?: string
 }
@@ -60,7 +74,10 @@ export function loadStoredSession(): StoredSession | null {
       sessionStorage.removeItem(SESSION_STORAGE_KEY)
       return null
     }
+    const loginId = typeof parsed.loginId === 'string' && parsed.loginId ? parsed.loginId : crypto.randomUUID()
+    if (loginId !== parsed.loginId) saveStoredSession(tokens, loginId, parsed.userId)
     return {
+      loginId,
       tokens: {
         accessToken: tokens.accessToken,
         refreshToken: typeof tokens.refreshToken === 'string' ? tokens.refreshToken : null,
@@ -75,9 +92,9 @@ export function loadStoredSession(): StoredSession | null {
   }
 }
 
-export function saveStoredSession(tokens: TokenSet, userId?: string): void {
+export function saveStoredSession(tokens: TokenSet, loginId: string, userId?: string): void {
   if (typeof window === 'undefined') return
-  sessionStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify({ tokens, userId }))
+  sessionStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify({ tokens, loginId, userId }))
 }
 
 export function clearStoredSession(): void {
@@ -96,7 +113,7 @@ export function getOidcConfig(): OidcConfig {
     authority,
     clientId: import.meta.env.VITE_OIDC_CLIENT_ID ?? 'taramisu',
     redirectUri: import.meta.env.VITE_OIDC_REDIRECT_URI ?? `${origin}/auth/callback`,
-    postLogoutRedirectUri: import.meta.env.VITE_OIDC_POST_LOGOUT_REDIRECT_URI ?? `${origin}/projects`,
+    postLogoutRedirectUri: import.meta.env.VITE_OIDC_POST_LOGOUT_REDIRECT_URI ?? `${origin}/signed-out`,
     authorizeEndpoint: `${providerRoot}/authorize/`,
     tokenEndpoint: `${providerRoot}/token/`,
     endSessionEndpoint: `${authority}/end-session/`,
@@ -307,6 +324,7 @@ export async function refreshAccessToken(
   })
 
   const response = await fetchImpl(config.tokenEndpoint, {
+    signal: AbortSignal.timeout(90_000),
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body: body.toString(),

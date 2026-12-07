@@ -336,12 +336,12 @@ describe('Main Page project management', () => {
     expect(screen.getByRole('link', { name: 'Battery Security' })).toHaveAttribute('href', '/projects/battery-security')
   })
 
-  it('shows an error with a retry when the projects cannot be loaded', async () => {
+  it.each([401, 500])('offers a retry when the projects request fails with %s and the session is still active', async (status) => {
     const user = userEvent.setup()
     const projects = createMockProjectApi()
     const list = projects.list
     let fail = true
-    projects.list = () => (fail ? Promise.reject(new ApiError(500, 'Server error.')) : list())
+    projects.list = () => (fail ? Promise.reject(new ApiError(status, 'Request failed.')) : list())
     renderApp('/projects', createMockItemApi(), projects)
 
     expect(await screen.findByRole('alert')).toHaveTextContent('The projects could not be loaded.')
@@ -350,17 +350,6 @@ describe('Main Page project management', () => {
     await user.click(screen.getByRole('button', { name: 'Retry' }))
 
     expect(await screen.findByRole('button', { name: 'Actions for Battery Security' })).toBeInTheDocument()
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
-  })
-
-  it('asks to sign in instead of showing an error when the backend answers 401', async () => {
-    const projects = createMockProjectApi()
-    projects.list = () => Promise.reject(new ApiError(401, 'Unauthorized.'))
-    renderApp('/projects', createMockItemApi(), projects)
-
-    const main = screen.getByRole('main')
-    expect(await within(main).findByText('Sign in to see your projects.')).toBeInTheDocument()
-    expect(within(main).getByRole('button', { name: 'Sign in' })).toBeInTheDocument()
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 

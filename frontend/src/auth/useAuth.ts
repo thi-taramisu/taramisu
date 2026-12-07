@@ -9,13 +9,15 @@ export interface AuthenticatedUser {
 }
 
 export interface SignOutOptions {
+  rejectedToken?: string
   localOnly?: boolean
   postLogoutRedirectUri?: string
 }
 
 export interface AuthContextValue {
-  status: 'authenticated' | 'unauthenticated'
+  status: 'authenticated' | 'unauthenticated' | 'signing-out' | 'refreshing' | 'sign-in-failed'
   user: AuthenticatedUser | null
+  dataSession: number
   accessToken: string | null
   signIn: (returnTo?: string) => Promise<void>
   signOut: (options?: SignOutOptions) => Promise<void>
@@ -25,6 +27,7 @@ export interface AuthContextValue {
 export const defaultAuthContext: AuthContextValue = {
   status: 'unauthenticated',
   user: null,
+  dataSession: 0,
   accessToken: null,
   async signIn(returnTo = '/projects') {
     const url = await buildAuthorizationUrl(returnTo)
