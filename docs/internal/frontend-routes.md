@@ -8,6 +8,11 @@ The additional design reference routes are `/design-system/colors` (all schemes)
 `iris`). The project list and workspace link to them. Pages and Filetree navigation render in the browser through React Router.
 Deployment serves the static Vite build with an SPA fallback; see the [frontend README](../../frontend/README.md#client-rendering-and-deployment).
 
+The interface supports English and German through the header's language selector (#256; [ADR 0004](adr/0004-frontend-internationalization.md)).
+Working navigation, dialogs, forms, validation, and accessibility labels use translations, including controls backed by mock services.
+Stored data, internal design previews, demo diagrams, and unfinished-feature placeholders remain unchanged.
+Switching language keeps the same URLs and entered values. Authentik manages its own language separately.
+
 ## Basis
 
 The elements follow the ISO/SAE 21434 steps in the project scope (see course slides):
@@ -59,14 +64,50 @@ Auth values: public means no login, user means logged in, and read, write and ma
 [project roles](architecture/iam/project-roles.md#permissions): read for Viewer, Editor and Owner, write (`edit`) for Editor and
 Owner, manage for Owner only. Route guards follow with the frontend role ticket.
 
+Projects (#248): the list, creating, renaming (Settings, General) and deleting use `/api/v1/projects`. Favorites, archive, owner and
+image are mocked in memory until they are connected (#361 archive, #375 favorites). Every project opens its workspace and has its
+settings, and the settings' Back link leads to the workspace.
+
+Items (#250): projects from the backend show their items from `/api/v1/projects/{project_id}/item-definitions` in the tree, without
+elements below them. "+ New" offers only items, and the Assets and Risks tabs are placeholders. The Definition tab edits every field
+of the item: name, boundary, functions and operational environment (marked * as needed for a complete item definition), scope type,
+lifecycle phase, and the optional unstructured item definition [WP-09-01], cybersecurity specifications [WP-10-01] and architectural
+design. The example project (`headlamp`) keeps its mocked content.
+
 Implemented with content: the item pages (#94): "+ New → Item" dialog, delete confirmation, and the Definition, Assets and Risks tabs.
-Everything else renders a placeholder. Items come from the item API in `frontend/src/api/`, an in-memory mock
-(`frontend/src/api/mocks/`) seeded with the headlamp example (`frontend/src/api/mocks/data/headlamp.ts`, project id `headlamp`) until the
-item routes (#83) are in `backend/openapi.json`. The tab list per element type is in `frontend/src/features/workspace/entities.ts`.
+The local graph prototype (#184) adds a relation view for every element via `?view=graph`, with
+`&graphMode=minimal` for compact node labels. Other unimplemented views render placeholders.
+Items come from the item API in `frontend/src/api/`: the backend's item routes, and for the example project an in-memory mock
+(`frontend/src/api/mocks/`) seeded with the headlamp example (`frontend/src/api/mocks/data/headlamp.ts`, project id `headlamp`).
+The tab list per element type is in `frontend/src/features/workspace/entities.ts`.
 
 The damage scenario Relations tab (#185) links assets (with C / I / A) and threat scenarios of the owning item through the mock API. It is
-built from `frontend/src/features/relations/`, which the threat scenario and attack path Relations tabs can reuse. Damage and threat scenarios
-without a link are not in the tree until the "Unassigned" group exists; threat scenarios stay available in "+ Add Threat Scenario".
+built from `frontend/src/features/relations/`, which the threat scenario and attack path Relations tabs can reuse. Elements without a
+link upwards are listed in the "Unassigned" section of their item (#258) until they are linked.
+
+The threat scenario page (#194) has the Definition tab (name, cause, elicitation, technical notes, targets) and the Relations tab (damage
+scenarios, attack paths), both on the mock API. Its Risks tab calculates the risk values with the
+risk matrix from the impact of the linked damage scenarios and the most feasible linked attack path. Treatment is still a placeholder.
+
+The attack path page (#195) has the Definition tab (name, analysis approach, partial flag, steps), the Rating tab (attack potential with
+the five factors, total and feasibility) and the Relations tab (threat scenarios), all on the mock API.
+
+The asset page (#196) has the Definition tab (name, identification source, description and the C / I / A properties with their
+description), the Risks tab (one row per damage scenario × threat scenario of the asset, with the risk calculated as on the threat
+scenario's Risks tab) and the Relations tab (damage scenarios with their properties; threat scenarios that target the asset or reach it
+only via damage, both read-only), all on the mock API. The fields follow the data model: the wireframe's "Group" is not in the data model,
+so it is left out. A property that leads to a damage scenario can only be removed after its links are removed. The Risks tab has no
+treatment column yet, as treatment decisions are still a placeholder.
+
+Assets are created in the "New Asset" dialog ("+ New → Asset", or "Add Asset" on the item's Assets tab with the item fixed): only the name
+is required; item and C / I / A properties are optional (the wireframe's "Component / Interface" is not in the data model either), and a
+similar existing asset of the item is pointed out. "Create & open" opens the new asset's Definition tab.
+
+Threat scenarios and attack paths are created in the "New Threat Scenario" and "New Attack Path" dialogs (#332), from "+ New" or from
+"Create new …" on a Relations tab (with the item fixed). Both ask for the name, the item and the elements one level up: damage scenarios for
+a threat scenario, threat scenarios for an attack path. On the page of such an element, the dialog starts linked to it. Links are optional,
+as for damage scenarios: without them the element starts in the "Unassigned" section of its item (#258). The other fields follow on the
+element's page. The dialogs share `CreateLinkedElementDialog` and the item and "Link to" fields in `frontend/src/features/workspace/`.
 
 ## Decisions
 
@@ -84,12 +125,52 @@ These were the open questions in the first draft of this page. The wireframes an
 5. **Where do graphs live?** The "Graph" switch in the header turns the selected element's page into a graph of its relations (Graph
    Concept). This is a view mode, so it is a query parameter (`?view=graph`) and not a separate route. It stays on when you select another
    element in the tree. The item definition diagram (React Flow) is the Definition tab of an item.
+6. **Unassigned elements?** "Flexible Definition" in the wireframes adds an "Unassigned" section to the items in the tree for elements
+   without a link upwards (#258); it is only shown while the item has such elements. They keep the same flat URLs, so no extra route
+   is needed. The breadcrumbs show "Unassigned" as a step without a link between the item and the element.
 
 ## Open questions
 
 1. **Auth and session:** token handling, the login flow and route guards depend on the IAM decision (#46).
-2. **Language:** English only, or German as well?
-3. **Read-only sharing:** is a public read-only link per project wanted?
-4. **Archive:** the project list wireframe has an "Archive" entry. Separate route (`/projects/archive`) or a filter on `/projects`?
-5. **Unassigned elements:** "Flexible Definition" in the wireframes adds an "Unassigned" group to the tree for elements without a parent.
-   They still get the same flat URLs, so no extra route is needed.
+2. **Read-only sharing:** is a public read-only link per project wanted?
+3. **Archive:** the project list wireframe has an "Archive" entry. Separate route (`/projects/archive`) or a filter on `/projects`?
+
+## Global Spotlight search (#193)
+
+Search is a shared overlay, without its own URL. It is available from the project-list sidebar, project workspace/settings header,
+and Ctrl/Cmd + K on any route. Opening within `/projects/:projectId/*` applies a removable project filter; other routes start globally.
+Selecting a result closes the overlay and opens `/projects/:projectId` or the existing `entityPath` for that element. Element URLs stay flat.
+Accessible mock projects can open an empty workspace as well as the Headlamp example; unknown projects show the not-found page.
+Every project header links to the project's settings.
+
+The search service reads the live mock stores, including unlinked elements. It combines project and entity-type filters, deduplicates
+shared elements and paginates results. Real cross-project authorization/search remains the backend work in #240; display IDs
+depend on #239. The frontend service interface is a proposal for that integration, not an existing OpenAPI endpoint.
+
+## Local graph prototype (#184)
+
+The graph is centered on the entity in the route. Selecting a node opens its details with **Edit**,
+**Jump to**, and links to its other neighbors. Jumping changes the route and preserves the graph mode;
+Edit opens the normal detail page (some entity editors are still placeholders). The tree also preserves
+the display mode. The normal and minimal variants share the same entities and relations.
+
+The graph reads current mock services via `useRelationGraph`, deduplicates shared tree occurrences, and
+merges relations from the risk rows. Unassigned elements (#258) are included without a relation to their item.
+Attack paths point to threats, which point to damage scenarios.
+A threat view also includes the linked asset as context. New damage scenarios and saved names are
+reflected after the existing project-query invalidation. Failed requests show an error and Retry,
+rather than presenting incomplete data as a valid empty graph.
+
+Colors use the existing risk 1–5 tokens. Edges use the highest explicit risk row for that relation;
+node colors summarize their highest incident rated relation. An attack path receives a score only
+when its display code is explicitly referenced by a risk row. Unrated relations remain neutral and
+dashed. Impact and feasibility labels are not converted into invented risk scores. These are mock
+assessments, not a validated risk calculation. The sample data currently rates only AP-02 with risk 4.
+
+The first version starts with a neighborhood layout and supports dragging individual nodes, pan, zoom and Fit.
+Positions are kept in component state per focused element across normal/minimal mode changes; reloading resets them.
+**Reset layout** restores the default positions and fits the graph. Dragging does not open node details.
+The canvas handles pointer updates internally and saves positions when the drag ends. Connection ports
+are determined by the default relation layout and remain fixed when nodes move, including across a neighbor.
+Moving a node never changes the source/target entities, arrow direction, or risk of a relation.
+It does not edit relations, calculate risk, persist layout, or connect to a graph backend. It is a local prototype for wireframe review.

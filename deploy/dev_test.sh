@@ -9,11 +9,13 @@ export REAL_DOCKER="$(command -v docker)" COMMAND_LOG="$scratch/commands"
 mkdir "$scratch/bin" "$scratch/iam" "$scratch/backend" "$scratch/deploy" "$scratch/frontend" "$scratch/proxy"
 cp ../iam/.env.example "$scratch/iam/"
 cp -R ../iam/branding ../iam/blueprints "$scratch/iam/"
+mkdir -p "$scratch/frontend/public"
+cp ../frontend/public/theme-init.js "$scratch/frontend/public/"
 cp ../backend/Makefile "$scratch/backend/"
-cp ../proxy/nginx.conf "$scratch/proxy/"
+cp ../proxy/nginx.conf ../proxy/25-sentry-ingest.sh "$scratch/proxy/"
 mkdir "$scratch/storage"
 cp ../storage/*.py ../storage/*.toml ../storage/Dockerfile ../storage/.env.example "$scratch/storage/"
-cp dev.sh compose*.yaml Makefile authentik-blueprints.txt "$scratch/deploy/"
+cp dev.sh compose*.yaml nginx-linger.sh Makefile authentik-blueprints.txt authentik-blueprints-wait.py "$scratch/deploy/"
 
 cat > "$scratch/bin/docker" <<'STUB'
 #!/bin/sh
@@ -38,6 +40,11 @@ esac
 echo "$*" >> "$COMMAND_LOG"
 case " $* " in
     *" config --quiet "*) exec "$REAL_DOCKER" "$@" ;;
+    *" ak shell "*)
+        # The only script dev.sh feeds to the Authentik shell is the wait for Authentik's own blueprints.
+        grep -q 'blueprints_find' || exit 1
+        echo 'blueprint wait diagnosis: sentinel-secret'
+        exit "${BLUEPRINT_WAIT_FAIL:-0}" ;;
     *" ak apply_blueprint "*)
         echo 'blueprint diagnosis: sentinel-secret'
         exit "${BLUEPRINT_FAIL:-0}" ;;
@@ -68,7 +75,7 @@ unset S3_DEV_PORT S3_ENDPOINT S3_REGION S3_BUCKET S3_ACCESS_KEY S3_SECRET_KEY S3
 unset APP_URL OIDC_ISSUER OIDC_JWKS_URL OIDC_CLIENT_ID PG_PASS
 unset AUTHENTIK_SECRET_KEY DEV_PASSWORD AUTHENTIK_BOOTSTRAP_PASSWORD AUTHENTIK_API_TOKEN
 unset COMPOSE_PROJECT_NAME COMPOSE_FILE COMPOSE_PROFILES
-unset IAM_FAIL API_FAIL WEB_FAIL BLUEPRINT_FAIL READY_FAIL DB_FAIL
+unset IAM_FAIL API_FAIL WEB_FAIL BLUEPRINT_WAIT_FAIL BLUEPRINT_FAIL READY_FAIL DB_FAIL
 unset PROXY_CONFIG_FAIL PROXY_RELOAD_FAIL
 unset EXISTING_IAM_VOLUME EXISTING_STORAGE_VOLUME DOCKER_UNAVAILABLE
 
@@ -98,18 +105,22 @@ unset DOCKER_UNAVAILABLE
 run --init
 ! grep -q ' up ' "$COMMAND_LOG"
 test -n "$(find "$scratch/iam/.env" -perm 600)"
+# taramisu-ctl.sh refuses empty variables on the server, so optional settings must stay commented out.
+empty=$(grep -E '^[A-Z_]+=$' "$scratch/iam/.env" || true)
+test -z "$empty" || { echo "empty variables in iam/.env: $empty" >&2; exit 1; }
 original=$(cksum "$scratch/iam/.env")
 run
 awk '
     /up .* authentik-db$/ { db = NR }
     /up .*authentik-server authentik-worker/ { iam = NR }
+    /ak shell$/ { settled = NR }
     /ak apply_blueprint/ { provision = NR }
     /up .* api$/ { api = NR }
     /up .*frontend proxy/ { web = NR }
     /proxy nginx -t$/ { validate = NR }
     /proxy nginx -s reload$/ { reload = NR }
     /^readiness$/ { ready = NR }
-    END { exit !(db > 0 && db < iam && iam < provision && provision < api && api < web && web < validate && validate < reload && reload < ready) }
+    END { exit !(db > 0 && db < iam && iam < settled && settled < provision && provision < api && api < web && web < validate && validate < reload && reload < ready) }
 ' "$COMMAND_LOG"
 grep -q '/blueprints/custom/enrollment.yaml' "$COMMAND_LOG"
 grep -q '/blueprints/default/flow-default-user-settings-flow.yaml' "$COMMAND_LOG"
@@ -212,8 +223,21 @@ export IAM_FAIL=1
 : > "$COMMAND_LOG"
 expect_failure
 unset IAM_FAIL
+! grep -q 'ak shell$' "$COMMAND_LOG"
 ! grep -q 'ak apply_blueprint' "$COMMAND_LOG"
 ! grep -q ' up .* api$' "$COMMAND_LOG"
+
+# Our blueprints are not applied while Authentik's own are still pending: applied later, those would reset ours.
+export BLUEPRINT_WAIT_FAIL=1
+: > "$COMMAND_LOG"
+expect_failure
+unset BLUEPRINT_WAIT_FAIL
+! grep -q 'ak apply_blueprint' "$COMMAND_LOG"
+! grep -q ' up .* api$' "$COMMAND_LOG"
+grep -q 'did not finish applying its own blueprints' "$scratch/output"
+grep -q 'sentinel-secret' "$scratch/iam/.blueprint.log"
+test -n "$(find "$scratch/iam/.blueprint.log" -perm 600)"
+! grep -q 'sentinel-secret' "$scratch/output"
 
 export BLUEPRINT_FAIL=1
 : > "$COMMAND_LOG"
@@ -257,24 +281,31 @@ root = Path(sys.argv[1]).resolve()
 model = json.loads((root / 'model.json').read_text())
 services = model['services']
 assert model['name'] == 'taramisu'
-assert set(services) == {'api', 'db', 'dev-db', 'migrate', 'pgadmin', 'frontend', 'proxy', 'docs',
-                         'authentik-server', 'authentik-worker', 'authentik-db', 'storage', 'storage-config', 'storage-init'}
+assert set(services) == {'api', 'db', 'dev-db', 'migrate', 'pgadmin', 'frontend', 'proxy', 'sentry-ingest', 'docs',
+                         'authentik-server', 'authentik-worker', 'authentik-db', 'storage', 'storage-config', 'storage-init',
+                         'llm'}
 expected_networks = {
-    'api': {'proxy', 'app-db', 'taramisu-storage'},
+    'api': {'proxy', 'app-db', 'storage', 'llm'},
     'db': {'app-db'}, 'dev-db': {'app-db'}, 'migrate': {'app-db'}, 'pgadmin': {'app-db'},
     'frontend': {'proxy'}, 'proxy': {'edge', 'proxy'},
+    'sentry-ingest': {'edge', 'proxy'},
     'authentik-server': {'proxy', 'iam-db'}, 'authentik-worker': {'iam-db'}, 'authentik-db': {'iam-db'},
     'docs': {'proxy'},
-    'storage': {'taramisu-storage'}, 'storage-config': {'taramisu-storage'}, 'storage-init': {'taramisu-storage'},
+    'storage': {'storage'}, 'storage-config': {'storage'}, 'storage-init': {'storage'},
+    'llm': {'llm', 'llm-egress'},
 }
 for service, networks in expected_networks.items():
     assert set(services[service]['networks']) == networks, service
 assert not any(network.get('external') for network in model['networks'].values())
-assert model['networks']['taramisu-storage']['internal']
+assert model['networks']['storage']['internal']
 assert not services['storage'].get('ports')
 assert any(v['source'] == 'storage_data' and v['target'] == '/data' for v in services['storage']['volumes'])
 dev_model = json.loads((root / 'storage-dev.json').read_text())
-assert not dev_model['networks']['taramisu-storage'].get('internal', False)
+assert dev_model['networks']['storage']['internal']
+assert not dev_model['networks']['dev-storage'].get('internal', False)
+for service, config in dev_model['services'].items():
+    expected = expected_networks[service] | ({'dev-storage'} if service == 'storage' else set())
+    assert set(config['networks']) == expected, service
 ports = dev_model['services']['storage']['ports']
 assert len(ports) == 1 and ports[0]['host_ip'] == '127.0.0.1' and ports[0]['target'] == 8333
 assert str(ports[0]['published']) == '8333'
@@ -284,7 +315,7 @@ assert services['api']['environment']['S3_ENDPOINT'] == 'http://storage:8333'
 assert 'S3_ROOT_SECRET_KEY' not in services['api']['environment']
 assert services['api']['environment']['S3_ACCESS_KEY'] != services['storage-init']['environment']['S3_ROOT_ACCESS_KEY']
 assert {key: bool(value.get('internal')) for key, value in model['networks'].items()} == {
-    'edge': False, 'proxy': True, 'app-db': True, 'iam-db': True, 'taramisu-storage': True}
+    'edge': False, 'proxy': True, 'app-db': True, 'iam-db': True, 'storage': True, 'llm': True, 'llm-egress': False}
 assert services['authentik-server']['environment']['AUTHENTIK_DISABLE_UPDATE_CHECK'] == 'true'
 # Without the dev override only the proxy publishes a port.
 assert {name for name, service in services.items() if service.get('ports')} == {'proxy'}
@@ -303,6 +334,8 @@ worker = services['authentik-worker']
 server = services['authentik-server']
 assert server['environment']['AUTHENTIK_WEB__PATH'] == '/auth/'
 assert worker['environment']['AUTHENTIK_WEB__PATH'] == '/auth/'
+assert worker['depends_on']['authentik-server']['condition'] == 'service_started'
+assert worker['depends_on']['authentik-db']['condition'] == 'service_healthy'
 assert api['environment']['APP_URL'] == 'http://127.0.0.1:8080'
 assert worker['environment']['OIDC_REDIRECT_URI'] == 'http://127.0.0.1:8080/auth/callback'
 assert api['environment']['OIDC_CLIENT_ID'] == worker['environment']['OIDC_CLIENT_ID'] == 'review-client'
@@ -313,6 +346,20 @@ assert 'OIDC_CLIENT_SECRET' not in worker['environment']
 assert api['environment']['OIDC_ISSUER'] == 'http://127.0.0.1:8080/auth/application/o/taramisu/'
 assert api['environment']['OIDC_JWKS_URL'] == 'http://authentik-server:9000/auth/application/o/taramisu/jwks/'
 assert api['depends_on']['migrate']['condition'] == 'service_completed_successfully'
+assert api['environment']['SENTRY_ENVIRONMENT'] == services['frontend']['build']['args']['VITE_SENTRY_ENVIRONMENT'] == 'production'
+assert api['environment']['SENTRY_TUNNEL_URL'] == 'http://sentry-ingest:8081'
+assert api['stop_grace_period'] == services['llm']['stop_grace_period'] == '1m10s'
+for service in ('frontend', 'docs'):
+    assert services[service]['entrypoint'] == ['/bin/sh', '/taramisu/nginx-linger.sh'], service
+    assert services[service]['command'] == ['nginx', '-g', 'daemon off;'], service
+# Long-running services come back after a crash or a reboot; one-shot jobs must not run again on their own,
+# and the tools (profile) are started by hand.
+for name, service in services.items():
+    on_demand = name in ('migrate', 'storage-init', 'storage-config') or service.get('profiles')
+    assert service.get('restart') == (None if on_demand else 'unless-stopped'), name
+assert services['sentry-ingest']['environment']['SENTRY_DSN'] == ''
+assert api['depends_on']['sentry-ingest']['condition'] == 'service_healthy'
+assert not services['sentry-ingest'].get('ports')
 assert 'authentik-server' not in api['depends_on']
 assert services['pgadmin']['profiles'] == ['tools']
 probe = services['authentik-db']['healthcheck']['test']
@@ -323,6 +370,14 @@ assert Path(api['build']['context']).resolve() == root / 'backend'
 assert Path(services['frontend']['build']['context']).resolve() == root / 'frontend'
 assert Path(services['docs']['build']['context']).resolve() == root
 assert 'docs' in services['proxy']['depends_on']
+# The proxy loads proxy/nginx.conf from a directory mount, so an update that replaces the file reaches it.
+proxy_conf = next(c for c in services['proxy']['configs'] if c['target'] == '/etc/nginx/conf.d/default.conf')
+assert model['configs'][proxy_conf['source']]['content'].strip() == 'include /etc/nginx/taramisu/nginx.conf;'
+# Deployments stop an old instance only once the new one is healthy, and the proxy starts after them.
+for service in ('api', 'frontend', 'docs'):
+    assert services[service]['healthcheck']['test'], service
+    assert services['proxy']['depends_on'][service]['condition'] == 'service_healthy', service
+assert services['api']['healthcheck']['test'] == ['CMD', '/healthcheck']
 assert not services['docs'].get('ports')
 assert not api.get('ports')
 blueprint_text = (root / 'iam/blueprints/taramisu.yaml').read_text()
@@ -333,7 +388,10 @@ for service, target, source in [
     ('migrate', '/app', root / 'backend'),
     ('authentik-worker', '/blueprints/custom', root / 'iam/blueprints'),
     ('authentik-server', '/web/dist/assets/icons/blank.svg', root / 'iam/branding/blank.svg'),
-    ('proxy', '/etc/nginx/conf.d/default.conf', root / 'proxy/nginx.conf'),
+    ('authentik-server', '/templates/if/flow.html', root / 'iam/branding/templates/if/flow.html'),
+    ('authentik-server', '/web/dist/taramisu-theme.js', root / 'frontend/public/theme-init.js'),
+    ('proxy', '/etc/nginx/taramisu', root / 'proxy'),
+    ('sentry-ingest', '/docker-entrypoint.d/25-sentry-ingest.sh', root / 'proxy/25-sentry-ingest.sh'),
 ]:
     mount = next(v for v in services[service]['volumes'] if v['target'] == target)
     assert Path(mount['source']).resolve() == source, (service, mount)
@@ -361,22 +419,22 @@ if [ -n "$REAL_DOCKER" ] && "$REAL_DOCKER" info >/dev/null 2>&1; then
     TEST_NET="taramisu-test-proxy-$$-net"
     "$REAL_DOCKER" network create "$TEST_NET" >/dev/null
     cleanup_proxy_test() {
-        "$REAL_DOCKER" rm -f "proxy-$$" "frontend-$$" "docs-$$" "authentik-$$" >/dev/null 2>&1 || true
+        "$REAL_DOCKER" rm -f "proxy-$$" "frontend-$$" "frontend2-$$" "frontend3-$$" "linger-$$" "docs-$$" "authentik-$$" >/dev/null 2>&1 || true
         "$REAL_DOCKER" network rm "$TEST_NET" >/dev/null 2>&1 || true
         rm -rf "$scratch"
     }
     trap cleanup_proxy_test EXIT HUP INT TERM
 
-    "$REAL_DOCKER" run -d --name "frontend-$$" --network "$TEST_NET" --network-alias frontend nginx:1.28-alpine >/dev/null
-    "$REAL_DOCKER" run -d --name "docs-$$" --network "$TEST_NET" --network-alias docs nginx:1.28-alpine >/dev/null
-    "$REAL_DOCKER" run -d --name "proxy-$$" --network "$TEST_NET" -v "$scratch/proxy/nginx.conf:/etc/nginx/conf.d/default.conf:ro" nginx:1.28-alpine >/dev/null
+    "$REAL_DOCKER" run -d --name "frontend-$$" --network "$TEST_NET" --network-alias frontend nginx:1.31-alpine >/dev/null
+    "$REAL_DOCKER" run -d --name "docs-$$" --network "$TEST_NET" --network-alias docs nginx:1.31-alpine >/dev/null
+    "$REAL_DOCKER" run -d --name "proxy-$$" --network "$TEST_NET" -v "$scratch/proxy/nginx.conf:/etc/nginx/conf.d/default.conf:ro" nginx:1.31-alpine >/dev/null
 
     sleep 2
     test "$("$REAL_DOCKER" inspect -f '{{.State.Running}}' "proxy-$$")" = "true"
-    "$REAL_DOCKER" run --rm --network "$TEST_NET" nginx:1.28-alpine wget -q -O - "http://proxy-$$/" | grep -q '<title>Welcome to nginx!</title>'
-    "$REAL_DOCKER" run --rm --network "$TEST_NET" nginx:1.28-alpine sh -c "wget -O - 'http://proxy-$$/auth/' 2>&1 | grep -q '502 Bad Gateway'"
+    "$REAL_DOCKER" run --rm --network "$TEST_NET" nginx:1.31-alpine wget -q -O - "http://proxy-$$/" | grep -q '<title>Welcome to nginx!</title>'
+    "$REAL_DOCKER" run --rm --network "$TEST_NET" nginx:1.31-alpine sh -c "wget -O - 'http://proxy-$$/auth/' 2>&1 | grep -q '502 Bad Gateway'"
 
-    "$REAL_DOCKER" run -d --name "authentik-$$" --network "$TEST_NET" --network-alias authentik-server nginx:1.28-alpine sh -c "cat > /etc/nginx/conf.d/default.conf << 'EOF'
+    "$REAL_DOCKER" run -d --name "authentik-$$" --network "$TEST_NET" --network-alias authentik-server nginx:1.31-alpine sh -c "cat > /etc/nginx/conf.d/default.conf << 'EOF'
 server {
   listen 9000;
   location /auth/ {
@@ -390,7 +448,7 @@ nginx -g 'daemon off;'
     # Poll until NGINX re-resolves the upstream after its resolver TTL and forwards to authentik-server.
     recovered=0
     for _ in $(seq 1 15); do
-        if "$REAL_DOCKER" run --rm --network "$TEST_NET" nginx:1.28-alpine wget -q -O - "http://proxy-$$/auth/" 2>/dev/null | grep -q 'authentik-ok'; then
+        if "$REAL_DOCKER" run --rm --network "$TEST_NET" nginx:1.31-alpine wget -q -O - "http://proxy-$$/auth/" 2>/dev/null | grep -q 'authentik-ok'; then
             recovered=1
             break
         fi
@@ -398,7 +456,64 @@ nginx -g 'daemon off;'
     done
     test "$recovered" = 1
 
-    "$REAL_DOCKER" rm -f "proxy-$$" "frontend-$$" "docs-$$" "authentik-$$" >/dev/null 2>&1
+    # During an update, old and new frontend run side by side: a page from the new version asks for assets that only
+    # the new build has. NGINX must retry a 404 on the other instance, but still report assets that neither has.
+    # It also serves the login callback, which the plain nginx image of the other instance does not have.
+    "$REAL_DOCKER" run -d --name "frontend2-$$" --network "$TEST_NET" --network-alias frontend nginx:1.31-alpine \
+        sh -c "mkdir -p /usr/share/nginx/html/assets /usr/share/nginx/html/auth && echo new > /usr/share/nginx/html/assets/only-new.js && echo callback > /usr/share/nginx/html/auth/callback && nginx -g 'daemon off;'" >/dev/null
+    asset() { "$REAL_DOCKER" run --rm --network "$TEST_NET" nginx:1.31-alpine sh -c "wget -q -O - 'http://proxy-$$/assets/$1' 2>&1 || true"; }
+    # NGINX learns the second instance when it re-resolves the name after its resolver TTL.
+    known=0
+    for _ in $(seq 1 15); do
+        if asset only-new.js | grep -qx new; then
+            known=1
+            break
+        fi
+        sleep 1
+    done
+    test "$known" = 1
+    for _ in $(seq 1 10); do
+        asset only-new.js | grep -qx new
+    done
+    asset missing.js | grep -q '404'
+
+    # A new instance can get requests before its healthcheck has passed. One that answers with a server error, or with
+    # 403 like a build without files, must not reach visitors while another instance serves, on the login callback
+    # either: every request succeeds, and the log shows the answer retried elsewhere.
+    "$REAL_DOCKER" run -d --name "frontend3-$$" --network "$TEST_NET" --network-alias frontend nginx:1.31-alpine \
+        sh -c "echo 'server { listen 80; location = /index.html { return 403; } location = /auth/callback { return 403; } location / { return 500; } }' > /etc/nginx/conf.d/default.conf && nginx -g 'daemon off;'" >/dev/null
+    # 403 first: a 500 also marks the instance down for fail_timeout, a 403 does not.
+    for check in '403 /index.html' '403 /auth/callback' '500 /'; do
+        status=${check% *}
+        page=${check#* }
+        retried=0
+        for _ in $(seq 1 30); do
+            "$REAL_DOCKER" run --rm --network "$TEST_NET" nginx:1.31-alpine wget -q -O /dev/null "http://proxy-$$$page"
+            if "$REAL_DOCKER" logs "proxy-$$" 2>/dev/null | grep -q "\"GET $page HTTP/1.1\" 200 .*status: $status, "; then
+                retried=1
+                break
+            fi
+        done
+        test "$retried" = 1
+    done
+
+    # A stopping frontend or docs container keeps its address after NGINX stopped listening, so connections are
+    # refused at once (and retried by the proxy) instead of running into an address that is gone.
+    "$REAL_DOCKER" run -d --name "linger-$$" --network "$TEST_NET" -v "$scratch/deploy/nginx-linger.sh:/taramisu/nginx-linger.sh:ro" \
+        --entrypoint /bin/sh nginx:1.31-alpine /taramisu/nginx-linger.sh nginx -g 'daemon off;' >/dev/null
+    sleep 1
+    "$REAL_DOCKER" stop "linger-$$" >/dev/null &
+    stopping=$!
+    sleep 1
+    test "$("$REAL_DOCKER" inspect -f '{{.State.Running}}' "linger-$$")" = true
+    if "$REAL_DOCKER" run --rm --network "$TEST_NET" busybox:1.37 nc -z -w 2 "linger-$$" 80; then
+        echo 'a stopping frontend or docs container still accepts connections' >&2
+        exit 1
+    fi
+    wait "$stopping"
+    test "$("$REAL_DOCKER" inspect -f '{{.State.ExitCode}}' "linger-$$")" = 0
+
+    "$REAL_DOCKER" rm -f "proxy-$$" "frontend-$$" "frontend2-$$" "frontend3-$$" "linger-$$" "docs-$$" "authentik-$$" >/dev/null 2>&1
     "$REAL_DOCKER" network rm "$TEST_NET" >/dev/null 2>&1
 fi
 
@@ -407,6 +522,7 @@ fi
 grep -q '^ *access_token_validity: minutes=10$' ../iam/blueprints/taramisu.yaml
 
 python3 -I stack_test.py --self-check >/dev/null
+python3 -m unittest discover -s . -p 'test_stack_*.py'
 make -n test-stack >/dev/null
 
 echo 'PASS: unified Compose model, access token lifetime, segmented networks and ports, isolated networks/volumes, startup order, commands, secrets, and failures.'

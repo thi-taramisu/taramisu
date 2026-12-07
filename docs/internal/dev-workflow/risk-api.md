@@ -1,16 +1,18 @@
 # Risk API: frontend handoff
 
 Implements [issue #163](https://github.com/thi-taramisu/taramisu/issues/163) using the existing
-`risk_value` and `risk_treatment_decision` tables. No database migration is required.
+`risk_value` and `risk_treatment_decision` tables. Since [issue #360](https://github.com/thi-taramisu/taramisu/issues/360),
+the backend calculates the risk values (see [Risk calculation](#risk-calculation)); the API only reads them.
 
 ## Routes and authentication
 
-Both collections are under `/api/v1/threat-scenarios/{threat_scenario_id}`:
+All routes are under `/api/v1/threat-scenarios/{threat_scenario_id}`:
 
-| Resource | Collection suffix |
-| --- | --- |
-| Risk value | `/risk-values` |
-| Risk treatment decision | `/risk-treatment-decisions` |
+| Resource | Suffix | Methods |
+| --- | --- | --- |
+| Risk value | `/risk-values`, `/risk-values/{id}` | GET only; POST, PUT, PATCH, and DELETE return 405 |
+| Risks of the threat scenario | `/risks` | GET |
+| Risk treatment decision | `/risk-treatment-decisions`, `/risk-treatment-decisions/{id}` | All methods below |
 
 | Method | Target | Result |
 | --- | --- | --- |
@@ -27,27 +29,72 @@ The caller must have a role in the threat scenario's project, directly or throug
 from the signed `taramisu_groups` token claim. Viewers can read; Editors and Owners can write.
 Routes use the [shared project authorization](../architecture/iam/project-roles.md) before entering the handler.
 
+## Risk calculation
+
+The rules, the risk matrix, and an example are in [Risk calculation](../architecture/risk-calculation.md). In the
+code: the matrix is in `backend/internal/db/risk_calculation.go` (the frontend's copy is `frontend/src/api/riskMatrix.ts`),
+every risk value has `determination_method` `RISK_MATRIX`, and every damage scenario linked through `threat_damage_link`
+counts. The Risks tab still leaves damage scenarios that no target leads to out of its maximum (`riskView.ts`), so it can
+show a lower maximum than `max_risk_score` until it reads `GET /risks`. The feasibility of each attack path comes from its
+rating method ([#234](https://github.com/thi-taramisu/taramisu/issues/234)).
+
+### When it runs
+
+`Store.RecalculateRisks` runs in the audit transaction of every change the risk values depend on: creating, replacing,
+or changing an impact rating; creating, changing, or deleting a feasibility rating; deleting an attack path; linking or
+unlinking a damage scenario or an attack path; and importing a project. Deleting an impact rating, a damage scenario,
+or a threat scenario deletes their risk values with them. A risk value keeps its `id` across recalculations, and its
+`version` unless the score changes; risk values that no longer apply are deleted.
+
+Each of these changes except the import, whose project nobody else can see yet, first takes a transaction-level advisory
+lock of its item (`Store.LockRiskInputs`). Creating and changing treatment decisions take it too
+(`LockRiskInputsOfThreatScenario`).
+Changes of the same item's ratings, links, and decisions therefore run one after the other, and each reads what the earlier
+one committed: a link created while its attack path is being rated cannot be missed by both recalculations, and a decision
+cannot be written to a risk value that a recalculation is removing. Deleting an item or a threat scenario takes the
+lock as well, because their cascades would lock the same rows as a recalculation in the opposite order. Threat
+scenarios, links, damage scenarios, and attack paths always belong to one item, so the item is the unit of the lock.
+Changes of other items and all reads do not wait.
+
+### Treatment decisions
+
+A treatment decision whose risk value is deleted keeps its threat scenario and loses only the reference: its
+`risk_value_id` becomes null and its `version` rises. The change is recorded as `risk_treatment_decision.updated` in the
+same transaction as the change that caused it (`db.Change.Also`). The reference does not come back: if the ratings give
+a risk value for the same impact rating again, for example after an impact was set to `OMITTED` and back, it is a new risk
+value, and the decision has to be linked to it again. This is deliberate: the risk the decision was taken for no longer
+existed in between. Both this and flagging a decision when its score changes are
+[follow-up decisions](../architecture/risk-calculation.md#follow-up-decisions).
+The foreign key (`ON DELETE SET NULL (risk_value_id)`) only protects direct SQL deletes.
+
+### Existing data and import
+
+The migration `20261130203005_calculate_existing_risks.sql` calculated the risk values of existing projects once, with
+the same rules in SQL; `TestCalculateExistingRisksMatchesRecalculation` checks that both give the same result. It raised the
+version of the decisions it released, but wrote no audit events, as no user made that change. The project
+import calculates the risk values from the imported ratings and ignores the scores of the document; a decision refers to
+the calculated risk value of the same impact rating, or to none.
+
+The aggregated feasibility and the highest risk value of a threat scenario are calculated when read, not stored, so rating
+changes do not raise the threat scenario's version.
+
 ## Risk value fields
 
-POST and PUT require:
+`id`, `threat_scenario_id`, `impact_rating_id`, `risk_score` (1–5), `determination_method`, and `version`.
 
-- `impact_rating_id`: UUID of an impact rating whose damage scenario belongs to the same item as the threat scenario.
-- `risk_score`: integer from 1 through 5, supplied by the client.
-- `determination_method`: `RISK_MATRIX` or `RISK_FORMULA`.
-
-The response also includes generated `id` and the URL's `threat_scenario_id`.
-Only one risk value may exist for each threat scenario and impact rating pair.
-These routes store supplied scores; they do not calculate scores or update the threat scenario's aggregate score.
-
-Example POST body:
+`GET /risks` returns everything the Risks tab needs in one response:
 
 ```json
 {
-  "impact_rating_id": "33333333-3333-4333-8333-333333333333",
-  "risk_score": 3,
-  "determination_method": "RISK_MATRIX"
+  "feasibility": { "rating": "MEDIUM", "attack_path_id": "…" },
+  "max_risk_score": 4,
+  "attack_paths": [{ "id": "…", "feasibility_rating": "MEDIUM", "is_partial_early_stage": false }],
+  "risk_values": [{ "id": "…", "impact_rating_id": "…", "risk_score": 4, "determination_method": "RISK_MATRIX" }]
 }
 ```
+
+`feasibility` is missing while no linked attack path is rated, and `max_risk_score` while there is no risk value. (The
+export writes both as `null`, because it reuses the threat scenario's flat fields; `feasibility` here is an object.)
 
 ## Treatment decision fields
 
@@ -81,11 +128,11 @@ IDs and the owning threat scenario are not editable.
 | 401 | Missing, invalid, or expired Bearer token |
 | 403 | Project member whose role does not permit this operation |
 | 404 | Missing or inaccessible scenario/resource, or a related record outside its allowed scope |
-| 409 | Duplicate threat/impact pair, referenced risk value, or a concurrent foreign-key conflict |
-| 422 | Invalid UUID, enum, score, pagination, required field, or treatment claim |
+| 405 | Write to a risk value; the backend calculates them |
+| 409 | Concurrent foreign-key conflict |
+| 422 | Invalid UUID, enum, pagination, required field, or treatment claim |
 | 500 | Unexpected database error; response omits database details |
 
-Deleting a risk value that a treatment decision references returns 409. Clear the reference or delete the decision first.
 Deleting a treatment decision preserves the associated risk value and threat scenario.
 Responses use the API's existing problem JSON format.
 
@@ -93,10 +140,12 @@ Responses use the API's existing problem JSON format.
 
 The source of truth is the handlers registered by `backend/internal/httpapi/router.go`.
 Regenerate `backend/openapi.json` with `make openapi` and the frontend client types with `npm run generate:api`.
-The frontend UI continues using its current services; switching UI workflows to these routes is separate work.
+The frontend mock still calculates the risks itself; switching the Risks tab to `GET /risks` is separate work.
 
 Route tests use `httpapi.New` with fake stores and signed JWT fixtures. PostgreSQL fixtures create projects through
 the API using `authtest.NewFixture(t, db.New(tx))`, making the caller Owner.
-PostgreSQL tests exercise CRUD, pagination, project/group roles, cross-item/scenario isolation, duplicate handling,
-PATCH semantics, claim constraints, and deletion dependencies inside a rolled-back transaction.
+PostgreSQL tests exercise reads, pagination, project/group roles, cross-item/scenario isolation, treatment decision
+PATCH semantics and claim constraints inside a rolled-back transaction. `TestRiskCalculationPostgres` changes every input
+of the calculation through the API and checks the risks and released decisions after each change;
+`TestRiskInputsAreSerializedPostgres` checks that each of these changes waits for the item's lock.
 Run them with a migrated, isolated `TEST_DATABASE_URL` and the backend README's race/coverage commands.

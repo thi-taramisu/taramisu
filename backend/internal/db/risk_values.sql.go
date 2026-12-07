@@ -11,63 +11,8 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-const createRiskValue = `-- name: CreateRiskValue :one
-INSERT INTO risk_value (threat_scenario_id, impact_rating_id, risk_score, determination_method)
-SELECT $1, $2, $3, $4
-WHERE EXISTS (
-    SELECT 1 FROM impact_rating ir
-    JOIN damage_scenario d ON d.id = ir.damage_scenario_id
-    JOIN threat_scenario t ON t.item_definition_id = d.item_definition_id
-    WHERE t.id = $1
-      AND ir.id = $2)
-RETURNING id, threat_scenario_id, impact_rating_id, risk_score, determination_method
-`
-
-type CreateRiskValueParams struct {
-	ThreatScenarioID    pgtype.UUID
-	ImpactRatingID      pgtype.UUID
-	RiskScore           int32
-	DeterminationMethod RiskDeterminationMethod
-}
-
-func (q *Queries) CreateRiskValue(ctx context.Context, arg CreateRiskValueParams) (RiskValue, error) {
-	row := q.db.QueryRow(ctx, createRiskValue,
-		arg.ThreatScenarioID,
-		arg.ImpactRatingID,
-		arg.RiskScore,
-		arg.DeterminationMethod,
-	)
-	var i RiskValue
-	err := row.Scan(
-		&i.ID,
-		&i.ThreatScenarioID,
-		&i.ImpactRatingID,
-		&i.RiskScore,
-		&i.DeterminationMethod,
-	)
-	return i, err
-}
-
-const deleteRiskValue = `-- name: DeleteRiskValue :one
-DELETE FROM risk_value WHERE risk_value.threat_scenario_id = $1
-  AND risk_value.id = $2
-RETURNING id
-`
-
-type DeleteRiskValueParams struct {
-	ThreatScenarioID pgtype.UUID
-	ID               pgtype.UUID
-}
-
-func (q *Queries) DeleteRiskValue(ctx context.Context, arg DeleteRiskValueParams) (pgtype.UUID, error) {
-	row := q.db.QueryRow(ctx, deleteRiskValue, arg.ThreatScenarioID, arg.ID)
-	var id pgtype.UUID
-	err := row.Scan(&id)
-	return id, err
-}
-
 const getRiskValue = `-- name: GetRiskValue :one
-SELECT id, threat_scenario_id, impact_rating_id, risk_score, determination_method FROM risk_value
+SELECT id, threat_scenario_id, impact_rating_id, risk_score, determination_method, version FROM risk_value
 WHERE risk_value.threat_scenario_id = $1
   AND risk_value.id = $2
 `
@@ -86,12 +31,13 @@ func (q *Queries) GetRiskValue(ctx context.Context, arg GetRiskValueParams) (Ris
 		&i.ImpactRatingID,
 		&i.RiskScore,
 		&i.DeterminationMethod,
+		&i.Version,
 	)
 	return i, err
 }
 
 const listRiskValues = `-- name: ListRiskValues :many
-SELECT id, threat_scenario_id, impact_rating_id, risk_score, determination_method FROM risk_value
+SELECT id, threat_scenario_id, impact_rating_id, risk_score, determination_method, version FROM risk_value
 WHERE risk_value.threat_scenario_id = $1
 ORDER BY id LIMIT $3 OFFSET $2
 `
@@ -117,6 +63,7 @@ func (q *Queries) ListRiskValues(ctx context.Context, arg ListRiskValuesParams) 
 			&i.ImpactRatingID,
 			&i.RiskScore,
 			&i.DeterminationMethod,
+			&i.Version,
 		); err != nil {
 			return nil, err
 		}
@@ -126,88 +73,4 @@ func (q *Queries) ListRiskValues(ctx context.Context, arg ListRiskValuesParams) 
 		return nil, err
 	}
 	return items, nil
-}
-
-const patchRiskValue = `-- name: PatchRiskValue :one
-UPDATE risk_value
-SET impact_rating_id = COALESCE($1::uuid, risk_value.impact_rating_id),
-    risk_score = COALESCE($2::integer, risk_score),
-    determination_method = COALESCE($3::risk_determination_method, determination_method)
-WHERE risk_value.threat_scenario_id = $4
-  AND risk_value.id = $5 AND EXISTS (
-    SELECT 1 FROM impact_rating ir
-    JOIN damage_scenario d ON d.id = ir.damage_scenario_id
-    JOIN threat_scenario t ON t.item_definition_id = d.item_definition_id
-    WHERE t.id = $4
-      AND ir.id = COALESCE($1::uuid, risk_value.impact_rating_id))
-RETURNING id, threat_scenario_id, impact_rating_id, risk_score, determination_method
-`
-
-type PatchRiskValueParams struct {
-	ImpactRatingID      pgtype.UUID
-	RiskScore           *int32
-	DeterminationMethod *RiskDeterminationMethod
-	ThreatScenarioID    pgtype.UUID
-	ID                  pgtype.UUID
-}
-
-func (q *Queries) PatchRiskValue(ctx context.Context, arg PatchRiskValueParams) (RiskValue, error) {
-	row := q.db.QueryRow(ctx, patchRiskValue,
-		arg.ImpactRatingID,
-		arg.RiskScore,
-		arg.DeterminationMethod,
-		arg.ThreatScenarioID,
-		arg.ID,
-	)
-	var i RiskValue
-	err := row.Scan(
-		&i.ID,
-		&i.ThreatScenarioID,
-		&i.ImpactRatingID,
-		&i.RiskScore,
-		&i.DeterminationMethod,
-	)
-	return i, err
-}
-
-const replaceRiskValue = `-- name: ReplaceRiskValue :one
-UPDATE risk_value
-SET impact_rating_id = $1,
-    risk_score = $2,
-    determination_method = $3
-WHERE risk_value.threat_scenario_id = $4
-  AND risk_value.id = $5 AND EXISTS (
-    SELECT 1 FROM impact_rating ir
-    JOIN damage_scenario d ON d.id = ir.damage_scenario_id
-    JOIN threat_scenario t ON t.item_definition_id = d.item_definition_id
-    WHERE t.id = $4
-      AND ir.id = $1)
-RETURNING id, threat_scenario_id, impact_rating_id, risk_score, determination_method
-`
-
-type ReplaceRiskValueParams struct {
-	ImpactRatingID      pgtype.UUID
-	RiskScore           int32
-	DeterminationMethod RiskDeterminationMethod
-	ThreatScenarioID    pgtype.UUID
-	ID                  pgtype.UUID
-}
-
-func (q *Queries) ReplaceRiskValue(ctx context.Context, arg ReplaceRiskValueParams) (RiskValue, error) {
-	row := q.db.QueryRow(ctx, replaceRiskValue,
-		arg.ImpactRatingID,
-		arg.RiskScore,
-		arg.DeterminationMethod,
-		arg.ThreatScenarioID,
-		arg.ID,
-	)
-	var i RiskValue
-	err := row.Scan(
-		&i.ID,
-		&i.ThreatScenarioID,
-		&i.ImpactRatingID,
-		&i.RiskScore,
-		&i.DeterminationMethod,
-	)
-	return i, err
 }

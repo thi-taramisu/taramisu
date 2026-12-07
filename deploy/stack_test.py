@@ -10,6 +10,10 @@ Validates:
    with the proxy_next_upstream retry recorded in the NGINX access log.
 7. Removal of the dead replica from the upstream pool by the NGINX runtime resolver.
 8. A replacement replica (rolling-deploy order) being picked up with a cold cache while NGINX drops the old one.
+9. The login page showing the title from the branding blueprint, which Authentik's own blueprints reset
+   when they are applied after ours.
+10. deploy/roll.sh, which deployments run, replacing the LLM service, API, frontend and docs containers under load
+    without a failed request, also without traffic and after an interrupted update left a broken version running next to the working one.
 
 Timing assumptions (resolver valid=, fail_timeout=) are read from proxy/nginx.conf.
 Usage: stack_test.py [--self-check | TEST ...]
@@ -24,6 +28,7 @@ from datetime import datetime, timedelta, timezone
 import functools
 import hashlib
 from http.cookiejar import CookieJar
+import http.client
 import json
 import os
 from pathlib import Path
@@ -31,6 +36,7 @@ import re
 import signal
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 from typing import Any
@@ -40,12 +46,33 @@ import urllib.parse
 import urllib.request
 import uuid
 
+
+class LocalhostHTTPHandler(urllib.request.HTTPHandler):
+    """Connect to IPv4 localhost without changing HTTP origins, cookies, or Host.
+
+    Compose publishes the proxy on 127.0.0.1. On Windows a failed ::1 attempt
+    otherwise delays each sequential request long enough to miss an outage.
+    Non-local HTTP hosts and HTTPS retain urllib's normal connection behavior.
+    """
+
+    def http_open(self, req: urllib.request.Request) -> Any:
+        def connection(host: str, **kwargs: Any) -> http.client.HTTPConnection:
+            if host == "localhost" or host.startswith("localhost:"):
+                host = "127.0.0.1" + host[len("localhost"):]
+            return http.client.HTTPConnection(host, **kwargs)
+
+        return self.do_open(connection, req)
+
+
+HTTP_OPENER = urllib.request.build_opener(LocalhostHTTPHandler())
+
 SCRIPT_DIR = Path(__file__).resolve().parent
 REPO_ROOT = SCRIPT_DIR.parent
 ENV_FILE = REPO_ROOT / "iam" / ".env"
 # Same files as dev.sh and the Makefile, so compose sees the stack exactly as dev.sh started it.
 COMPOSE_FILES = (SCRIPT_DIR / "compose.yaml", SCRIPT_DIR / "compose.dev.yaml")
 PROXY_CONF = REPO_ROOT / "proxy" / "nginx.conf"
+BRANDING_BLUEPRINT = REPO_ROOT / "iam" / "blueprints" / "branding.yaml"
 
 # Unique identifier for this test run so proxy access logs can be correlated
 # strictly to test requests, preventing cross-contamination from other clients.
@@ -59,11 +86,11 @@ COMPOSE_TIMEOUT = 180
 # Matches proxy/nginx.conf 'log_format upstream_logging':
 #   $remote_addr - $remote_user [$time_local] "$request" $status $body_bytes_sent
 #   "$http_referer" "$http_user_agent" "$http_x_forwarded_for"
-#   upstream: $upstream_addr status: $upstream_status response_time: $upstream_response_time
+#   upstream: $upstream_addr status: $upstream_status response_time: $upstream_response_time request_id: $request_id
 LOG_PATTERN = re.compile(
     r'"(?P<method>[A-Z]+)\s+(?P<uri>\S+)[^"]*"\s+(?P<http_status>\d+)\s+\d+\s+'
     r'"[^"]*"\s+"(?P<user_agent>[^"]*)"\s+"[^"]*"\s+'
-    r'upstream:\s+(?P<upstream_addr>.+?)\s+status:\s+(?P<upstream_status>.+?)\s+response_time:\s+(?P<upstream_response_time>[^\r\n]+)'
+    r'upstream:\s+(?P<upstream_addr>.+?)\s+status:\s+(?P<upstream_status>.+?)\s+response_time:\s+(?P<upstream_response_time>.+?)\s+request_id:\s+\S+'
 )
 
 
@@ -104,6 +131,15 @@ def read_log_format(path: Path = PROXY_CONF) -> str:
     if not match:
         raise RuntimeError(f"{path} must define 'log_format upstream_logging'")
     return "".join(re.findall(r"'([^']*)'", match.group(1)))
+
+
+def read_login_title(path: Path = BRANDING_BLUEPRINT) -> str:
+    """Returns the title that the branding blueprint sets on the login flow."""
+    text = path.read_text(encoding="utf-8")
+    match = re.search(r"^\s*slug: default-authentication-flow\n\s*attrs:\n\s*title: (.+)$", text, re.MULTILINE)
+    if not match:
+        raise RuntimeError(f"{path} must set 'title' on the flow default-authentication-flow")
+    return match.group(1).strip()
 
 
 def _run(
@@ -208,7 +244,7 @@ def oidc_pkce_login(
 ) -> str:
     """Performs an OIDC Authorization Code + PKCE login flow against Authentik via NGINX."""
     jar = CookieJar()
-    opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar))
+    opener = urllib.request.build_opener(LocalhostHTTPHandler(), urllib.request.HTTPCookieProcessor(jar))
     base = base_url.rstrip("/")
 
     # 1. Initialize flow to establish session
@@ -272,6 +308,7 @@ def oidc_pkce_login(
     auth_url = f"{base}/auth/application/o/authorize/?{auth_params}"
 
     no_redir_opener = urllib.request.build_opener(
+        LocalhostHTTPHandler(),
         urllib.request.HTTPCookieProcessor(jar),
         NoRedirect(),
     )
@@ -305,12 +342,23 @@ def oidc_pkce_login(
         headers={"Content-Type": "application/x-www-form-urlencoded"},
         method="POST",
     )
-    with urllib.request.urlopen(req_token, timeout=20) as resp:
+    with HTTP_OPENER.open(req_token, timeout=20) as resp:
         token_res = json.loads(resp.read().decode("utf-8"))
 
     if "access_token" not in token_res:
         raise RuntimeError(f"No access_token found in token response: {token_res}")
     return token_res["access_token"]
+
+
+def shown_login_title(base_url: str) -> str:
+    """Returns the title of the login flow as Authentik serves it to the login page via NGINX."""
+    opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(CookieJar()))
+    base = base_url.rstrip("/")
+    with opener.open(urllib.request.Request(f"{base}/auth/if/flow/default-authentication-flow/"), timeout=20) as resp:
+        resp.read()
+    executor_url = f"{base}/auth/api/v3/flows/executor/default-authentication-flow/"
+    with opener.open(urllib.request.Request(executor_url), timeout=20) as resp:
+        return json.loads(resp.read().decode("utf-8"))["flow_info"]["title"]
 
 
 def compose_ids(service: str) -> list[str]:
@@ -421,7 +469,7 @@ def query_proxy(
     if token is not None:
         req.add_header("Authorization", f"Bearer {token}")
     try:
-        with urllib.request.urlopen(req, timeout=5) as resp:
+        with HTTP_OPENER.open(req, timeout=5) as resp:
             return resp.status, decode_body(resp.read().decode("utf-8"))
     except urllib.error.HTTPError as e:
         return e.code, decode_body(e.read().decode("utf-8", errors="replace"))
@@ -432,18 +480,21 @@ def query_proxy(
 class LoadGenerator(threading.Thread):
     """Sends tagged proxied requests every few milliseconds until stopped and records every response."""
 
-    def __init__(self, base_url: str, token: str, phase: str, interval: float = 0.01) -> None:
+    def __init__(
+        self, base_url: str, token: str | None, phase: str, interval: float = 0.01, path: str = "/api/v1/me"
+    ) -> None:
         super().__init__(daemon=True)
         self.base_url = base_url
         self.token = token
         self.phase = phase
         self.interval = interval
+        self.path = path
         self.results: list[tuple[int, dict | str]] = []
         self._halt = threading.Event()
 
     def run(self) -> None:
         while not self._halt.is_set():
-            self.results.append(query_proxy(self.base_url, self.token, phase=self.phase))
+            self.results.append(query_proxy(self.base_url, self.token, path=self.path, phase=self.phase))
             self._halt.wait(self.interval)
 
     def stop(self) -> bool:
@@ -539,7 +590,7 @@ def proxy_ready(base_url: str, attempts: int, delay: float) -> bool:
     """Polls /health/ready through NGINX until it returns 200."""
     for _ in range(attempts):
         try:
-            with urllib.request.urlopen(f"{base_url}/health/ready", timeout=3) as resp:
+            with HTTP_OPENER.open(f"{base_url}/health/ready", timeout=3) as resp:
                 if resp.status == 200:
                     return True
         except Exception:
@@ -549,10 +600,19 @@ def proxy_ready(base_url: str, attempts: int, delay: float) -> bool:
 
 
 def cleanup_stack(initial_count: int) -> bool:
-    """Restores the api service to its initial replica count and waits until NGINX serves it again."""
+    """Restores the initial container counts of the api and the rolled services and waits until NGINX serves the api."""
     try:
+        # An interrupted rollout can leave additional frontend, docs or LLM containers next to the old ones.
+        for service, count in STACK.initial_counts.items():
+            run_compose("up", "-d", "--wait", "--no-deps", "--no-recreate", f"--scale={service}={count}", service, new_session=True)
         scale_api(initial_count, new_session=True)
-        # Until the resolver TTL expires, NGINX may still route to a replica that was just removed.
+        for replica in wait_for_api_replicas(initial_count):
+            wait_for_replica_ready(replica["ip"])
+        # The scale-down can remove all addresses used by the final test and
+        # restart a stopped replica. Refresh DNS and passive failure state only
+        # after the tests; runtime failover assertions never reload the proxy.
+        run_compose("exec", "-T", "proxy", "nginx", "-t", new_session=True)
+        run_compose("exec", "-T", "proxy", "nginx", "-s", "reload", new_session=True)
         if not proxy_ready(STACK.base_url, attempts=10, delay=1):
             print("Warning: api is not ready through NGINX after restoring the replica count", file=sys.stderr)
             return False
@@ -578,6 +638,7 @@ def self_check() -> int:
         "upstream_addr": "10.0.0.2:8080, 10.0.0.3:8080",
         "upstream_status": "502, 200",
         "upstream_response_time": "0.001, 0.002",
+        "request_id": "0123456789abcdef0123456789abcdef",
     }
     try:
         line = re.sub(r"\$(\w+)", lambda m: values[m.group(1)], read_log_format())
@@ -622,6 +683,8 @@ class StackSession:
         self.payload: dict[str, Any] = {}
         self.user_id = ""
         self.initial_replica_count = 1
+        # Containers per service that deploy/roll.sh replaces, so an interrupted rollout can be undone.
+        self.initial_counts: dict[str, int] = {}
         # Docker daemon clock minus host clock; container logs are stamped by the daemon.
         self.clock_offset = timedelta(0)
         # True once tests may change the replica count; main() restores the stack only then.
@@ -671,6 +734,7 @@ def setUpModule() -> None:
     STACK.user_id = str(body["id"])
 
     STACK.initial_replica_count = len(get_api_replicas()) or 1
+    STACK.initial_counts = {service: len(compose_ids(service)) or 1 for service in ROLLED_SERVICES}
     STACK.restore_needed = True
 
 
@@ -684,8 +748,15 @@ class TokenClaimsTest(unittest.TestCase):
         self.assertEqual(STACK.payload.get("email"), "dev@taramisu.localhost")
         self.assertTrue(STACK.payload.get("sub"), "Missing sub claim in JWT")
 
+        # Authentik truncates exp and iat to whole seconds from two clock reads, exp first; a second boundary in between gives 599.
         validity = STACK.payload.get("exp", 0) - STACK.payload.get("iat", 0)
-        self.assertEqual(validity, 600, f"Expected token validity to be 600s (10 min), got {validity}s")
+        self.assertIn(validity, (599, 600), f"Expected token validity to be 600s (10 min), got {validity}s")
+
+
+class ProvisioningTest(unittest.TestCase):
+    def test_login_shows_branding_title(self) -> None:
+        """Authentik's own blueprints reset the title when they are applied after ours, as on a first start (#344)."""
+        self.assertEqual(shown_login_title(STACK.base_url), read_login_title())
 
 
 class MultiReplicaFailoverTest(unittest.TestCase):
@@ -837,13 +908,120 @@ USAGE = """usage: stack_test.py [--self-check | TEST ...]
   TEST          run only these tests, e.g. MultiReplicaFailoverTest.test_04_sigterm_stop_failover"""
 
 
+# Services deploy/roll.sh replaces in a deployment (taramisu-ctl.sh), besides the API.
+ROLLED_SERVICES = ("llm", "frontend", "docs")
+
+
+def run_roll(*services: str, force: bool = True) -> None:
+    """Runs deploy/roll.sh against the local stack; force replaces current containers as a new version would."""
+    # Through sh, so it also runs where .sh files are not executable programs, e.g. native Windows Python.
+    options = ["--dev", "--force"] if force else ["--dev"]
+    _run(["sh", str(SCRIPT_DIR / "roll.sh"), *options, *services], True, 4 * COMPOSE_TIMEOUT, False)
+
+
+class RollingDeployTest(unittest.TestCase):
+    def test_rolling_replacement_without_failed_requests(self) -> None:
+        """Verifies that deploy/roll.sh, which every deployment runs, replaces the LLM service, API, frontend and docs
+        containers under continuous load without a single failed request."""
+        ensure_fresh_token()
+        services = ("llm", "api", "frontend", "docs")
+        before = {service: set(compose_ids(service)) for service in services}
+        for service, ids in before.items():
+            self.assertTrue(ids, f"{service} is not running")
+        loads = {
+            "api": LoadGenerator(STACK.base_url, STACK.token, "rolling_api", interval=0.02),
+            "frontend": LoadGenerator(STACK.base_url, None, "rolling_frontend", interval=0.02, path="/"),
+            "docs": LoadGenerator(STACK.base_url, None, "rolling_docs", interval=0.02, path="/docs/"),
+        }
+        for load in loads.values():
+            load.start()
+        try:
+            run_roll(*services)
+            # Requests sent right after the last old container stopped must succeed as well.
+            time.sleep(2)
+        finally:
+            ended = all([load.stop() for load in loads.values()])
+        self.assertTrue(ended, "A load generator did not stop within 10s; its results would still change")
+
+        for service, load in loads.items():
+            self.assertTrue(load.results, f"No requests were sent to {service}")
+            if service == "api":
+                failed = [(s, b) for s, b in load.results if s != 200 or not isinstance(b, dict) or b.get("id") != STACK.user_id]
+            else:
+                failed = [(s, str(b)[:120]) for s, b in load.results if s != 200]
+            self.assertEqual(failed, [], f"{len(failed)} of {len(load.results)} {service} requests failed during the rollout")
+
+        for service, ids in before.items():
+            after = set(compose_ids(service))
+            self.assertEqual(len(after), len(ids), f"{service} has a different number of containers after the rollout")
+            self.assertFalse(after & ids, f"{service} still runs containers from before the rollout")
+
+    def test_rollback_after_interrupted_rollout(self) -> None:
+        """Verifies that the update after an interrupted one, such as a rollback to the running version, keeps the
+        working containers serving until their replacements do: an interrupted update can leave a new version that
+        never became ready next to them, and that must never be all the proxy has left."""
+        before = set(compose_ids("frontend"))
+        self.assertTrue(before, "frontend is not running")
+        broken: set[str] = set()
+        load = LoadGenerator(STACK.base_url, None, "rollback_frontend", interval=0.02, path="/")
+        try:
+            # A version whose container runs but never becomes ready, started next to the working one and left behind:
+            # a build without files, whose NGINX answers with errors and stops like the real one.
+            with tempfile.TemporaryDirectory() as tmp:
+                override = Path(tmp) / "broken-frontend.yaml"
+                override.write_text(
+                    'services:\n  frontend:\n    command: ["sh", "-c", '
+                    '"rm -rf /usr/share/nginx/html/* && exec nginx -g \'daemon off;\'"]\n',
+                    encoding="utf-8",
+                )
+                files = [arg for path in (*COMPOSE_FILES, override) for arg in ("-f", str(path))]
+                _run([
+                    "docker", "compose", "--env-file", str(ENV_FILE), "--env-file", str(REPO_ROOT / "storage" / ".env"),
+                    *files, "up", "-d", "--no-build", "--no-deps", "--no-recreate",
+                    f"--scale=frontend={len(before) + 1}", "frontend",
+                ], True, COMPOSE_TIMEOUT, False)
+            broken = set(compose_ids("frontend")) - before
+            self.assertEqual(len(broken), 1, "Expected one container of the broken version")
+
+            load.start()
+            # Without --force: the working containers match the Compose files, only the broken one is outdated.
+            run_roll("frontend", force=False)
+            after = set(compose_ids("frontend"))
+            time.sleep(2)
+        finally:
+            ended = load.stop()
+            for container in broken & set(compose_ids("frontend")):
+                run_docker("rm", "-f", container, check=False)
+            run_compose("up", "-d", "--wait", "--no-deps", "--no-recreate", f"--scale=frontend={len(before)}", "frontend")
+            # NGINX keeps a removed container's address until it re-resolves (resolver valid=), and a request sent to
+            # it in that moment waits for the connect timeout. Let that pass here, not in the next test.
+            time.sleep(read_proxy_timings()[1] + 1)
+        self.assertTrue(ended, "The load generator did not stop within 10s; its results would still change")
+
+        self.assertTrue(load.results, "No requests were sent to the frontend")
+        failed = [(s, str(b)[:120]) for s, b in load.results if s != 200]
+        self.assertEqual(failed, [], f"{len(failed)} of {len(load.results)} frontend requests failed during the rollback")
+        self.assertFalse(after & (before | broken), "Containers from before the rollback are still running")
+        self.assertEqual(len(after), len(before), "The rollback did not return to the container count before")
+
+    def test_quiet_rollout_first_requests_succeed(self) -> None:
+        """Verifies the first requests after a rollout without traffic succeed, as for a deployment at a quiet time.
+        The mechanism is the same for every service behind the proxy, so the frontend stands for all."""
+        run_roll("frontend")
+        results = [query_proxy(STACK.base_url, None, path="/", phase="quiet_rollout") for _ in range(5)]
+        failed = [(s, str(b)[:120]) for s, b in results if s != 200]
+        self.assertEqual(failed, [], "First requests after a quiet rollout failed")
+
+
 def build_suite(names: list[str]) -> unittest.TestSuite | None:
     """Returns the suite for names (all tests if empty), or None if a name does not exist."""
     loader = unittest.TestLoader()
     if not names:
         return unittest.TestSuite([
             loader.loadTestsFromTestCase(TokenClaimsTest),
+            loader.loadTestsFromTestCase(ProvisioningTest),
             loader.loadTestsFromTestCase(MultiReplicaFailoverTest),
+            loader.loadTestsFromTestCase(RollingDeployTest),
         ])
     suite = loader.loadTestsFromNames(names, sys.modules[__name__])
     if loader.errors:

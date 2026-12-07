@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/thi-taramisu/taramisu/backend/internal/auth/authtest"
 	"github.com/thi-taramisu/taramisu/backend/internal/db"
@@ -23,11 +22,13 @@ const projectID = "11111111-1111-1111-1111-111111111111"
 type fakeProjects struct {
 	handlers.RiskValueStore
 	handlers.RiskTreatmentDecisionStore
+	handlers.SearchStore
 	statusReaderFunc
 	handlers.AttackPathStore
 	handlers.AttackFeasibilityRatingStore
 	handlers.ThreatAttackPathLinkStore
 	handlers.DamageScenarioStore
+	handlers.ThreatScenarioStore
 	handlers.ImpactRatingStore
 	handlers.ThreatDamageLinkStore
 	handlers.ProjectAccessStore
@@ -39,12 +40,16 @@ type fakeProjects struct {
 	handlers.ThreatPropertyLinkStore
 	project   db.TaraProject
 	found     bool
-	deleteErr error
+	audit     auditRecorder
+	deletedBy db.Actor
 	// role is the caller's role returned by GetProjectRole; empty means no role.
 	role       db.ProjectRole
 	roleQuery  db.GetProjectRoleParams
 	listQuery  db.ListTaraProjectsParams
 	createdFor pgtype.UUID
+	// imported and importErr are what ImportProject received and the error it returns.
+	imported  db.ProjectImport
+	importErr error
 }
 
 func newFakeProjects(found bool) *fakeProjects {
@@ -77,11 +82,26 @@ func (f *fakeProjects) CreateTaraProject(_ context.Context, a db.CreateTaraProje
 	return db.CreateTaraProjectRow{ID: p.ID, Name: a.Name, Description: a.Description, CreatedAt: p.CreatedAt}, nil
 }
 
+func (f *fakeProjects) ImportProject(_ context.Context, actor db.Actor, in db.ProjectImport) (db.CreateTaraProjectRow, error) {
+	f.imported, f.createdFor = in, actor.UserID
+	p := f.project
+	return db.CreateTaraProjectRow{ID: p.ID, Name: in.Name, Description: in.Description, CreatedAt: p.CreatedAt}, f.importErr
+}
+
+func (f *fakeProjects) GetTaraProjectForUpdate(ctx context.Context, id pgtype.UUID) (db.TaraProject, error) {
+	return f.GetTaraProject(ctx, id)
+}
+
 func (f *fakeProjects) GetTaraProject(context.Context, pgtype.UUID) (db.TaraProject, error) {
 	if !f.found {
 		return db.TaraProject{}, pgx.ErrNoRows
 	}
 	return f.project, nil
+}
+
+func (f *fakeProjects) ExportProject(ctx context.Context, id pgtype.UUID) (db.ProjectExport, error) {
+	p, err := f.GetTaraProject(ctx, id)
+	return db.ProjectExport{Project: p}, err
 }
 
 func (f *fakeProjects) ListTaraProjects(_ context.Context, a db.ListTaraProjectsParams) ([]db.ListTaraProjectsRow, error) {
@@ -116,14 +136,12 @@ func (f *fakeProjects) UpdateTaraProject(_ context.Context, a db.UpdateTaraProje
 	return p, nil
 }
 
-func (f *fakeProjects) DeleteTaraProject(context.Context, pgtype.UUID) (int64, error) {
-	if f.deleteErr != nil {
-		return 0, f.deleteErr
-	}
+func (f *fakeProjects) DeleteTaraProject(_ context.Context, actor db.Actor, _ pgtype.UUID, _ db.VersionCheck) error {
+	f.deletedBy = actor
 	if !f.found {
-		return 0, nil
+		return db.ErrProjectNotFound
 	}
-	return 1, nil
+	return nil
 }
 
 func TestTaraProjectRoutes(t *testing.T) {
@@ -138,10 +156,17 @@ func TestTaraProjectRoutes(t *testing.T) {
 		code   int
 	}{
 		{"create", true, http.MethodPost, base, `{"name":"a"}`, http.StatusCreated},
+		{"create invalid default method", true, http.MethodPost, base, `{"name":"a","default_rating_method":"OTHER"}`, http.StatusUnprocessableEntity},
+		{"replace invalid default method", true, http.MethodPut, base + "/" + projectID, `{"name":"a","default_rating_method":"OTHER"}`, http.StatusUnprocessableEntity},
+		{"patch invalid default method", true, http.MethodPatch, base + "/" + projectID, `{"default_rating_method":"OTHER"}`, http.StatusUnprocessableEntity},
 		{"create empty name", true, http.MethodPost, base, `{"name":""}`, http.StatusUnprocessableEntity},
 		{"create whitespace name", true, http.MethodPost, base, `{"name":"   "}`, http.StatusUnprocessableEntity},
 		{"list", true, http.MethodGet, base, "", http.StatusOK},
 		{"list empty", false, http.MethodGet, base, "", http.StatusOK},
+		{"archive", true, http.MethodPost, base + "/" + projectID + "/archive", "", http.StatusOK},
+		{"archive missing", false, http.MethodPost, base + "/" + projectID + "/archive", "", http.StatusNotFound},
+		{"unarchive", true, http.MethodPost, base + "/" + projectID + "/unarchive", "", http.StatusOK},
+		{"unarchive missing", false, http.MethodPost, base + "/" + projectID + "/unarchive", "", http.StatusNotFound},
 		{"get", true, http.MethodGet, base + "/" + projectID, "", http.StatusOK},
 		{"get missing", false, http.MethodGet, base + "/" + projectID, "", http.StatusNotFound},
 		{"get bad id", true, http.MethodGet, base + "/nope", "", http.StatusUnprocessableEntity},
@@ -165,19 +190,6 @@ func TestTaraProjectRoutes(t *testing.T) {
 				t.Fatalf("status = %d, want %d: %s", rr.Code, tc.code, rr.Body.String())
 			}
 		})
-	}
-}
-
-func TestTaraProjectDeleteWithItemDefinitions(t *testing.T) {
-	manager, bearer := authtest.NewManagerAndToken(t)
-	store := newFakeProjects(true)
-	store.deleteErr = &pgconn.PgError{Code: "23503"}
-	req := httptest.NewRequest(http.MethodDelete, "/api/v1/projects/"+projectID, http.NoBody)
-	req.Header.Set("Authorization", bearer)
-	rr := httptest.NewRecorder()
-	httpapi.New(store, manager).ServeHTTP(rr, req)
-	if rr.Code != http.StatusConflict {
-		t.Fatalf("status = %d, want %d: %s", rr.Code, http.StatusConflict, rr.Body.String())
 	}
 }
 
@@ -312,19 +324,80 @@ func TestTaraProjectListUsesCallerAndGroups(t *testing.T) {
 	}
 }
 
-func TestTaraProjectDeleteIsAudited(t *testing.T) {
+// TestTaraProjectDeletePassesTheCaller checks that the deletion hands the caller to the store, which
+// records it in the audit history (covered against PostgreSQL in TestAuditHistoryPostgres).
+func TestTaraProjectDeletePassesTheCaller(t *testing.T) {
 	manager, bearer := authtest.NewManagerAndToken(t)
-	h := httpapi.New(newFakeProjects(true), manager)
-	entries := captureAudit(t, func() {
-		req := httptest.NewRequest(http.MethodDelete, "/api/v1/projects/"+projectID, http.NoBody)
+	store := newFakeProjects(true)
+	req := httptest.NewRequest(http.MethodDelete, "/api/v1/projects/"+projectID, http.NoBody)
+	req.Header.Set("Authorization", bearer)
+	rr := httptest.NewRecorder()
+	httpapi.New(store, manager).ServeHTTP(rr, req)
+	if rr.Code != http.StatusNoContent || store.deletedBy.UserID != testUUIDValue(t, authtest.UserID) {
+		t.Fatalf("delete: %d, actor %v; want 204 by %s", rr.Code, store.deletedBy.UserID, authtest.UserID)
+	}
+}
+
+// TestTaraProjectChangesAreAudited checks which change each operation hands to the store; the stored
+// events are covered against PostgreSQL in TestAuditContentPostgres.
+func TestTaraProjectChangesAreAudited(t *testing.T) {
+	manager, bearer := authtest.NewManagerAndToken(t)
+	store := newFakeProjects(true)
+	h := httpapi.New(store, manager)
+	for _, c := range []struct {
+		method, path, body string
+		want               int
+	}{
+		{http.MethodPost, "/api/v1/projects", `{"name":"new"}`, http.StatusCreated},
+		{http.MethodPatch, "/api/v1/projects/" + projectID, `{"name":"proj"}`, http.StatusOK}, // unchanged
+		{http.MethodPatch, "/api/v1/projects/" + projectID, `{"name":"renamed"}`, http.StatusOK},
+		{http.MethodPut, "/api/v1/projects/" + projectID, `{"name":"proj","description":"other"}`, http.StatusOK},
+	} {
+		req := httptest.NewRequest(c.method, c.path, strings.NewReader(c.body))
+		req.Header.Set("Content-Type", "application/json")
 		req.Header.Set("Authorization", bearer)
 		rr := httptest.NewRecorder()
 		h.ServeHTTP(rr, req)
-		if rr.Code != http.StatusNoContent {
-			t.Fatalf("delete: %d %s", rr.Code, rr.Body.String())
+		if rr.Code != c.want {
+			t.Fatalf("%s %s: %d, want %d: %s", c.method, c.path, rr.Code, c.want, rr.Body.String())
 		}
-	})
-	if len(entries) != 1 || entries[0]["event"] != "project.deleted" || entries[0]["project"] != projectID || entries[0]["actor"] != authtest.UserID {
-		t.Fatalf("delete audit = %v", entries)
 	}
+	got := store.audit.changes
+	want := []string{"project.created", "project.updated", "project.updated"}
+	if len(got) != len(want) {
+		t.Fatalf("changes = %+v, want %v", got, want)
+	}
+	for i, event := range want {
+		if got[i].Event != event {
+			t.Errorf("change %d = %s, want %s", i, got[i].Event, event)
+		}
+	}
+	if got[0].After == nil || got[1].Before == nil || got[2].After == nil {
+		t.Errorf("changes = %+v, want after for created and before/after for updated", got)
+	}
+	for _, actor := range store.audit.actors {
+		if actor.UserID != testUUIDValue(t, authtest.UserID) {
+			t.Errorf("actor = %v, want the caller %s", actor.UserID, authtest.UserID)
+		}
+	}
+}
+
+func (f *fakeProjects) ProjectIsArchived(context.Context, pgtype.UUID) (bool, error) {
+	return f.project.ArchivedAt.Valid, nil
+}
+func (f *fakeProjects) ArchiveTaraProject(context.Context, pgtype.UUID) (db.TaraProject, error) {
+	if !f.found {
+		return db.TaraProject{}, pgx.ErrNoRows
+	}
+	if !f.project.ArchivedAt.Valid {
+		f.project.ArchivedAt = pgtype.Timestamptz{Time: time.Now().UTC(), Valid: true}
+	}
+	return f.project, nil
+}
+func (f *fakeProjects) UnarchiveTaraProject(context.Context, pgtype.UUID) (db.TaraProject, error) {
+	if !f.found {
+		return db.TaraProject{}, pgx.ErrNoRows
+	}
+	f.project.ArchivedAt = pgtype.Timestamptz{}
+	return f.project, nil
 }

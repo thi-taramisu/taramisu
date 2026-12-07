@@ -2,6 +2,8 @@ import { screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { renderApp } from '../../test/renderApp'
 import { createMockItemApi } from '../../api/mocks/mockItemApi'
+import { i18n } from '../../i18n'
+import { ApiError } from '../../api/errors'
 
 const project = '/projects/headlamp'
 
@@ -22,20 +24,35 @@ describe('sidebar tree', () => {
 
     expect(await within(tree()).findByRole('link', { name: /Extra item/ })).toHaveAttribute('href', `${project}/items/${extra.id}`)
     expect(within(tree()).getByRole('link', { name: 'Headlamp system' })).toHaveAttribute('href', `${project}/items/i-01`)
-    expect(within(tree()).getByRole('link', { name: 'AP-02 Malicious device on the OBD-II connector' })).toBeInTheDocument()
+    expect(within(tree()).getByRole('link', { name: 'AP-2 Malicious device on the OBD-II connector' })).toBeInTheDocument()
+  })
+
+  it('shows an error instead of an empty "Unassigned" when its elements cannot be loaded', async () => {
+    const api = createMockItemApi()
+    api.content.unassigned = () => Promise.reject(new ApiError(500, 'server'))
+    renderApp(project, api)
+
+    expect(await screen.findByText('The elements could not be loaded.')).toBeInTheDocument()
+  })
+
+  it('shows the item without "Unassigned" when the item is gone meanwhile', async () => {
+    const api = createMockItemApi()
+    api.content.unassigned = () => Promise.reject(new ApiError(404, 'gone'))
+    renderApp(project, api)
+
+    expect(await within(tree()).findByRole('link', { name: 'Headlamp system' })).toBeInTheDocument()
+    expect(within(tree()).queryByRole('button', { name: /^Unassigned in/ })).not.toBeInTheDocument()
   })
 })
 
 describe('create item', () => {
-  it('offers only Item and Damage Scenario in the "+ New" menu for now', async () => {
+  it('offers every element type in the "+ New" menu', async () => {
     const { user } = renderApp(project)
 
     await user.click(await within(tree()).findByRole('button', { name: 'New' }))
 
-    expect(screen.getByRole('menuitem', { name: 'Item' })).not.toHaveAttribute('aria-disabled')
-    expect(screen.getByRole('menuitem', { name: 'Damage Scenario' })).not.toHaveAttribute('aria-disabled')
-    for (const name of ['Asset', 'Threat Scenario', 'Attack Path']) {
-      expect(screen.getByRole('menuitem', { name })).toHaveAttribute('aria-disabled', 'true')
+    for (const name of ['Item', 'Asset', 'Damage Scenario', 'Threat Scenario', 'Attack Path']) {
+      expect(screen.getByRole('menuitem', { name })).not.toHaveAttribute('aria-disabled')
     }
   })
 
@@ -90,7 +107,7 @@ describe('delete item', () => {
 
     await user.click(await screen.findByRole('button', { name: 'Delete item' }))
     const dialog = screen.getByRole('alertdialog', { name: 'Delete "Headlamp system"?' })
-    expect(dialog).toHaveTextContent('4 assets and 4 elements below them')
+    expect(dialog).toHaveTextContent('This also deletes its 4 assets, 1 damage scenario, 3 threat scenarios, and 3 attack paths.')
     await user.click(within(dialog).getByRole('button', { name: 'Cancel' }))
 
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
@@ -104,7 +121,7 @@ describe('delete item', () => {
     await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Delete item' }))
 
     expect(await screen.findByText('No project elements yet.')).toBeInTheDocument()
-    expect(location()).toHaveTextContent(new RegExp(`^${project}$`))
+    await waitFor(() => expect(location()).toHaveTextContent(new RegExp(`^${project}$`)))
     expect(await api.items.list('headlamp')).toEqual([])
   })
 
@@ -120,11 +137,42 @@ describe('delete item', () => {
     const dialog = screen.getByRole('alertdialog')
     expect(await within(dialog).findByRole('alert')).toHaveTextContent('could not be loaded')
     expect(within(dialog).getByRole('button', { name: 'Delete item' })).toBeDisabled()
+    // The unassigned elements are loaded, but counting only them would leave out the assets and the rest.
+    expect(within(dialog).queryByText(/This also deletes/)).not.toBeInTheDocument()
 
     failing = false
     await user.click(within(dialog).getByRole('button', { name: 'Retry' }))
-    expect(await within(dialog).findByText(/4 assets and 4 elements below them/)).toBeInTheDocument()
+    expect(await within(dialog).findByText(/4 assets, 1 damage scenario, 3 threat scenarios, and 3 attack paths/)).toBeInTheDocument()
     expect(within(dialog).getByRole('button', { name: 'Delete item' })).toBeEnabled()
+  })
+
+  it('counts an element shown below several parents once', async () => {
+    const api = createMockItemApi()
+    // DS-1 with TS-1, AP-1 and AP-2 below it is now shown below AS-1 and AS-2.
+    await api.damageScenarios.linkAsset('headlamp', 'ds-01', 'a-02', ['I'])
+    const { user } = renderApp(`${project}/items/i-01`, api)
+
+    await user.click(await screen.findByRole('button', { name: 'Delete item' }))
+    expect(await within(screen.getByRole('alertdialog')).findByText(/4 assets, 1 damage scenario, 3 threat scenarios, and 3 attack paths/)).toBeInTheDocument()
+  })
+
+  it('names the unassigned elements of an item without assets', async () => {
+    const api = createMockItemApi()
+    const extra = await api.items.create('headlamp', { name: 'Extra item', scope_type: 'ITEM' })
+    await api.damageScenarios.create('headlamp', { item_definition_id: extra.id, title: 'Glare', asset_properties: [] })
+    const { user } = renderApp(`${project}/items/${extra.id}`, api)
+
+    await user.click(await screen.findByRole('button', { name: 'Delete item' }))
+    const dialog = screen.getByRole('alertdialog', { name: 'Delete "Extra item"?' })
+    expect(await within(dialog).findByText(/This also deletes its 1 damage scenario\. /)).toBeInTheDocument()
+  })
+
+  it('names what is deleted in the chosen language', async () => {
+    await i18n.changeLanguage('de')
+    const { user } = renderApp(`${project}/items/i-01`)
+
+    await user.click(await screen.findByRole('button', { name: 'Item löschen' }))
+    expect(await within(screen.getByRole('alertdialog')).findByText(/Dabei werden auch 4 Assets, 1 Schadensszenario, 3 Bedrohungsszenarien und 3 Angriffspfade des Items gelöscht\./)).toBeInTheDocument()
   })
 
   it('deletes an item with nothing below it without a warning', async () => {
@@ -173,6 +221,66 @@ describe('item page', () => {
     expect((await api.items.get('headlamp', 'i-01')).boundary).toBe('Lamps only')
   })
 
+  it('edits the scope type and lifecycle phase, and clears the phase', async () => {
+    const { user, api } = renderApp(`${project}/items/i-01`)
+
+    const scope = await screen.findByLabelText('Scope type')
+    const phase = screen.getByLabelText('Lifecycle phase')
+    expect(scope).toHaveValue('ITEM')
+    expect(phase).toHaveValue('Concept')
+
+    await user.selectOptions(scope, 'COMPONENT')
+    await user.selectOptions(phase, 'Product development')
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    expect(await screen.findByText('Saved.')).toBeInTheDocument()
+    const saved = await api.items.get('headlamp', 'i-01')
+    expect([saved.scope_type, saved.lifecycle_phase]).toEqual(['COMPONENT', 'Product development'])
+
+    await user.selectOptions(phase, 'Not set')
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(async () => expect((await api.items.get('headlamp', 'i-01')).lifecycle_phase).toBeNull())
+  })
+
+  it('edits the optional fields, which are not marked as required', async () => {
+    const { user, api } = renderApp(`${project}/items/i-01`)
+
+    const specs = await screen.findByLabelText('Cybersecurity specifications (WP-10-01)')
+    const unstructured = screen.getByLabelText('Item definition (unstructured, WP-09-01)')
+    expect(screen.getByLabelText('Architectural design')).toHaveValue('')
+    expect(screen.getByLabelText('Boundary *')).toBeInTheDocument()
+
+    await user.type(unstructured, 'Imported definition')
+    await user.type(specs, 'Lamp ECU specification v2')
+    await user.type(screen.getByLabelText('Architectural design'), 'Lamp ECU on CAN')
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+
+    expect(await screen.findByText('Saved.')).toBeInTheDocument()
+    const saved = await api.items.get('headlamp', 'i-01')
+    expect([saved.item_definition_wp_09_01, saved.cybersecurity_specs_wp_10_01, saved.architectural_design]).toEqual([
+      'Imported definition',
+      'Lamp ECU specification v2',
+      'Lamp ECU on CAN',
+    ])
+
+    await user.clear(specs)
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(async () => expect((await api.items.get('headlamp', 'i-01')).cybersecurity_specs_wp_10_01).toBeNull())
+  })
+
+  it('keeps a lifecycle phase that is not one of the offered phases', async () => {
+    const api = createMockItemApi()
+    await api.items.update('headlamp', 'i-01', { lifecycle_phase: 'Production' })
+    const { user } = renderApp(`${project}/items/i-01`, api)
+
+    const boundary = await screen.findByLabelText(/Boundary/)
+    expect(screen.getByLabelText('Lifecycle phase')).toHaveDisplayValue('Production')
+    await user.type(boundary, ' and wiring')
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+
+    expect(await screen.findByText('Saved.')).toBeInTheDocument()
+    expect((await api.items.get('headlamp', 'i-01')).lifecycle_phase).toBe('Production')
+  })
+
   it('does not save a definition without a name', async () => {
     const { user, api } = renderApp(`${project}/items/i-01`)
 
@@ -181,6 +289,17 @@ describe('item page', () => {
 
     expect(screen.getByLabelText(/Name/)).toHaveAccessibleDescription('Name is required.')
     expect((await api.items.get('headlamp', 'i-01')).name).toBe('Headlamp system')
+  })
+
+  it('saves a definition with fields marked * left empty and explains the *', async () => {
+    const { user, api } = renderApp(`${project}/items/i-01`)
+
+    await user.clear(await screen.findByLabelText('Boundary *'))
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+
+    expect(screen.getByText('* Required for a complete item definition.')).toBeInTheDocument()
+    expect(await screen.findByText('Saved.')).toBeInTheDocument()
+    expect((await api.items.get('headlamp', 'i-01')).boundary).toBeNull()
   })
 
   it('shows supporting files as a placeholder', async () => {
@@ -197,7 +316,7 @@ describe('item page', () => {
     expect(await within(tabs).findByRole('link', { name: 'Assets (4)' })).toHaveAttribute('aria-current', 'page')
     const table = await screen.findByRole('table')
     const row = (await within(table).findByRole('link', { name: 'Headlamp on/off command' })).closest('tr')!
-    expect(within(row).getByText('A-01')).toBeInTheDocument()
+    expect(within(row).getByText('AS-1')).toBeInTheDocument()
     expect(within(row).getByText('4')).toBeInTheDocument()
 
     await user.click(screen.getByRole('link', { name: 'Definition' }))
@@ -208,8 +327,8 @@ describe('item page', () => {
     renderApp(`${project}/items/i-01/risks`)
 
     const table = await screen.findByRole('table')
-    expect(within(table).getByRole('rowheader', { name: /A-01 Headlamp on\/off command/ })).toBeInTheDocument()
-    expect(within(table).getAllByRole('link', { name: /TS-01 Spoofed headlamp command/ })[0]).toHaveAttribute(
+    expect(within(table).getByRole('rowheader', { name: /AS-1 Headlamp on\/off command/ })).toBeInTheDocument()
+    expect(within(table).getAllByRole('link', { name: /TS-1 Spoofed headlamp command/ })[0]).toHaveAttribute(
       'href',
       `${project}/threat-scenarios/ts-01`,
     )
@@ -325,11 +444,11 @@ describe('review findings', () => {
 
     await user.click(await screen.findByRole('button', { name: 'Add Asset' }))
     const dialog = screen.getByRole('dialog')
-    await user.type(within(dialog).getByLabelText('Name'), 'LED driver')
-    await user.type(within(dialog).getByLabelText('Component'), 'Lamp ECU')
-    await user.click(within(dialog).getByRole('button', { name: 'Save' }))
+    await user.type(within(dialog).getByLabelText(/Name/), 'LED driver')
+    await user.click(within(dialog).getByRole('button', { name: 'Create & open' }))
 
-    expect(await within(dialog).findByRole('alert')).toHaveTextContent('could not be added')
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('could not be created')
+    expect(within(dialog).getByLabelText(/Name/)).toHaveDisplayValue('LED driver')
     expect(screen.getByRole('dialog')).toBeInTheDocument()
   })
 
@@ -351,5 +470,44 @@ describe('review findings', () => {
 
     expect(await within(tree()).findByRole('link', { name: 'Extra item' })).toBeInTheDocument()
     expect(within(tree()).getByRole('link', { name: 'Headlamp system' })).toBeInTheDocument()
+  })
+})
+
+describe('project from the backend', () => {
+  // Only items are connected for real projects so far; the example project keeps its mocked content (#250).
+  const battery = '/projects/battery-security'
+
+  it('opens the workspace with the items of the project and offers only Item in the "+ New" menu', async () => {
+    const api = createMockItemApi()
+    const item = await api.items.create('battery-security', { name: 'Battery ECU', scope_type: 'ITEM' })
+    const { user } = renderApp(battery, api)
+
+    expect(await within(tree()).findByRole('link', { name: 'Battery ECU' })).toHaveAttribute('href', `${battery}/items/${item.id}`)
+    await user.click(within(tree()).getByRole('button', { name: 'New' }))
+    expect(screen.getAllByRole('menuitem').map((entry) => entry.textContent)).toEqual(['Item'])
+  })
+
+  it('warns before deleting that everything below the item is deleted too', async () => {
+    const api = createMockItemApi()
+    const item = await api.items.create('battery-security', { name: 'Battery ECU', scope_type: 'ITEM' })
+    const { user } = renderApp(`${battery}/items/${item.id}`, api)
+
+    await user.click(await screen.findByRole('button', { name: 'Delete item' }))
+    const dialog = screen.getByRole('alertdialog', { name: 'Delete "Battery ECU"?' })
+    expect(dialog).toHaveTextContent('Everything below the item, such as its assets and scenarios, is deleted with it. This cannot be undone.')
+    await user.click(within(dialog).getByRole('button', { name: 'Delete item' }))
+    await waitFor(async () => expect(await api.items.list('battery-security')).toEqual([]))
+  })
+
+  it('shows Assets and Risks as placeholders, without the asset count', async () => {
+    const api = createMockItemApi()
+    const item = await api.items.create('battery-security', { name: 'Battery ECU', scope_type: 'ITEM' })
+    const { user } = renderApp(`${battery}/items/${item.id}/assets`, api)
+
+    expect(await screen.findByText('Assets: not implemented yet')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Add Asset' })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('link', { name: 'Risks' }))
+    expect(await screen.findByText('Risks: not implemented yet')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Assets' })).toBeInTheDocument()
   })
 })

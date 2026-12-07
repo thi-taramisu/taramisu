@@ -1,0 +1,10 @@
+# Checks for a new version 5 minutes after the previous check has finished, so long deployments never overlap.
+[Unit]
+Description=Check for taramisu updates every 5 minutes
+
+[Timer]
+OnBootSec=2min
+OnUnitInactiveSec=5min
+
+[Install]
+WantedBy=timers.target

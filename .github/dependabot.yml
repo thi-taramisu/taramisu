@@ -1,0 +1,139 @@
+# Dependabot version updates: one weekly run per ecosystem, minor and patch releases grouped into one PR each.
+# Review and merge rules: docs/internal/dev-workflow/github-setup.md (section "Dependabot Updates").
+#
+# Labels must already exist in the repository (Dependabot ignores unknown ones); they also route the Discord
+# PR notifications. `fix(deps)` marks application dependencies (Go modules, npm `dependencies`), `chore(deps)`
+# everything else (npm `devDependencies`, images, actions).
+version: 2
+
+updates:
+  - package-ecosystem: gomod
+    directory: /backend
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Europe/Berlin
+    open-pull-requests-limit: 3
+    labels:
+      - backend
+    commit-message:
+      prefix: fix(deps)
+    groups:
+      backend-minor-patch:
+        patterns:
+          - "*"
+        update-types:
+          - minor
+          - patch
+
+  - package-ecosystem: npm
+    directory: /frontend
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Europe/Berlin
+    open-pull-requests-limit: 3
+    labels:
+      - frontend
+    commit-message:
+      prefix: fix(deps)
+      prefix-development: chore(deps)
+    groups:
+      frontend-minor-patch:
+        patterns:
+          - "*"
+        update-types:
+          - minor
+          - patch
+
+  - package-ecosystem: npm
+    directory: /docs/docusaurus
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Europe/Berlin
+    open-pull-requests-limit: 3
+    labels:
+      - documentation
+    commit-message:
+      prefix: fix(deps)
+      prefix-development: chore(deps)
+    groups:
+      docs-minor-patch:
+        patterns:
+          - "*"
+        update-types:
+          - minor
+          - patch
+
+  # Base images of the four published images (see publish.yml).
+  - package-ecosystem: docker
+    directories:
+      - /backend
+      - /frontend
+      - /docs/docusaurus
+      - /storage
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Europe/Berlin
+    open-pull-requests-limit: 3
+    labels:
+      - infrastructure
+    commit-message:
+      prefix: chore(deps)
+    groups:
+      docker-minor-patch:
+        patterns:
+          - "*"
+        update-types:
+          - minor
+          - patch
+
+  # Third-party images in deploy/compose*.yaml. /deploy has no Dockerfiles, so `docker` would find nothing there.
+  - package-ecosystem: docker-compose
+    directory: /deploy
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Europe/Berlin
+    open-pull-requests-limit: 3
+    labels:
+      - infrastructure
+    commit-message:
+      prefix: chore(deps)
+    ignore:
+      # A new PostgreSQL major version cannot start on an existing data volume; that upgrade is a manual migration.
+      - dependency-name: postgres
+        update-types:
+          - version-update:semver-major
+    groups:
+      compose-minor-patch:
+        patterns:
+          - "*"
+        update-types:
+          - minor
+          - patch
+
+  # Actions are pinned to major tags (`@v7`), so almost every update is a major one: group all update types.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Europe/Berlin
+    open-pull-requests-limit: 3
+    labels:
+      - CI/CD
+    commit-message:
+      prefix: chore(deps)
+    groups:
+      github-actions:
+        patterns:
+          - "*"

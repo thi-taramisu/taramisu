@@ -3,6 +3,7 @@ package config
 import (
 	"errors"
 	"fmt"
+	"log/slog"
 	"net"
 	"net/url"
 	"os"
@@ -12,7 +13,12 @@ import (
 	"time"
 )
 
-const defaultHTTPAddr = ":8080"
+const (
+	defaultHTTPAddr = ":8080"
+	// defaultLLMModel called a tool for every question in the tests for #299. The faster qwen3-30b-a3b-instruct-2507
+	// answered some of them without a tool and invented project data.
+	defaultLLMModel = "qwen3.6-35b-a3b"
+)
 
 // Config contains the runtime configuration for the API.
 type Config struct {
@@ -26,6 +32,16 @@ type Config struct {
 	AuthentikToken            string
 	IAMUserCacheTTL           time.Duration
 	AuthentikMetadataCacheTTL time.Duration
+	// AssistantEnabled turns the AI assistant on; off by default so it can ship in main unused (#393).
+	AssistantEnabled bool
+	// LLMURL is the base URL of the LLM service (deploy/compose.llm.yaml); empty disables the assistant.
+	LLMURL                    string
+	LLMModel                  string
+	LogLevel                  slog.Level
+	AuditRetentionAfterDelete time.Duration
+	ProjectDeleteGracePeriod  time.Duration
+	// RequireIfMatch rejects a PUT, PATCH, or DELETE on a versioned record without If-Match with 428.
+	RequireIfMatch bool
 }
 
 // S3Config holds S3 settings.
@@ -100,10 +116,50 @@ func Load() (Config, error) {
 		authentikMetadataCacheTTL = parsed
 	}
 
+	llmURL := os.Getenv("LLM_URL")
+	if llmURL != "" {
+		if err := validateHTTPURL(llmURL); err != nil {
+			return Config{}, fmt.Errorf("invalid LLM_URL: %w", err)
+		}
+	}
+	llmModel := os.Getenv("LLM_MODEL")
+	if llmModel == "" {
+		llmModel = defaultLLMModel
+	}
+
 	s3, err := loadS3()
 	if err != nil {
 		return Config{}, err
 	}
+
+	// Audit events of a deleted project are kept this long after its deletion was requested (one year).
+	auditRetentionAfterDelete, err := positiveDuration("AUDIT_RETENTION_AFTER_DELETE", 8760*time.Hour)
+	if err != nil {
+		return Config{}, err
+	}
+	// A deleted project can be restored this long, then it is deleted for good (30 days).
+	projectDeleteGracePeriod, err := positiveDuration("PROJECT_DELETE_GRACE_PERIOD", 720*time.Hour)
+	if err != nil {
+		return Config{}, err
+	}
+
+	// Off until every client sends If-Match, so that the current frontend can still save (#241).
+	requireIfMatch, err := boolEnv("REQUIRE_IF_MATCH")
+	if err != nil {
+		return Config{}, err
+	}
+	assistantEnabled, err := boolEnv("ASSISTANT_ENABLED")
+	if err != nil {
+		return Config{}, err
+	}
+
+	logLevel := slog.LevelInfo
+	if raw := os.Getenv("LOG_LEVEL"); raw != "" {
+		if err := logLevel.UnmarshalText([]byte(raw)); err != nil {
+			return Config{}, fmt.Errorf("invalid LOG_LEVEL: must be debug, info, warn, or error: %q", raw)
+		}
+	}
+
 	return Config{
 		S3:                        s3,
 		HTTPAddr:                  httpAddr,
@@ -115,6 +171,13 @@ func Load() (Config, error) {
 		AuthentikToken:            authentikToken,
 		IAMUserCacheTTL:           iamUserCacheTTL,
 		AuthentikMetadataCacheTTL: authentikMetadataCacheTTL,
+		AssistantEnabled:          assistantEnabled,
+		LLMURL:                    llmURL,
+		LLMModel:                  llmModel,
+		LogLevel:                  logLevel,
+		AuditRetentionAfterDelete: auditRetentionAfterDelete,
+		ProjectDeleteGracePeriod:  projectDeleteGracePeriod,
+		RequireIfMatch:            requireIfMatch,
 	}, nil
 }
 
@@ -189,4 +252,31 @@ func loadS3() (S3Config, error) {
 		cfg.Region = "us-east-1"
 	}
 	return cfg, nil
+}
+
+// positiveDuration reads a duration such as "720h" from the environment variable name, or returns
+// fallback if it is not set.
+func positiveDuration(name string, fallback time.Duration) (time.Duration, error) {
+	raw := os.Getenv(name)
+	if raw == "" {
+		return fallback, nil
+	}
+	parsed, err := time.ParseDuration(raw)
+	if err != nil || parsed <= 0 {
+		return 0, fmt.Errorf("invalid %s: must be a positive duration: %q", name, raw)
+	}
+	return parsed, nil
+}
+
+// boolEnv reads a boolean variable; unset or empty is false.
+func boolEnv(name string) (bool, error) {
+	raw := os.Getenv(name)
+	if raw == "" {
+		return false, nil
+	}
+	parsed, err := strconv.ParseBool(raw)
+	if err != nil {
+		return false, fmt.Errorf("invalid %s: must be a boolean such as true or false: %q", name, raw)
+	}
+	return parsed, nil
 }

@@ -1,14 +1,30 @@
 services:
   proxy:
-    image: nginx:1.28-alpine
+    restart: unless-stopped
+    image: nginx:1.31-alpine
     ports:
       # Local: only this machine. The server sets PROXY_BIND=0.0.0.0 in iam/.env (taramisu-ctl.sh).
       - "${PROXY_BIND:-127.0.0.1}:80:80"
     volumes:
-      - ../proxy/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      # The directory, not the file: a file mount keeps showing the old file after Git replaces it during an update,
+      # so a reload would not pick up the new configuration.
+      - ../proxy:/etc/nginx/taramisu:ro
+    configs:
+      - source: proxy_conf
+        target: /etc/nginx/conf.d/default.conf
     # edge is the only network with published ports and internet access; proxy reaches frontend, api and Authentik.
     networks: [edge, proxy]
+    # Compose starts it once the services behind it can answer; after a reboot Docker starts all at once, which the
+    # resolve upstreams in nginx.conf handle. Deployments replace those services one by one (deploy/roll.sh).
     depends_on:
-      - api
-      - frontend
-      - docs
+      api:
+        condition: service_healthy
+      frontend:
+        condition: service_healthy
+      docs:
+        condition: service_healthy
+
+configs:
+  proxy_conf:
+    content: |
+      include /etc/nginx/taramisu/nginx.conf;

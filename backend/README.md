@@ -12,7 +12,7 @@ Go HTTP API for Taramisu.
 ## Prerequisites
 
 - Docker Compose v2.23.1+, Go 1.25+, make, OpenSSL and curl
-- [Atlas](https://atlasgo.io/getting-started#installation) v1.3.0 — optional locally (Compose runs `arigaio/atlas:1.3.0`)
+- [Atlas](https://atlasgo.io/getting-started#installation) v1.4.1 — optional locally (Compose runs `arigaio/atlas:1.4.1`)
 - [sqlc](https://docs.sqlc.dev/en/latest/overview/install.html) v1.31.1 — to regenerate or verify `internal/db/` after
   changing `db/queries/` or `db/schema.sql`
 
@@ -57,6 +57,27 @@ The host process listens on port 8080 directly (`HTTP_ADDR=:8080`). To return to
 > **Warning:** `make reset` stops the entire stack and deletes its backend, pgAdmin, Authentik, and storage data volumes.
 > It keeps `iam/.env` and `storage/.env`; `make up` provisions a fresh stack afterward.
 
+## Sentry
+
+Reporting is optional: an empty `SENTRY_DSN` keeps JSON logs local. When enabled, Sentry receives application logs
+at Info, Warn, and Error, subject to the configured log level. HTTP panics produce an event with a stack trace and the matched route.
+Panic values and raw request data stay local, as do request, access-denial, and audit logs.
+Application logs sent to Sentry omit raw error attributes.
+Request bodies, headers, cookies, query parameters, and automatically collected user
+information are excluded. In-flight requests drain before the database pool closes and pending reports flush;
+draining lasts up to 60 seconds, as long as a model call may take, and the Compose API stop timeout is 70 seconds
+to cover all three phases.
+
+For **host execution** (`make run`), set `SENTRY_DSN`, `SENTRY_ENVIRONMENT=development`, and optionally
+`SENTRY_RELEASE` in `backend/.env`. The host sends directly unless `SENTRY_TUNNEL_URL` is configured.
+
+For **Compose/server execution**, set the backend project's `SENTRY_DSN` in **`iam/.env`**. `backend/.env` is not
+read by Compose. Backend and frontend Compose builds share `SENTRY_ENVIRONMENT` (default `production`).
+The API remains on internal networks and sends through `http://sentry-ingest:8081`; the dedicated ingest proxy forwards only POSTs to
+that DSN's Sentry SaaS project envelope endpoint, with TLS verification. Port 8081 is not published and the
+public listener has no ingest route. The original DSN stays in SDK envelopes and authentication headers.
+See [deployment configuration](../deploy/README.md#sentry-reporting) for frontend build settings and verification.
+
 ## Authentication
 
 The React SPA authenticates directly with Authentik under `/auth/` (hosted Authentik login UI using OIDC Authorization Code Flow with PKCE)
@@ -72,12 +93,59 @@ Project roles (Viewer, Editor, Owner) and how to protect an endpoint are specifi
 [project roles](../docs/internal/architecture/iam/project-roles.md); the helpers are in
 `internal/httpapi/handlers/project_access.go`. Access is denied by default: every `/api/` operation is registered with
 `handlers.Register` and an access declaration, and the API panics at startup if one is missing. Members are managed under
-`/api/v1/projects/{id}/members`; member and project changes are written as `audit` log entries.
+`/api/v1/projects/{id}/members`; changes to projects, members, and item definitions are stored in the audit history (`audit_event`).
 
 Adding members and showing member names needs the Authentik Core API through `AUTHENTIK_API_URL` and `AUTHENTIK_API_TOKEN`.
 The Compose stack sets both (see [IAM README](../iam/README.md#project-roles-groups-and-api-access)). For `make run` on the
 host, copy the token from `iam/.env` into `backend/.env` (see `.env.example`). Without them the API starts,
 omits member names, and returns 503 for adding members and for `GET /api/v1/groups`.
+
+## Archived projects
+
+Owners can `POST /api/v1/projects/{id}/archive` and `POST /api/v1/projects/{id}/unarchive`.
+Both return the project and are idempotent: repeated archive preserves its original timestamp.
+State changes record project.archived or project.unarchived in the audit history.
+Project responses include `archived_at` (null for active projects). The project list accepts
+`?archived=true` (archived only), `?archived=false` (active only), or neither (both, the existing default).
+
+The shared project authorization blocks project settings and all analysis-content writes while archived
+with HTTP 409. Reads, project deletion, and membership maintenance (including leaving) remain available;
+normal role and last-Owner rules still apply. Unarchive is Owner-only. Role failures retain 403/404 and
+are checked before archive state. Archive state is checked against the database for every write,
+without caching. Requests already authorized before archiving may still complete.
+
+New project operations inherit archive protection through `InProject`. Only explicit exceptions use
+`.AllowArchived()`: maintenance operations, and the assistant, which is a `POST` but only reads. A read
+permission on a write operation does not bypass protection.
+Run the backend integration tests with a migrated `TEST_DATABASE_URL` to verify the archive lifecycle,
+filters, maintenance exceptions, and rejection of every registered project-content write.
+
+## Logging
+
+The API writes JSON log lines to stderr; `LOG_LEVEL` sets the minimum level (`debug`, `info`, `warn`, `error`; default `info`).
+
+- Every request gets an ID: NGINX sets `X-Request-ID` to its `$request_id`, which also appears in its access log, and the API
+  returns it in the response. Log lines written with the request context carry it as `request_id`. Without NGINX (for
+  example `make run`), the API keeps an ID the client sends, so such IDs are only trustworthy behind the proxy.
+- One `request` line per request with method, path, route, status, duration, and the caller's internal user ID (`actor`).
+  Health checks are logged at `debug`.
+- Security entries: `authentication failed` (with `reason`) and `access denied` (with `operation`, `status`, and `actor`;
+  `warn` for 403, `info` for 404, which also covers records that no longer exist).
+- Errors that a handler does not map to an HTTP status are logged as `unexpected error` (or `request cancelled` at `info` if
+  the client went away); the client gets a plain 500 without the error text. That text can contain input values, for
+  example from PostgreSQL errors. Panics are logged with their stack trace.
+- In the Compose stack, set `LOG_LEVEL` in `iam/.env`.
+
+What is logged and what is stored as audit history is described in [Audit and logging](../docs/internal/architecture/audit.md).
+Deleting a project only marks it and hides it from all members. At start and once a day, the API deletes projects for good
+that were marked more than `PROJECT_DELETE_GRACE_PERIOD` ago (default `720h`, 30 days), and the audit history of a deleted
+project after `AUDIT_RETENTION_AFTER_DELETE` (default `8760h`, one year). In the Compose stack, set both in `iam/.env`.
+Until the grace period ends, operators can restore a project with `cmd/restore-project`
+([deployment guide](../deploy/README.md#restoring-a-deleted-project)).
+
+Changes of a record can send its version as `If-Match`; an outdated one is rejected with `412`. With `REQUIRE_IF_MATCH=true`
+(default `false`; in the Compose stack in `iam/.env`), a change without it is rejected with `428`
+([conflicting edits](../docs/internal/architecture/backend/backend-architecture.md#conflicting-edits)).
 
 ## Checks
 
@@ -105,12 +173,22 @@ removal by the same retry worker that handles project and attachment deletion.
 
 ## Database migrations and sqlc drift detection
 
+Migrations must work with the previous version of the API, which keeps serving while they run and are never rolled
+back ([updates without downtime](../deploy/README.md#updates-without-downtime)): add tables and nullable columns (or
+columns with a default) first; remove or rename what the current code uses only in a later release, once no version
+that may still run or serve as a rollback target uses it. Servers can skip releases, e.g. update from v1 straight to v3.
+
 After editing `db/schema.sql` or `db/queries/`, generate the corresponding Atlas migration and refresh the `sqlc` models:
 
 ```bash
 make migrate-diff name=my_change
 make sqlc
 ```
+
+PostgreSQL extensions are the exception: Atlas without login rejects `CREATE EXTENSION` in `db/schema.sql` and ignores
+extensions when it compares, so they are created only in a hand-written migration (`pg_trgm` and `unaccent` for the search,
+in `20261123212752_search_extensions.sql`). `db/schema.sql` must not use objects that need them, such as trigram indexes,
+because the drift check builds it in a database without extensions. Queries in `db/queries/` may use their functions.
 
 CI verifies that migrations and generated Go models are in sync with `db/schema.sql` and `db/queries/`:
 
@@ -157,7 +235,7 @@ go test -race -v ./...
 ```
 
 This uses the local development database. To use a separate test database, create it first, then apply
-the committed migrations with Atlas 1.3.0 and use the same URL for the tests:
+the committed migrations with Atlas 1.4.1 and use the same URL for the tests:
 
 ```bash
 export TEST_DATABASE_URL='postgres://taramisu:taramisu@localhost:5432/taramisu_test?sslmode=disable'
@@ -190,10 +268,12 @@ fails. Missing or empty domain coverage fails the check. The raw profile still c
 ```text
 cmd/api/                       entrypoint
 cmd/openapi/                   offline OpenAPI JSON export (stdout)
+cmd/restore-project/           operator command: restore a deleted project
 db/                            schema, Atlas migrations, sqlc queries
 internal/db/                   sqlc-generated query code
 internal/httpapi/              router, OpenAPI
 internal/httpapi/handlers/     HTTP handlers
+internal/logging/              JSON logger, request IDs, request log
 ```
 
 Health checks: `GET /health/live` and `GET /health/ready` (readiness checks Postgres).
@@ -239,8 +319,9 @@ assignable Authentik groups from the signed `taramisu_groups` token claim are su
 Invalid inputs return 422. Missing or inaccessible projects and items return 404; members whose role
 is too low receive 403. Deleting an item also deletes its assets, damage scenarios, threat scenarios,
 attack paths, and their dependent properties, links, ratings, risk values, and treatment decisions.
-The frontend must ask for confirmation before deletion. Responses use the existing problem JSON
-error format without database details.
+The audit history records this as one `item_definition.deleted` event; the rows deleted with the
+item get none. The frontend must ask for confirmation before deletion. Responses use the existing
+problem JSON error format without database details.
 
 Regenerate queries with `make sqlc` and the contract with `make openapi`. Run `make test`
 for authenticated route/validation tests and set `TEST_DATABASE_URL` to a migrated database
@@ -256,11 +337,16 @@ project check runs before the handler, and SQL restricts records and references 
 
 ## Risk values and treatment decisions
 
-The risk API provides authenticated CRUD under `/api/v1/threat-scenarios/{threat_scenario_id}/risk-values`
-and `/api/v1/threat-scenarios/{threat_scenario_id}/risk-treatment-decisions`.
-It uses the existing schema and shared project authorization: Viewers can read; Editors and Owners can write.
+The backend calculates the risk values (`Store.RecalculateRisks` in `internal/db/risk_calculation.go`) in the
+transaction of every change of an impact rating, a feasibility rating, or a link of a threat scenario, and of the
+deletion of an attack path; before an impact rating or a damage scenario is deleted, it releases the treatment decisions
+of their risk values. These changes take a per-item lock first (`Store.LockRiskInputs`).
+`/api/v1/threat-scenarios/{threat_scenario_id}/risk-values` and `/risks` only read them;
+`/api/v1/threat-scenarios/{threat_scenario_id}/risk-treatment-decisions` provides authenticated CRUD.
+Both use shared project authorization: Viewers can read; Editors and Owners can write.
 Non-members receive 404; members with insufficient roles receive 403. Related records and treatment claims are validated.
-See the [frontend API handoff](../docs/internal/dev-workflow/risk-api.md) for methods, fields, pagination, and errors.
+See [Risk calculation](../docs/internal/architecture/risk-calculation.md) for the rules and the
+[risk API](../docs/internal/dev-workflow/risk-api.md) for the methods, fields, pagination, and errors.
 
 ## OpenAPI contract
 
@@ -276,3 +362,50 @@ Source of truth: `internal/httpapi/`.
 
 For host Go runs, configure S3 using [the storage setup](../deploy/README.md#seaweedfs-object-storage)
 and the values in `.env.example`.
+
+## Attack feasibility ratings
+
+`/api/v1/item-definitions/{item_definition_id}/attack-paths/{attack_path_id}/feasibility-rating`
+supports `rating_method` values `ATTACK_POTENTIAL`, `CVSS`, and `ATTACK_VECTOR`.
+Projects expose nullable `default_rating_method` through project POST/GET/list/PUT/PATCH.
+Changing it requires Owner (`PermManage`); PATCH omission preserves it, explicit null clears it,
+and PUT omission clears it. Values use the same checked text choices as the rating method in #234.
+
+Attack-path POST accepts optional `initial_rating_method`. The API snapshots the explicit value,
+otherwise the project's default, otherwise `ATTACK_POTENTIAL`, in the same SQL statement that
+creates the path. This snapshot is returned by path GET/list and is unchanged by path PUT/PATCH
+or later project-default changes. Existing paths inherit their current rating method during migration,
+or `ATTACK_POTENTIAL` if unrated; no existing rating inputs or results are changed.
+
+Rating PUT uses this path snapshot when `rating_method` is omitted. An explicit method overrides it;
+PATCH keeps the rating's current method when omitted. Neither operation changes the path's initial
+snapshot. Deleting and recreating a rating also uses that snapshot. Selecting a project default or
+creating a path does not create a rating with invented inputs: CVSS and attack vector still require
+their complete inputs when the rating is saved.
+
+The method belongs to the one-to-one rating record, so method and inputs change atomically.
+Existing ratings receive `ATTACK_POTENTIAL`; migration preserves their stored results until the next write.
+
+- Attack potential keeps the five existing nonnegative factors and the optional, sum-checked
+  `ap_total_score`. Complete factors derive HIGH for totals <=13, MEDIUM <=19, LOW <=24,
+  otherwise VERY_LOW. Incomplete drafts return no feasibility rating.
+- CVSS uses **v3.1 exploitability only**, with required `cvss_attack_vector`
+  (NETWORK/ADJACENT/LOCAL/PHYSICAL), `cvss_attack_complexity` (LOW/HIGH),
+  `cvss_privileges_required` (NONE/LOW/HIGH), `cvss_user_interaction` (NONE/REQUIRED),
+  and `cvss_scope` (UNCHANGED/CHANGED). Scope selects the privileges weight.
+  The formula is `8.22 * AV * AC * PR * UI` from the
+  [FIRST specification](https://www.first.org/cvss/v3.1/specification-document).
+  Full-precision scores map to HIGH >=2.96, MEDIUM >=2.00, LOW >=1.06, otherwise VERY_LOW.
+- Attack vector requires `attack_vector`: NETWORK maps to HIGH, ADJACENT to MEDIUM,
+  LOCAL to LOW, and PHYSICAL to VERY_LOW.
+
+These thresholds and vector mappings are application policy and should be reviewed by the
+backend team against its chosen ISO/SAE 21434 approach. They are not the CVSS severity bands.
+Inputs from another method are rejected with HTTP 422. PUT replaces all inputs; PATCH retains
+omitted inputs, so switching methods must clear incompatible fields with null and provide the
+new method's required fields in the same request. `rating_method` cannot be null.
+The legacy `feasibility_rating` request field remains accepted, but the server derives its value.
+
+The SQL write queries construct the proposed row, calculate scores, and persist the result in
+one statement. PATCH locks its source row before merging fields. Database constraints enforce
+method/input consistency, including for direct SQL writes; derivation runs through the API queries.
