@@ -2,7 +2,7 @@ import { useQueries, useQuery, useQueryClient, type QueryKey } from '@tanstack/r
 import { useApi } from '../ApiProvider'
 import { useSessionMutation } from './session'
 import { isNotFound } from '../errors'
-import type { CiaProperty, NewAsset, PatchAssetBody } from '../models/asset'
+import type { Asset, CiaProperty, NewAsset, PatchAssetBody } from '../models/asset'
 import type { AttackFeasibilityRatingBody, AttackPathBody, PatchAttackPathBody } from '../models/attackPath'
 import type { DamageScenarioBody, ImpactRatingBody, PatchDamageScenarioBody } from '../models/damageScenario'
 import type { ItemDefinitionBody, PatchItemDefinitionBody } from '../models/item'
@@ -81,14 +81,14 @@ export function useItemUnassigned(projectId: string, itemId: string, { enabled =
   })
 }
 
-export function useItem(projectId: string, itemId: string) {
+export function useItem(projectId: string, itemId: string, { enabled = true } = {}) {
   const api = useApi()
-  return useQuery({ queryKey: keys.item(projectId, itemId), queryFn: () => api.items.get(projectId, itemId) })
+  return useQuery({ enabled, queryKey: keys.item(projectId, itemId), queryFn: () => api.items.get(projectId, itemId) })
 }
 
-export function useItemAssets(projectId: string, itemId: string, { enabled = true } = {}) {
+export function useItemAssets(projectId: string, itemId: string) {
   const api = useApi()
-  return useQuery({ enabled, queryKey: keys.assets(projectId, itemId), queryFn: () => api.content.assets(projectId, itemId) })
+  return useQuery({ queryKey: keys.assets(projectId, itemId), queryFn: () => api.content.assets(projectId, itemId) })
 }
 
 /** Ids of the assets without C / I / A properties in the given items; no damage scenario can be linked to them. */
@@ -140,7 +140,8 @@ export function useUpdateItem(projectId: string, itemId: string) {
   const api = useApi()
   const invalidate = useInvalidateProject(projectId)
   return useSessionMutation({
-    mutationFn: (body: PatchItemDefinitionBody) => api.items.update(projectId, itemId, body),
+    mutationFn: ({ body, version }: { body: PatchItemDefinitionBody; version?: number }) =>
+      api.items.update(projectId, itemId, body, version),
     onSuccess: invalidate,
   })
 }
@@ -149,7 +150,7 @@ export function useDeleteItem(projectId: string, itemId: string) {
   const api = useApi()
   const queryClient = useQueryClient()
   return useSessionMutation({
-    mutationFn: () => api.items.delete(projectId, itemId),
+    mutationFn: (version?: number) => api.items.delete(projectId, itemId, version),
     onSuccess: () => {
       // Only the tree is refreshed: refetching the item's own queries would end in a 404 while
       // its page is still mounted. If the item page is opened again (browser back), its refetch
@@ -161,13 +162,16 @@ export function useDeleteItem(projectId: string, itemId: string) {
   })
 }
 
-/** Creates an asset in the given item; the item is part of the call, so one dialog can create in any item. */
+/**
+ * Creates an asset in the given item; the item is part of the call, so one dialog can create in any item. The views
+ * are refreshed after a failure too: the backend creates the asset before its properties, so it can exist anyway.
+ */
 export function useCreateAsset(projectId: string) {
   const api = useApi()
   const invalidate = useInvalidateProject(projectId)
   return useSessionMutation({
     mutationFn: ({ itemId, asset }: { itemId: string; asset: NewAsset }) => api.content.addAsset(projectId, itemId, asset),
-    onSuccess: invalidate,
+    onSettled: invalidate,
   })
 }
 
@@ -176,10 +180,34 @@ export function useAsset(projectId: string, assetId: string) {
   return useQuery({ queryKey: keys.asset(projectId, assetId), queryFn: () => api.assets.get(projectId, assetId) })
 }
 
+/** Refreshes the views after a failure too: the backend saves the fields and each property separately, so part can be saved. */
 export function useUpdateAsset(projectId: string, assetId: string) {
   const api = useApi()
   const invalidate = useInvalidateProject(projectId)
-  return useSessionMutation({ mutationFn: (body: PatchAssetBody) => api.assets.update(projectId, assetId, body), onSuccess: invalidate })
+  return useSessionMutation({
+    mutationFn: ({ body, seen }: { body: PatchAssetBody; seen?: Asset }) => api.assets.update(projectId, assetId, body, seen),
+    onSettled: invalidate,
+  })
+}
+
+/**
+ * Deletes an asset. Its own queries are left out of the refresh: refetching them would end in a 404 while its
+ * page is still mounted. If the page is opened again, the refetch shows the not-found state.
+ */
+export function useDeleteAsset(projectId: string, assetId: string) {
+  const api = useApi()
+  const queryClient = useQueryClient()
+  return useSessionMutation({
+    mutationFn: (version?: number) => api.assets.delete(projectId, assetId, version),
+    onSuccess: () => {
+      const own = keys.asset(projectId, assetId)
+      void queryClient.invalidateQueries({ queryKey: ['search'] })
+      return queryClient.invalidateQueries({
+        queryKey: keys.project(projectId),
+        predicate: (query) => !own.every((part, index) => query.queryKey[index] === part),
+      })
+    },
+  })
 }
 
 export function useAssetRelations(projectId: string, assetId: string) {

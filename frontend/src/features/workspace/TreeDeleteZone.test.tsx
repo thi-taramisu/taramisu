@@ -41,6 +41,24 @@ describe('delete zone of the tree', () => {
     expect(location()).toHaveTextContent(`${project}/items/${extra.id}`)
   })
 
+  it('sends the version of the item, which the tree does not know', async () => {
+    const api = createMockItemApi()
+    const versions: (number | undefined)[] = []
+    const remove = api.items.delete
+    api.items.delete = (projectId, itemId, version) => {
+      versions.push(version)
+      return remove(projectId, itemId, version)
+    }
+    const { user } = renderApp(project, api)
+    const { version } = await api.items.get('headlamp', 'i-01')
+
+    const dialog = await dropOnDeleteZone('Headlamp system')
+    await user.click(await within(dialog).findByRole('button', { name: 'Delete item' }))
+
+    await waitFor(() => expect(versions).toEqual([version]))
+    expect(version).toEqual(expect.any(Number))
+  })
+
   it('deletes nothing when the confirmation is cancelled', async () => {
     const { user, api } = renderApp(project)
 

@@ -84,7 +84,10 @@ Drag and drop in the tree (#349) adds links:
   to link without dragging. `e2e/tree-drag-drop.spec.ts` covers the drag in Chromium.
 - Toasts go through `showToast` in `src/components/toast/` ([ADR 0007](../docs/internal/adr/0007-frontend-toasts.md)).
 
-Element detail pages show breadcrumbs from the first matching path in the current project tree (relations can have several parents).
+Element detail pages show breadcrumbs for the selected position in the project tree. Shared elements offer
+a dropdown with all paths (#255).
+Selecting an occurrence in the hierarchy selects that exact path. The `hierarchy` query parameter preserves the choice across tabs,
+graph toggles, browser history and reloads. Invalid or removed paths fall back to the first available path.
 Segments display the element code and name, or just the name when no code exists (including items). Parent links preserve query
 parameters; long labels wrap without shortening. If the path cannot be loaded, the breadcrumb shows "Path unavailable".
 Elements in an "Unassigned" section get an "Unassigned" step after their item, as in the tree; it has no page, so it is not a link.
@@ -113,8 +116,10 @@ src/api/
   queries/backend.ts       # REAL: hooks on the client (health, current user)
   projects.ts              # REAL: ProjectService on /api/v1/projects, with mocked extras (see below)
   items.ts                 # REAL: ItemService on /api/v1/projects/{project_id}/item-definitions (see below)
+  assets.ts                # REAL: AssetService on /api/v1/item-definitions/{item_definition_id}/assets and their properties
+  pagination.ts            # reads all pages of a list route
   unwrap.ts                # turns openapi-fetch results into data or an ApiError
-  projectFeatures.ts       # which element types a project can show (below items only the example project so far)
+  projectFeatures.ts       # which element types a project can show (scenarios only the example project so far)
   errors.ts                # ApiError, which every service rejects with
   models/                  # domain types of the views; hand-written until their routes are in the spec
   services/                # service interfaces the views use (e.g. ItemService, ProjectService)
@@ -124,19 +129,20 @@ src/api/
   mocks/                   # MOCK: in-memory services and their seed data (mocks/data/)
 ```
 
-`ApiProvider` decides between real and mock services: by default it provides the real client, project and item services and the mock
-asset and scenario services; tests pass mocks through its `api` prop. Once a route is in the spec, implement its service on the client (rejecting
+`ApiProvider` decides between real and mock services: by default it provides the real client, project, item and asset services and
+the mock scenario services; tests pass mocks through its `api` prop. Once a route is in the spec, implement its service on the client (rejecting
 with `ApiError` and the HTTP status), derive the model from `components['schemas']` in `schema.d.ts`, and use it as the default in
 `ApiProvider`.
 
-Project fields the backend does not have yet (`favorite`, `archived`, `owner`, `image`) come from `mocks/mockProjectExtras.ts`, kept in
+Project archive status comes from `archived_at` in the API. `favorite`, `owner` and `image` come from `mocks/mockProjectExtras.ts`, kept in
 memory by project ID and reset on reload; each is marked with the issue that moves it to the backend. The example project (`headlamp`) is
 served by the mock project and item APIs until it exists in the backend; the real services hand its calls to them
-(`isExampleProject` in `mocks/data/headlamp.ts`). Real items have nothing below them yet: their content is empty, and components ask
-`canShowElements(projectId, type)` (`projectFeatures.ts`) per element type, e.g. to show the Assets and Risks tabs as placeholders
-and to offer in "+ New" only the types the project has. Backend projects get each type there once its routes are connected.
-The E2E tests run without a backend and stub `/api/v1/projects` and the item routes with `e2e/support/projectsApi.ts` and
-`e2e/support/itemsApi.ts`. Components never import from `mocks/` except for data that has no service yet (project settings, example
+(`isExampleProject` in `mocks/data/headlamp.ts`). Real items have only their assets below them: components ask
+`canShowElements(projectId, type)` (`projectFeatures.ts`) per element type, e.g. to show the tabs built on the scenarios (Risks, asset
+Relations) as placeholders and to offer in "+ New" only the types the project has; `hasScenarios` hides the scenario columns of the
+asset table. Backend projects get each type there once its routes are connected. The E2E tests run without a backend and stub
+`/api/v1/projects`, the item and the asset routes with `e2e/support/projectsApi.ts`, `e2e/support/itemsApi.ts` and
+`e2e/support/assetsApi.ts`. Components never import from `mocks/` except for data that has no service yet (project settings, example
 project).
 
 Whether the current user can change a project comes from `useProjectAccess(projectId).canEdit` in `queries/projects.ts`. Components use it

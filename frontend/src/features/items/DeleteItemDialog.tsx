@@ -18,8 +18,9 @@ import { Button } from '@/components/ui/button'
 import type { ItemDefinition } from '../../api/models/item'
 import { canShowElements } from '../../api/projectFeatures'
 import type { EntityType, TreeNode } from '../../api/models/tree'
-import { useDeleteItem, useItemChildren, useItemUnassigned } from '../../api/queries/items'
+import { useDeleteItem, useItem, useItemChildren, useItemUnassigned } from '../../api/queries/items'
 import { ENTITY_TYPES } from '../workspace/entities'
+import { isVersionConflict } from '../../api/versions'
 
 /** Each element once by type and id, also when the tree shows it below several parents. */
 function collectElements(nodes: readonly TreeNode[], found = new Map<string, TreeNode>()) {
@@ -52,7 +53,8 @@ function deletedWithItem(t: TFunction, language: string, elements: readonly Tree
 
 interface DeleteItemDialogProps {
   projectId: string
-  item: Pick<ItemDefinition, 'id' | 'name'>
+  /** Without a version, e.g. from the tree, the dialog loads the item for it when it opens. */
+  item: Pick<ItemDefinition, 'id' | 'name'> & Partial<Pick<ItemDefinition, 'version'>>
   /** Opens the dialog from elsewhere, e.g. the delete zone of the tree; without it the dialog has its own button. */
   open?: boolean
   onOpenChange?: (open: boolean) => void
@@ -65,7 +67,16 @@ export function DeleteItemDialog({ projectId, item, open: controlledOpen, onOpen
   const { t, i18n } = useTranslation()
   const [ownOpen, setOwnOpen] = useState(false)
   const open = controlledOpen ?? ownOpen
-  const setOpen = onOpenChange ?? setOwnOpen
+  // The version shown when the dialog opened is sent along, so a change by someone else in the meantime is reported, not deleted.
+  const [shownVersion, setShownVersion] = useState(open ? item.version : undefined)
+  // The tree knows no record versions; the item is loaded for it then.
+  const loadedItem = useItem(projectId, item.id, { enabled: open && shownVersion === undefined })
+  const version = shownVersion ?? loadedItem.data?.version
+  function setOpen(next: boolean) {
+    setShownVersion(next ? item.version : undefined)
+    if (onOpenChange) onOpenChange(next)
+    else setOwnOpen(next)
+  }
   const navigate = useNavigate()
   // The warning must name what is deleted, so the action waits for the counts. They are loaded
   // separately because the tree shows a failed request as an item with nothing below it.
@@ -77,10 +88,10 @@ export function DeleteItemDialog({ projectId, item, open: controlledOpen, onOpen
   // Projects from the backend can have elements below the item of types the frontend does not load yet; they are deleted too.
   const knowsContent = (Object.keys(ENTITY_TYPES) as EntityType[]).every((type) => canShowElements(projectId, type))
   const elements = [...collectElements([...(children.data ?? []), ...(unassigned.data ?? [])]).values()]
-  const loaded = children.isSuccess && unassigned.isSuccess
+  const loaded = children.isSuccess && unassigned.isSuccess && (shownVersion !== undefined || loadedItem.isSuccess)
 
   function handleDelete() {
-    deleteItem.mutate(undefined, {
+    deleteItem.mutate(version, {
       onSuccess: () => {
         setOpen(false)
         if (onDeleted) onDeleted()
@@ -117,7 +128,7 @@ export function DeleteItemDialog({ projectId, item, open: controlledOpen, onOpen
             {t('ui:cannotUndo')}
           </AlertDialogDescription>
         </AlertDialogHeader>
-        {(children.isError || unassigned.isError) && (
+        {(children.isError || unassigned.isError || loadedItem.isError) && (
           <div className="flex items-center justify-between gap-2">
             <p role="alert" className="text-sm text-destructive">
               {t('ui:loadChildrenError')}
@@ -128,6 +139,7 @@ export function DeleteItemDialog({ projectId, item, open: controlledOpen, onOpen
               onClick={() => {
                 if (children.isError) void children.refetch()
                 if (unassigned.isError) void unassigned.refetch()
+                if (loadedItem.isError) void loadedItem.refetch()
               }}
             >
               {t('ui:retry')}
@@ -136,7 +148,7 @@ export function DeleteItemDialog({ projectId, item, open: controlledOpen, onOpen
         )}
         {deleteItem.isError && (
           <p role="alert" className="text-sm text-destructive">
-            {t('ui:deleteItemError')}
+            {t(isVersionConflict(deleteItem.error) ? 'ui:recordVersionConflict' : 'ui:deleteItemError')}
           </p>
         )}
         <AlertDialogFooter>

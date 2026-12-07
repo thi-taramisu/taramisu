@@ -47,15 +47,17 @@ const PAGES: Partial<Record<EntityType, ReactNode>> = {
   'attack-paths': <AttackPathPage />,
 }
 
-// Tabs that already have content, everything else renders a placeholder. Item tabs that list elements below the item
-// show the placeholder in projects that do not have those elements yet; risks are the risk values of threat scenarios.
+// Tabs that already have content, everything else renders a placeholder. Tabs built on elements a project does not
+// have yet show the placeholder there; risks are the risk values of threat scenarios.
 const TAB_CONTENT: Partial<Record<`${EntityType}/${string}`, ReactNode>> = {
   'items/': <ItemDefinitionTab />,
-  'items/assets': <AvailableElementsOnly tab="assets" type="assets"><ItemAssetsTab /></AvailableElementsOnly>,
-  'items/risks': <AvailableElementsOnly tab="risks" type="threat-scenarios"><ItemRisksTab /></AvailableElementsOnly>,
+  'items/assets': <ItemAssetsTab />,
+  'items/risks': <AvailableElementsOnly tab="risks" types={['threat-scenarios']}><ItemRisksTab /></AvailableElementsOnly>,
   'assets/': <AssetDefinitionTab />,
-  'assets/risks': <AssetRisksTab />,
-  'assets/relations': <AssetRelationsTab />,
+  'assets/risks': <AvailableElementsOnly tab="risks" types={['threat-scenarios']}><AssetRisksTab /></AvailableElementsOnly>,
+  'assets/relations': (
+    <AvailableElementsOnly tab="relations" types={['damage-scenarios', 'threat-scenarios']}><AssetRelationsTab /></AvailableElementsOnly>
+  ),
   'damage-scenarios/': <DamageScenarioDefinitionTab />,
   'damage-scenarios/impact': <DamageScenarioImpactTab />,
   'damage-scenarios/relations': <DamageScenarioRelationsTab />,

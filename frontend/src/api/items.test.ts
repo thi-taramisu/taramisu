@@ -87,6 +87,22 @@ describe('createItemApi', () => {
     expect(await createApi().items.list(projectId)).toEqual([])
   })
 
+  it('reads only the requested page when one is given', async () => {
+    const records = Array.from({ length: 102 }, (_, index) => ({ ...ecu, id: String(index) }))
+    const requests: Array<[number, number]> = []
+    server.use(http.get(items, ({ request }) => {
+      const query = new URL(request.url).searchParams
+      const limit = Number(query.get('limit'))
+      const offset = Number(query.get('offset'))
+      requests.push([limit, offset])
+      return HttpResponse.json(records.slice(offset, offset + limit))
+    }))
+    const api = createApi().items
+
+    expect(await api.list(projectId, { limit: 2, offset: 99 })).toEqual(records.slice(99, 101))
+    expect(requests).toEqual([[2, 99]])
+  })
+
   it('creates an item with the trimmed name', async () => {
     let body: unknown
     server.use(
@@ -122,16 +138,19 @@ describe('createItemApi', () => {
 
   it('deletes an item', async () => {
     let deleted: unknown
+    let version: string | null = null
     server.use(
-      http.delete(`${items}/:itemId`, ({ params }) => {
+      http.delete(`${items}/:itemId`, ({ params, request }) => {
         deleted = params.itemId
+        version = request.headers.get('If-Match')
         return new HttpResponse(null, { status: 204 })
       }),
     )
 
-    await createApi().items.delete(projectId, ecu.id)
+    await createApi().items.delete(projectId, ecu.id, 8)
 
     expect(deleted).toBe(ecu.id)
+    expect(version).toBe('"8"')
   })
 
   it('rejects with the status and the problem detail', async () => {
@@ -149,19 +168,34 @@ describe('createItemApi', () => {
     expect((await rejection(api.items.delete(projectId, ecu.id))).status).toBe(409)
   })
 
-  it('has nothing below the items of real projects, without asking the backend', async () => {
+  it('has no risks and scenarios below the items of real projects, without asking the backend', async () => {
     const api = createApi()
 
-    expect(await api.content.children(projectId, ecu.id)).toEqual([])
-    expect(await api.content.assets(projectId, ecu.id)).toEqual([])
     expect(await api.content.risks(projectId, ecu.id)).toEqual([])
     expect(await api.content.threatScenarios(projectId, ecu.id)).toEqual([])
     expect(await api.content.damageScenarios(projectId, ecu.id)).toEqual([])
     expect(await api.content.attackPaths(projectId, ecu.id)).toEqual([])
-    const addAsset = await rejection(
-      api.content.addAsset(projectId, ecu.id, { name: 'Firmware', properties: ['I'] }),
+  })
+
+  it('shows the assets of real items from the backend, in the tree without their properties', async () => {
+    const assets = `${baseUrl}/api/v1/item-definitions/${ecu.id}/assets`
+    const firmware = { id: 'a1000000-0000-4000-8000-000000000001', item_definition_id: ecu.id, display_id: 'AS-1', version: 1, name: 'Firmware' }
+    server.use(
+      http.get(assets, () => HttpResponse.json([firmware])),
+      http.get(`${assets}/${firmware.id}/cybersecurity-properties`, () =>
+        HttpResponse.json([{ id: 'p-1', asset_id: firmware.id, property_type: 'INTEGRITY' }]),
+      ),
+      http.get(`${assets}/${firmware.id}`, () => HttpResponse.json(firmware)),
+      http.post(assets, () => HttpResponse.json(firmware, { status: 201 })),
+      http.post(`${assets}/${firmware.id}/cybersecurity-properties`, () => HttpResponse.json({}, { status: 201 })),
     )
-    expect(addAsset.status).toBe(501)
+    const api = createApi()
+
+    expect(await api.content.children(projectId, ecu.id)).toEqual([{ type: 'assets', id: firmware.id, code: 'AS-1', name: 'Firmware' }])
+    const row = { id: firmware.id, code: 'AS-1', name: 'Firmware', component: '', properties: ['I'], damageScenarios: 0, threatScenarios: 0, maxRisk: null }
+    expect(await api.content.assets(projectId, ecu.id)).toEqual([row])
+    expect(await api.content.addAsset(projectId, ecu.id, { name: 'Firmware', properties: ['I'] })).toEqual(row)
+    expect((await api.assets.get(projectId, firmware.id)).name).toBe('Firmware')
   })
 
   it('serves the example project from the mock item API, without asking the backend', async () => {
