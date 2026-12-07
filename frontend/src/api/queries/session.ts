@@ -9,7 +9,7 @@ import {
 
 /** Counts the ended sessions per query client, so a mutation can tell whether its session still lasts. */
 const endedSessions = new WeakMap<QueryClient, number>()
-const sessionOf = (queryClient: QueryClient) => endedSessions.get(queryClient) ?? 0
+export const sessionOf = (queryClient: QueryClient) => endedSessions.get(queryClient) ?? 0
 
 export function endQuerySession(client: QueryClient) {
   endedSessions.set(client, sessionOf(client) + 1)

@@ -45,7 +45,7 @@ verify that the entity's owning item belongs to the requested project; the curre
 | `/design-system/*`, `/design-sheet.html` | Design previews and legacy redirect | | public |
 | `/projects` | Project list | Project / Start | user |
 | `/projects/:projectId/settings` | Project settings, General | Project Settings (1) | user (planned: manage) |
-| `/projects/:projectId/settings/members` | Project settings, Members | Project Settings (2) | user (planned: read, changes need manage) |
+| `/projects/:projectId/settings/members` | Backend project settings, Members | Project Settings (2) | user (owners manage assignments, leaving returns to the project list if access ends) |
 | `/projects/:projectId` | Project workspace (header, element tree, empty content) | Add Items / Layout | user (planned: read) |
 | `/projects/:projectId/items/:itemId` | Item: Definition (form, supporting files, React Flow diagram) | Items / Item Definition | user (planned: read, edit needs write) |
 | `…/items/:itemId/assets` | Item: Assets table | Items / Item Assets | user (planned: read) |
@@ -70,9 +70,9 @@ Sign-in preserves the requested path and query, including after failed refresh o
 Callback failures remain on the public callback page until the user retries. Repeated API rejections within one minute require
 a manual retry to prevent a redirect loop. Restoring a different login discards the previous login's cache and open pages.
 
-Projects (#248): the list, creating, renaming (Settings, General) and deleting use `/api/v1/projects`. Favorites, archive, owner and
-image are mocked in memory until they are connected (#361 archive, #375 favorites). Every project opens its workspace and has its
-settings, and the settings' Back link leads to the workspace.
+Projects (#248): the list, creating, renaming (Settings, General), archiving, restoring (#361) and deleting use `/api/v1/projects`.
+Favorites, owner and image are mocked in memory until they are connected (#375 favorites). Every project opens its workspace and has
+its settings, and the settings' Back link leads to the workspace.
 
 Items (#250): projects from the backend show their items from `/api/v1/projects/{project_id}/item-definitions` in the tree, without
 elements below them. "+ New" offers only items, and the Assets and Risks tabs are placeholders. The Definition tab edits every field
