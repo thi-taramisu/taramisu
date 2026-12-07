@@ -75,9 +75,8 @@ Sign-in preserves the requested path and query, including after failed refresh o
 Callback failures remain on the public callback page until the user retries. Repeated API rejections within one minute require
 a manual retry to prevent a redirect loop. Restoring a different login discards the previous login's cache and open pages.
 
-Projects (#248): the list, creating, renaming (Settings, General) and deleting use `/api/v1/projects`. Favorites, archive, owner and
-image are mocked in memory until they are connected (#361 archive, #375 favorites). Every project opens its workspace and has its
-settings, and the settings' Back link leads to the workspace.
+Projects (#248): the frontend uses `/api/v1/projects` to list, create, rename, archive, restore, and delete projects.
+Favorites, owner names, and images are held in memory. Every project opens its workspace, and the Back link in settings returns there.
 
 Items (#250): projects from the backend show their items from `/api/v1/projects/{project_id}/item-definitions` in the tree, without
 elements below them. "+ New" offers only items, and the Assets and Risks tabs are placeholders. The Definition tab edits every field

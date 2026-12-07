@@ -112,7 +112,7 @@ asset and scenario services; tests pass mocks through its `api` prop. Once a rou
 with `ApiError` and the HTTP status), derive the model from `components['schemas']` in `schema.d.ts`, and use it as the default in
 `ApiProvider`.
 
-Project fields the backend does not have yet (`favorite`, `archived`, `owner`, `image`) come from `mocks/mockProjectExtras.ts`, kept in
+Project fields the backend does not have yet (`favorite`, `owner`, `image`) come from `mocks/mockProjectExtras.ts`, kept in
 memory by project ID and reset on reload; each is marked with the issue that moves it to the backend. The example project (`headlamp`) is
 served by the mock project and item APIs until it exists in the backend; the real services hand its calls to them
 (`isExampleProject` in `mocks/data/headlamp.ts`). Real items have nothing below them yet: their content is empty, and components ask

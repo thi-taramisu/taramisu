@@ -142,19 +142,31 @@ describe('createProjectApi', () => {
     expect(project).toMatchObject({ name: 'Battery Pack', description: 'Pack TARA' })
   })
 
-  it('keeps favorite and archive state for backend projects in memory', async () => {
-    serveProjects(battery)
+  it('persists archive and restore through the backend across client instances', async () => {
+    const stored = { ...battery }
+    serveProjects(stored)
+    server.use(
+      http.post(`${projects}/${stored.id}/archive`, () => {
+        stored.archived_at = '2026-12-01T10:00:00Z'
+        return HttpResponse.json(stored)
+      }),
+      http.post(`${projects}/${stored.id}/unarchive`, () => {
+        stored.archived_at = null
+        return HttpResponse.json(stored)
+      }),
+    )
     const api = createApi()
 
     await api.setFavorite(battery.id, true)
     expect(await api.archive(battery.id)).toMatchObject({ favorite: true, archived: true })
-    expect(await api.get(battery.id)).toMatchObject({ favorite: true, archived: true })
+    expect((await createApi().list())[0]).toMatchObject({ archived: true })
     expect(await api.restore(battery.id)).toMatchObject({ archived: false })
     expect((await api.list())[0]).toMatchObject({ favorite: true, archived: false })
   })
 
   it('only lets owners archive and restore, by the role from the backend', async () => {
     serveProjects(shared)
+    server.use(http.post(`${projects}/${shared.id}/:action`, () => HttpResponse.json({ detail: 'Owner required' }, { status: 403 })))
     const api = createApi()
 
     expect((await rejection(api.archive(shared.id))).status).toBe(403)

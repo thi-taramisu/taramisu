@@ -1,5 +1,4 @@
 import type { ApiClient } from './client'
-import { ApiError } from './errors'
 import { isExampleProject } from './mocks/data/headlamp'
 import { createExampleProjectApi } from './mocks/mockProjectApi'
 import { createMockProjectExtras, type MockProjectExtras } from './mocks/mockProjectExtras'
@@ -36,18 +35,16 @@ export function createProjectApi(
       updatedAt: body.updated_at ?? body.created_at,
       summary: body.summary,
       ...extras.get(body.id),
+      archived: body.archived_at != null,
     }
   }
 
   const fetchProject = (projectId: string) =>
     unwrap(client.GET('/api/v1/projects/{id}', { params: { path: { id: projectId } } }))
 
-  /** Checks the backend's role, as the archive endpoints (#233) do; they are connected with #361. */
-  async function setOwnedExtras(projectId: string, archived: boolean) {
-    const body = await fetchProject(projectId)
-    if (body.role !== 'OWNER') throw new ApiError(403, 'Only owners can do this.')
-    extras.set(projectId, { archived })
-    return toProject(body)
+  async function setArchived(projectId: string, archived: boolean) {
+    const path = archived ? '/api/v1/projects/{id}/archive' : '/api/v1/projects/{id}/unarchive'
+    return toProject(await unwrap(client.POST(path, { params: { path: { id: projectId } } })))
   }
 
   return {
@@ -80,8 +77,8 @@ export function createProjectApi(
       // Favorites have no backend route yet, so nothing is sent.
       extras.set(projectId, { favorite })
     },
-    archive: (projectId) => (isExampleProject(projectId) ? example.archive(projectId) : setOwnedExtras(projectId, true)),
-    restore: (projectId) => (isExampleProject(projectId) ? example.restore(projectId) : setOwnedExtras(projectId, false)),
+    archive: (projectId) => (isExampleProject(projectId) ? example.archive(projectId) : setArchived(projectId, true)),
+    restore: (projectId) => (isExampleProject(projectId) ? example.restore(projectId) : setArchived(projectId, false)),
     delete: async (projectId) => {
       if (isExampleProject(projectId)) return example.delete(projectId)
       await unwrap(client.DELETE('/api/v1/projects/{id}', { params: { path: { id: projectId } } }))

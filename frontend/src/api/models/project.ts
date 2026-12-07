@@ -8,7 +8,7 @@ export type ProjectSummary = components['schemas']['ProjectSummary']
 /**
  * A project as the views use it. `id`, `name`, `description` and `role` come from `TaraProjectBody` of
  * `/api/v1/projects`, `updatedAt` from the latest recorded project activity (creation time for older responses). `favorite`,
- * `archived`, `owner` and `image` are mocked until the backend has them (see `../mocks/mockProjectExtras.ts`).
+ * `owner` and `image` are mocked until the backend has them (see `../mocks/mockProjectExtras.ts`).
  */
 export type Project = {
   id: string
