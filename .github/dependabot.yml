@@ -96,6 +96,12 @@ updates:
       - infrastructure
     commit-message:
       prefix: chore(deps)
+    ignore:
+      # A Node.js major is raised by hand together with .nvmrc, @types/node, and engines, which Dependabot does not see.
+      # Closing such PRs with `@dependabot ignore this major version` only makes Dependabot offer the next major instead.
+      - dependency-name: node
+        update-types:
+          - version-update:semver-major
     groups:
       docker-minor-patch:
         patterns:
