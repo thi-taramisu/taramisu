@@ -27,7 +27,6 @@ it.each(['DELETE', 'refresh'])('ignores a removal continuation after signing out
     started.release()
     await finish.promise
   })
-  const checkRemoval = vi.fn<(checking: boolean) => void>()
   let auth: AuthContextValue = { ...defaultAuthContext, status: 'authenticated', user: { sub: 'owner', name: 'Owner', email: 'owner@example.test' } }
   function wrapper({ children }: PropsWithChildren) {
     return <QueryClientProvider client={cache}><AuthContext.Provider value={auth}>
@@ -36,7 +35,7 @@ it.each(['DELETE', 'refresh'])('ignores a removal continuation after signing out
   }
   const { result, rerender } = renderHook(() => {
     useResetQueriesOnSignOut()
-    return useProjectMembers('project', true, checkRemoval)
+    return useProjectMembers('project')
   }, { wrapper })
   const pending = result.current.write.mutateAsync({ member: {
     id: 'assignment', type: 'user', role: 'VIEWER', assigned_at: '2026-01-01', version: 1,
@@ -45,6 +44,5 @@ it.each(['DELETE', 'refresh'])('ignores a removal continuation after signing out
   auth = defaultAuthContext
   rerender()
   await act(async () => { finish.release(); await pending })
-  expect(checkRemoval.mock.calls).toEqual(phase === 'refresh' ? [[true]] : [])
   expect(invalidate).toHaveBeenCalledTimes(phase === 'refresh' ? 3 : 0)
 })

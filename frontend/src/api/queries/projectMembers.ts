@@ -17,7 +17,7 @@ export function useAssignableGroups(enabled: boolean) {
   })
 }
 
-export function useProjectMembers(projectId: string, owner: boolean, setCheckingRemoval: (value: boolean) => void) {
+export function useProjectMembers(projectId: string) {
   const { user } = useAuth()
   const { client } = useApi()
   const api = projectMembers(client, projectId)
@@ -26,7 +26,7 @@ export function useProjectMembers(projectId: string, owner: boolean, setChecking
   const identity = useQuery({
     queryKey: ['membership-current-user', user?.sub],
     queryFn: api.currentUser,
-    enabled: !!user && !user.id && !owner,
+    enabled: !!user && !user.id,
   })
   const userId = user?.id ?? identity.data?.id
   const list = useQuery({ queryKey, queryFn: api.list })
@@ -39,9 +39,8 @@ export function useProjectMembers(projectId: string, owner: boolean, setChecking
       cache.invalidateQueries({ queryKey: detailsKey }),
       cache.invalidateQueries({ queryKey: projectKeys.list }),
     ])
-    if (session !== sessionOf(cache)) return false
+    if (session !== sessionOf(cache)) return
     setSavedRefreshError(cache.getQueryState(queryKey)?.error ?? null)
-    return true
   }
   const add = useSessionMutation({
     mutationFn: api.add,
@@ -50,16 +49,13 @@ export function useProjectMembers(projectId: string, owner: boolean, setChecking
   const write = useSessionMutation({
     mutationFn: ({ member, role }: { member: Member; role?: Member['role'] }) =>
       role === undefined ? api.remove(member) : api.update(member, role),
-    onSuccess: async (_, { role }) => {
-      if (role === undefined) setCheckingRemoval(true)
-      const current = await refresh()
-      if (current && role === undefined && !cache.getQueryState(detailsKey)?.error && !cache.getQueryState(queryKey)?.error) {
-        setCheckingRemoval(false)
-      }
-    },
+    onSuccess: refresh,
     onError: async (error) => {
       if (error instanceof ApiError && error.status === 412) await list.refetch()
     },
   })
-  return { add, write, list, identity, userId, savedRefreshError }
+  function hasProjectAccess() {
+    return cache.getQueryState(detailsKey)?.status === 'success' && cache.getQueryState(queryKey)?.status === 'success'
+  }
+  return { hasProjectAccess, add, write, list, identity, userId, savedRefreshError }
 }

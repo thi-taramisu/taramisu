@@ -1,3 +1,4 @@
+import type { MembershipAccessCheck } from '@/features/project-settings/MembersSettings'
 import { useState } from 'react'
 import { Link, Navigate, NavLink, Outlet, useLocation, useParams } from 'react-router-dom'
 import { isNotFound } from '../api/errors'
@@ -12,11 +13,6 @@ const SECTIONS = [
   { path: '', label: 'navigation.general' },
   { path: 'members', label: 'navigation.members' },
 ]
-
-export interface MembershipAccessCheck {
-  checkingRemoval: boolean
-  setCheckingRemoval: (checking: boolean) => void
-}
 
 /** Project settings with "General" and "Members" sections as child routes. */
 export function ProjectSettingsPage() {

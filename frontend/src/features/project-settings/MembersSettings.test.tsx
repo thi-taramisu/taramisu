@@ -77,6 +77,21 @@ it('changes and removes the selected assignment by its membership ID', async () 
   expect(writes).toEqual([`PATCH ${path}/assignment "3"`, `DELETE ${path}/assignment "4"`])
 })
 
+it('shows the member lookup error when an owner removes someone else', async () => {
+  let removed = false
+  const { user } = open('OWNER', async (req) => {
+    if (req.method === 'DELETE') {
+      removed = true
+      return new Response(null, { status: 204 })
+    }
+    return removed ? Response.json({ detail: 'Members unavailable' }, { status: 404 }) : Response.json([owner, group])
+  })
+  await user.click(await screen.findByLabelText('Remove Group · Team'))
+  await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Remove' }))
+  expect(await screen.findByRole('alert')).toHaveTextContent('Members unavailable')
+  expect(screen.getByTestId('location')).toHaveTextContent(`/projects/${project}/settings/members`)
+})
+
 it('keeps the email form open when the directory rejects the user', async () => {
   let submitted: unknown
   const { user } = open('OWNER', async (req) => {

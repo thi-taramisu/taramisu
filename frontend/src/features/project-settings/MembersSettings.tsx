@@ -14,8 +14,12 @@ import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { PROJECT_ROLES, type ProjectMemberRole } from './roles'
 import { AddMemberDialog } from './AddMemberDialog'
-import type { MembershipAccessCheck } from '@/pages/ProjectSettingsPage'
 import { RemoveMemberDialog } from './RemoveMemberDialog'
+
+export interface MembershipAccessCheck {
+  checkingRemoval: boolean
+  setCheckingRemoval: (checking: boolean) => void
+}
 
 function isLastOwner(member: Member, members: Member[]) {
   return member.type === 'user' && member.role === 'OWNER' &&
@@ -53,8 +57,20 @@ export function MembersSettings() {
 function MemberList({ projectId, owner }: { projectId: string; owner: boolean }) {
   const { t } = useTranslation()
   const { checkingRemoval, setCheckingRemoval } = useOutletContext<MembershipAccessCheck>()
-  const { add, write, list, identity, userId, savedRefreshError } = useProjectMembers(projectId, owner, setCheckingRemoval)
+  const { hasProjectAccess, add, write, list, identity, userId, savedRefreshError } = useProjectMembers(projectId)
   const [memberToRemove, setMemberToRemove] = useState<Member | null>(null)
+  function removeMember(member: Member) {
+    setMemberToRemove(null)
+    if (!userId || member.user_id !== userId) {
+      write.mutate({ member })
+      return
+    }
+    setCheckingRemoval(true)
+    write.mutate({ member }, {
+      onError: () => setCheckingRemoval(false),
+      onSuccess: () => { if (hasProjectAccess()) setCheckingRemoval(false) },
+    })
+  }
   const loadError = list.isError && <>
     {list.error === savedRefreshError && <output>{t('ui:membersChangeSaved')}</output>}
     <LoadError message={list.error.message || t('ui:membersLoadError')} retry={() => void list.refetch()} />
@@ -130,7 +146,7 @@ function MemberList({ projectId, owner }: { projectId: string; owner: boolean })
         </TableBody>
       </Table>
       <p className="text-sm text-muted-foreground">{t('ui:ownerRequired')}</p>
-      <RemoveMemberDialog label={memberToRemove ? assignmentLabel(memberToRemove) : ''} member={memberToRemove} onCancel={() => setMemberToRemove(null)} onConfirm={(member) => { setMemberToRemove(null); write.mutate({ member }) }} />
+      <RemoveMemberDialog label={memberToRemove ? assignmentLabel(memberToRemove) : ''} member={memberToRemove} onCancel={() => setMemberToRemove(null)} onConfirm={removeMember} />
     </div>
   )
 }
