@@ -6,8 +6,6 @@ interface ProjectBody {
   description?: string
   role: 'OWNER' | 'EDITOR' | 'VIEWER'
   created_at: string
-  archived_at: string | null
-  version: number
 }
 
 /**
@@ -30,15 +28,13 @@ export async function stubProjectsApi(page: Page) {
         description,
         role: 'OWNER',
         created_at: new Date().toISOString(),
-        archived_at: null,
-        version: 1,
       }
       projects.set(project.id, project)
       return route.fulfill({ status: 201, json: project })
     }
     const project = projects.get(id)
     if (!project) return route.fulfill(notFound)
-    if (request.method() === 'PATCH') Object.assign(project, request.postDataJSON(), { version: project.version + 1 })
+    if (request.method() === 'PATCH') Object.assign(project, request.postDataJSON())
     if (request.method() === 'DELETE') {
       projects.delete(id)
       return route.fulfill({ status: 204 })

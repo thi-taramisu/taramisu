@@ -88,11 +88,6 @@ The paths in the spec are complete (`/api/v1/me`, `/health/live`): the backend m
 forwards the full URI. So the base URL is only the origin: same origin by default, `VITE_API_BASE_URL` for a backend elsewhere. For
 `npm run dev`, Vite forwards `/api`, `/auth` and `/health` to `VITE_API_PROXY_TARGET` (default `http://localhost`, the Compose proxy).
 
-For login from Vite on port 5173, set `VITE_OIDC_AUTHORITY=http://localhost/auth/application/o/taramisu`
-in the ignored `frontend/.env.development.local` when using the default Compose stack. Use the same public Authentik
-origin as the backend's `OIDC_ISSUER`, rather than issuing tokens through the Vite origin. The callback
-stays on `http://localhost:5173/auth/callback`, which the local provider already allows.
-
 `src/api/` keeps real and mocked data apart:
 
 ```text
@@ -117,14 +112,12 @@ services and the mock asset and scenario services; tests pass mocks through its 
 implement its service on the client (rejecting with `ApiError` and the HTTP status), derive the model from
 `components['schemas']` in `schema.d.ts`, and use it as the default in `ApiProvider`.
 
-Project fields the backend does not have yet (`favorite`, `owner`, `image`) come from `mocks/mockProjectExtras.ts`, kept in
+Project fields the backend does not have yet (`favorite`, `archived`, `owner`, `image`) come from `mocks/mockProjectExtras.ts`, kept in
 memory by project ID and reset on reload; each is marked with the issue that moves it to the backend. The example project (`headlamp`) is
 served by the mock project and item APIs until it exists in the backend; the real services hand its calls to them
 (`isExampleProject` in `mocks/data/headlamp.ts`). Real items list their attack paths directly below them. Components ask
 `canShowElements(projectId, type)` (`projectFeatures.ts`) to keep the Assets and Risks tabs as placeholders;
 "+ New" offers items and attack paths.
-The backend archive timestamp is respected, alongside the temporary local archive controls; restoring
-such a project calls the backend's unarchive endpoint.
 The E2E tests run without a backend and stub `/api/v1/projects` and the item routes with `e2e/support/projectsApi.ts` and
 `e2e/support/itemsApi.ts`. Components never import from `mocks/` except for data that has no service yet (project settings, example
 project).

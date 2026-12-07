@@ -5,7 +5,6 @@ import { Archive, ArchiveRestore, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { ArchiveProjectDialog } from '@/features/projects/ArchiveProjectDialog'
 import { DeleteProjectDialog } from '@/features/projects/DeleteProjectDialog'
-import { changeError } from '@/features/projects/changeError'
 import {
   resetFailed,
   useArchiveProject,
@@ -92,7 +91,7 @@ export function ProjectLifecycleSettings({ projectId }: { projectId: string }) {
         >{t('ui:permanentlyDeleteTheProjectWithEverythingInItThisCannotBeUndone')}</SettingRow>
       </div>
       {failed && (
-        <p role="alert" className="text-sm text-destructive">{t(changeError(failed.error))}</p>
+        <p role="alert" className="text-sm text-destructive">{t('ui:theChangeCouldNotBeSavedPleaseTryAgain')}</p>
       )}
 
       <ArchiveProjectDialog

@@ -57,29 +57,6 @@ async function rejection(promise: Promise<unknown>) {
 }
 
 describe('createProjectApi', () => {
-  it('keeps an archived backend project read-only even without local extras', async () => {
-    server.use(http.get(`${baseUrl}/api/v1/projects/${battery.id}`, () => HttpResponse.json({ ...battery, archived_at: '2026-11-29T10:00:00Z' })))
-    expect((await createApi().get(battery.id)).archived).toBe(true)
-  })
-
-  it('lifts a backend archive on restore instead of only clearing the local state', async () => {
-    let archivedAt: string | null = '2026-11-29T10:00:00Z'
-    let unarchived = 0
-    server.use(
-      http.get(`${baseUrl}/api/v1/projects/${battery.id}`, () => HttpResponse.json({ ...battery, archived_at: archivedAt })),
-      http.post(`${baseUrl}/api/v1/projects/${battery.id}/unarchive`, () => {
-        unarchived++
-        archivedAt = null
-        return HttpResponse.json({ ...battery, archived_at: null, version: 2 })
-      }),
-    )
-    const api = createApi()
-
-    expect(await api.restore(battery.id)).toMatchObject({ archived: false })
-    expect(unarchived).toBe(1)
-    expect(await api.get(battery.id)).toMatchObject({ archived: false })
-  })
-
   it('lists the backend projects with default extras and appends the example project', async () => {
     serveProjects(battery)
 

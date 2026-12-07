@@ -549,6 +549,5 @@
     "deleteRatingDescription": "This removes the saved feasibility rating. The attack path stays.",
     "deleteRatingError": "The rating could not be deleted. Please try again.",
     "unsupportedSteps": "These steps were saved in a format this view cannot edit. They are kept unchanged when you save."
-  },
-  "theProjectStillContainsItemDefinitionsSoItCannotBeDeletedYet": "The project still contains item definitions, so it cannot be deleted yet."
+  }
 }

@@ -549,6 +549,5 @@
     "deleteRatingDescription": "Die gespeicherte Machbarkeitsbewertung wird entfernt. Der Angriffspfad bleibt erhalten.",
     "deleteRatingError": "Die Bewertung konnte nicht gelöscht werden. Bitte versuche es erneut.",
     "unsupportedSteps": "Diese Schritte liegen in einem Format vor, das diese Ansicht nicht bearbeiten kann. Beim Speichern bleiben sie unverändert."
-  },
-  "theProjectStillContainsItemDefinitionsSoItCannotBeDeletedYet": "Das Projekt enthält noch Item-Definitionen und kann daher noch nicht gelöscht werden."
+  }
 }
