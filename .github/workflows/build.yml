@@ -211,7 +211,7 @@ jobs:
       - name: Set up Atlas
         uses: ariga/setup-atlas@v0
         with:
-          version: v1.4.1
+          version: v1.4.3
 
       - name: Validate Atlas migration directory integrity
         id: migrate_validate
@@ -252,7 +252,7 @@ jobs:
           docker run -d --name attachment-storage \
             -p 127.0.0.1:18379:8333 \
             -v "$RUNNER_TEMP/attachment-storage/s3.json:/etc/seaweedfs/s3.json:ro" \
-            chrislusf/seaweedfs:4.55 server \
+            chrislusf/seaweedfs:4.56 server \
             -ip=127.0.0.1 -ip.bind=127.0.0.1 -s3.ip.bind=0.0.0.0 \
             -master.telemetry=false -dir=/data -volume.max=32 \
             -master.volumeSizeLimitMB=100 -filer -s3 \
