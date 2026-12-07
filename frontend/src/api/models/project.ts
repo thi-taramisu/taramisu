@@ -1,10 +1,17 @@
-// Projects and their settings. Not in the backend spec yet (project CRUD, #81); the pages read the
-// mock data in `../mocks/data/` directly until then.
+// Projects and their settings. Projects go through `ProjectService` (`../services/projects.ts`). The members
+// settings still read the mock data in `../mocks/data/` directly (#249).
 
+/**
+ * A project as the views use it. `id`, `name`, `description` and `role` come from `TaraProjectBody` of
+ * `/api/v1/projects`, `updatedAt` from its `created_at` until the backend has an update time. `favorite`,
+ * `archived`, `owner` and `image` are mocked until the backend has them (see `../mocks/mockProjectExtras.ts`).
+ */
 export type Project = {
   id: string
   name: string
   description: string
+  /** Role of the current user in this project. */
+  role: ProjectRole
   /** Local object URL of the selected project image. */
   image?: string
   favorite: boolean
@@ -13,11 +20,18 @@ export type Project = {
   updatedAt: string
 }
 
-export interface ProjectDetails {
+/** Body of a new project; `name` and `description` match `CreateTaraProjectInputBody`. */
+export interface NewProject {
+  name: string
+  description?: string
+  /** Frontend-only until project images can be uploaded. */
+  image?: File
+}
+
+/** Body of a rename; matches `UpdateTaraProjectInputBody`. */
+export interface ProjectUpdate {
   name: string
   description: string
-  /** URL of the project image, null if the project has none. */
-  image: string | null
 }
 
 export type ProjectRole = 'OWNER' | 'EDITOR' | 'REVIEWER' | 'VIEWER'

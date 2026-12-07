@@ -35,6 +35,7 @@ erDiagram
     }
 
     TARA_PROJECT ||--o{ ITEM_DEFINITION : "contains (0..N)"
+    TARA_PROJECT ||--o{ DISPLAY_ID_COUNTER : "counts display IDs per element type"
     ITEM_DEFINITION ||--o{ ASSET : "contains (15.3.1)"
     ITEM_DEFINITION ||--o{ DAMAGE_SCENARIO : "defines context for (15.3.1)"
     ITEM_DEFINITION ||--o{ THREAT_SCENARIO : "defines context for (15.4.1)"
@@ -107,11 +108,19 @@ erDiagram
         string name "Top-level project name, e.g., Vehicle Platform X"
         text description "Project description"
         timestamp created_at
+        timestamp deleted_at "Set when the project is deleted; hidden from then on, removed after the grace period"
+    }
+
+    DISPLAY_ID_COUNTER {
+        uuid tara_project_id PK, FK
+        enum element_type PK "ITEM | ASSET | DAMAGE_SCENARIO | THREAT_SCENARIO | ATTACK_PATH"
+        int last_number "Last display number assigned; never decreases"
     }
 
     ITEM_DEFINITION {
         uuid id PK
         uuid tara_project_id FK
+        int display_number "Unique per project, shown as IT-n"
         string name "Item or Component Name"
         enum scope_type "ITEM | COMPONENT (15.1, 15.6.1.1)"
         string lifecycle_phase "e.g., Concept, Product Development (15.1)"
@@ -127,6 +136,8 @@ erDiagram
     ASSET {
         uuid id PK
         uuid item_definition_id FK
+        uuid tara_project_id FK "Project of the item, (item_definition_id, tara_project_id) FK"
+        int display_number "Unique per project, shown as AS-n"
         string name "e.g., Braking CAN Communication, Personal Data"
         text description "Asset description"
         enum identification_source "ITEM_DEF | IMPACT_RATING | THREAT_DERIVED | CATALOGUE (15.3.2 NOTE 2)"
@@ -142,6 +153,8 @@ erDiagram
     DAMAGE_SCENARIO {
         uuid id PK
         uuid item_definition_id FK
+        uuid tara_project_id FK "Project of the item, (item_definition_id, tara_project_id) FK"
+        int display_number "Unique per project, shown as DS-n"
         string title "Short title of damage scenario [WP-15-01]"
         text functionality_adverse_relation "Relation between item functionality and adverse consequence (15.3.2 NOTE 1)"
         text road_user_harm_description "Description of harm to the road user (15.1, 15.3.2 NOTE 1)"
@@ -167,12 +180,12 @@ erDiagram
     THREAT_SCENARIO {
         uuid id PK
         uuid item_definition_id FK
+        uuid tara_project_id FK "Project of the item, (item_definition_id, tara_project_id) FK"
+        int display_number "Unique per project, shown as TS-n"
         string title "Title of threat scenario [WP-15-03]"
         text cause_of_compromise "Cause of compromise, e.g., Spoofing [RQ-15-03]"
         enum elicitation_method "GROUP_DISCUSSION | MALICIOUS_USE_CASE | EVITA | TVRA | PASTA | STRIDE | OTHER (15.4.2 NOTE 2)"
         text technical_notes "Interdependencies, attackers, tools, surfaces (15.4.2 NOTE 1)"
-        enum aggregated_attack_feasibility "HIGH | MEDIUM | LOW | VERY_LOW (15.8.2 NOTE 2)"
-        int max_risk_score "Overall maximum risk score (1-5) across all granular RISK_VALUEs [RQ-15-16]"
     }
 
     THREAT_SCENARIO_ASSET_PROPERTY {
@@ -190,6 +203,8 @@ erDiagram
     ATTACK_PATH {
         uuid id PK
         uuid item_definition_id FK
+        uuid tara_project_id FK "Project of the item, (item_definition_id, tara_project_id) FK"
+        int display_number "Unique per project, shown as AP-n"
         string title "Attack path identifier/title [WP-15-05]"
         enum analysis_approach "TOP_DOWN | BOTTOM_UP (15.6.2 NOTE 1)"
         boolean is_partial_early_stage "True if incomplete in early development (15.6.2 NOTE 2 & 3)"
@@ -219,14 +234,14 @@ erDiagram
         uuid id PK
         uuid threat_scenario_id FK "Assessed Threat Scenario [RQ-15-15]"
         uuid impact_rating_id FK "Specific Impact Rating of associated Damage Scenario (15.8.2 NOTE 1)"
-        int risk_score "Granular integer score between 1 (minimal) and 5 [RQ-15-16], [WP-15-07]"
+        int risk_score "Calculated by the backend: between 1 (minimal) and 5 [RQ-15-16], [WP-15-07]"
         enum determination_method "RISK_MATRIX | RISK_FORMULA (15.8.2 EXAMPLE)"
     }
 
     RISK_TREATMENT_DECISION {
         uuid id PK
         uuid threat_scenario_id FK "Treated Threat Scenario [RQ-15-17]"
-        uuid risk_value_id FK "Nullable: references dominant/specific RISK_VALUE if applicable (15.9.1.1)"
+        uuid risk_value_id FK "Nullable: references dominant/specific RISK_VALUE if applicable (15.9.1.1); cleared when it no longer applies"
         enum treatment_option "AVOIDING | REDUCING | SHARING | RETAINING [RQ-15-17]"
         text decision_rationale "Justification / Security Goal / Contract or Insurance ref [WP-15-08]"
         boolean is_cybersecurity_claim "True if RETAINING or SHARING -> requires Clause 8 monitoring (15.9.2 NOTE)"
@@ -249,6 +264,11 @@ erDiagram
   those fields. `cybersecurity_specs_wp_10_01` supplies supporting information per **15.6.1.1 NOTE**.
   Deleting an item cascades through its assets, damage scenarios, threat scenarios, attack paths, and
   their dependent properties, links, ratings, risk values, and treatment decisions.
+  Deleting a project sets `deleted_at` and hides the project; after a grace period the row is deleted, which cascades
+  through its role assignments and items ([project roles](iam/project-roles.md#deleting-a-project)).
+* **Versions:** Every editable table has a `version` column that every update raises. A change can send the version it is based
+  on, so that it is rejected if the record has changed in the meantime
+  ([conflicting edits](backend/backend-architecture.md#conflicting-edits)).
 * **Decoupled Authentication (`IAM_USER`, `IAM_GROUP`):** User authentication and profile management are handled
   externally by Authentik. Following strict separation of concerns, no redundant user-specific
   metadata (such as emails or display names) is stored in the application database; it stores only immutable external
@@ -306,13 +326,15 @@ erDiagram
 * **Stage 1 – Granular Risk Calculation per Impact Category (`RISK_VALUE`):** According to **`[RQ-15-15]`** and **15.8.2
   NOTE 1**, if a threat scenario corresponds to multiple damage scenarios and/or has impacts across multiple impact
   categories (*Safety, Financial, Operational, Privacy* per **`[RQ-15-04]`**), a separate risk value (integer 1 to 5 per
-  **`[RQ-15-16]`**) is determined for each associated `IMPACT_RATING` combined with the threat scenario's
-  `aggregated_attack_feasibility` (**15.8.2 NOTE 2**).
-* **Stage 2 – Overall Maximum Risk Aggregation (`THREAT_SCENARIO.max_risk_score`):** For the overall evaluation of a
+  **`[RQ-15-16]`**) is determined for each associated `IMPACT_RATING` combined with the threat scenario's aggregated
+  attack feasibility, the feasibility of its most feasible rated attack path (**15.8.2 NOTE 2**). The backend calculates
+  and stores these records whenever a rating or link they depend on changes.
+* **Stage 2 – Overall Maximum Risk Aggregation (`max_risk_score`):** For the overall evaluation of a
   Threat Scenario, the highest granular risk score across all associated Damage Scenarios and SFOP categories dominates
   (e.g., if Safety Risk = `5` and Operational Risk = `2`, the overall `max_risk_score` of the Threat Scenario is `5`).
-  Storing the granular records in `RISK_VALUE` while maintaining `max_risk_score` on `THREAT_SCENARIO` provides full
-  audit traceability per category alongside an immediate worst-case risk rating for decision-making.
+  The aggregated feasibility and `max_risk_score` are calculated when read (`GET /threat-scenarios/{id}/risks`, export)
+  and not stored on `THREAT_SCENARIO`, so rating changes do not raise its version.
+  See the [risk calculation](risk-calculation.md) for the rules and the matrix.
 
 ### 2.6 Risk Treatment Decision (`15.9`)
 
@@ -321,11 +343,40 @@ erDiagram
   `RETAINING`) are selected. Linking `RISK_TREATMENT_DECISION` directly to `THREAT_SCENARIO` (with an optional reference
   `risk_value_id` to the dominant or category-specific `RISK_VALUE`) allows teams to treat the Threat Scenario as a
   whole based on its maximum risk (`max_risk_score`), while still permitting category-specific treatments (e.g.,
-  `SHARING` financial risk via insurance per **15.9.2 EXAMPLE 2**).
+  `SHARING` financial risk via insurance per **15.9.2 EXAMPLE 2**). When the referenced risk value is removed, the
+  decision stays: the backend clears `risk_value_id`, raises the decision's version, and records the change.
 * **Cybersecurity Claims (`is_cybersecurity_claim`):** Captures **15.9.2 NOTE**, requiring rationales for `RETAINING`
   and `SHARING` to be recorded as cybersecurity claims subject to Clause 8 monitoring.
 
 ---
+
+### 2.7 Display IDs
+
+* **Readable, stable IDs (#239):** Items, assets, damage scenarios, threat scenarios, and attack paths
+  have a `display_number` that is unique per project and element type. The API returns it as `display_id`
+  with the type's prefix and without leading zeros (`IT-1`, `AS-7`, `DS-12`, `TS-3`, `AP-100`), the format
+  the frontend shows ([frontend README](../../../frontend/README.md#element-display-ids)). Clients cannot set or change it.
+* **Assignment:** Each create query raises the project's `DISPLAY_ID_COUNTER` row for the element type in
+  the same statement as the insert. The row stays locked until the transaction ends, so concurrent creations
+  get consecutive numbers, and a rolled-back creation also rolls back the counter. The counter never
+  decreases, so the number of a deleted element is not reused.
+* **Lock order:** An item creation locks the project (`FOR KEY SHARE`) before the counter row, the order in
+  which the purge of a deleted project locks the project and then removes it with its content and counters,
+  so it waits for a concurrent purge instead of deadlocking with it. Element creations take no explicit
+  project lock: if the counter row exists, they do not wait, and the purge deletes the new element with its
+  item. The first creation of a type in a project waits for a purge through the new counter row's foreign key,
+  but cannot deadlock with it, because the purge does not see that row.
+  No code creates several element types in one transaction yet; such code must take the counter rows in a
+  fixed order, for example the order of `display_id_type`, so that two such transactions cannot deadlock.
+* **Uniqueness:** Elements of an item repeat the item's `tara_project_id` and refer to the item with the
+  foreign key `(item_definition_id, tara_project_id)`, so that `UNIQUE (tara_project_id, display_number)`
+  holds per project and an element cannot belong to another project than its item.
+* **Existing data:** The migration numbered existing rows per project and element type: items in creation
+  order (`created_at`), elements, which have no creation time, by their item's number and then by name or title.
+* **Inserts outside the API:** Seeds, imports, and tests create rows through the create queries. Code that
+  inserts rows with its own `display_number` must raise the counter to the highest number in the same
+  transaction. Otherwise the next creation of that type in the project gets a number that is already taken
+  and fails with a unique violation, and so does every later one until the counter is corrected.
 
 ## 3. Entity & Attribute Reference Matrix
 
@@ -333,13 +384,14 @@ erDiagram
 | :--- | :--- | :--- |
 | **`IAM_USER`**, **`IAM_GROUP`**, **`PROJECT_ROLE_ASSIGNMENT`** | App Infrastructure (RBAC) | Maps external IAM technical IDs (`external_iam_sub`, `external_iam_group_id`) without redundant user metadata to `TARA_PROJECT` instances with specific roles (`VIEWER`, `EDITOR`, `OWNER`). |
 | **`TARA_PROJECT`** | App Organizational Hierarchy | Top-level project container (e.g., vehicle platform) grouping multiple `ITEM_DEFINITION` scopes and serving as the RBAC authorization boundary. |
+| **`DISPLAY_ID_COUNTER`** | App Infrastructure | Last display number per project and element type ([2.7](#27-display-ids)). |
 | **`ITEM_DEFINITION`** | **15.1, 15.3.1, 15.4.1, 15.6.1, 15.9.1** (`[WP-09-01]`, `[WP-10-01]`) | Specific TARA scope under a `TARA_PROJECT`. Stores `scope_type` (`ITEM \| COMPONENT` per **15.6.1.1 NOTE**), `lifecycle_phase` (**15.1**), and prerequisite references. |
 | **`ASSET`** | **15.3** (`[RQ-15-02]`, **15.3.2 NOTE 2**) | Represents system assets within an `ITEM_DEFINITION`. Tracks `identification_source` (*Item Definition, Impact Rating, Threat Derived, Catalogue*). |
 | **`ASSET_CYBERSECURITY_PROPERTY`** | **15.3** (`[RQ-15-02]`, `[WP-15-02]`) | Stores the specific security properties (`CONFIDENTIALITY \| INTEGRITY \| AVAILABILITY`) assigned to an `ASSET`. |
 | **`DAMAGE_SCENARIO`** | **15.3** (`[RQ-15-01]`, `[WP-15-01]`) | Documents adverse consequences (`functionality_adverse_relation`) and harm to the road user (`road_user_harm_description` per **15.3.2 NOTE 1**). |
 | **`DAMAGE_SCENARIO_ASSET_PROPERTY`** | **15.3** (`[RQ-15-02]`, **3.1.2 Note 1**, **15.3.2 NOTE 1**) | $N:M$ join table linking Damage Scenarios to the compromised `ASSET_CYBERSECURITY_PROPERTY` entries. |
 | **`IMPACT_RATING`** | **15.5** (`[RQ-15-04]` to `[PM-15-07]`, `[WP-15-04]`) | Evaluates a Damage Scenario for each category (`SAFETY \| FINANCIAL \| OPERATIONAL \| PRIVACY`) as `SEVERE \| MAJOR \| MODERATE \| NEGLIGIBLE` or `OMITTED` (**`[PM-15-07]`**), including ISO 26262-3 references (**`[RQ-15-06]`**). |
-| **`THREAT_SCENARIO`** | **15.4 & 15.8** (`[RQ-15-03]`, `[WP-15-03]`, **15.8.2 NOTE 2**) | Stores `cause_of_compromise`, `elicitation_method` (e.g., STRIDE, EVITA per **15.4.2 NOTE 2**), `aggregated_attack_feasibility` (max across attack paths), and `max_risk_score` (max across granular risk values). |
+| **`THREAT_SCENARIO`** | **15.4 & 15.8** (`[RQ-15-03]`, `[WP-15-03]`, **15.8.2 NOTE 2**) | Stores `cause_of_compromise` and `elicitation_method` (e.g., STRIDE, EVITA per **15.4.2 NOTE 2**). The aggregated attack feasibility (max across attack paths) and `max_risk_score` (max across granular risk values) are calculated when read. |
 | **`THREAT_SCENARIO_ASSET_PROPERTY`** | **15.4** (`[RQ-15-03]`, **15.4.2 NOTE 1 & EXAMPLE**) | $N:M$ join table allowing a Threat Scenario to target and compromise one or multiple `ASSET_CYBERSECURITY_PROPERTY` entries. |
 | **`THREAT_DAMAGE_LINK`** | **15.4** (**15.4.2 NOTE 3**) | $N:M$ join table connecting Threat Scenarios and Damage Scenarios. |
 | **`ATTACK_PATH`** & **`THREAT_ATTACK_PATH_LINK`** | **15.6** (`[RQ-15-08]`, `[RQ-15-09]`, `[WP-15-05]`) | Stores the attack path metadata (`analysis_approach`, `is_partial_early_stage`, `attack_steps_and_weaknesses`) and links paths to Threat Scenarios ($N:M$). |

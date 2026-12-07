@@ -1,6 +1,7 @@
 package config
 
 import (
+	"log/slog"
 	"strings"
 	"testing"
 	"time"
@@ -18,6 +19,13 @@ func clearOIDCEnv(t *testing.T) {
 	t.Setenv("AUTHENTIK_API_TOKEN", "")
 	t.Setenv("IAM_USER_CACHE_TTL", "")
 	t.Setenv("AUTHENTIK_METADATA_CACHE_TTL", "")
+	t.Setenv("LLM_URL", "")
+	t.Setenv("LLM_MODEL", "")
+	t.Setenv("LOG_LEVEL", "")
+	t.Setenv("AUDIT_RETENTION_AFTER_DELETE", "")
+	t.Setenv("PROJECT_DELETE_GRACE_PERIOD", "")
+	t.Setenv("REQUIRE_IF_MATCH", "")
+	t.Setenv("ASSISTANT_ENABLED", "")
 }
 
 func TestLoadDefaultsHTTPAddr(t *testing.T) {
@@ -263,6 +271,48 @@ func TestLoadFailures(t *testing.T) {
 	}
 }
 
+func TestLoadLLMDisabledByDefault(t *testing.T) {
+	clearOIDCEnv(t)
+	t.Setenv("DATABASE_URL", "postgres://user@localhost/taramisu")
+
+	cfg, err := Load()
+	if err != nil {
+		t.Fatalf("Load() error = %v", err)
+	}
+	if cfg.LLMURL != "" || cfg.LLMModel != defaultLLMModel {
+		t.Errorf("LLM config = %q, %q; want disabled with model %q", cfg.LLMURL, cfg.LLMModel, defaultLLMModel)
+	}
+}
+
+func TestLoadLLMEnvironment(t *testing.T) {
+	clearOIDCEnv(t)
+	t.Setenv("DATABASE_URL", "postgres://user@localhost/taramisu")
+	t.Setenv("LLM_URL", "http://llm:8080")
+	t.Setenv("LLM_MODEL", "glm-5.3")
+
+	cfg, err := Load()
+	if err != nil {
+		t.Fatalf("Load() error = %v", err)
+	}
+	if cfg.LLMURL != "http://llm:8080" || cfg.LLMModel != "glm-5.3" {
+		t.Errorf("LLM config = %q, %q; want http://llm:8080, glm-5.3", cfg.LLMURL, cfg.LLMModel)
+	}
+}
+
+func TestLoadInvalidLLMURL(t *testing.T) {
+	for _, raw := range []string{"llm:8080", "ftp://llm", "http://user:key@llm:8080"} {
+		t.Run(raw, func(t *testing.T) {
+			clearOIDCEnv(t)
+			t.Setenv("DATABASE_URL", "postgres://user@localhost/taramisu")
+			t.Setenv("LLM_URL", raw)
+
+			if _, err := Load(); err == nil || !strings.Contains(err.Error(), "invalid LLM_URL") {
+				t.Errorf("Load() error = %v, want invalid LLM_URL", err)
+			}
+		})
+	}
+}
+
 func storageEnv(t *testing.T) {
 	t.Helper()
 	t.Setenv("S3_ENDPOINT", "http://storage:8333")
@@ -300,5 +350,138 @@ func TestS3Config(t *testing.T) {
 	t.Setenv("S3_BUCKET", "bad:bucket*")
 	if _, err := loadS3(); err == nil {
 		t.Fatal("invalid bucket accepted")
+	}
+}
+
+func TestLoadLogLevel(t *testing.T) {
+	tests := []struct {
+		raw       string
+		want      slog.Level
+		wantError bool
+	}{
+		{raw: "", want: slog.LevelInfo},
+		{raw: "debug", want: slog.LevelDebug},
+		{raw: "WARN", want: slog.LevelWarn},
+		{raw: "error", want: slog.LevelError},
+		{raw: "verbose", wantError: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.raw, func(t *testing.T) {
+			clearOIDCEnv(t)
+			t.Setenv("DATABASE_URL", "postgres://user@localhost/taramisu")
+			t.Setenv("LOG_LEVEL", tt.raw)
+
+			cfg, err := Load()
+			if tt.wantError {
+				if err == nil || !strings.Contains(err.Error(), "invalid LOG_LEVEL") {
+					t.Fatalf("Load() error = %v, want invalid LOG_LEVEL", err)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("Load() error = %v", err)
+			}
+			if cfg.LogLevel != tt.want {
+				t.Errorf("LogLevel = %v, want %v", cfg.LogLevel, tt.want)
+			}
+		})
+	}
+}
+
+func TestLoadRetentionPeriods(t *testing.T) {
+	for _, period := range []struct {
+		name     string
+		fallback time.Duration
+		get      func(Config) time.Duration
+	}{
+		{"AUDIT_RETENTION_AFTER_DELETE", 8760 * time.Hour, func(c Config) time.Duration { return c.AuditRetentionAfterDelete }},
+		{"PROJECT_DELETE_GRACE_PERIOD", 720 * time.Hour, func(c Config) time.Duration { return c.ProjectDeleteGracePeriod }},
+	} {
+		for _, tt := range []struct {
+			raw       string
+			want      time.Duration
+			wantError bool
+		}{
+			{raw: "", want: period.fallback},
+			{raw: "48h", want: 48 * time.Hour},
+			{raw: "0s", wantError: true},
+			{raw: "-1h", wantError: true},
+			{raw: "one year", wantError: true},
+		} {
+			t.Run(period.name+"="+tt.raw, func(t *testing.T) {
+				clearOIDCEnv(t)
+				t.Setenv("DATABASE_URL", "postgres://user@localhost/taramisu")
+				t.Setenv(period.name, tt.raw)
+
+				cfg, err := Load()
+				if tt.wantError {
+					if err == nil || !strings.Contains(err.Error(), "invalid "+period.name) {
+						t.Fatalf("Load() error = %v, want invalid %s", err, period.name)
+					}
+					return
+				}
+				if err != nil {
+					t.Fatalf("Load() error = %v", err)
+				}
+				if got := period.get(cfg); got != tt.want {
+					t.Errorf("%s = %v, want %v", period.name, got, tt.want)
+				}
+			})
+		}
+	}
+}
+
+func TestLoadRequireIfMatch(t *testing.T) {
+	for _, tt := range []struct {
+		raw       string
+		want      bool
+		wantError bool
+	}{
+		{raw: "", want: false},
+		{raw: "true", want: true},
+		{raw: "false", want: false},
+		{raw: "yes", wantError: true},
+	} {
+		clearOIDCEnv(t)
+		t.Setenv("DATABASE_URL", "postgres://user@localhost:5432/taramisu")
+		t.Setenv("REQUIRE_IF_MATCH", tt.raw)
+		cfg, err := Load()
+		if tt.wantError {
+			if err == nil || !strings.Contains(err.Error(), "REQUIRE_IF_MATCH") {
+				t.Errorf("REQUIRE_IF_MATCH=%q: error = %v, want one naming the variable", tt.raw, err)
+			}
+			continue
+		}
+		if err != nil || cfg.RequireIfMatch != tt.want {
+			t.Errorf("REQUIRE_IF_MATCH=%q: RequireIfMatch = %v, %v; want %v", tt.raw, cfg.RequireIfMatch, err, tt.want)
+		}
+	}
+}
+
+// The assistant stays off until ASSISTANT_ENABLED is set, so it can be merged into main without reaching users (#393).
+func TestLoadAssistantEnabled(t *testing.T) {
+	for _, tt := range []struct {
+		raw       string
+		want      bool
+		wantError bool
+	}{
+		{raw: "", want: false},
+		{raw: "true", want: true},
+		{raw: "false", want: false},
+		{raw: "yes", wantError: true},
+	} {
+		clearOIDCEnv(t)
+		t.Setenv("DATABASE_URL", "postgres://user@localhost:5432/taramisu")
+		t.Setenv("ASSISTANT_ENABLED", tt.raw)
+		cfg, err := Load()
+		if tt.wantError {
+			if err == nil || !strings.Contains(err.Error(), "ASSISTANT_ENABLED") {
+				t.Errorf("ASSISTANT_ENABLED=%q: error = %v, want one naming the variable", tt.raw, err)
+			}
+			continue
+		}
+		if err != nil || cfg.AssistantEnabled != tt.want {
+			t.Errorf("ASSISTANT_ENABLED=%q: AssistantEnabled = %v, %v; want %v", tt.raw, cfg.AssistantEnabled, err, tt.want)
+		}
 	}
 }

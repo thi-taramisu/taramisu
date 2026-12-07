@@ -3,20 +3,18 @@ package handlers
 import (
 	"context"
 	"net/http"
-	"strings"
 
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/thi-taramisu/taramisu/backend/internal/db"
 )
 
+// RiskValueStore reads the risk values that the backend calculates (db.Store.RecalculateRisks). The API
+// does not change them.
 type RiskValueStore interface {
-	CreateRiskValue(context.Context, db.CreateRiskValueParams) (db.RiskValue, error)
 	GetRiskValue(context.Context, db.GetRiskValueParams) (db.RiskValue, error)
-	ReplaceRiskValue(context.Context, db.ReplaceRiskValueParams) (db.RiskValue, error)
-	PatchRiskValue(context.Context, db.PatchRiskValueParams) (db.RiskValue, error)
-	DeleteRiskValue(context.Context, db.DeleteRiskValueParams) (pgtype.UUID, error)
 	ListRiskValues(context.Context, db.ListRiskValuesParams) ([]db.RiskValue, error)
+	GetThreatScenarioRisks(context.Context, pgtype.UUID) (db.ThreatScenarioRisks, error)
 }
 type RiskValues struct {
 	store  RiskValueStore
@@ -27,54 +25,54 @@ func NewRiskValues(store RiskValueStore, access ProjectAccessStore) *RiskValues 
 	return &RiskValues{store: store, access: access}
 }
 
-type RiskValueBody struct {
+type RiskValue struct {
+	ID                  string                     `json:"id" format:"uuid"`
+	ThreatScenarioID    string                     `json:"threat_scenario_id" format:"uuid"`
 	ImpactRatingID      string                     `json:"impact_rating_id" format:"uuid"`
 	RiskScore           int32                      `json:"risk_score" minimum:"1" maximum:"5"`
 	DeterminationMethod db.RiskDeterminationMethod `json:"determination_method" enum:"RISK_MATRIX,RISK_FORMULA"`
+	Version             int32                      `json:"version" doc:"Raised when a recalculation changes the score."`
 }
-type PatchRiskValueBody struct {
-	ImpactRatingID      Optional[string]                     `json:"impact_rating_id,omitempty" format:"uuid" nullable:"false"`
-	RiskScore           Optional[int32]                      `json:"risk_score,omitempty" minimum:"1" maximum:"5" nullable:"false"`
-	DeterminationMethod Optional[db.RiskDeterminationMethod] `json:"determination_method,omitempty" enum:"RISK_MATRIX,RISK_FORMULA" nullable:"false"`
-}
-type RiskValue struct {
-	ID               string `json:"id" format:"uuid"`
-	ThreatScenarioID string `json:"threat_scenario_id" format:"uuid"`
-	RiskValueBody
-}
-type RiskValueOutput struct{ Body RiskValue }
-type CreateRiskValueOutput struct {
-	Location string `header:"Location"`
-	Body     RiskValue
+type RiskValueOutput struct {
+	ETag string `header:"ETag" doc:"Version of the record."`
+	Body RiskValue
 }
 type ListRiskValuesOutput struct{ Body []RiskValue }
-type CreateRiskValueInput struct {
-	RiskScenarioPath
-	Body RiskValueBody
+
+// ThreatScenarioRisks is what the risk values of a threat scenario are calculated from, and the result.
+type ThreatScenarioRisks struct {
+	Feasibility  *ThreatScenarioFeasibility `json:"feasibility,omitempty" doc:"Aggregated attack feasibility: that of the most feasible rated linked attack path (ISO/SAE 21434 15.8.2 NOTE 2); missing while none is rated."`
+	MaxRiskScore *int32                     `json:"max_risk_score,omitempty" minimum:"1" maximum:"5" doc:"Highest risk value of the threat scenario; missing while it has none."`
+	AttackPaths  []RiskAttackPath           `json:"attack_paths" nullable:"false" doc:"Linked attack paths in display order."`
+	RiskValues   []RiskValue                `json:"risk_values" nullable:"false" doc:"One per rated impact rating of a linked damage scenario once the feasibility is known."`
 }
-type ReplaceRiskValueInput struct {
-	RiskResourcePath
-	Body RiskValueBody
+type ThreatScenarioFeasibility struct {
+	Rating       db.AttackFeasibility `json:"rating" enum:"HIGH,MEDIUM,LOW,VERY_LOW"`
+	AttackPathID string               `json:"attack_path_id" format:"uuid" doc:"The decisive attack path; on equal feasibility the first in display order."`
 }
-type PatchRiskValueInput struct {
-	RiskResourcePath
-	Body PatchRiskValueBody
+type RiskAttackPath struct {
+	ID                  string                `json:"id" format:"uuid"`
+	FeasibilityRating   *db.AttackFeasibility `json:"feasibility_rating" nullable:"true" enum:"HIGH,MEDIUM,LOW,VERY_LOW" doc:"Null while the attack path is not rated."`
+	IsPartialEarlyStage bool                  `json:"is_partial_early_stage"`
 }
+type ThreatScenarioRisksOutput struct{ Body ThreatScenarioRisks }
 
 func toRiskValue(row db.RiskValue) RiskValue {
-	return RiskValue{ID: row.ID.String(), ThreatScenarioID: row.ThreatScenarioID.String(), RiskValueBody: RiskValueBody{ImpactRatingID: row.ImpactRatingID.String(), RiskScore: row.RiskScore, DeterminationMethod: row.DeterminationMethod}}
+	return RiskValue{Version: row.Version, ID: row.ID.String(), ThreatScenarioID: row.ThreatScenarioID.String(),
+		ImpactRatingID: row.ImpactRatingID.String(), RiskScore: row.RiskScore, DeterminationMethod: row.DeterminationMethod}
 }
 func (h *RiskValues) Register(api huma.API) {
 	const collection = riskScenarioPath + "/risk-values"
 	const member = collection + "/{id}"
 	read := InProject(h.access, ScopeThreatScenario, PermRead)
-	edit := InProject(h.access, ScopeThreatScenario, PermEdit)
-	Register(api, riskOperation("list-risk-values", http.MethodGet, collection, "List risk values"), read, h.List)
+	calculated := "The backend calculates risk values when an impact rating, a feasibility rating, or a link of the threat scenario changes."
+	list := riskOperation("list-risk-values", http.MethodGet, collection, "List risk values")
+	list.Description = calculated
+	Register(api, list, read, h.List)
 	Register(api, riskOperation("get-risk-value", http.MethodGet, member, "Get risk value"), read, h.Get)
-	Register(api, riskOperation("create-risk-value", http.MethodPost, collection, "Create risk value"), edit, h.Create)
-	Register(api, riskOperation("replace-risk-value", http.MethodPut, member, "Replace risk value"), edit, h.Replace)
-	Register(api, riskOperation("update-risk-value", http.MethodPatch, member, "Patch risk value"), edit, h.Patch)
-	Register(api, riskOperation("delete-risk-value", http.MethodDelete, member, "Delete risk value"), edit, h.Delete)
+	risks := riskOperation("get-threat-scenario-risks", http.MethodGet, riskScenarioPath+"/risks", "Get the calculated risks of a threat scenario")
+	risks.Description = calculated + " The response also has the aggregated attack feasibility and the highest risk value, which are calculated when read."
+	Register(api, risks, read, h.Risks)
 }
 func (h *RiskValues) List(ctx context.Context, in *RiskListInput) (*ListRiskValuesOutput, error) {
 	scenario := riskUUID(in.ThreatScenarioID)
@@ -94,42 +92,30 @@ func (h *RiskValues) Get(ctx context.Context, in *RiskResourcePath) (*RiskValueO
 	if err != nil {
 		return nil, riskError(err)
 	}
-	return &RiskValueOutput{Body: toRiskValue(row)}, nil
+	return &RiskValueOutput{ETag: etag(row.Version), Body: toRiskValue(row)}, nil
 }
-func (h *RiskValues) Create(ctx context.Context, in *CreateRiskValueInput) (*CreateRiskValueOutput, error) {
-	scenario := riskUUID(in.ThreatScenarioID)
-	row, err := h.store.CreateRiskValue(ctx, db.CreateRiskValueParams{ThreatScenarioID: scenario, ImpactRatingID: riskUUID(in.Body.ImpactRatingID), RiskScore: in.Body.RiskScore, DeterminationMethod: in.Body.DeterminationMethod})
-	if err != nil {
-		return nil, riskError(err)
-	}
-	location := strings.ReplaceAll(riskScenarioPath, "{threat_scenario_id}", scenario.String()) + "/risk-values/" + row.ID.String()
-	return &CreateRiskValueOutput{Location: location, Body: toRiskValue(row)}, nil
-}
-func (h *RiskValues) Replace(ctx context.Context, in *ReplaceRiskValueInput) (*RiskValueOutput, error) {
-	scenario := riskUUID(in.ThreatScenarioID)
-	row, err := h.store.ReplaceRiskValue(ctx, db.ReplaceRiskValueParams{ThreatScenarioID: scenario, ID: riskUUID(in.ID), ImpactRatingID: riskUUID(in.Body.ImpactRatingID), RiskScore: in.Body.RiskScore, DeterminationMethod: in.Body.DeterminationMethod})
-	if err != nil {
-		return nil, riskError(err)
-	}
-	return &RiskValueOutput{Body: toRiskValue(row)}, nil
-}
-func (h *RiskValues) Patch(ctx context.Context, in *PatchRiskValueInput) (*RiskValueOutput, error) {
-	if (in.Body.ImpactRatingID.Set && in.Body.ImpactRatingID.Value == nil) || (in.Body.RiskScore.Set && in.Body.RiskScore.Value == nil) || (in.Body.DeterminationMethod.Set && in.Body.DeterminationMethod.Value == nil) {
-		return nil, huma.Error422UnprocessableEntity("required risk fields cannot be null")
-	}
 
+// Risks returns the risks of a threat scenario. The access check has already found the threat scenario.
+func (h *RiskValues) Risks(ctx context.Context, in *RiskScenarioPath) (*ThreatScenarioRisksOutput, error) {
 	scenario := riskUUID(in.ThreatScenarioID)
-	row, err := h.store.PatchRiskValue(ctx, db.PatchRiskValueParams{ThreatScenarioID: scenario, ID: riskUUID(in.ID), ImpactRatingID: optionalRiskUUID(in.Body.ImpactRatingID.Value), RiskScore: in.Body.RiskScore.Value, DeterminationMethod: in.Body.DeterminationMethod.Value})
+	risks, err := h.store.GetThreatScenarioRisks(ctx, scenario)
 	if err != nil {
 		return nil, riskError(err)
 	}
-	return &RiskValueOutput{Body: toRiskValue(row)}, nil
-}
-func (h *RiskValues) Delete(ctx context.Context, in *RiskResourcePath) (*struct{}, error) {
-	scenario := riskUUID(in.ThreatScenarioID)
-	_, err := h.store.DeleteRiskValue(ctx, db.DeleteRiskValueParams{ThreatScenarioID: scenario, ID: riskUUID(in.ID)})
-	if err != nil {
-		return nil, riskError(err)
+	paths, values := risks.AttackPaths, risks.RiskValues
+	out := ThreatScenarioRisks{AttackPaths: make([]RiskAttackPath, 0, len(paths)), RiskValues: make([]RiskValue, 0, len(values))}
+	for _, path := range paths {
+		out.AttackPaths = append(out.AttackPaths, RiskAttackPath{ID: path.AttackPathID.String(), FeasibilityRating: path.FeasibilityRating, IsPartialEarlyStage: path.IsPartialEarlyStage})
 	}
-	return nil, nil
+	if decisive, ok := db.DecisiveAttackPath(paths); ok {
+		out.Feasibility = &ThreatScenarioFeasibility{Rating: *decisive.FeasibilityRating, AttackPathID: decisive.AttackPathID.String()}
+	}
+	for _, value := range values {
+		out.RiskValues = append(out.RiskValues, toRiskValue(value))
+		if out.MaxRiskScore == nil || value.RiskScore > *out.MaxRiskScore {
+			score := value.RiskScore
+			out.MaxRiskScore = &score
+		}
+	}
+	return &ThreatScenarioRisksOutput{Body: out}, nil
 }

@@ -12,34 +12,76 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/getsentry/sentry-go"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/thi-taramisu/taramisu/backend/internal/auth"
 	"github.com/thi-taramisu/taramisu/backend/internal/config"
 	"github.com/thi-taramisu/taramisu/backend/internal/db"
 	"github.com/thi-taramisu/taramisu/backend/internal/httpapi"
+	"github.com/thi-taramisu/taramisu/backend/internal/httpapi/handlers"
+	"github.com/thi-taramisu/taramisu/backend/internal/llm"
+	"github.com/thi-taramisu/taramisu/backend/internal/logging"
 	"github.com/thi-taramisu/taramisu/backend/internal/storage"
 )
 
-// After SIGTERM, shutdownTimeout bounds how long in-flight requests may finish and poolCloseTimeout how long
-// the database pool may then take to close. Together they stay below stop_grace_period (10s) of the api
-// service in deploy/compose.backend.yaml, after which Docker sends SIGKILL; keep the three in sync.
+// HTTP draining, pool closure, and Sentry flushing together stay below the API's
+// stop_grace_period (70s) in deploy/compose.backend.yaml. Keep these budgets in sync.
+// Draining lasts as long as one model call may, so an update does not cut off an assistant answer.
 const (
-	shutdownTimeout  = 8 * time.Second
-	poolCloseTimeout = time.Second
+	shutdownTimeout    = llm.RequestTimeout
+	poolCloseTimeout   = time.Second
+	sentryFlushTimeout = 5 * time.Second
+	// stopLinger keeps a stopping instance, and so its address, for at least this long after it stopped accepting
+	// connections; it runs alongside draining. NGINX keeps the address until it resolves the name again (every 2s):
+	// meanwhile a refused connection is retried at once on another instance, an address that is gone only after
+	// the connect timeout, which fails the request if NGINX re-resolves in between.
+	stopLinger = 3 * time.Second
 )
 
-func main() {
-	if err := run(); err != nil {
-		slog.Error("server stopped", "error", err)
-		os.Exit(1)
+// How often a new instance asks for its database; it listens only once the database answers.
+const databaseWaitInterval = 500 * time.Millisecond
+
+func main() { os.Exit(exitCode()) }
+
+func exitCode() int {
+	options := sentry.ClientOptions{
+		Dsn:         os.Getenv("SENTRY_DSN"),
+		Environment: os.Getenv("SENTRY_ENVIRONMENT"),
+		Release:     os.Getenv("SENTRY_RELEASE"),
 	}
+	if tunnel := os.Getenv("SENTRY_TUNNEL_URL"); options.Dsn != "" && tunnel != "" {
+		transport, err := logging.NewTunnelTransport(tunnel)
+		if err != nil {
+			slog.Error("configure Sentry ingest tunnel", "error", err)
+			return 1
+		}
+		options.HTTPTransport = transport
+	}
+	logLevel := new(slog.LevelVar)
+	logger, flush, err := logging.New(options, os.Stderr, logLevel)
+	if err != nil {
+		slog.Error("initialize logging", "error", err)
+		return 1
+	}
+	slog.SetDefault(logger)
+	defer func() {
+		if !flush(sentryFlushTimeout) {
+			slog.New(slog.NewJSONHandler(os.Stderr, nil)).Warn("Sentry flush timed out")
+		}
+	}()
+	if err := run(logLevel); err != nil {
+		slog.Error("server stopped", "error", err)
+		return 1
+	}
+	return 0
 }
 
-func run() error {
+func run(logLevel *slog.LevelVar) error {
 	cfg, err := config.Load()
 	if err != nil {
 		return err
 	}
+	logLevel.Set(cfg.LogLevel)
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	// Once shutdown starts, restore default signal handling so a second signal terminates immediately.
@@ -50,6 +92,11 @@ func run() error {
 	}
 	defer closePool(pool, poolCloseTimeout)
 	queries := db.NewStore(pool)
+	// Deferred after closePool, so the cleanups are cancelled before the pool closes, also when run returns early.
+	purgeCtx, stopPurge := context.WithCancel(ctx)
+	defer stopPurge()
+	go runCleanup(purgeCtx, "deleted projects", purgeDeletedProjects(queries, cfg.ProjectDeleteGracePeriod), cleanupInterval, cleanupRetry)
+	go runCleanup(purgeCtx, "audit retention", purgeAuditEvents(queries, cfg.AuditRetentionAfterDelete), cleanupInterval, cleanupRetry)
 	iam, err := auth.New(ctx, auth.Config{
 		Issuer:   cfg.OIDCIssuer,
 		ClientID: cfg.OIDCClientID,
@@ -77,14 +124,60 @@ func run() error {
 	} else {
 		slog.Warn("AUTHENTIK_API_URL or AUTHENTIK_API_TOKEN not set: member names are hidden and adding members is disabled")
 	}
-	server := &http.Server{Handler: httpapi.New(queries, iam, opts...), ReadHeaderTimeout: 5 * time.Second}
+	if cfg.RequireIfMatch {
+		opts = append(opts, httpapi.WithRequiredIfMatch())
+	} else {
+		slog.Info("REQUIRE_IF_MATCH is off: changes without If-Match are not checked for conflicting edits")
+	}
+	if client, reason := assistantClient(cfg); client != nil {
+		opts = append(opts, httpapi.WithAssistant(client, cfg.LLMModel))
+	} else if cfg.AssistantEnabled {
+		slog.Warn(reason)
+	} else {
+		slog.Info(reason)
+	}
+	handler := httpapi.New(queries, iam, opts...)
+	if os.Getenv("SENTRY_DSN") != "" {
+		handler = logging.WithSentryHub(handler)
+	}
+	server := &http.Server{Handler: handler, ReadHeaderTimeout: 5 * time.Second}
+	if err := waitForDatabase(ctx, queries, databaseWaitInterval); err != nil {
+		return err
+	}
 	listener, err := net.Listen("tcp", cfg.HTTPAddr)
 	if err != nil {
 		return err
 	}
 	slog.Info("HTTP server listening", "address", listener.Addr().String())
 	// The deferred closePool runs only after serve has drained in-flight requests.
-	return serve(ctx, server, listener, shutdownTimeout)
+	return serve(ctx, server, listener, shutdownTimeout, stopLinger)
+}
+
+// waitForDatabase returns once the readiness query of /health/ready succeeds, so the API starts listening only
+// when it can serve requests: during a deployment, NGINX may send requests to a new instance as soon as it accepts
+// connections (deploy/roll.sh), while refused connections are retried on another instance. It waits until the
+// container stops: a database that comes back later still gets the API serving, and a deployment gives up on its own.
+func waitForDatabase(ctx context.Context, database handlers.StatusReader, interval time.Duration) error {
+	for attempt := 0; ; attempt++ {
+		_, err := database.GetServiceStatus(ctx)
+		if err == nil {
+			if attempt > 0 {
+				slog.Info("database reachable; accepting requests")
+			}
+			return nil
+		}
+		// Warnings also reach Sentry, so only the first failure is one.
+		if attempt == 0 {
+			slog.Warn("database not reachable yet; not accepting requests until it is", "error", err)
+		} else {
+			slog.Debug("database still not reachable", "error", err)
+		}
+		select {
+		case <-ctx.Done():
+			return fmt.Errorf("stopped while waiting for the database: %w", err)
+		case <-time.After(interval):
+		}
+	}
 }
 
 // closePool closes the pool but gives up after timeout, so a handler that ignores its cancelled context and
@@ -103,9 +196,10 @@ func closePool(pool interface{ Close() }, timeout time.Duration) {
 }
 
 // serve handles requests until ctx is cancelled or Serve fails, then stops accepting connections and waits up
-// to timeout for in-flight requests to finish. Serve returns as soon as Shutdown starts, so returning on that
-// alone would cut off requests that are still running. It returns Serve's error, or nil for a planned stop.
-func serve(ctx context.Context, server *http.Server, listener net.Listener, timeout time.Duration) error {
+// to timeout for in-flight requests to finish, and at least linger in total. Serve returns as soon as Shutdown
+// starts, so returning on that alone would cut off requests that are still running. It returns Serve's error, or nil
+// for a planned stop.
+func serve(ctx context.Context, server *http.Server, listener net.Listener, timeout, linger time.Duration) error {
 	serveErr := make(chan error, 1)
 	go func() { serveErr <- server.Serve(listener) }()
 	var failed error
@@ -114,7 +208,9 @@ func serve(ctx context.Context, server *http.Server, listener net.Listener, time
 		// Serve stopped on its own, e.g. because Accept failed; requests it already accepted still run.
 	case <-ctx.Done():
 	}
+	lingered := time.After(linger)
 	drain(ctx, server, timeout)
+	<-lingered
 	if failed != nil {
 		return failed
 	}
@@ -142,4 +238,16 @@ func drain(ctx context.Context, server *http.Server, timeout time.Duration) {
 		// Shutdown still waited for in-flight requests; only closing the listener failed.
 		slog.Error("closing the HTTP listener failed during shutdown", "error", err)
 	}
+}
+
+// assistantClient returns the model client for the AI assistant, or nil and the reason it is off. The assistant
+// needs both the feature flag and the LLM service, so it can be merged into main without reaching users (#393).
+func assistantClient(cfg config.Config) (llm.Client, string) {
+	if !cfg.AssistantEnabled {
+		return nil, "ASSISTANT_ENABLED is off: the AI assistant is disabled"
+	}
+	if cfg.LLMURL == "" {
+		return nil, "LLM_URL not set: the AI assistant is disabled"
+	}
+	return llm.NewHTTPClient(cfg.LLMURL), ""
 }

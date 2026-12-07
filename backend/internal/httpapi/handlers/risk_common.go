@@ -2,7 +2,6 @@ package handlers
 
 import (
 	"errors"
-	"log/slog"
 	"net/http"
 
 	"github.com/danielgtaylor/huma/v2"
@@ -53,15 +52,14 @@ func riskError(err error) error {
 	if errors.As(err, &pgerr) {
 		switch pgerr.Code {
 		case "23505":
-			return huma.Error409Conflict("risk value already exists for this threat and impact rating")
+			return huma.Error409Conflict("the risk record already exists")
 		case "23503":
 			return huma.Error409Conflict("resource is referenced or a related record no longer exists")
 		case "23514":
 			return huma.Error422UnprocessableEntity("risk score or treatment claim violates the risk constraints")
 		}
 	}
-	slog.Error("risk database operation failed", "error", err)
-	return huma.Error500InternalServerError("could not process risk resource")
+	return err // handlers.Register logs it with the request ID and answers with a plain 500
 }
 func riskOperation(id, method, path, summary string) huma.Operation {
 	status := http.StatusOK
@@ -73,4 +71,10 @@ func riskOperation(id, method, path, summary string) huma.Operation {
 	}
 	return huma.Operation{OperationID: id, Method: method, Path: path, Summary: summary, Tags: []string{"Risk"}, DefaultStatus: status,
 		Security: []map[string][]string{{"bearer": {}}}, Errors: []int{401, 404, 409, 422, 500}}
+}
+
+// DeleteRiskResourceInput identifies the risk record to delete and the version the deletion is based on.
+type DeleteRiskResourceInput struct {
+	RiskResourcePath
+	IfMatch
 }

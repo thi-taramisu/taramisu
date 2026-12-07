@@ -12,9 +12,9 @@ import (
 )
 
 const getProjectRole = `-- name: GetProjectRole :one
-
 SELECT a.project_role
 FROM project_role_assignment a
+JOIN tara_project p ON p.id = a.tara_project_id AND p.deleted_at IS NULL
 LEFT JOIN iam_group g ON g.id = a.group_id
 WHERE a.tara_project_id = $1
   AND (a.user_id = $2 OR g.external_iam_group_id = ANY($3::text[]))
@@ -28,9 +28,10 @@ type GetProjectRoleParams struct {
 	GroupIds  []string
 }
 
-// Project authorization (see docs/internal/architecture/iam/project-roles.md).
 // Highest role of the caller in a project, from a direct assignment or one of the caller's
-// Authentik groups (taramisu_groups claim). Returns no row when the caller has no role.
+// Authentik groups (taramisu_groups claim). Returns no row when the caller has no role or the
+// project is marked as deleted, so a deleted project is hidden from every operation that checks
+// access, like a project that does not exist.
 func (q *Queries) GetProjectRole(ctx context.Context, arg GetProjectRoleParams) (ProjectRole, error) {
 	row := q.db.QueryRow(ctx, getProjectRole, arg.ProjectID, arg.UserID, arg.GroupIds)
 	var project_role ProjectRole
@@ -63,4 +64,17 @@ func (q *Queries) ProjectIDForThreatScenario(ctx context.Context, id pgtype.UUID
 	var tara_project_id pgtype.UUID
 	err := row.Scan(&tara_project_id)
 	return tara_project_id, err
+}
+
+const projectIsArchived = `-- name: ProjectIsArchived :one
+
+SELECT (archived_at IS NOT NULL)::boolean AS archived FROM tara_project WHERE id = $1
+`
+
+// Project authorization (see docs/internal/architecture/iam/project-roles.md).
+func (q *Queries) ProjectIsArchived(ctx context.Context, id pgtype.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, projectIsArchived, id)
+	var archived bool
+	err := row.Scan(&archived)
+	return archived, err
 }

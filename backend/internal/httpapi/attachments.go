@@ -90,7 +90,7 @@ func registerAttachmentRoutes(api huma.API, h *Attachments, access handlers.Proj
 		}
 		op := huma.Operation{Method: route.method, Path: base + route.suffix, OperationID: operationID, Summary: route.summary, Security: []map[string][]string{{"bearer": {}}},
 			Parameters: []*huma.Param{attachmentIDParam("project_id")},
-			Responses:  map[string]*huma.Response{"400": {Description: "Invalid request"}, "401": {Description: "Authentication required"}, "422": {Description: "Invalid project ID"}, "404": {Description: "Not found"}, "503": {Description: "Database or storage unavailable"}},
+			Responses:  map[string]*huma.Response{"400": {Description: "Invalid request"}, "401": {Description: "Authentication required"}, "422": {Description: "Invalid project ID"}, "404": {Description: "Not found"}, "503": {Description: "Database unavailable"}},
 		}
 		schema := api.OpenAPI().Components.Schemas.Schema(reflect.TypeOf(attachmentMetadata{}), true, "Attachment")
 		if resource == "item" {
@@ -102,6 +102,7 @@ func registerAttachmentRoutes(api huma.API, h *Attachments, access handlers.Proj
 		}
 		switch route.action {
 		case "upload":
+			op.Responses["500"] = &huma.Response{Description: "Storage operation failed"}
 			op.RequestBody = &huma.RequestBody{Required: true, Content: map[string]*huma.MediaType{"multipart/form-data": {Schema: &huma.Schema{Type: "object", Required: []string{"file"}, Properties: map[string]*huma.Schema{"file": {Type: "string", Format: "binary"}}}}}}
 			op.Responses["201"] = &huma.Response{Description: "Created", Content: map[string]*huma.MediaType{"application/json": {Schema: schema}}}
 			op.Responses["413"] = &huma.Response{Description: "File exceeds 10 MiB"}
@@ -110,6 +111,7 @@ func registerAttachmentRoutes(api huma.API, h *Attachments, access handlers.Proj
 			op.Parameters = append(op.Parameters, &huma.Param{Name: "limit", In: "query", Schema: &huma.Schema{Type: "integer", Default: 100}}, &huma.Param{Name: "offset", In: "query", Schema: &huma.Schema{Type: "integer", Default: 0}})
 			op.Responses["200"] = &huma.Response{Description: "Attachments (limit 1–100, offset >= 0)", Content: map[string]*huma.MediaType{"application/json": {Schema: &huma.Schema{Type: "array", Items: schema}}}}
 		case "download":
+			op.Responses["500"] = &huma.Response{Description: "Storage operation failed"}
 			op.Parameters = append(op.Parameters, &huma.Param{Name: "If-None-Match", In: "header", Schema: &huma.Schema{Type: "string"}})
 			op.Responses["200"] = &huma.Response{Description: "File bytes; ETag is quoted SHA-256; Cache-Control: private, no-cache", Content: map[string]*huma.MediaType{"application/octet-stream": {Schema: &huma.Schema{Type: "string", Format: "binary"}}}}
 			op.Responses["304"] = &huma.Response{Description: "Unchanged; authorization revalidated"}
@@ -120,6 +122,7 @@ func registerAttachmentRoutes(api huma.API, h *Attachments, access handlers.Proj
 		permission := handlers.PermRead
 		if route.method == http.MethodPost || route.method == http.MethodDelete {
 			permission = handlers.PermEdit
+			op.Responses["409"] = &huma.Response{Description: "Project is archived"}
 		}
 		op.Responses["403"] = &huma.Response{Description: "Insufficient project role"}
 		handlers.RegisterRaw(api, op, handlers.InProject(access, handlers.ScopeProject("project_id"), permission), func(ctx huma.Context) {
@@ -273,7 +276,8 @@ func (h *Attachments) serve(w http.ResponseWriter, r *http.Request, userID strin
 	}
 	body, err := h.objects.Get(ctx, key)
 	if err != nil {
-		attachmentError(w, 503, "storage unavailable")
+		slog.Error("attachment storage operation failed", "error", err)
+		attachmentError(w, http.StatusInternalServerError, "storage unavailable")
 		return
 	}
 	defer func() {
@@ -317,7 +321,8 @@ func (h *Attachments) upload(w http.ResponseWriter, r *http.Request, project, it
 	}
 	file, err := os.CreateTemp("", "taramisu-upload-*")
 	if err != nil {
-		attachmentError(w, 503, "upload buffer unavailable")
+		slog.Error("attachment upload buffer failed", "error", err)
+		attachmentError(w, http.StatusInternalServerError, "upload buffer unavailable")
 		return
 	}
 	defer func() { _ = file.Close(); _ = os.Remove(file.Name()) }()
@@ -326,6 +331,12 @@ func (h *Attachments) upload(w http.ResponseWriter, r *http.Request, project, it
 	var tooLarge *http.MaxBytesError
 	if n > maxAttachmentSize || errors.As(err, &tooLarge) {
 		attachmentError(w, 413, "file exceeds 10 MiB")
+		return
+	}
+	var fileError *os.PathError
+	if errors.As(err, &fileError) && fileError.Op == "write" {
+		slog.Error("attachment upload buffer failed", "error", err)
+		attachmentError(w, http.StatusInternalServerError, "upload buffer unavailable")
 		return
 	}
 	if err != nil || n == 0 {
@@ -343,7 +354,8 @@ func (h *Attachments) upload(w http.ResponseWriter, r *http.Request, project, it
 	sample := make([]byte, 512)
 	count, err := file.ReadAt(sample, 0)
 	if err != nil && !errors.Is(err, io.EOF) {
-		attachmentError(w, 503, "upload buffer unavailable")
+		slog.Error("attachment upload buffer failed", "error", err)
+		attachmentError(w, http.StatusInternalServerError, "upload buffer unavailable")
 		return
 	}
 	contentType := strings.Split(http.DetectContentType(sample[:count]), ";")[0]
@@ -352,33 +364,43 @@ func (h *Attachments) upload(w http.ResponseWriter, r *http.Request, project, it
 		return
 	}
 	if _, err = file.Seek(0, io.SeekStart); err != nil {
-		attachmentError(w, 503, "upload buffer unavailable")
+		slog.Error("attachment upload buffer failed", "error", err)
+		attachmentError(w, http.StatusInternalServerError, "upload buffer unavailable")
 		return
 	}
 	key := uuid.New()
-	cleanup := func(parent context.Context) {
-		ctx, cancel := context.WithTimeout(context.WithoutCancel(parent), 10*time.Second)
-		defer cancel()
-		if e := h.objects.Delete(ctx, key.String()); e != nil {
-			slog.Error("cleanup attachment object", "key", key.String(), "error", e)
-		}
-	}
-	if err = h.objects.Put(r.Context(), key.String(), contentType, n, file); err != nil {
-		cleanup(r.Context())
-		attachmentError(w, 503, "storage unavailable")
-		return
-	}
+	// Persist intent before storage so failed or interrupted uploads remain recoverable.
 	a, err := h.queries.CreateAttachment(r.Context(), db.CreateAttachmentParams{
 		ProjectID: project, ItemDefinitionID: item, FileName: name, ContentType: contentType, SizeBytes: n,
 		Sha256: hex.EncodeToString(hash.Sum(nil)), S3ObjectKey: pgtype.UUID{Bytes: key, Valid: true}, UploadedBy: user,
 	})
-	if err != nil {
-		cleanup(r.Context())
-		var pgErr *pgconn.PgError
-		if errors.As(err, &pgErr) && pgErr.Code == "23503" && pgErr.ConstraintName == "attachment_item_definition_fkey" {
-			attachmentError(w, 404, "item definition not found")
+	var constraintError *pgconn.PgError
+	if errors.As(err, &constraintError) && constraintError.Code == "23503" {
+		switch constraintError.ConstraintName {
+		case "attachment_project_id_fkey":
+			attachmentError(w, http.StatusNotFound, "project no longer available")
+			return
+		case "attachment_item_definition_fkey":
+			attachmentError(w, http.StatusNotFound, "item definition not found")
 			return
 		}
+	}
+	if err != nil {
+		attachmentError(w, 503, "database unavailable")
+		return
+	}
+	if err = h.objects.Put(r.Context(), key.String(), contentType, n, file); err != nil {
+		slog.Error("attachment storage operation failed", "error", err)
+		attachmentError(w, http.StatusInternalServerError, "storage unavailable")
+		return
+	}
+	a, err = h.queries.CompleteAttachmentUpload(r.Context(), db.CompleteAttachmentUploadParams{ID: a.ID, ProjectID: project})
+	if errors.Is(err, pgx.ErrNoRows) {
+		attachmentError(w, http.StatusNotFound, "upload no longer available")
+		return
+	}
+	if err != nil {
+		// An ambiguous database response may have committed. Never delete its object here.
 		attachmentError(w, 503, "database unavailable")
 		return
 	}

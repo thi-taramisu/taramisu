@@ -56,7 +56,7 @@ WHERE a.tara_project_id = $1 AND a.id = $2
       SELECT 1 FROM project_role_assignment o
       WHERE o.tara_project_id = a.tara_project_id AND o.id <> a.id
         AND o.user_id IS NOT NULL AND o.project_role = 'OWNER'))
-RETURNING a.id, a.project_role
+RETURNING a.id, a.project_role, a.user_id, a.group_id
 `
 
 type DeleteProjectMemberParams struct {
@@ -67,18 +67,25 @@ type DeleteProjectMemberParams struct {
 type DeleteProjectMemberRow struct {
 	ID          pgtype.UUID
 	ProjectRole ProjectRole
+	UserID      pgtype.UUID
+	GroupID     pgtype.UUID
 }
 
 // Remove an assignment unless it is the last user Owner (same rule as UpdateProjectMemberRole).
 func (q *Queries) DeleteProjectMember(ctx context.Context, arg DeleteProjectMemberParams) (DeleteProjectMemberRow, error) {
 	row := q.db.QueryRow(ctx, deleteProjectMember, arg.ProjectID, arg.ID)
 	var i DeleteProjectMemberRow
-	err := row.Scan(&i.ID, &i.ProjectRole)
+	err := row.Scan(
+		&i.ID,
+		&i.ProjectRole,
+		&i.UserID,
+		&i.GroupID,
+	)
 	return i, err
 }
 
 const getProjectMember = `-- name: GetProjectMember :one
-SELECT a.id, a.project_role, a.assigned_at, a.user_id, u.external_iam_sub, g.external_iam_group_id
+SELECT a.id, a.project_role, a.assigned_at, a.user_id, u.external_iam_sub, g.external_iam_group_id, a.version
 FROM project_role_assignment a
 LEFT JOIN iam_user u ON u.id = a.user_id
 LEFT JOIN iam_group g ON g.id = a.group_id
@@ -97,6 +104,7 @@ type GetProjectMemberRow struct {
 	UserID             pgtype.UUID
 	ExternalIamSub     *string
 	ExternalIamGroupID *string
+	Version            int32
 }
 
 func (q *Queries) GetProjectMember(ctx context.Context, arg GetProjectMemberParams) (GetProjectMemberRow, error) {
@@ -109,13 +117,32 @@ func (q *Queries) GetProjectMember(ctx context.Context, arg GetProjectMemberPara
 		&i.UserID,
 		&i.ExternalIamSub,
 		&i.ExternalIamGroupID,
+		&i.Version,
 	)
 	return i, err
 }
 
+const getProjectMemberVersionForUpdate = `-- name: GetProjectMemberVersionForUpdate :one
+SELECT version FROM project_role_assignment WHERE tara_project_id = $1 AND id = $2 FOR UPDATE
+`
+
+type GetProjectMemberVersionForUpdateParams struct {
+	ProjectID pgtype.UUID
+	ID        pgtype.UUID
+}
+
+// The version of a role assignment, locked until the transaction ends, so that a change can check
+// If-Match before it runs.
+func (q *Queries) GetProjectMemberVersionForUpdate(ctx context.Context, arg GetProjectMemberVersionForUpdateParams) (int32, error) {
+	row := q.db.QueryRow(ctx, getProjectMemberVersionForUpdate, arg.ProjectID, arg.ID)
+	var version int32
+	err := row.Scan(&version)
+	return version, err
+}
+
 const listProjectMembers = `-- name: ListProjectMembers :many
 
-SELECT a.id, a.project_role, a.assigned_at, a.user_id, u.external_iam_sub, g.external_iam_group_id
+SELECT a.id, a.project_role, a.assigned_at, a.user_id, u.external_iam_sub, g.external_iam_group_id, a.version
 FROM project_role_assignment a
 LEFT JOIN iam_user u ON u.id = a.user_id
 LEFT JOIN iam_group g ON g.id = a.group_id
@@ -130,6 +157,7 @@ type ListProjectMembersRow struct {
 	UserID             pgtype.UUID
 	ExternalIamSub     *string
 	ExternalIamGroupID *string
+	Version            int32
 }
 
 // Project members: role assignments for users and Authentik groups.
@@ -149,6 +177,46 @@ func (q *Queries) ListProjectMembers(ctx context.Context, projectID pgtype.UUID)
 			&i.UserID,
 			&i.ExternalIamSub,
 			&i.ExternalIamGroupID,
+			&i.Version,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listProjectRoleAssignments = `-- name: ListProjectRoleAssignments :many
+SELECT id, project_role, user_id, group_id FROM project_role_assignment
+WHERE tara_project_id = $1
+ORDER BY assigned_at, id
+`
+
+type ListProjectRoleAssignmentsRow struct {
+	ID          pgtype.UUID
+	ProjectRole ProjectRole
+	UserID      pgtype.UUID
+	GroupID     pgtype.UUID
+}
+
+// The project's role assignments with internal IDs, for the audit event of a project deletion.
+func (q *Queries) ListProjectRoleAssignments(ctx context.Context, taraProjectID pgtype.UUID) ([]ListProjectRoleAssignmentsRow, error) {
+	rows, err := q.db.Query(ctx, listProjectRoleAssignments, taraProjectID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListProjectRoleAssignmentsRow
+	for rows.Next() {
+		var i ListProjectRoleAssignmentsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.ProjectRole,
+			&i.UserID,
+			&i.GroupID,
 		); err != nil {
 			return nil, err
 		}
@@ -161,12 +229,14 @@ func (q *Queries) ListProjectMembers(ctx context.Context, projectID pgtype.UUID)
 }
 
 const lockTaraProject = `-- name: LockTaraProject :one
-SELECT id FROM tara_project WHERE id = $1 FOR UPDATE
+SELECT id FROM tara_project WHERE id = $1 AND deleted_at IS NULL FOR NO KEY UPDATE
 `
 
-// Serializes membership changes per project. Store.UpdateProjectMemberRole and
-// Store.DeleteProjectMember take this lock before the guarded statement, so two Owners cannot
-// downgrade or remove each other at the same moment.
+// Serializes membership changes per project. The Store's membership methods take this lock before
+// the guarded statement, so two Owners cannot downgrade or remove each other at the same moment.
+// NO KEY UPDATE still conflicts with itself and with marking the project as deleted, but not with the
+// KEY SHARE locks that foreign key checks take, so content can be written in the meantime.
+// No row for a project marked as deleted, also when it was marked after the request's access check.
 func (q *Queries) LockTaraProject(ctx context.Context, id pgtype.UUID) (pgtype.UUID, error) {
 	row := q.db.QueryRow(ctx, lockTaraProject, id)
 	var id_2 pgtype.UUID
@@ -176,14 +246,14 @@ func (q *Queries) LockTaraProject(ctx context.Context, id pgtype.UUID) (pgtype.U
 
 const updateProjectMemberRole = `-- name: UpdateProjectMemberRole :one
 UPDATE project_role_assignment a
-SET project_role = $1
+SET version = a.version + 1, project_role = $1
 FROM project_role_assignment previous
 WHERE previous.id = a.id AND a.tara_project_id = $2 AND a.id = $3
   AND ($1::project_role = 'OWNER' OR a.user_id IS NULL OR a.project_role <> 'OWNER' OR EXISTS (
       SELECT 1 FROM project_role_assignment o
       WHERE o.tara_project_id = a.tara_project_id AND o.id <> a.id
         AND o.user_id IS NOT NULL AND o.project_role = 'OWNER'))
-RETURNING a.id, previous.project_role AS previous_role
+RETURNING a.id, previous.project_role AS previous_role, a.user_id, a.group_id, a.version
 `
 
 type UpdateProjectMemberRoleParams struct {
@@ -195,16 +265,25 @@ type UpdateProjectMemberRoleParams struct {
 type UpdateProjectMemberRoleRow struct {
 	ID           pgtype.UUID
 	PreviousRole ProjectRole
+	UserID       pgtype.UUID
+	GroupID      pgtype.UUID
+	Version      int32
 }
 
 // Change a role unless that would remove the last user Owner. Group Owners do not count,
 // because their membership can change in Authentik. Returns no row if the assignment does not
 // exist or is protected; the handler tells both cases apart with GetProjectMember.
-// previous_role is the role before the change (the joined row is read before the update), for the audit log.
+// previous_role is the role before the change (the joined row is read before the update), for the audit history.
 func (q *Queries) UpdateProjectMemberRole(ctx context.Context, arg UpdateProjectMemberRoleParams) (UpdateProjectMemberRoleRow, error) {
 	row := q.db.QueryRow(ctx, updateProjectMemberRole, arg.Role, arg.ProjectID, arg.ID)
 	var i UpdateProjectMemberRoleRow
-	err := row.Scan(&i.ID, &i.PreviousRole)
+	err := row.Scan(
+		&i.ID,
+		&i.PreviousRole,
+		&i.UserID,
+		&i.GroupID,
+		&i.Version,
+	)
 	return i, err
 }
 
