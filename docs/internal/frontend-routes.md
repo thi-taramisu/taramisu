@@ -68,11 +68,17 @@ Projects (#248): the list, creating, renaming (Settings, General), archiving, re
 Favorites, owner and image are mocked in memory until they are connected (#375 favorites). Every project opens its workspace and has
 its settings, and the settings' Back link leads to the workspace.
 
-Items (#250): projects from the backend show their items from `/api/v1/projects/{project_id}/item-definitions` in the tree, without
-elements below them. "+ New" offers only items, and the Assets and Risks tabs are placeholders. The Definition tab edits every field
+Items (#250): projects from the backend show their items from `/api/v1/projects/{project_id}/item-definitions` in the tree. The Risks tab
+is a placeholder until the scenarios are connected. The Definition tab edits every field
 of the item: name, boundary, functions and operational environment (marked * as needed for a complete item definition), scope type,
 lifecycle phase, and the optional unstructured item definition [WP-09-01], cybersecurity specifications [WP-10-01] and architectural
 design. The example project (`headlamp`) keeps its mocked content.
+
+Assets (#251): projects from the backend create, show, edit and delete their assets through
+`/api/v1/item-definitions/{item_definition_id}/assets` and the C / I / A properties through its `cybersecurity-properties`. "+ New"
+offers items and assets. The asset table of an item leaves out component, scenario counts and risk, and the asset's Risks and Relations
+tabs are placeholders until the scenarios are connected. The asset page has "Delete asset", which returns to the item. Real assets have
+no display ID yet; it follows with `display_id` from the backend.
 
 Implemented with content: the item pages (#94): "+ New → Item" dialog, delete confirmation, and the Definition, Assets and Risks tabs.
 The local graph prototype (#184) adds a relation view for every element via `?view=graph`, with
@@ -95,9 +101,9 @@ the five factors, total and feasibility) and the Relations tab (threat scenarios
 The asset page (#196) has the Definition tab (name, identification source, description and the C / I / A properties with their
 description), the Risks tab (one row per damage scenario × threat scenario of the asset, with the risk calculated as on the threat
 scenario's Risks tab) and the Relations tab (damage scenarios with their properties; threat scenarios that target the asset or reach it
-only via damage, both read-only), all on the mock API. The fields follow the data model: the wireframe's "Group" is not in the data model,
-so it is left out. A property that leads to a damage scenario can only be removed after its links are removed. The Risks tab has no
-treatment column yet, as treatment decisions are still a placeholder.
+only via damage, both read-only); in the example project all on the mock API. The fields follow the data model: the wireframe's
+"Group" is not in the data model, so it is left out. A property that leads to a damage scenario can only be removed after its links are
+removed. The Risks tab has no treatment column yet, as treatment decisions are still a placeholder.
 
 Assets are created in the "New Asset" dialog ("+ New → Asset", or "Add Asset" on the item's Assets tab with the item fixed): only the name
 is required; item and C / I / A properties are optional (the wireframe's "Component / Interface" is not in the data model either), and a

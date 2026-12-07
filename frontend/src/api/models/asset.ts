@@ -1,7 +1,8 @@
 import type { EntityRef } from './tree'
+import type { Versioned } from '../versions'
 
-// Assets follow `ASSET` and `ASSET_CYBERSECURITY_PROPERTY` of the data model. The views still use the
-// mock item API; the asset routes (#84) and property routes (#160) are not wired up yet.
+// Assets follow `ASSET` and `ASSET_CYBERSECURITY_PROPERTY` of the data model. `../assets.ts` maps the backend's
+// asset and property routes to these view types; the example project still uses the mock item API.
 
 export type CiaProperty = 'C' | 'I' | 'A'
 
@@ -21,12 +22,14 @@ export type NewAsset = Pick<ItemAsset, 'name' | 'properties'>
 export type IdentificationSource = 'ITEM_DEF' | 'IMPACT_RATING' | 'THREAT_DERIVED' | 'CATALOGUE'
 
 /** Cybersecurity property of an asset [RQ-15-02] with its context on the asset [WP-15-02]. */
-export interface AssetProperty {
+export interface AssetProperty extends Versioned {
   property: CiaProperty
   description: string | null
+  /** The backend record of the property; the mock assets have none. */
+  id?: string
 }
 
-export interface Asset {
+export interface Asset extends Versioned {
   id: string
   item_definition_id: string
   /** Display ID such as A-01; not in the DB schema yet. */

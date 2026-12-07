@@ -8,9 +8,11 @@ import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { Textarea } from '@/components/ui/textarea'
 import { cn } from '@/lib/utils'
 import { ApiError } from '../../api/errors'
+import { isVersionConflict } from '../../api/versions'
 import type { Asset, AssetRelations, CiaProperty, IdentificationSource } from '../../api/models/asset'
 import { useAsset, useAssetRelations, useUpdateAsset } from '../../api/queries/items'
 import { entityPath } from '../workspace/entities'
+import { hasScenarios } from '../../api/projectFeatures'
 import { AssetPropertiesField, type PropertyValues } from './AssetPropertiesField'
 import { CIA_PROPERTIES } from './ciaProperties'
 
@@ -73,6 +75,8 @@ function DefinitionForm({ projectId, asset, relations }: { projectId: string; as
   const [values, setValues] = useState(() => toValues(asset))
   // Last saved state; kept here so a failed refetch cannot make the form dirty again.
   const [saved, setSaved] = useState(values)
+  // The asset the fields were populated from, with its versions, including during a background refetch.
+  const [seen, setSeen] = useState(asset)
   const [nameError, setNameError] = useState<string>()
   const update = useUpdateAsset(projectId, asset.id)
   const dirty = !isSame(values, saved)
@@ -92,18 +96,22 @@ function DefinitionForm({ projectId, asset, relations }: { projectId: string; as
     }
     update.mutate(
       {
-        name,
-        description: values.description || null,
-        identification_source: values.identification_source || null,
-        properties: CIA_PROPERTIES.filter(({ value }) => values.properties[value].declared).map(({ value }) => ({
-          property: value,
-          description: values.properties[value].description || null,
-        })),
+        seen,
+        body: {
+          name,
+          description: values.description || null,
+          identification_source: values.identification_source || null,
+          properties: CIA_PROPERTIES.filter(({ value }) => values.properties[value].declared).map(({ value }) => ({
+            property: value,
+            description: values.properties[value].description || null,
+          })),
+        },
       },
       {
         onSuccess: (updated) => {
           setValues(toValues(updated))
           setSaved(toValues(updated))
+          setSeen(updated)
         },
       },
     )
@@ -161,6 +169,7 @@ function DefinitionForm({ projectId, asset, relations }: { projectId: string; as
         onChange={(property: CiaProperty, value) => change({ properties: { ...values.properties, [property]: value } })}
         relations={relations}
         relationsPath={`${entityPath(projectId, 'assets', asset.id)}/relations`}
+        showUsage={hasScenarios(projectId)}
       />
       <div className="flex items-center gap-3">
         <Button type="submit" disabled={!dirty || update.isPending}>
@@ -171,9 +180,11 @@ function DefinitionForm({ projectId, asset, relations }: { projectId: string; as
         </output>
         {update.isError && (
           <p role="alert" className="text-sm text-destructive">
-            {update.error instanceof ApiError && update.error.status === 409
-              ? t('ui:assetPage.propertyInUseError')
-              : t('ui:assetPage.saveError')}
+            {isVersionConflict(update.error)
+              ? t('ui:recordVersionConflict')
+              : update.error instanceof ApiError && update.error.status === 409
+                ? t('ui:assetPage.propertyInUseError')
+                : t('ui:assetPage.saveError')}
           </p>
         )}
       </div>
