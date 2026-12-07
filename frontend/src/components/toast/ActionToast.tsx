@@ -44,7 +44,7 @@ function ActionButton({ id, action }: { id: string | number; action: ToastAction
   )
 }
 
-/** Toast card in the style of the shadcn cards: tinted icon, title, muted description and optional actions (ADR 0007). */
+/** Toast card in the style of the shadcn cards: tinted icon, title, muted description and optional actions (ADR 0008). */
 export function ActionToast({ id, tone, icon, title, description, actions = [] }: ActionToastProps) {
   const { icon: toneIcon, className } = TOAST_TONES[tone]
   const Icon = icon ?? toneIcon

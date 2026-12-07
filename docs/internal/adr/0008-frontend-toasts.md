@@ -1,4 +1,4 @@
-# ADR 0007: Frontend toasts
+# ADR 0008: Frontend toasts
 
 - Status: Proposed
 - Issue: #349

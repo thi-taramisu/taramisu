@@ -82,7 +82,7 @@ Drag and drop in the tree (#349) adds links:
   has to be extended once other element types can be deleted.
 - Dragging uses the native HTML drag and drop of the browser and is only offered in editable projects; the Relations tabs remain the way
   to link without dragging. `e2e/tree-drag-drop.spec.ts` covers the drag in Chromium.
-- Toasts go through `showToast` in `src/components/toast/` ([ADR 0007](../docs/internal/adr/0007-frontend-toasts.md)).
+- Toasts go through `showToast` in `src/components/toast/` ([ADR 0008](../docs/internal/adr/0008-frontend-toasts.md)).
 
 Element detail pages show breadcrumbs for the selected position in the project tree. Shared elements offer
 a dropdown with all paths (#255).
