@@ -22,37 +22,48 @@ export interface ActionToastProps {
   icon?: LucideIcon
   title: string
   description?: string
-  action?: ToastAction
+  /** Buttons below the text that each close the toast, e.g. an undo. */
+  actions?: ToastAction[]
 }
 
-/** Toast card in the style of the shadcn cards: tinted icon, title, muted description and an optional action (ADR 0007). */
-export function ActionToast({ id, tone, icon, title, description, action }: ActionToastProps) {
+function ActionButton({ id, action }: { id: string | number; action: ToastAction }) {
+  const Icon = action.icon
+  return (
+    <Button
+      type="button"
+      variant="outline"
+      size="sm"
+      onClick={() => {
+        toast.dismiss(id)
+        action.onClick()
+      }}
+    >
+      {Icon && <Icon aria-hidden="true" />}
+      {action.label}
+    </Button>
+  )
+}
+
+/** Toast card in the style of the shadcn cards: tinted icon, title, muted description and optional actions (ADR 0007). */
+export function ActionToast({ id, tone, icon, title, description, actions = [] }: ActionToastProps) {
   const { icon: toneIcon, className } = TOAST_TONES[tone]
   const Icon = icon ?? toneIcon
-  const ActionIcon = action?.icon
   return (
-    <div className="flex w-(--width) items-center gap-3 rounded-lg border bg-popover p-3 text-popover-foreground shadow-lg">
-      <span aria-hidden="true" className={`flex size-8 shrink-0 items-center justify-center rounded-full ${className}`}>
-        <Icon className="size-4" />
-      </span>
-      <div className="grid min-w-0 flex-1 gap-0.5">
-        <p className="text-sm font-medium leading-snug">{title}</p>
-        {description && <p className="text-xs leading-snug text-muted-foreground">{description}</p>}
+    <div className="grid w-(--width) gap-3 rounded-lg border bg-popover p-3 text-popover-foreground shadow-lg">
+      <div className="flex items-start gap-3">
+        <span aria-hidden="true" className={`flex size-8 shrink-0 items-center justify-center rounded-full ${className}`}>
+          <Icon className="size-4" />
+        </span>
+        <div className="grid min-w-0 flex-1 gap-0.5 pt-1.5">
+          <p className="text-sm font-medium leading-snug">{title}</p>
+          {description && <p className="text-xs leading-snug text-muted-foreground">{description}</p>}
+        </div>
       </div>
-      {action && (
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          className="shrink-0"
-          onClick={() => {
-            toast.dismiss(id)
-            action.onClick()
-          }}
-        >
-          {ActionIcon && <ActionIcon aria-hidden="true" />}
-          {action.label}
-        </Button>
+      {/* Below the text, so long titles keep the full width; right-aligned like the buttons of a dialog. */}
+      {actions.length > 0 && (
+        <div className="flex flex-wrap justify-end gap-2">
+          {actions.map((action) => <ActionButton key={action.label} id={id} action={action} />)}
+        </div>
       )}
     </div>
   )

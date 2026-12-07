@@ -46,7 +46,7 @@ export function useTreeLinkToast(projectId: string) {
         icon: Link2,
         title: drag.parent ? t('ui:treeAdded', names) : t('ui:treeLinked', names),
         description: result.properties && t('ui:treeLinkedProperties', { properties: result.properties.join(', ') }),
-        action: { label: t('ui:treeUndo'), icon: Undo2, onClick: () => void undoLink(result.undo) },
+        actions: [{ label: t('ui:treeUndo'), icon: Undo2, onClick: () => void undoLink(result.undo) }],
       })
     } catch (error) {
       showToast({ tone: 'error', title: error instanceof AssetWithoutPropertiesError ? t('ui:treeLinkNoProperties', names) : t('ui:treeLinkError') })

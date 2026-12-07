@@ -42,8 +42,9 @@ We use **Sonner**, added through the shadcn CLI, with our own toast card:
 - `src/components/ui/sonner.tsx` is the generated `Toaster`. It takes the theme from `src/features/theme/theme.ts` instead of
   `next-themes`, which the shadcn template uses and the app does not need. `App.tsx` renders it once.
 - `src/components/toast/ActionToast.tsx` is the card: a tinted icon for the tone (`success`, `info`, `error`, optionally replaced by a
-  feature icon), the title, a muted description and an optional action button with an icon.
-- `showToast()` from `src/components/toast/showToast.tsx` is the only way features show a toast. Toasts with an action stay for 8
+  feature icon), the title, a muted description and optional action buttons with an icon, right-aligned below
+  the text.
+- `showToast()` from `src/components/toast/showToast.tsx` is the only way features show a toast. Toasts with actions stay for 8
   seconds, so the action can still be reached after reading.
 
 When to use what:
