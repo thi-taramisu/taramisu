@@ -24,7 +24,7 @@ const ecu: ItemDefinition = {
   created_at: '2026-11-20T08:00:00Z',
 }
 
-beforeAll(() => server.listen({ onUnhandledRequest: 'error' }))
+beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
 afterEach(() => server.resetHandlers())
 afterAll(() => server.close())
 
