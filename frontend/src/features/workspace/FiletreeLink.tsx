@@ -5,15 +5,22 @@ import type { TreeNode } from '../../api/models/tree'
 import { entityPath, formatEntityId } from './entities'
 
 interface FiletreeLinkProps {
+  itemId?: string
   node: TreeNode
   projectId: string
+  selected: boolean
   search: string
   icon: ComponentType<{ className?: string; 'aria-hidden'?: boolean }>
   onKeyDown: KeyboardEventHandler<HTMLAnchorElement>
+  /** False in a draggable row: Safari drags a link with its own preview of the address and ignores the drag card. */
+  draggable?: false
 }
 
-export function FiletreeLink({ node, projectId, search, icon: Icon, onKeyDown }: FiletreeLinkProps) {
+export function FiletreeLink({ node, projectId, search, selected, icon: Icon, onKeyDown, itemId, draggable }: FiletreeLinkProps) {
   const { t } = useTranslation()
+  const params = new URLSearchParams(search)
+  if (node.type === 'damage-scenarios' && itemId) params.set('itemId', itemId)
+  else params.delete('itemId')
   const displayCode = formatEntityId(node.code)
   const label = useRef<HTMLSpanElement>(null)
   const animation = useRef<Animation | null>(null)
@@ -53,22 +60,24 @@ export function FiletreeLink({ node, projectId, search, icon: Icon, onKeyDown }:
 
   return (
     <NavLink
-      to={{ pathname: entityPath(projectId, node.type, node.id), search }}
+      to={{ pathname: entityPath(projectId, node.type, node.id), search: params.toString() }}
+      aria-current={selected ? 'page' : false}
       title={`${t(`entities.${node.type}`)}: ${node.name}`}
+      draggable={draggable}
       onKeyDown={onKeyDown}
       onMouseEnter={() => updateScrolling('hovered', true)}
       onMouseLeave={() => updateScrolling('hovered', false)}
       onFocus={() => updateScrolling('focused', true)}
       onBlur={() => updateScrolling('focused', false)}
       className={({ isActive }) =>
-        `group/filetree-link flex min-w-0 flex-1 items-center gap-1.5 rounded-md px-1.5 py-[5px] text-[13px] leading-[18px] outline-none hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring ${isActive ? 'bg-sidebar-accent font-medium text-sidebar-accent-foreground' : ''}`
+        `group/filetree-link flex min-w-0 flex-1 items-center gap-1.5 rounded-md px-1.5 py-[5px] text-[13px] leading-[18px] outline-none hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring ${isActive && selected ? 'bg-sidebar-accent font-medium text-sidebar-accent-foreground' : ''}`
       }
     >
       <Icon aria-hidden={true} className="size-3.5 shrink-0 text-muted-foreground" />
       {/* The space sits outside the span so the accessible name reads "AS-1 Firmware"; flex layout does not render it. */}
       {displayCode && <><span className="sr-only">{displayCode}</span>{' '}</>}
-      <span className="min-w-0 truncate motion-safe:group-hover/filetree-link:text-clip motion-safe:group-focus-visible/filetree-link:text-clip">
-        <span ref={label} className="inline-block whitespace-nowrap">
+      <span className="min-w-0 truncate motion-safe:group-hover/filetree-link:text-clip motion-safe:group-focus/filetree-link:text-clip">
+        <span ref={label} className="motion-safe:group-hover/filetree-link:inline-block motion-safe:group-focus/filetree-link:inline-block">
           {node.name}
         </span>
       </span>
