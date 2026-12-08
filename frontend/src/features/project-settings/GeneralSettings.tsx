@@ -12,6 +12,8 @@ import { SignInPrompt } from '../../auth/SignInPrompt'
 import type { Project } from '../../api/models/project'
 import { resetFailed, useProject, useProjectAccess, useUpdateProject } from '../../api/queries/projects'
 import { ProjectImageInput } from './ProjectImageInput'
+import { ExportProjectFile } from '../projects/ExportProjectFile'
+import { isExampleProject } from '@/api/mocks/data/headlamp'
 import { ProjectLifecycleSettings } from './ProjectLifecycleSettings'
 
 /** Translation key of the message for a failed save. */
@@ -109,6 +111,7 @@ export function GeneralSettings() {
           archived state: archiving and unarchiving raise the version, and the read-only form has no draft to keep. */}
       {project.data && <DetailsForm key={`${project.data.id}:${project.data.archived}`} project={project.data} />}
       {/* Outside the form, so its buttons do not submit it. */}
+      {project.data && !isExampleProject(projectId) && <ExportProjectFile key={`backup-${projectId}`} project={project.data} />}
       <ProjectLifecycleSettings projectId={projectId} />
     </div>
   )
