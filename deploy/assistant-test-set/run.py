@@ -218,9 +218,12 @@ def ask(stack: seed.Stack, text: str) -> dict[str, Any]:
     }
 
 
-def parse_json(text: Any) -> Any:
+def parse_json(value: Any) -> Any:
+    """Returns what a JSON text holds, None for other text. Langfuse returns some texts already parsed; they stay."""
+    if isinstance(value, (dict, list)):
+        return value
     try:
-        return json.loads(text)
+        return json.loads(value)
     except (TypeError, ValueError):
         return None
 

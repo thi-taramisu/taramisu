@@ -100,6 +100,14 @@ class TraceTest(unittest.TestCase):
         self.assertEqual(run.trace_numbers(calls), {"tool_rounds": 1, "failed_tool_calls": 0, "answered": False})
         self.assertIsNone(run.trace_numbers([]))
 
+    def test_reads_requests_and_replies_that_langfuse_returns_already_parsed(self) -> None:
+        failed = {"role": "tool", "content": json.loads(self.WRONG_ID["content"])}
+        asks = {"type": "GENERATION", "startTime": "2026-12-06T13:00:17Z", "input": {"messages": [self.QUESTION, failed]},
+                "output": json.loads(self.ASKS_FOR_TOOL)}
+        self.assertEqual(run.trace_numbers([asks]), {"tool_rounds": 1, "failed_tool_calls": 1, "answered": False})
+        answers = {**asks, "output": "It has one item."}
+        self.assertEqual(run.trace_numbers([answers]), {"tool_rounds": 1, "failed_tool_calls": 1, "answered": True})
+
 
 class RescoreTest(unittest.TestCase):
     def test_scores_stored_answers_with_the_denials_of_today_and_keeps_the_first_file(self) -> None:
