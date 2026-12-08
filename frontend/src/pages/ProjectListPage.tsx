@@ -1,9 +1,10 @@
+import { useActionToast } from '@/components/toast/useActionToast'
+import { ArchivedProjects } from '@/features/projects/ArchivedProjects'
 import { ProjectFilterChip } from '@/features/projects/ProjectFilterChip'
 import { PROJECT_ROLES } from '@/features/project-settings/roles'
 import { ProjectListHeader } from '@/features/projects/ProjectListHeader'
 import { useEffect, useState } from 'react'
-import { ArchiveRestore, Info, List, LayoutGrid, Search, Star } from 'lucide-react'
-import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Info, List, LayoutGrid, Search, Star } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { AppHeader } from '@/components/layout/AppHeader'
 import { AppSidebar } from '@/components/layout/AppSidebar'
@@ -53,6 +54,7 @@ export function ProjectListPage() {
   const [firstItem, setFirstItem] = useState<{ project: Project; opener: HTMLButtonElement } | null>(null)
   const projectsQuery = useProjects()
   const createProject = useCreateProject()
+  const notify = useActionToast()
   const setFavorite = useSetFavorite()
   const archiveProject = useArchiveProject()
   const restoreProject = useRestoreProject()
@@ -66,10 +68,11 @@ export function ProjectListPage() {
 
   function handleCreateProject(name: string, image?: File) {
     resetFailed(...mutations)
-    createProject.mutate(
+    return createProject.mutateAsync(
       { name, description: t('ui:newProjectDescription'), image },
       {
-        onSuccess: () => {
+        onSuccess: (project) => {
+          notify({ tone: 'success', title: t('feedback.projectCreated', { name: project.name }) })
           setActiveView('projects')
           setTab('all')
           setRole('')
@@ -82,14 +85,21 @@ export function ProjectListPage() {
   function handleToggleFavorite(project: Project) {
     if (project.archived) return
     resetFailed(...mutations)
-    setFavorite.mutate({ projectId: project.id, favorite: !project.favorite })
+    setFavorite.mutate({ projectId: project.id, favorite: !project.favorite }, {
+      onSuccess: () => notify({ tone: 'success', title: t(project.favorite ? 'feedback.favoriteRemoved' : 'feedback.favoriteAdded', { name: project.name }) }),
+      onError: () => notify({ tone: 'error', title: t('feedback.favoriteFailed', { name: project.name }) }),
+    })
   }
 
   function handleDeleteProject() {
     // A second confirm while the request runs would delete twice and report the second 404.
     if (!projectToDelete || deleteProject.isPending) return
     resetFailed(...mutations)
-    deleteProject.mutate(projectToDelete.id, { onSettled: () => setProjectToDelete(null) })
+    deleteProject.mutate(projectToDelete.id, {
+      onSuccess: () => notify({ tone: 'success', title: t('feedback.projectDeleted', { name: projectToDelete.name }) }),
+      onError: () => notify({ tone: 'error', title: t('feedback.projectDeleteFailed', { name: projectToDelete.name }) }),
+      onSettled: () => setProjectToDelete(null),
+    })
   }
 
   const projects = projectsQuery.data ?? []
@@ -107,8 +117,6 @@ export function ProjectListPage() {
     .toSorted((a, b) =>
       sort === 'name' ? a.name.localeCompare(b.name, i18n.language) : b.updatedAt.localeCompare(a.updatedAt),
     )
-  const failedMutation = mutations.find((mutation) => mutation.isError)
-  const actionFailed = failedMutation !== undefined
 
   const started = visible.filter(project => project.summary?.items !== 0)
   const groups = grid ? [{ label: 'grid', projects: visible }] : [
@@ -196,11 +204,6 @@ export function ProjectListPage() {
                   {t('ui:retry')}
                 </Button>
               </div>
-            )}
-            {actionFailed && (
-              <p role="alert" className="text-sm text-destructive">
-                {t('ui:theChangeCouldNotBeSavedPleaseTryAgain')}
-              </p>
             )}
             {activeView === 'projects' ? (
               <section className="space-y-4">
@@ -299,38 +302,13 @@ export function ProjectListPage() {
               <section className="space-y-4">
                 <h1 className="text-xl font-semibold">{t('navigation.archive')}</h1>
 
-                {archivedProjects.length === 0 ? (
-                  <p className="text-sm text-muted-foreground">{t('ui:noArchivedProjects')}</p>
-                ) : (
-                  <div className="space-y-3">
-                    {archivedProjects.map((project) => (
-                      <Card key={project.id} className="py-3">
-                        <CardHeader className="flex flex-row items-center gap-4">
-                          <ProjectImage projectId={project.id} image={project.image} className="size-14 rounded-md" />
-                          <div className="min-w-0 flex-1">
-                            <CardTitle>{project.name}</CardTitle>
-                            <CardDescription>
-                              {project.description} &middot; {project.owner}
-                            </CardDescription>
-                          </div>
-
-                          <Button
-                            type="button"
-                            variant="outline"
-                            onClick={() => {
-                              resetFailed(...mutations)
-                              restoreProject.mutate(project.id)
-                            }}
-                            aria-label={t('ui:restoreNamedProject', { name: project.name })}
-                          >
-                            <ArchiveRestore className="size-4" />
-                            {t('ui:restoreProject')}
-                          </Button>
-                        </CardHeader>
-                      </Card>
-                    ))}
-                  </div>
-                )}
+                <ArchivedProjects projects={archivedProjects} pending={restoreProject.isPending} onRestore={(project) => {
+                  resetFailed(...mutations)
+                  restoreProject.mutate(project.id, {
+                    onSuccess: () => notify({ tone: 'success', title: t('feedback.projectRestored', { name: project.name }) }),
+                    onError: () => notify({ tone: 'error', title: t('feedback.projectRestoreFailed', { name: project.name }) }),
+                  })
+                }} />
               </section>
             )}
           </div>
@@ -357,7 +335,10 @@ export function ProjectListPage() {
         onConfirm={() => {
           if (!projectToArchive) return
           resetFailed(...mutations)
-          archiveProject.mutate(projectToArchive.id)
+          archiveProject.mutate(projectToArchive.id, {
+            onSuccess: () => notify({ tone: 'success', title: t('feedback.projectArchived', { name: projectToArchive.name }) }),
+            onError: () => notify({ tone: 'error', title: t('feedback.projectArchiveFailed', { name: projectToArchive.name }) }),
+          })
         }}
         returnFocusTo={archiveDialogOpener}
       />

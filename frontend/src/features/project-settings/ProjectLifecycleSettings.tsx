@@ -1,3 +1,4 @@
+import { useActionToast } from '@/components/toast/useActionToast'
 import { useTranslation } from 'react-i18next'
 import { useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
@@ -29,6 +30,7 @@ function SettingRow({ title, children, action }: { title: string; children: Reac
 export function ProjectLifecycleSettings({ projectId }: { projectId: string }) {
   const { t } = useTranslation()
   const navigate = useNavigate()
+  const notify = useActionToast()
   const project = useProject(projectId)
   const archiveProject = useArchiveProject()
   const restoreProject = useRestoreProject()
@@ -52,7 +54,6 @@ export function ProjectLifecycleSettings({ projectId }: { projectId: string }) {
   const { name, archived } = project.data
   const pending = archiveProject.isPending || restoreProject.isPending || deleteProject.isPending
   const mutations = [archiveProject, restoreProject, deleteProject]
-  const failed = mutations.find((mutation) => mutation.isError)
 
   return (
     <section aria-labelledby="danger-zone" className="grid gap-3">
@@ -64,7 +65,10 @@ export function ProjectLifecycleSettings({ projectId }: { projectId: string }) {
             action={(
               <Button variant="outline" disabled={pending} onClick={() => {
                 resetFailed(...mutations)
-                restoreProject.mutate(projectId)
+                restoreProject.mutate(projectId, {
+                  onSuccess: () => notify({ tone: 'success', title: t('feedback.projectRestored', { name }) }),
+                  onError: () => notify({ tone: 'error', title: t('feedback.projectRestoreFailed', { name }) }),
+                })
               }}>
                 <ArchiveRestore aria-hidden="true" />{t('ui:restoreProject')}</Button>
             )}
@@ -90,16 +94,16 @@ export function ProjectLifecycleSettings({ projectId }: { projectId: string }) {
           )}
         >{t('ui:permanentlyDeleteTheProjectWithEverythingInItThisCannotBeUndone')}</SettingRow>
       </div>
-      {failed && (
-        <p role="alert" className="text-sm text-destructive">{t('ui:theChangeCouldNotBeSavedPleaseTryAgain')}</p>
-      )}
 
       <ArchiveProjectDialog
         projectName={openDialog === 'archive' ? name : null}
         onOpenChange={close}
         onConfirm={() => {
           resetFailed(...mutations)
-          archiveProject.mutate(projectId)
+          archiveProject.mutate(projectId, {
+            onSuccess: () => notify({ tone: 'success', title: t('feedback.projectArchived', { name }) }),
+            onError: () => notify({ tone: 'error', title: t('feedback.projectArchiveFailed', { name }) }),
+          })
         }}
         returnFocusTo={opener}
       />
@@ -112,8 +116,14 @@ export function ProjectLifecycleSettings({ projectId }: { projectId: string }) {
           if (deleteProject.isPending) return
           resetFailed(...mutations)
           deleteProject.mutate(projectId, {
-            onSuccess: () => navigate('/projects'),
-            onError: () => setOpenDialog(null),
+            onSuccess: () => {
+              notify({ tone: 'success', title: t('feedback.projectDeleted', { name }) })
+              navigate('/projects')
+            },
+            onError: () => {
+              setOpenDialog(null)
+              notify({ tone: 'error', title: t('feedback.projectDeleteFailed', { name }) })
+            },
           })
         }}
         returnFocusTo={opener}

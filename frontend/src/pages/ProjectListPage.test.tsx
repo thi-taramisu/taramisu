@@ -1,3 +1,4 @@
+import { notifications } from '@/test/notifications'
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
@@ -453,7 +454,7 @@ describe('Main Page project management', () => {
 
     await user.click(await screen.findByRole('button', { name: 'Add Vehicle Gateway to favorites' }))
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('The change could not be saved.')
+    expect(await notifications().findByText('Could not change the favorite for “Vehicle Gateway”. Please try again.')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Add Vehicle Gateway to favorites' }))
       .toHaveAttribute('aria-pressed', 'false')
   })

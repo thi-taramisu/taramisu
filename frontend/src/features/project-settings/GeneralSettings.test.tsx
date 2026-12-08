@@ -1,3 +1,4 @@
+import { notifications } from '@/test/notifications'
 import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -46,7 +47,7 @@ describe('GeneralSettings', () => {
     await user.type(screen.getByLabelText('Description'), 'Pack TARA')
     await user.click(screen.getByRole('button', { name: 'Save' }))
 
-    expect(await screen.findByText('Saved.')).toBeInTheDocument()
+    expect(await notifications().findByText('Project “Battery Pack” saved')).toBeInTheDocument()
     expect(within(screen.getByRole('banner')).getByText('Battery Pack')).toBeInTheDocument()
     expect(await projects.get('battery-security')).toMatchObject({ name: 'Battery Pack', description: 'Pack TARA' })
 

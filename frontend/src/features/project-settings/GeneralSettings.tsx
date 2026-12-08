@@ -1,3 +1,4 @@
+import { useActionToast } from '@/components/toast/useActionToast'
 import { useTranslation } from 'react-i18next'
 import type { FormEvent } from 'react'
 import { useParams } from 'react-router-dom'
@@ -24,6 +25,7 @@ function DetailsForm({ project }: { project: Project }) {
   // The backend lets only owners change the project settings (`update-tara-project`).
   const canEdit = useProjectAccess(project.id).canEdit && project.role === 'OWNER'
   const updateProject = useUpdateProject()
+  const notify = useActionToast()
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -33,15 +35,14 @@ function DetailsForm({ project }: { project: Project }) {
       projectId: project.id,
       name: String(form.get('name') ?? ''),
       description: String(form.get('description') ?? ''),
-    })
+    }, { onSuccess: (updated) => notify({ tone: 'success', title: t('feedback.projectSaved', { name: updated.name }) }) })
   }
 
   return (
-    // A change after saving hides "Saved" and an old error, so neither describes values that were not sent.
+    // Clear an old form error when its values change.
     <form
       onSubmit={handleSubmit}
       onChange={() => {
-        if (updateProject.isSuccess) updateProject.reset()
         resetFailed(updateProject)
       }}
       className="grid gap-4"
@@ -67,9 +68,6 @@ function DetailsForm({ project }: { project: Project }) {
       )}
       {canEdit && (
         <div className="flex items-center justify-end gap-3">
-          <output className="text-sm text-muted-foreground">
-            {updateProject.isSuccess ? t('ui:saved') : ''}
-          </output>
           <Button type="submit" disabled={updateProject.isPending}>
             {updateProject.isPending ? t('ui:saving') : t('ui:save')}
           </Button>

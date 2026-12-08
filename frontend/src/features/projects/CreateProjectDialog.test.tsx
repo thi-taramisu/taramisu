@@ -1,6 +1,7 @@
 import { useState, type MouseEvent } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import {
+  act,
   fireEvent,
   render,
   screen,
@@ -12,7 +13,7 @@ import { CreateProjectDialog } from './CreateProjectDialog'
 function TestPage({
   onCreateProject = vi.fn<(name: string, image?: File) => void>(),
 }: {
-  onCreateProject?: (name: string, image?: File) => void
+  onCreateProject?: (name: string, image?: File) => Promise<unknown> | void
 }) {
   const [open, setOpen] = useState(false)
   const [opener, setOpener] = useState<HTMLButtonElement | null>(null)
@@ -141,4 +142,41 @@ describe('CreateProjectDialog', () => {
       ).toHaveFocus()
     })
   })
+
+  it('keeps entered values after a failed request and closes only once retry succeeds', async () => {
+    const user = userEvent.setup()
+    const create = vi.fn<(name: string, image?: File) => Promise<void>>().mockRejectedValueOnce(new Error('Unavailable')).mockResolvedValueOnce(undefined)
+    render(<TestPage onCreateProject={create} />)
+    openDialog()
+    const file = new File(['image'], 'project.png', { type: 'image/png' })
+    await user.type(screen.getByLabelText('Project name'), 'Retry project')
+    await user.upload(screen.getByLabelText('Image'), file)
+    await user.click(screen.getByRole('button', { name: 'Create' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Your entries are still here')
+    expect(screen.getByLabelText('Project name')).toHaveValue('Retry project')
+    expect((screen.getByLabelText('Image') as HTMLInputElement).files?.[0]).toBe(file)
+    await user.click(screen.getByRole('button', { name: 'Create' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(create).toHaveBeenCalledTimes(2)
+    expect(create).toHaveBeenLastCalledWith('Retry project', file)
+  })
+
+  it('blocks duplicate submits and dismissing the dialog while creation is pending', async () => {
+    const user = userEvent.setup()
+    let complete!: () => void
+    const create = vi.fn<(name: string, image?: File) => Promise<void>>(() => new Promise<void>((resolve) => { complete = resolve }))
+    render(<TestPage onCreateProject={create} />)
+    openDialog()
+    await user.type(screen.getByLabelText('Project name'), 'Pending project')
+    await user.click(screen.getByRole('button', { name: 'Create' }))
+    expect(screen.getByRole('button', { name: 'Create' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled()
+    fireEvent.submit(screen.getByLabelText('Project name').closest('form')!)
+    await user.keyboard('{Escape}')
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+    expect(create).toHaveBeenCalledOnce()
+    await act(async () => complete())
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  })
+
 })

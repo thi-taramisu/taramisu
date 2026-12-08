@@ -18,7 +18,7 @@ test('creates, renames and deletes a project', async ({ page }) => {
   await page.getByLabel('Name').fill('Brake controller')
   await page.getByLabel('Description').fill('TARA of the brake controller')
   await page.getByRole('button', { name: 'Save' }).click()
-  await expect(page.getByText('Saved.')).toBeVisible()
+  await expect(page.getByRole('region', { name: /^Notifications/ }).getByText('Project “Brake controller” saved')).toBeVisible()
   await expect(page.getByRole('banner')).toContainText('Brake controller')
 
   await page.getByRole('link', { name: '← Back' }).click()
