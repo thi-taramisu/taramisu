@@ -252,3 +252,32 @@ Literal JSX text and user-facing attributes such as labels, titles and placehold
 Tests, mocks, fixtures, stories and palette demos are excluded. For intentional text, put a comment
 such as `{/* i18n-allow-next-line */}` immediately above the line reported in the warning.
 The exception applies only to hardcoded text on that line.
+
+## Damage scenario API (#252)
+
+Damage scenarios and impact ratings use the typed backend client for real projects. Headlamp remains an isolated mock example.
+This integration builds on the item and project CRUD services from #250 and #248.
+
+The New menu can create a damage scenario in an existing item. Backend scenarios without asset links appear in the item’s "Unassigned" section.
+Definition changes use PATCH; deleting a scenario removes its ratings and links and returns to the item.
+The real creation flow supports asset property links as well as an initially unlinked scenario.
+
+The adapter carries the owning item in damage-scenario links (`?itemId=…`) and caches ownership identifiers for older links.
+It loads complete paginated collections and briefly caches asset/property metadata in the project query cache.
+Relations translate C/I/A selections to backend cybersecurity-property IDs. Impact ratings are read per scenario and saved per
+category with POST or PUT, including incomplete drafts and clearing a rating. Existing rows require the original form version
+through `If-Match`; a missing version blocks the write. Partial saves reload persisted ratings while preserving the draft for retry.
+A concurrency conflict requires reloading the form rather than silently adopting a newer version.
+If initial asset links fail, creation attempts to delete the new scenario and preserves the initial error even if cleanup fails.
+Backend errors retain their HTTP status and never switch a real request to mock data.
+
+Backend display codes are used when available; none are synthesized. Asset columns that require complete scenario data remain hidden.
+The real threat-relations section stays unavailable until threat-scenario CRUD (#379) supplies names and codes.
+Frontend API and browser tests intercept HTTP requests using the OpenAPI contract;
+they do not replace a deployed-backend acceptance test.
+
+Analysis content is editable by owners and editors only; archived projects remain read-only.
+Successful damage scenario and impact rating saves update the query cache immediately, then refresh
+related views in the background. A failed refresh keeps the saved data. Logout or an account change
+cancels pending project queries and clears project and analysis data from the cache; token refresh
+preserves it.

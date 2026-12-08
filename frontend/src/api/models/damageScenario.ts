@@ -1,15 +1,17 @@
+import type { components } from '../schema'
 import type { CiaProperty } from './asset'
 import type { EntityRef } from './tree'
 
-// Damage scenarios follow `DAMAGE_SCENARIO` and `IMPACT_RATING` of the data model. A damage scenario
-// belongs to one item; several assets can lead to it. Not in the backend spec yet.
+type Schemas = components['schemas']
 
-export interface DamageScenario {
-  id: string
-  item_definition_id: string
-  /** Display ID such as DS-01; not in the DB schema yet (as for assets). */
+// View models normalize optional backend fields to null. Damage scenarios belong to one item;
+// several asset properties can lead to a scenario. Relations resolve backend property IDs.
+
+export type DamageScenario = Omit<Schemas['DamageScenarioBody'], 'functionality_adverse_relation' | 'road_user_harm_description' | 'version' | 'display_id'> & {
+  /** Backend display_id, or the example's display code. */
+  version?: number
+  display_id?: string
   code: string
-  title: string
   functionality_adverse_relation: string | null
   road_user_harm_description: string | null
 }
@@ -26,7 +28,7 @@ export type DamageScenarioBody = Pick<DamageScenario, 'item_definition_id' | 'ti
 }
 
 /** PATCH body: only the given fields change. */
-export type PatchDamageScenarioBody = Partial<Pick<DamageScenario, 'title' | 'functionality_adverse_relation' | 'road_user_harm_description'>>
+export type PatchDamageScenarioBody = Schemas['UpdateDamageScenarioInputBody'] & { expectedVersion?: number }
 
 /** Asset linked to a damage scenario: `properties` are those of the asset, `linkedProperties` lead to the damage. */
 export interface LinkedAsset extends EntityRef {
@@ -37,14 +39,16 @@ export interface LinkedAsset extends EntityRef {
 /** Content of the Relations tab. */
 export interface DamageScenarioRelations {
   assets: LinkedAsset[]
+  threatScenariosAvailable?: boolean
   threatScenarios: EntityRef[]
 }
 
-export type ImpactCategory = 'SAFETY' | 'FINANCIAL' | 'OPERATIONAL' | 'PRIVACY'
+export type ImpactCategory = Schemas['ImpactRatingFields']['impact_category']
 
-export type ImpactRatingValue = 'SEVERE' | 'MAJOR' | 'MODERATE' | 'NEGLIGIBLE' | 'OMITTED'
+export type ImpactRatingValue = NonNullable<Schemas['ImpactRatingFields']['rating_value']>
 
 export interface ImpactRating {
+  version?: number
   id: string
   damage_scenario_id: string
   impact_category: ImpactCategory
@@ -58,4 +62,4 @@ export interface ImpactRating {
 }
 
 /** PUT body: the rating of one category, replacing the stored one. */
-export type ImpactRatingBody = Omit<ImpactRating, 'id' | 'damage_scenario_id'>
+export type ImpactRatingBody = Omit<ImpactRating, 'id' | 'damage_scenario_id' | 'version'> & { expectedVersion?: number }

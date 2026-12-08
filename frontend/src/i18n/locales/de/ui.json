@@ -559,5 +559,12 @@
     "treeHint": "Erscheint in der Baumansicht unter dem Item.",
     "createError": "Das Asset konnte nicht erstellt werden. Bitte versuche es erneut.",
     "similarExisting": "Ähnliches vorhandenes Asset:"
-  }
+  },
+  "deleteDamageScenario": "Schadensszenario löschen",
+  "deleteDamageScenarioTitle": "„{{name}}“ löschen?",
+  "deleteDamageScenarioWarning": "Zugehörige Auswirkungsbewertungen und Verknüpfungen werden ebenfalls gelöscht. Dies kann nicht rückgängig gemacht werden.",
+  "deleteDamageScenarioError": "Das Schadensszenario konnte nicht gelöscht werden. Bitte erneut versuchen.",
+  "concurrentChange": "Dieses Element wurde zwischenzeitlich geändert. Lade die Seite vor dem Speichern oder Löschen neu.",
+  "threatCrudPending": "Verknüpfungen zu Bedrohungsszenarien sind verfügbar, sobald deren API angebunden ist.",
+  "partialRatingsError": "Einige Bewertungen können bereits gespeichert sein. Gespeicherte Bewertungen werden neu geladen; dein Entwurf bleibt erhalten."
 }

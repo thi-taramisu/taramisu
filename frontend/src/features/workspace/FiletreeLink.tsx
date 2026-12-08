@@ -5,6 +5,7 @@ import type { TreeNode } from '../../api/models/tree'
 import { entityPath, formatEntityId } from './entities'
 
 interface FiletreeLinkProps {
+  itemId?: string
   node: TreeNode
   projectId: string
   selected: boolean
@@ -15,8 +16,11 @@ interface FiletreeLinkProps {
   draggable?: false
 }
 
-export function FiletreeLink({ node, projectId, search, selected, icon: Icon, onKeyDown, draggable }: FiletreeLinkProps) {
+export function FiletreeLink({ node, projectId, search, selected, icon: Icon, onKeyDown, itemId, draggable }: FiletreeLinkProps) {
   const { t } = useTranslation()
+  const params = new URLSearchParams(search)
+  if (node.type === 'damage-scenarios' && itemId) params.set('itemId', itemId)
+  else params.delete('itemId')
   const displayCode = formatEntityId(node.code)
   const label = useRef<HTMLSpanElement>(null)
   const animation = useRef<Animation | null>(null)
@@ -56,7 +60,7 @@ export function FiletreeLink({ node, projectId, search, selected, icon: Icon, on
 
   return (
     <NavLink
-      to={{ pathname: entityPath(projectId, node.type, node.id), search }}
+      to={{ pathname: entityPath(projectId, node.type, node.id), search: params.toString() }}
       aria-current={selected ? 'page' : false}
       title={`${t(`entities.${node.type}`)}: ${node.name}`}
       draggable={draggable}
