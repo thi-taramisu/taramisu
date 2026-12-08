@@ -4,7 +4,7 @@
 /blueprints/default/flow-default-authentication-flow.yaml
 /blueprints/default/flow-default-user-settings-flow.yaml
 /blueprints/default/flow-default-provider-authorization-implicit-consent.yaml
-/blueprints/default/flow-default-provider-invalidation.yaml
+/blueprints/default/flow-default-invalidation-flow.yaml
 /blueprints/custom/taramisu.yaml
 /blueprints/custom/enrollment.yaml
 /blueprints/custom/branding.yaml

@@ -404,6 +404,24 @@ class EnrollmentTest(unittest.TestCase):
         self.assertEqual(result["component"], "xak-flow-redirect")
         self.assertEqual(result["to"], "http://localhost/projects")
 
+        # Signing out ends the Authentik session as well: signing in again asks for the login.
+        _, challenge4 = make_pkce()
+        resp_after_logout = client.get(
+            f"{BASE}/application/o/authorize/",
+            params={
+                "client_id": "taramisu",
+                "response_type": "code",
+                "scope": "openid",
+                "redirect_uri": "http://localhost/auth/callback",
+                "code_challenge": challenge4,
+                "code_challenge_method": "S256",
+            },
+            allow_redirects=False,
+        )
+        self.assertEqual(resp_after_logout.status_code, 302)
+        self.assertNotIn("/auth/callback", resp_after_logout.headers["Location"])
+        self.assertIn("/flow/", resp_after_logout.headers["Location"])
+
 
 suite = unittest.defaultTestLoader.loadTestsFromTestCase(EnrollmentTest)
 if not unittest.TextTestRunner(verbosity=2).run(suite).wasSuccessful():

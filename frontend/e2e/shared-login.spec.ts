@@ -116,7 +116,7 @@ test('new and duplicated tabs share the login, and renewing it in several tabs s
   expect(seen.authorizations).toBe(0)
 })
 
-test('signing out in one tab signs out every tab, and signing in again in one signs in every tab', async ({ page, context }) => {
+test('signing out in one tab signs out every tab and Authentik, and signing in again in one signs in every tab', async ({ page, context }) => {
   await signInAsDev(page)
   const other = await context.newPage()
   await other.goto('/projects')
@@ -127,9 +127,15 @@ test('signing out in one tab signs out every tab, and signing in again in one si
   await expect(signInButton(other)).toBeVisible()
   expect(await storedLogin(other)).toBeNull()
 
-  // Signing out of the app keeps Authentik's own session (its provider invalidation flow has no logout stage), so
-  // signing in again needs no password.
+  // Authentik's own session ends as well, once the signing-out tab has reached Authentik, so signing in again asks
+  // for the password.
+  await expect
+    .poll(async () => (await context.request.get('/auth/api/v3/core/users/me/', { failOnStatusCode: false })).status())
+    .toBe(403)
+  await expect(page).toHaveURL(/\/projects$/)
   await signInButton(other).click()
+  await expect(other.getByRole('textbox', { name: 'Email or Username' })).toBeVisible()
+  await enterPassword(other)
   await expect(signOutButton(other)).toBeVisible()
   await page.goto('/projects')
   await expect(signOutButton(page)).toBeVisible()
