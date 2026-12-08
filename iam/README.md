@@ -75,6 +75,11 @@ After an Authentik upgrade, verify the flow template, shadow parts and form cont
 stack. From `frontend/`, install the test browsers with `npx playwright install chromium firefox`,
 then run `AUTHENTIK_THEME_TEST_URL=http://localhost npm run test:e2e -- e2e/authentik-theme.spec.ts`.
 
+All tabs of a browser share one login, which ends with the browser like Authentik's session. Authentik ends a login
+when a replaced refresh token is used again, so the tabs renew it one at a time. `e2e/shared-login.spec.ts` checks
+this against the stack; CI runs it in the stack job. Locally, from `frontend/`, set `DEV_PASSWORD` from `iam/.env` and
+run `AUTHENTIK_THEME_TEST_URL=http://localhost npm run test:e2e -- e2e/shared-login.spec.ts --project=chromium`.
+
 ## Login and registration language
 
 Choose **English** or **Deutsch** in Taramisu before signing in. Each authorization

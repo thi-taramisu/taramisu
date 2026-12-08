@@ -311,8 +311,9 @@ jobs:
     needs: changes
     if: needs.changes.outputs.stack == 'true' || github.event_name != 'pull_request'
     runs-on: ubuntu-latest
-    # deploy/dev.sh alone may wait up to about 11 minutes (its --wait-timeout values) after cold image builds.
-    timeout-minutes: 20
+    # deploy/dev.sh alone may wait up to about 11 minutes (its --wait-timeout values) after cold image builds; the
+    # browser test after the stack tests adds about 3 minutes.
+    timeout-minutes: 25
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
@@ -334,6 +335,26 @@ jobs:
 
       - name: Storage integration test
         run: make -C deploy test-storage
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: frontend/.nvmrc
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      # All tabs share one login, which Authentik ends if two tabs renew it with the same refresh token.
+      - name: Browser login across tabs
+        working-directory: frontend
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+          DEV_PASSWORD=$(sed -n 's/^DEV_PASSWORD=//p' ../iam/.env)
+          # Without it the test would skip itself and the step pass.
+          test -n "$DEV_PASSWORD"
+          echo "::add-mask::$DEV_PASSWORD"
+          AUTHENTIK_THEME_TEST_URL=http://localhost DEV_PASSWORD="$DEV_PASSWORD" \
+            npx playwright test e2e/shared-login.spec.ts --project=chromium --retries=0
 
       - name: Compose logs on failure
         if: failure()
