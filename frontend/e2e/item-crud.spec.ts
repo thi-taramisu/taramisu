@@ -7,6 +7,7 @@ test('creates, edits and deletes an item of a project from the backend', async (
   await stubProjectsApi(page)
   await stubItemsApi(page)
   await stubAssetsApi(page)
+  await page.route(/\/api\/v1\/item-definitions\/[^/]+\/(damage-scenarios|damage-scenario-asset-properties)(\?.*)?$/, (route) => route.fulfill({ json: [] }))
   await page.goto('/projects')
   await page.getByRole('button', { name: 'Create Project', exact: true }).click()
   await page.getByRole('dialog').getByLabel('Project name').fill('Brake system')
@@ -15,7 +16,7 @@ test('creates, edits and deletes an item of a project from the backend', async (
 
   const tree = page.getByRole('navigation', { name: 'Project elements' })
   await tree.getByRole('button', { name: 'New' }).click()
-  await expect(page.getByRole('menuitem')).toHaveText(['Item', 'Asset'])
+  await expect(page.getByRole('menuitem')).toHaveText(['Item', 'Asset', 'Damage Scenario'])
   await page.getByRole('menuitem', { name: 'Item' }).click()
   const dialog = page.getByRole('dialog', { name: 'New Item' })
   await dialog.getByLabel(/Name/).fill('Brake controller')
