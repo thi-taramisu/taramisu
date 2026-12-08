@@ -1,11 +1,12 @@
-import type { ProjectRole } from '../../api/models/project'
+import type { Member } from '@/api/projectMembers'
 
-export const PROJECT_ROLES: { value: ProjectRole; label: string }[] = [
+export type ProjectMemberRole = Member['role']
+
+export const PROJECT_ROLES: { value: ProjectMemberRole; label: string }[] = [
   { value: 'OWNER', label: 'ui:owner' },
   { value: 'EDITOR', label: 'ui:editor' },
-  { value: 'REVIEWER', label: 'ui:reviewer' },
   { value: 'VIEWER', label: 'ui:viewer' },
 ]
 
 /** New members start with the fewest rights. */
-export const DEFAULT_PROJECT_ROLE: ProjectRole = 'VIEWER'
+export const DEFAULT_PROJECT_ROLE: ProjectMemberRole = 'VIEWER'

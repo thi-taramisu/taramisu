@@ -52,6 +52,10 @@ func (s *assistantStore) GetTaraProject(ctx context.Context, id pgtype.UUID) (db
 	return db.TaraProject{ID: id, Name: "Demo ECU", Description: &description}, nil
 }
 
+func (s *assistantStore) IsProjectFavorite(context.Context, db.IsProjectFavoriteParams) (bool, error) {
+	return false, nil
+}
+
 func (s *assistantStore) ListItemDefinitions(_ context.Context, p db.ListItemDefinitionsParams) ([]db.ItemDefinition, error) {
 	s.listLimit = p.PageLimit
 	if s.err != nil {
