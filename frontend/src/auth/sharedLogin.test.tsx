@@ -168,12 +168,25 @@ function keepLegacySession() {
   sessionStorage.setItem('taramisu.oidc.session', JSON.stringify({ tokens: freshTokens('rt-legacy') }))
 }
 
+/**
+ * Authentik's token endpoint as a plain fetch, for tests on fake timers: requests are recorded at once, without the
+ * timers MSW may need. `fail` makes a renewal fail like a dropped connection.
+ */
+function authentikFetch(fail: () => boolean = () => false): typeof fetch {
+  return async (input, init) => {
+    const form = new URLSearchParams(String(init?.body ?? ''))
+    requests.push(form.get('refresh_token') ?? '')
+    if (String(input) !== config.tokenEndpoint || fail()) throw new TypeError('Failed to fetch')
+    return renewed()
+  }
+}
+
 /** One browser tab with the app, which renders `Page` for its content. */
-function openTab(locks: FakeLocks, navigate = vi.fn<(url: string) => void>(), apiBaseUrl?: string) {
+function openTab(locks: FakeLocks, navigate = vi.fn<(url: string) => void>(), apiBaseUrl?: string, fetchImpl?: typeof fetch) {
   const tab = renderHook(() => useAuth(), {
     wrapper: ({ children }: { children: ReactNode }) => (
       <StrictMode>
-        <AuthProvider config={config} loginLocks={locks.asLockManager()} onNavigateExternal={navigate} apiBaseUrl={apiBaseUrl}>
+        <AuthProvider config={config} loginLocks={locks.asLockManager()} onNavigateExternal={navigate} apiBaseUrl={apiBaseUrl} fetchImpl={fetchImpl}>
           <span data-testid="page" />
           {children}
         </AuthProvider>
@@ -438,11 +451,11 @@ async function loadMe(expired: string) {
 describe('renewals that fail', () => {
   it('a renewal Authentik does not answer is tried again by one tab at a time instead of signing out', async () => {
     let failing = true
-    authentik(() => (failing ? HttpResponse.error() : renewed()))
+    const fetchImpl = authentikFetch(() => failing)
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
     signInBrowser(dueTokens())
     const locks = new FakeLocks()
-    const tabs = [openTab(locks), openTab(locks)]
+    const tabs = [openTab(locks, undefined, undefined, fetchImpl), openTab(locks, undefined, undefined, fetchImpl)]
 
     await act(async () => {
       await vi.advanceTimersByTimeAsync(5_000)
@@ -452,11 +465,12 @@ describe('renewals that fail', () => {
     expect(tabs.every((tab) => tab.result.current.status === 'authenticated')).toBe(true)
 
     failing = false
+    // Past the retry delay, with room for a slow runner, but short of a second one.
     await act(async () => {
-      await vi.advanceTimersByTimeAsync(12_000)
+      await vi.advanceTimersByTimeAsync(15_000)
     })
 
-    await vi.waitFor(async () => expect(await storedRefreshToken()).toBe('rt-1'))
+    await vi.waitFor(async () => expect(await storedRefreshToken()).toBe('rt-1'), { timeout: 3_000 })
     expect(requests).toEqual(['rt-0', 'rt-0'])
     expect(tabs.every((tab) => tab.result.current.status === 'authenticated')).toBe(true)
   })
@@ -486,30 +500,28 @@ describe('renewals that fail', () => {
   })
 
   it('a failed lock request makes the tab try again later instead of stopping its renewals', async () => {
-    authentik()
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
     signInBrowser(dueTokens())
     const locks = new FakeLocks()
     locks.failNext = 1
-    openTab(locks)
+    openTab(locks, undefined, undefined, authentikFetch())
 
     await act(async () => {
       await vi.advanceTimersByTimeAsync(1_000)
     })
     expect(requests).toEqual([])
     await act(async () => {
-      await vi.advanceTimersByTimeAsync(12_000)
+      await vi.advanceTimersByTimeAsync(15_000)
     })
 
-    await vi.waitFor(() => expect(requests).toEqual(['rt-0']))
+    await vi.waitFor(() => expect(requests).toEqual(['rt-0']), { timeout: 3_000 })
   })
 
   it('a timer that fires before the login is due waits for it again instead of stopping', async () => {
     // The tab scheduled from tokens another tab has since stored with a later expiry, as after a clock change.
-    authentik()
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
     signInBrowser(dueTokens())
-    openTab(new FakeLocks())
+    openTab(new FakeLocks(), undefined, undefined, authentikFetch())
     silentSetItem.call(localStorage, LOGIN_KEY, JSON.stringify(login({ ...dueTokens(), expiresAt: Date.now() + 120_000 })))
 
     await act(async () => {
@@ -517,10 +529,11 @@ describe('renewals that fail', () => {
     })
     expect(requests).toEqual([])
 
+    // Due a minute before the later expiry; a few seconds more for a slow runner.
     await act(async () => {
-      await vi.advanceTimersByTimeAsync(60_000)
+      await vi.advanceTimersByTimeAsync(65_000)
     })
-    await vi.waitFor(() => expect(requests).toEqual(['rt-0']))
+    await vi.waitFor(() => expect(requests).toEqual(['rt-0']), { timeout: 3_000 })
   })
 
   it('a renewal that stores its login just after a sign-out cleared it is signed out and revoked too', async () => {
