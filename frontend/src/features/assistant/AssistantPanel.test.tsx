@@ -16,7 +16,7 @@ const projectA = { id: '11111111-1111-4111-8111-111111111111', name: 'Demo ECU',
 const projectB = { id: '22222222-2222-4222-8222-222222222222', name: 'Gateway', role: 'VIEWER', created_at: '2026-11-11T00:00:00Z' }
 const server = setupServer()
 
-beforeAll(() => server.listen({ onUnhandledRequest: 'error' }))
+beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
 beforeEach(() => {
   server.use(http.get(`${baseUrl}/api/v1/projects`, () => HttpResponse.json([projectA, projectB])))
 })
