@@ -104,6 +104,7 @@ afterEach(() => {
   sessionStorage.clear()
   requests.length = 0
   renewals = 0
+  respondToTokenRequests = undefined
   window.history.replaceState({}, '', '/')
 })
 afterAll(() => server.close())
@@ -136,31 +137,48 @@ async function storedRefreshToken() {
   return sealed ? openRefreshToken(sealed) : null
 }
 
-/** Authentik's token endpoint: rotates the refresh token, or answers with `respond` if given. */
-function authentik(respond?: () => Response | Promise<Response>) {
+type Respond = () => Response | Promise<Response>
+let respondToTokenRequests: Respond | undefined
+
+/**
+ * Authentik's token and revocation endpoints. Records each request the moment it is sent, so assertions do not depend
+ * on when a mocked server gets to it. `respond` replaces the renewal answer; throwing from it drops the connection.
+ */
+async function answerAuthentik(url: string, body: string): Promise<Response> {
+  const form = new URLSearchParams(body)
+  if (url === config.revocationEndpoint) {
+    requests.push(`revoke:${form.get('token')}`)
+    return new Response(null, { status: 200 })
+  }
+  requests.push(form.get('refresh_token') ?? `code:${form.get('code')}`)
+  if (respondToTokenRequests) return respondToTokenRequests()
+  return renewed()
+}
+
+/** What the tabs send to Authentik; anything else (the API) goes to MSW. */
+const tabFetch: typeof fetch = async (input, init) => {
+  const url = String(input)
+  if (url === config.tokenEndpoint || url === config.revocationEndpoint) return answerAuthentik(url, String(init?.body ?? ''))
+  return fetch(input, init)
+}
+
+function authentik(respond?: Respond) {
+  respondToTokenRequests = respond
+  // For code that uses the global fetch, such as the API client.
   server.use(
-    http.post(config.tokenEndpoint, async ({ request }) => {
-      const form = new URLSearchParams(await request.text())
-      requests.push(form.get('refresh_token') ?? `code:${form.get('code')}`)
-      if (respond) return respond()
-      renewals += 1
-      return HttpResponse.json({
-        access_token: jwt('dev', `renewed-${renewals}`),
-        refresh_token: `rt-${renewals}`,
-        id_token: `id-${renewals}`,
-        expires_in: 600,
-      })
-    }),
-    http.post(config.revocationEndpoint, async ({ request }) => {
-      requests.push(`revoke:${new URLSearchParams(await request.text()).get('token')}`)
-      return new HttpResponse(null, { status: 200 })
-    }),
+    http.post(config.tokenEndpoint, async ({ request }) => answerAuthentik(config.tokenEndpoint, await request.text())),
+    http.post(config.revocationEndpoint, async ({ request }) => answerAuthentik(config.revocationEndpoint, await request.text())),
   )
 }
 
 function renewed() {
   renewals += 1
-  return HttpResponse.json({ access_token: jwt('dev', `renewed-${renewals}`), refresh_token: `rt-${renewals}`, expires_in: 600 })
+  return HttpResponse.json({
+    access_token: jwt('dev', `renewed-${renewals}`),
+    refresh_token: `rt-${renewals}`,
+    id_token: `id-${renewals}`,
+    expires_in: 600,
+  })
 }
 
 /** A login stored by the per-tab version, which kept it in the tab's sessionStorage. */
@@ -168,25 +186,12 @@ function keepLegacySession() {
   sessionStorage.setItem('taramisu.oidc.session', JSON.stringify({ tokens: freshTokens('rt-legacy') }))
 }
 
-/**
- * Authentik's token endpoint as a plain fetch, for tests on fake timers: requests are recorded at once, without the
- * timers MSW may need. `fail` makes a renewal fail like a dropped connection.
- */
-function authentikFetch(fail: () => boolean = () => false): typeof fetch {
-  return async (input, init) => {
-    const form = new URLSearchParams(String(init?.body ?? ''))
-    requests.push(form.get('refresh_token') ?? '')
-    if (String(input) !== config.tokenEndpoint || fail()) throw new TypeError('Failed to fetch')
-    return renewed()
-  }
-}
-
 /** One browser tab with the app, which renders `Page` for its content. */
-function openTab(locks: FakeLocks, navigate = vi.fn<(url: string) => void>(), apiBaseUrl?: string, fetchImpl?: typeof fetch) {
+function openTab(locks: FakeLocks, navigate = vi.fn<(url: string) => void>(), apiBaseUrl?: string) {
   const tab = renderHook(() => useAuth(), {
     wrapper: ({ children }: { children: ReactNode }) => (
       <StrictMode>
-        <AuthProvider config={config} loginLocks={locks.asLockManager()} onNavigateExternal={navigate} apiBaseUrl={apiBaseUrl} fetchImpl={fetchImpl}>
+        <AuthProvider config={config} loginLocks={locks.asLockManager()} onNavigateExternal={navigate} apiBaseUrl={apiBaseUrl} fetchImpl={tabFetch}>
           <span data-testid="page" />
           {children}
         </AuthProvider>
@@ -451,11 +456,14 @@ async function loadMe(expired: string) {
 describe('renewals that fail', () => {
   it('a renewal Authentik does not answer is tried again by one tab at a time instead of signing out', async () => {
     let failing = true
-    const fetchImpl = authentikFetch(() => failing)
+    authentik(() => {
+      if (failing) throw new TypeError('Failed to fetch')
+      return renewed()
+    })
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
     signInBrowser(dueTokens())
     const locks = new FakeLocks()
-    const tabs = [openTab(locks, undefined, undefined, fetchImpl), openTab(locks, undefined, undefined, fetchImpl)]
+    const tabs = [openTab(locks), openTab(locks)]
 
     await act(async () => {
       await vi.advanceTimersByTimeAsync(5_000)
@@ -500,11 +508,12 @@ describe('renewals that fail', () => {
   })
 
   it('a failed lock request makes the tab try again later instead of stopping its renewals', async () => {
+    authentik()
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
     signInBrowser(dueTokens())
     const locks = new FakeLocks()
     locks.failNext = 1
-    openTab(locks, undefined, undefined, authentikFetch())
+    openTab(locks)
 
     await act(async () => {
       await vi.advanceTimersByTimeAsync(1_000)
@@ -519,9 +528,10 @@ describe('renewals that fail', () => {
 
   it('a timer that fires before the login is due waits for it again instead of stopping', async () => {
     // The tab scheduled from tokens another tab has since stored with a later expiry, as after a clock change.
+    authentik()
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
     signInBrowser(dueTokens())
-    openTab(new FakeLocks(), undefined, undefined, authentikFetch())
+    openTab(new FakeLocks())
     silentSetItem.call(localStorage, LOGIN_KEY, JSON.stringify(login({ ...dueTokens(), expiresAt: Date.now() + 120_000 })))
 
     await act(async () => {
