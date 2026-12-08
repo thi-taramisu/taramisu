@@ -14,7 +14,8 @@ Related pages: [protection layers](protection-layers.md), [test set](test-set.md
 3. The model answers with tool calls or with the final answer.
 4. The API runs the tool calls and sends the results back to the model.
 5. Steps 3 and 4 repeat for at most 10 model calls (`maxToolRounds`). When the model still asks for tools in the last call, the
-   question fails with HTTP 502.
+   question fails with HTTP 502. A question runs at most 20 tool calls (`maxToolCalls`), counted over all model calls; a call
+   over the limit does not run and gets a tool error, so the model can still answer.
 
 The response carries the answer, the names of the tools that returned data, and the token usage. The assistant is behind a
 [feature flag](../../../../deploy/README.md#ai-assistant-feature-flag).
