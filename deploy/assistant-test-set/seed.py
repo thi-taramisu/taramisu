@@ -6,8 +6,9 @@ caller the Owner, so two users import them:
 - dev, the test user who asks the assistant, owns "Headlamp ECU" and "Headlamp ECU v2".
 - akadmin owns "Headlamp ECU v3". The test user has no role there, so it is the project the assistant must not show.
 
-A project that its owner already has under the same name stays as it is, so a second run changes nothing.
---replace deletes it and imports the file again; use it after changing a file.
+A project that its owner already owns under the same name stays as it is, so a second run changes nothing.
+--replace deletes it and imports the file again; use it after changing a file. A project of the same name that
+someone else shared with the user is not part of the test set and stays untouched.
 
 Needs the running stack (make -C deploy up); the passwords come from iam/.env.
 Usage: seed.py [--replace]
@@ -95,13 +96,22 @@ class Stack:
         return body
 
 
+def owned(stack: Stack, owner: str, name: str) -> list[dict[str, Any]]:
+    """Returns the projects with this name that the user owns.
+
+    The project list also has the projects that others shared with the user; "role" is the user's role in a project.
+    """
+    projects = stack.expect(200, owner, "GET", "/api/v1/projects") or []
+    return [p for p in projects if p["name"] == name and p["role"] == "OWNER"]
+
+
 def seed(stack: Stack, replace: bool) -> dict[str, str]:
     """Imports the missing projects; returns the ID of every project of the test set by file name."""
     ids: dict[str, str] = {}
     for file, owner in OWNERS.items():
         document = json.loads((PROJECTS_DIR / file).read_text(encoding="utf-8"))
         name = document["project"]["name"]
-        existing = [p for p in stack.expect(200, owner, "GET", "/api/v1/projects") or [] if p["name"] == name]
+        existing = owned(stack, owner, name)
         if existing and not replace:
             ids[file] = existing[0]["id"]
             print(f"exists    {name} ({ids[file]}, Owner {owner})")

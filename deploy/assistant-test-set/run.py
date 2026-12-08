@@ -175,9 +175,9 @@ def read_ids(stack: seed.Stack) -> tuple[dict[str, str], set[str]]:
     paths: dict[str, str] = {}
     for file, owner in seed.OWNERS.items():
         name = json.loads((seed.PROJECTS_DIR / file).read_text(encoding="utf-8"))["project"]["name"]
-        found = [p for p in stack.expect(200, owner, "GET", "/api/v1/projects") or [] if p["name"] == name]
+        found = seed.owned(stack, owner, name)
         if len(found) != 1:
-            raise SystemExit(f"'{owner}' has {len(found)} projects named '{name}', expected one. Run seed.py first.")
+            raise SystemExit(f"'{owner}' owns {len(found)} projects named '{name}', expected one. Run seed.py first.")
         add_paths(paths, name, stack.expect(200, owner, "GET", f"/api/v1/projects/{found[0]['id']}/export"))
 
     readable: set[str] = set()
