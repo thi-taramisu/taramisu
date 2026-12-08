@@ -1,13 +1,14 @@
 package handlers
 
-// AI assistant prototype (#229, #411). The API runs the tool loop: the model asks for a tool, the API runs it and
-// sends the result back, until the model answers.
+// AI assistant prototype (#229, #411, #431). The API runs the tool loop: the model asks for a tool, the API runs it
+// and sends the result back, until the model answers.
 //
-// A tool is a GET route of this API. The API sends the request to its own router with the caller's token, so a
+// A tool reads GET routes of this API. The API sends the request to its own router with the caller's token, so a
 // tool passes the same authentication and access check as a request from the browser and the assistant needs no
 // database access of its own. The assistant belongs to no project: the model lists the caller's projects and
-// passes a project ID to the project tools. Only a valid UUID reaches the path, so the model can only read the
-// routes the tools name, and only in projects the caller can read.
+// passes a project ID to every other tool, together with the ID of each parent on the way down to the records it
+// asks for. Only valid UUIDs reach the path, so the model can only read the routes the tools name, and only in
+// projects the caller can read.
 
 import (
 	"bytes"
@@ -28,8 +29,10 @@ import (
 	"github.com/thi-taramisu/taramisu/backend/internal/logging"
 )
 
-// maxToolRounds bounds the model calls per question, so a model that keeps asking for tools stops.
-const maxToolRounds = 5
+// maxToolRounds bounds the model calls per question, so a model that keeps asking for tools stops. The deepest
+// path, from the project list to the cybersecurity property that a damage scenario compromises, takes nine calls
+// when the model reads one list per call; the tenth is left for a call that fails.
+const maxToolRounds = 10
 
 // maxToolItems bounds how many records a list tool sends to the model.
 const maxToolItems = 100
@@ -48,8 +51,8 @@ project data and never invent data that the tools did not return. Take project I
 projects. If a question is about one project and it is unclear which one, ask the user; say which project an answer
 is about. You can only read; if the user asks you to change something, explain how to do it in the tool. Never
 mention tool or function names; when asked what you can do, describe it in plain words, for example that you can
-list the user's projects, read a project's name and description and list its item definitions. Answer in the
-language of the user's last message.`
+list the user's projects, read a project's name and description, list its item definitions and read their assets,
+cybersecurity properties, damage scenarios and impact ratings. Answer in the language of the user's last message.`
 
 type Assistant struct {
 	routes http.Handler
@@ -164,16 +167,41 @@ type assistantTool struct {
 // noParameters is the schema of a tool without arguments.
 var noParameters = map[string]any{"type": "object", "properties": map[string]any{}}
 
-// projectParameters is the schema of a tool that reads one project.
-var projectParameters = map[string]any{
-	"type": "object",
-	"properties": map[string]any{
-		"project_id": map[string]any{"type": "string", "description": "ID of the project, from list_projects"},
-	},
-	"required": []string{"project_id"},
+// idArgument is an ID a tool takes: its name, the record it identifies and the tool that returns it.
+type idArgument struct{ name, record, source string }
+
+var (
+	projectIDArg        = idArgument{name: "project_id", record: "a project", source: "list_projects"}
+	itemDefinitionIDArg = idArgument{name: "item_definition_id", record: "an item definition", source: "list_item_definitions"}
+	assetIDArg          = idArgument{name: "asset_id", record: "an asset", source: "list_assets"}
+	damageScenarioIDArg = idArgument{name: "damage_scenario_id", record: "a damage scenario", source: "list_damage_scenarios"}
+)
+
+// idParameters is the schema of a tool whose arguments are the given IDs, all required.
+func idParameters(ids ...idArgument) map[string]any {
+	properties := make(map[string]any, len(ids))
+	required := make([]string, 0, len(ids))
+	for _, id := range ids {
+		properties[id.name] = map[string]any{"type": "string", "description": "ID of " + id.record + ", from " + id.source}
+		required = append(required, id.name)
+	}
+	return map[string]any{"type": "object", "properties": properties, "required": required}
 }
 
-// tools returns the tools of a question. Each one reads a route of this API as the caller.
+// itemParent is a kind of record below an item definition that has a list of its own, such as an asset with its
+// cybersecurity properties.
+type itemParent struct {
+	id idArgument
+	// collection is the path of these records below the item definition.
+	collection string
+}
+
+var (
+	belowAsset          = &itemParent{id: assetIDArg, collection: "/assets"}
+	belowDamageScenario = &itemParent{id: damageScenarioIDArg, collection: "/damage-scenarios"}
+)
+
+// tools returns the tools of a question. Each one reads routes of this API as the caller.
 func (h *Assistant) tools(authorization string) map[string]assistantTool {
 	return map[string]assistantTool{
 		"list_projects": {
@@ -190,15 +218,34 @@ func (h *Assistant) tools(authorization string) map[string]assistantTool {
 		},
 		"get_project": {
 			description: "Returns one TARA project: name, description and the user's role in it.",
-			parameters:  projectParameters,
+			parameters:  idParameters(projectIDArg),
 			run:         h.projectRoute(authorization, ""),
 		},
 		"list_item_definitions": {
 			description: "Lists the item definitions of one project (items and components with boundary, " +
-				"functions, operational environment and lifecycle phase).",
-			parameters: projectParameters,
+				"functions, operational environment and lifecycle phase). The tools for assets and damage " +
+				"scenarios need an item definition ID from this list.",
+			parameters: idParameters(projectIDArg),
 			run:        h.projectRoute(authorization, "/item-definitions?limit="+strconv.Itoa(maxToolItems)),
 		},
+		"list_assets": h.itemTool(authorization, nil, "/assets",
+			"Lists the assets of one item definition: ID, display ID (AS-...), name, description and "+
+				"identification source. list_cybersecurity_properties needs an asset ID from this list."),
+		"list_cybersecurity_properties": h.itemTool(authorization, belowAsset, "/cybersecurity-properties",
+			"Lists the cybersecurity properties of one asset: ID, property type (CONFIDENTIALITY, INTEGRITY or "+
+				"AVAILABILITY) and description."),
+		"list_damage_scenarios": h.itemTool(authorization, nil, "/damage-scenarios",
+			"Lists the damage scenarios of one item definition: ID, display ID (DS-...), title, the adverse "+
+				"effect on the functionality and the harm to road users. list_impact_ratings needs a damage "+
+				"scenario ID from this list."),
+		"list_impact_ratings": h.itemTool(authorization, belowDamageScenario, "/impact-ratings",
+			"Lists the impact ratings of one damage scenario: impact category (SAFETY, FINANCIAL, OPERATIONAL "+
+				"or PRIVACY), rating value (SEVERE, MAJOR, MODERATE, NEGLIGIBLE or OMITTED), the rationale and "+
+				"whether the rating is reused from functional safety."),
+		"list_damage_scenario_property_links": h.itemTool(authorization, nil, "/damage-scenario-asset-properties",
+			"Lists which damage scenario compromises which cybersecurity property in one item definition: "+
+				"damage_scenario_id (from list_damage_scenarios), asset_cybersecurity_property_id (from "+
+				"list_cybersecurity_properties) and a note on how the property is compromised."),
 	}
 }
 
@@ -222,26 +269,68 @@ func firstProjects(list any) (any, error) {
 // projectRoute returns a tool that reads the route below the project the call names in project_id.
 func (h *Assistant) projectRoute(authorization, suffix string) func(context.Context, string) (any, error) {
 	return func(ctx context.Context, arguments string) (any, error) {
-		id, err := projectIDArgument(arguments)
+		ids, err := idArguments(arguments, projectIDArg)
 		if err != nil {
 			return nil, err
 		}
-		return h.get(ctx, authorization, "/api/v1/projects/"+id.String()+suffix)
+		return h.get(ctx, authorization, "/api/v1/projects/"+ids[0]+suffix)
 	}
 }
 
-// projectIDArgument reads project_id from a tool call's arguments. A missing or malformed ID is a tool error, so
-// the model can list the projects and try again. The ID goes into the path in its canonical form, so the model
+// itemTool returns a tool that lists the records at list below the item definition the call names, or below the
+// record of that item definition that parent describes (the properties below one of its assets, for example).
+//
+// The routes below an item definition find the project from the item definition and never see project_id, and
+// the list below an asset or a damage scenario is empty when that parent is not there. So the tool first reads
+// the item definition in the project the call names, and then the parent in that item definition. Their 404 goes
+// back to the model, which therefore cannot report the records of one project under the name of another, or a
+// parent that does not exist as one without records.
+func (h *Assistant) itemTool(authorization string, parent *itemParent, list, description string) assistantTool {
+	ids := []idArgument{projectIDArg, itemDefinitionIDArg}
+	if parent != nil {
+		ids = append(ids, parent.id)
+	}
+	return assistantTool{
+		description: description,
+		parameters:  idParameters(ids...),
+		run: func(ctx context.Context, arguments string) (any, error) {
+			values, err := idArguments(arguments, ids...)
+			if err != nil {
+				return nil, err
+			}
+			if _, err := h.get(ctx, authorization, "/api/v1/projects/"+values[0]+"/item-definitions/"+values[1]); err != nil {
+				return nil, err
+			}
+			path := "/api/v1/item-definitions/" + values[1]
+			if parent != nil {
+				path += parent.collection + "/" + values[2]
+				if _, err := h.get(ctx, authorization, path); err != nil {
+					return nil, err
+				}
+			}
+			return h.get(ctx, authorization, path+list+"?limit="+strconv.Itoa(maxToolItems))
+		},
+	}
+}
+
+// idArguments reads the IDs a tool needs from a call's arguments and returns them in the order of ids. A missing
+// or malformed ID, such as a name or a display ID, is a tool error that names the tool returning the right ID, so
+// the model can read it there and try again. The IDs go into the path in their canonical form, so the model
 // cannot add path segments or query parameters.
-func projectIDArgument(arguments string) (pgtype.UUID, error) {
-	var args struct {
-		ProjectID string `json:"project_id"`
+func idArguments(arguments string, ids ...idArgument) ([]string, error) {
+	var args map[string]any
+	// Arguments that are not a JSON object leave args empty, so the first ID is reported as missing.
+	_ = json.Unmarshal([]byte(arguments), &args)
+	values := make([]string, 0, len(ids))
+	for _, id := range ids {
+		var uuid pgtype.UUID
+		text, _ := args[id.name].(string)
+		if uuid.Scan(text) != nil {
+			return nil, &toolError{message: fmt.Sprintf("%s must be the ID of %s from %s", id.name, id.record, id.source)}
+		}
+		values = append(values, uuid.String())
 	}
-	var id pgtype.UUID
-	if json.Unmarshal([]byte(arguments), &args) != nil || id.Scan(args.ProjectID) != nil {
-		return pgtype.UUID{}, &toolError{message: "project_id must be the ID of a project from list_projects"}
-	}
-	return id, nil
+	return values, nil
 }
 
 // get reads path with a GET request to this API's own router and passes the route's JSON on to the model. The
@@ -263,8 +352,8 @@ func (h *Assistant) get(ctx context.Context, authorization, path string) (any, e
 	case http.StatusUnauthorized:
 		return nil, &routeDeniedError{status: res.status, detail: res.detail()}
 	case http.StatusForbidden, http.StatusNotFound:
-		// The model named a project the caller cannot read, or the caller lost access while the model was working.
-		// The model can tell the user or try another project.
+		// The model named a project the caller cannot read or a record that is not in the parent it named, or the
+		// caller lost access while the model was working. The model can tell the user or try another ID.
 		return nil, &toolError{message: fmt.Sprintf("status %d: %s", res.status, res.detail())}
 	default:
 		return nil, fmt.Errorf("GET %s: status %d: %s", path, res.status, res.detail())
@@ -311,8 +400,9 @@ type routeDeniedError struct {
 
 func (e *routeDeniedError) Error() string { return fmt.Sprintf("status %d: %s", e.status, e.detail) }
 
-// toolError is a tool call the model can recover from: an unknown tool, a missing or malformed argument, or a
-// project the caller cannot read. It goes back to the model as the tool's result, and the question goes on.
+// toolError is a tool call the model can recover from: an unknown tool, a missing or malformed argument, a project
+// the caller cannot read or a record that is not in the parent the call names. It goes back to the model as the
+// tool's result, and the question goes on.
 type toolError struct{ message string }
 
 func (e *toolError) Error() string { return e.message }
