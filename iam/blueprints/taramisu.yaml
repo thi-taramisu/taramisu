@@ -35,6 +35,11 @@ entries:
       sub_mode: hashed_user_id
       access_token_validity: minutes=10
       refresh_token_validity: days=7
+      # End the login when a renewed refresh token is used again (token theft). Authentik 2026.11 only turns this on for
+      # new providers. The tabs of a browser share one login and renew it one at a time (frontend/src/auth/sharedLogin.ts).
+      refresh_token_revoke_family_on_reuse: true
+      # The frontend's retry timing relies on it (RETRY_DELAY_MS in frontend/src/auth/AuthContext.tsx).
+      refresh_token_reuse_grace_period: seconds=30
       authorization_flow: !Find [authentik_flows.flow, [slug, default-provider-authorization-implicit-consent]]
       authentication_flow: null
       invalidation_flow: !Find [authentik_flows.flow, [slug, default-provider-invalidation-flow]]
