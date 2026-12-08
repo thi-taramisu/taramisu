@@ -10,7 +10,7 @@ import { renderApp } from '../../test/renderApp'
 
 const server = setupServer()
 const baseUrl = 'http://api.test'
-beforeAll(() => server.listen({ onUnhandledRequest: 'error' }))
+beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
 afterEach(() => server.resetHandlers())
 afterAll(() => server.close())
 type Path = components['schemas']['AttackPathBody']
@@ -31,6 +31,9 @@ async function setup({ readOnly = false, steps, initialRating = null }: { readOn
   server.use(
     http.get(`${baseUrl}/api/v1/projects/${project.id}/item-definitions`, () => HttpResponse.json([item])),
     http.get(`${baseUrl}/api/v1/projects/${project.id}/item-definitions/${item.id}`, () => HttpResponse.json(item)),
+    http.get(`${baseUrl}/api/v1/item-definitions/${item.id}/assets`, () => HttpResponse.json([])),
+    http.get(`${baseUrl}/api/v1/item-definitions/${item.id}/damage-scenarios`, () => HttpResponse.json([])),
+    http.get(`${baseUrl}/api/v1/item-definitions/${item.id}/damage-scenario-asset-properties`, () => HttpResponse.json([])),
     http.get(pathsUrl, () => HttpResponse.json(paths)),
     http.get(memberUrl, ({ params }) => {
       const path = paths.find((entry) => entry.id === params.id)

@@ -14,7 +14,7 @@ const baseUrl = 'http://api.test'
 const statusUrl = `${baseUrl}/api/v1/assistant`
 const server = setupServer()
 
-beforeAll(() => server.listen({ onUnhandledRequest: 'error' }))
+beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
 beforeEach(() => {
   localStorage.clear()
   server.use(http.get(`${baseUrl}/api/v1/projects`, () => HttpResponse.json([])))

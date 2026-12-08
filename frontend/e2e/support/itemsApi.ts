@@ -14,6 +14,7 @@ function withoutNulls(item: ItemDefinition) {
  * backend. Follows `backend/openapi.json`: list, create, get, update (PATCH, null clears a field) and delete.
  */
 export async function stubItemsApi(page: Page) {
+  await page.route(/\/api\/v1\/item-definitions\/[^/]+\/(damage-scenarios|damage-scenario-asset-properties|threat-damage-links|assets)(\?.*)?$/, (route) => route.fulfill({ json: [] }))
   const items = new Map<string, ItemDefinition>()
   // Numbered per project and never reused, as in the backend.
   const lastNumber = new Map<string, number>()

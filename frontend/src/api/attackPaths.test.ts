@@ -21,10 +21,13 @@ const ratingBody: AttackFeasibilityRatingBody = {
 const server = setupServer()
 const createApi = () => createItemApi(createApiClient({ baseUrl, getToken: () => 'test-token' }), createMockItemApi())
 
-beforeAll(() => server.listen({ onUnhandledRequest: 'error' }))
+beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
 beforeEach(() => server.use(
   http.get(`${baseUrl}/api/v1/projects/${projectId}/item-definitions`, () => HttpResponse.json([item])),
   http.get(`${baseUrl}/api/v1/projects/${projectId}/item-definitions/${item.id}`, () => HttpResponse.json(item)),
+  http.get(`${baseUrl}/api/v1/item-definitions/${item.id}/assets`, () => HttpResponse.json([])),
+  http.get(`${baseUrl}/api/v1/item-definitions/${item.id}/damage-scenarios`, () => HttpResponse.json([])),
+  http.get(`${baseUrl}/api/v1/item-definitions/${item.id}/damage-scenario-asset-properties`, () => HttpResponse.json([])),
   http.get(paths, () => HttpResponse.json([path])),
   http.get(url, () => HttpResponse.json(path)),
 ))

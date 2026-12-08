@@ -164,6 +164,20 @@ permission instead of a place in the order (see [Open questions](#open-questions
   assignment of their own to remove.
 - The same applies when an Owner removes someone's direct assignment: access through a group stays.
 
+### Favourites
+
+- Every role can mark a project as a favourite (`PUT` and `DELETE /api/v1/projects/{id}/favorite`, permission `read`, `204`;
+  repeating either request changes nothing). Favourites are personal: `is_favorite` in the project list and project
+  responses and the filter `GET /api/v1/projects?favorite=true` only reflect the caller's own favourites.
+- Removing a user's direct assignment, by an Owner or by leaving, also removes that user's favourite of the project, even
+  if the user keeps access through a group.
+- Losing access through a group cannot remove the favourite, because group membership is not stored in the database. The
+  favourite stays hidden, since the project list and project requests only return projects the caller has a role in, and
+  shows up again if access is granted again.
+- A deleted project is hidden from the favourites like from every list; its favourites are kept, so a restore brings
+  them back. Deleting the project for good after the grace period, or deleting the user, deletes the favourite
+  (`ON DELETE CASCADE`); deleting a favourite never changes the project.
+
 ## When changes take effect
 
 | Change | Takes effect |
@@ -226,10 +240,9 @@ described in [Audit and logging](../audit.md).
 - The project list contains only projects with a role and shows the caller's role.
 - The interface hides or disables actions the caller's role does not allow. The backend still enforces every rule.
 - The project settings page (General) is available to Owners only.
-- The members page is available to every role, read-only. Only Owners see the controls to add members, change roles, and
-  remove members.
-- The members page lists users and groups as separate rows. "Leave" appears only for the caller's own direct assignment. If
-  the caller also has access through a group, the page says that this access remains.
+- Every project member can view user and group assignments. Owners can add, change, and remove assignments.
+  Other members can remove their own direct assignment. The last direct user Owner must remain.
+- The removal confirmation explains that other assignments can still grant access.
 - A `403` shows "You do not have permission for this action"; a `404` shows the normal "not found" page.
 
 ## Storage
@@ -240,13 +253,14 @@ described in [Audit and logging](../audit.md).
 | `project_role` enum | Values ordered by rank: `VIEWER`, `EDITOR`, `OWNER`; `REVIEWER` pending, see [Open questions](#open-questions) |
 | `iam_group` | Unchanged: maps an Authentik group UUID (`external_iam_group_id`) to an internal ID |
 | `iam_user_group_member` | Removed; membership comes from the token |
+| `project_favorite` | Personal favourites (#232): one row per user and project, deleted with the user or the project |
 
 The database still stores no names or email addresses. Member lists get them from the Authentik API at runtime
 ([request flows, section 3](../request-flows.md)).
 
 ## Open questions
 
-- **Reviewer role.** The data model and the members page mock list a Reviewer role, but no feature is specified for it yet. The
+- **Reviewer role.** The mock project model includes Reviewer. The membership API supports Viewer, Editor and Owner. The
   frontend team is asked in the PR which functions are planned (for example the item review tab). If functions are named, Reviewer
   gets its own column; otherwise `REVIEWER` is removed. The role is defined only once its workflow is agreed. If a Reviewer may
   approve without editing, approving becomes a separate permission rather than a level between Viewer and Editor.

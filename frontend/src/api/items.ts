@@ -1,14 +1,18 @@
+import { QueryClient } from '@tanstack/react-query'
+import { createAssetApi } from './assets'
 import type { ApiClient } from './client'
-import { ApiError } from './errors'
 import { isExampleProject } from './mocks/data/headlamp'
+import type { Asset, ItemAsset } from './models/asset'
 import { readAllPages, type PageRequest } from './pagination'
+import type { AssetService } from './services/assets'
 import type { ItemApi, ItemContentService, ItemService } from './services/items'
+import { createDamageScenarioApi } from './damageScenarios'
 import { unwrap } from './unwrap'
 import { createAttackPathApi } from './attackPaths'
 import { ifMatch } from './versions'
 
-// REAL: item definitions and attack paths with feasibility ratings. Other content stays unavailable
-// until its adapters are integrated. The example project is served completely by the mock item API.
+// Real projects load items, assets, damage scenarios and attack paths from the backend.
+// The example project uses the mock item API.
 
 const collection = '/api/v1/projects/{project_id}/item-definitions'
 const member = '/api/v1/projects/{project_id}/item-definitions/{item_id}'
@@ -17,7 +21,12 @@ const inProject = (projectId: string) => ({ params: { path: { project_id: projec
 const inItem = (projectId: string, itemId: string) => ({ params: { path: { project_id: projectId, item_id: itemId } } })
 const none = async () => []
 
-export function createItemApi(client: ApiClient, example: ItemApi): ItemApi {
+/** Asset row of the item views. Scenarios are not connected yet, so real assets have no counts or risk. */
+function toItemAsset({ id, code, name, properties }: Asset): ItemAsset {
+  return { id, code, name, component: '', properties: properties.map((p) => p.property), damageScenarios: 0, threatScenarios: 0, maxRisk: null }
+}
+
+export function createItemApi(client: ApiClient, example: ItemApi, queryClient = new QueryClient()): ItemApi {
   const items: ItemService = {
     list: async (projectId, page) => {
       if (isExampleProject(projectId)) return example.items.list(projectId, page)
@@ -49,30 +58,59 @@ export function createItemApi(client: ApiClient, example: ItemApi): ItemApi {
     },
   }
 
+  const damage = createDamageScenarioApi(client, items, example.damageScenarios, queryClient)
+  const realAssets = createAssetApi(client, items.list)
+
   const attackPaths = createAttackPathApi(client, items, example.attackPaths)
 
   const content: ItemContentService = {
-    children: async (projectId, itemId) => isExampleProject(projectId) ? example.content.children(projectId, itemId) : (await attackPaths.list(projectId, itemId)).map((path) => ({ type: 'attack-paths', id: path.id, code: path.code, name: path.title })),
-    unassigned: (projectId, itemId) => (isExampleProject(projectId) ? example.content.unassigned(projectId, itemId) : none()),
-    assets: (projectId, itemId) => (isExampleProject(projectId) ? example.content.assets(projectId, itemId) : none()),
+    children: async (projectId, itemId) => {
+      if (isExampleProject(projectId)) return example.content.children(projectId, itemId)
+      const [assets, scenarios, paths] = await Promise.all([
+        realAssets.names(projectId, itemId),
+        damage.tree(projectId, itemId),
+        attackPaths.list(projectId, itemId),
+      ])
+      return [
+        ...assets.map(({ id, code, name }) => ({ type: 'assets' as const, id, code, name })),
+        ...scenarios.children,
+        ...paths.map(({ id, code, title }) => ({ type: 'attack-paths' as const, id, code, name: title })),
+      ]
+    },
+    // Damage scenarios without asset property links appear under Unassigned.
+    unassigned: (projectId, itemId) => (isExampleProject(projectId) ? example.content.unassigned(projectId, itemId) : damage.tree(projectId, itemId).then((tree) => tree.unassigned)),
+    assets: async (projectId, itemId) => {
+      if (isExampleProject(projectId)) return example.content.assets(projectId, itemId)
+      return (await realAssets.list(projectId, itemId)).map(toItemAsset)
+    },
     addAsset: async (projectId, itemId, asset) => {
       if (isExampleProject(projectId)) return example.content.addAsset(projectId, itemId, asset)
-      throw new ApiError(501, 'Assets cannot be added to this project yet.')
+      return toItemAsset(await realAssets.create(projectId, itemId, asset))
     },
     risks: (projectId, itemId) => (isExampleProject(projectId) ? example.content.risks(projectId, itemId) : none()),
     threatScenarios: (projectId, itemId) =>
       isExampleProject(projectId) ? example.content.threatScenarios(projectId, itemId) : none(),
     damageScenarios: (projectId, itemId) =>
-      isExampleProject(projectId) ? example.content.damageScenarios(projectId, itemId) : none(),
-    attackPaths: async (projectId, itemId) => isExampleProject(projectId) ? example.content.attackPaths(projectId, itemId) : (await attackPaths.list(projectId, itemId)).map((path) => ({ id: path.id, code: path.code, name: path.title })),
+      isExampleProject(projectId) ? example.content.damageScenarios(projectId, itemId) : damage.list(projectId, itemId).then((rows) => rows.map((row) => ({ id: row.id, name: row.title, code: row.code }))),
+    attackPaths: async (projectId, itemId) => {
+      if (isExampleProject(projectId)) return example.content.attackPaths(projectId, itemId)
+      return (await attackPaths.list(projectId, itemId)).map(({ id, code, title }) => ({ id, code, name: title }))
+    },
   }
 
-  // Assets and scenarios remain mocked until their separate API integrations arrive.
+  const assetsOf = (projectId: string) => (isExampleProject(projectId) ? example.assets : realAssets.service)
+  const assets: AssetService = {
+    get: (projectId, assetId) => assetsOf(projectId).get(projectId, assetId),
+    update: (projectId, assetId, body, seen) => assetsOf(projectId).update(projectId, assetId, body, seen),
+    relations: (projectId, assetId) => assetsOf(projectId).relations(projectId, assetId),
+    delete: (projectId, assetId, version) => assetsOf(projectId).delete(projectId, assetId, version),
+  }
+
   return {
     items,
     content,
-    assets: example.assets,
-    damageScenarios: example.damageScenarios,
+    assets,
+    damageScenarios: damage.service,
     threatScenarios: example.threatScenarios,
     attackPaths,
   }
