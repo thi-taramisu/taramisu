@@ -144,14 +144,18 @@ These were the open questions in the first draft of this page. The wireframes an
 ## Global Spotlight search (#193)
 
 Search is a shared overlay, without its own URL. It is available from the project-list sidebar, project workspace/settings header,
-and Ctrl/Cmd + K on any route. Opening within `/projects/:projectId/*` applies a removable project filter; other routes start globally.
+and Ctrl/Cmd + K on any route. Opening within `/projects/:projectId/*` applies a removable project filter.
+Signed-in routes outside the live project directory start with all accessible projects.
 Selecting a result closes the overlay and opens `/projects/:projectId` or the existing `entityPath` for that element. Element URLs stay flat.
 Accessible mock projects can open an empty workspace as well as the Headlamp example; unknown projects show the not-found page.
 Every project header links to the project's settings.
 
-The search service reads the live mock stores, including unlinked elements. It combines project and entity-type filters, deduplicates
-shared elements and paginates results. Real cross-project authorization/search remains the backend work in #240; display IDs
-depend on #239. The frontend service interface is a proposal for that integration, not an existing OpenAPI endpoint.
+Signed-in search uses `GET /api/v1/search` with project and element-type filters and follows the returned offset for more results.
+The backend enforces project access. Signed-out example sessions search the in-memory stores.
+Result URLs use the same route helpers in both modes.
+Project results open the normal workspace. Backend element results open in a read-only view.
+Search uses individual record endpoints when available. Threat scenarios and direct child-element links without a parent item ID
+use the project export, which records an export in the backend log.
 
 ## Local graph prototype (#184)
 

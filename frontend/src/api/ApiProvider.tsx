@@ -1,6 +1,7 @@
 import { createContext, useContext, useMemo, type ReactNode } from 'react'
 import { createApiClient, type ApiClient } from './client'
 import { createItemApi } from './items'
+import { createSearchApi } from './search'
 import { createMockItemApi } from './mocks/mockItemApi'
 import { createExampleProjectApi } from './mocks/mockProjectApi'
 import { createMockProjectExtras } from './mocks/mockProjectExtras'
@@ -15,8 +16,8 @@ import type { ThreatScenarioService } from './services/threatScenarios'
 import { useAuth } from '@/auth/useAuth'
 
 /**
- * Everything the app reads from the backend. `client`, `projects` and `items` talk to the real backend, with
- * the example project and everything below the items still mocked. Tests pass mocks through `api`.
+ * Signed-in search, projects and items use the backend client. Signed-out search uses example data.
+ * Tests can supply service implementations through `api`.
  */
 export interface Api {
   client: ApiClient
@@ -40,7 +41,7 @@ export function ApiProvider({
   api?: Partial<Api>
   children: ReactNode
 }) {
-  const { accessToken, signOut } = useAuth()
+  const { status, accessToken, signOut } = useAuth()
   // Created once, so the mocked parts of the projects survive a new token (and with it a new client).
   const projectMocks = useMemo(
     () => ({ extras: createMockProjectExtras(), example: createExampleProjectApi() }),
@@ -64,8 +65,12 @@ export function ApiProvider({
   const defaultItems = useMemo(() => createItemApi(client, defaultMocks), [client, defaultMocks])
 
   const projects = api?.projects ?? defaultProjects
-  // The mock search reads the user's projects, so it uses the current project service.
-  const search = useMemo(() => api?.search ?? defaultMocks.searchWith(projects), [api?.search, defaultMocks, projects])
+  const search = useMemo(
+    () => api?.search ?? (status === 'authenticated'
+      ? createSearchApi(client)
+      : defaultMocks.searchWith(api?.projects ?? projectMocks.example)),
+    [api?.projects, api?.search, client, defaultMocks, projectMocks, status],
+  )
 
   const value = useMemo<Api>(
     () => ({
