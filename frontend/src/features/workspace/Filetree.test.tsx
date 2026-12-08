@@ -98,7 +98,7 @@ describe('Filetree', () => {
     expect(asset).toHaveAttribute('aria-current', 'page')
     expect(screen.getByRole('link', { name: 'IT-1 Headlamp' })).not.toHaveAttribute('aria-current')
     const damage = screen.getByRole('link', { name: 'DS-1 Loss of light' })
-    expect(damage).toHaveAttribute('href', `${project}/damage-scenarios/ds-01?view=graph&filter=open`)
+    expect(damage).toHaveAttribute('href', `${project}/damage-scenarios/ds-01?view=graph&filter=open&itemId=i-01`)
 
     await user.click(damage)
     expect(damage).toHaveAttribute('aria-current', 'page')
@@ -194,7 +194,7 @@ describe('Filetree', () => {
       expect(unassignedSection('IT-1 Headlamp')).toHaveAccessibleName('Unassigned in IT-1 Headlamp, 3 elements')
       expect(unassignedSection('IT-1 Headlamp')).toHaveAttribute('aria-expanded', 'true')
       const damage = within(screen.getByRole('list', { name: 'Damage scenarios in IT-1 Headlamp' }))
-      expect(damage.getByRole('link', { name: 'DS-2 Unsafe cell operation' })).toHaveAttribute('href', `${project}/damage-scenarios/ds-02`)
+      expect(damage.getByRole('link', { name: 'DS-2 Unsafe cell operation' })).toHaveAttribute('href', `${project}/damage-scenarios/ds-02?itemId=i-01`)
       // Linked to the unassigned damage scenario, so it is shown below it and not on its own.
       expect(damage.getByRole('link', { name: 'TS-1 Firmware tampering' })).toBeInTheDocument()
       expect(within(screen.getByRole('list', { name: 'Threat scenarios in IT-1 Headlamp' })).getAllByRole('link').map((link) => link.textContent)).toEqual(['TS-2 Replayed command'])

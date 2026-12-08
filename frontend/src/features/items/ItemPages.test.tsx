@@ -474,17 +474,17 @@ describe('review findings', () => {
 })
 
 describe('project from the backend', () => {
-  // Only items are connected for real projects so far; the example project keeps its mocked content (#250).
+  // Items and assets are connected for real projects so far; the example project keeps its mocked scenarios (#250, #251).
   const battery = '/projects/battery-security'
 
-  it('opens the workspace with the items of the project and offers only Item in the "+ New" menu', async () => {
+  it('opens the workspace with the items of the project and offers only Item and Asset in the "+ New" menu', async () => {
     const api = createMockItemApi()
     const item = await api.items.create('battery-security', { name: 'Battery ECU', scope_type: 'ITEM' })
     const { user } = renderApp(battery, api)
 
     expect(await within(tree()).findByRole('link', { name: 'Battery ECU' })).toHaveAttribute('href', `${battery}/items/${item.id}`)
     await user.click(within(tree()).getByRole('button', { name: 'New' }))
-    expect(screen.getAllByRole('menuitem').map((entry) => entry.textContent)).toEqual(['Item'])
+    expect(screen.getAllByRole('menuitem').map((entry) => entry.textContent)).toEqual(['Item', 'Asset', 'Damage scenario'])
   })
 
   it('warns before deleting that everything below the item is deleted too', async () => {
@@ -499,15 +499,18 @@ describe('project from the backend', () => {
     await waitFor(async () => expect(await api.items.list('battery-security')).toEqual([]))
   })
 
-  it('shows Assets and Risks as placeholders, without the asset count', async () => {
+  it('shows the assets of the item without the columns that need the scenarios, and Risks as a placeholder', async () => {
     const api = createMockItemApi()
     const item = await api.items.create('battery-security', { name: 'Battery ECU', scope_type: 'ITEM' })
+    await api.content.addAsset('battery-security', item.id, { name: 'Cell voltages', properties: ['I'] })
     const { user } = renderApp(`${battery}/items/${item.id}/assets`, api)
 
-    expect(await screen.findByText('Assets: not implemented yet')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Add asset' })).not.toBeInTheDocument()
+    const table = await screen.findByRole('table')
+    expect(await within(table).findByRole('link', { name: 'Cell voltages' })).toBeInTheDocument()
+    expect(within(table).getAllByRole('columnheader').map((cell) => cell.textContent)).toEqual(['ID', 'Asset', 'Properties'])
+    expect(screen.getByRole('link', { name: 'Assets (1)' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Add asset' })).toBeInTheDocument()
     await user.click(screen.getByRole('link', { name: 'Risks' }))
     expect(await screen.findByText('Risks: not implemented yet')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Assets' })).toBeInTheDocument()
   })
 })

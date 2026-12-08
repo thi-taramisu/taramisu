@@ -189,6 +189,10 @@
   "attackPathCount_other": "{{count, number}} attack paths",
   "deleteItemChildren": "This also deletes its {{elements}}. ",
   "deleteItemContentUnknown": "Everything below the item, such as its assets and scenarios, is deleted with it. ",
+  "deleteAsset": "Delete asset",
+  "deleteAssetTitle": "Delete \"{{name}}\"?",
+  "deleteAssetLinks": "Its cybersecurity properties and their links to damage and threat scenarios are deleted with it; the scenarios themselves remain. ",
+  "deleteAssetError": "The asset could not be deleted. Please try again.",
   "omitRequiresRating": "{{category}} can only be omitted if another category is rated.",
   "omitRequiresRationale": "A rationale is required to omit {{category}}.",
   "clearCategory": "Clear {{category}}",
@@ -544,5 +548,12 @@
     "treeHint": "Will appear in the tree below the item.",
     "createError": "The asset could not be created. Please try again.",
     "similarExisting": "Similar existing:"
-  }
+  },
+  "deleteDamageScenario": "Delete damage scenario",
+  "deleteDamageScenarioTitle": "Delete “{{name}}”?",
+  "deleteDamageScenarioWarning": "Its impact ratings and links will also be deleted. This cannot be undone.",
+  "deleteDamageScenarioError": "The damage scenario could not be deleted. Please try again.",
+  "concurrentChange": "This element was changed by someone else. Reload the page before saving or deleting it.",
+  "threatCrudPending": "Threat scenario links will be available when the threat scenario API is connected.",
+  "partialRatingsError": "Some ratings may already have been saved. Stored ratings are reloaded; your draft is kept."
 }

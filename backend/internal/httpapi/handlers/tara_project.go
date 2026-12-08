@@ -28,6 +28,9 @@ type TaraProjectStore interface {
 	DeleteTaraProject(context.Context, db.Actor, pgtype.UUID, db.VersionCheck) error
 	ExportProject(context.Context, pgtype.UUID) (db.ProjectExport, error)
 	ProjectImportStore
+	AddProjectFavorite(context.Context, db.AddProjectFavoriteParams) error
+	RemoveProjectFavorite(context.Context, db.RemoveProjectFavoriteParams) error
+	IsProjectFavorite(context.Context, db.IsProjectFavoriteParams) (bool, error)
 }
 
 type TaraProject struct {
@@ -42,6 +45,7 @@ func NewTaraProject(store TaraProjectStore, access ProjectAccessStore) *TaraProj
 func (h *TaraProject) Register(api huma.API) {
 	const collection = "/api/v1/projects"
 	const member = collection + "/{id}"
+	const favorite = member + "/favorite"
 	api.OpenAPI().Tags = append(api.OpenAPI().Tags, &huma.Tag{
 		Name: "Tara Project", Description: "Create, read, replace, update and delete TARA projects.",
 	})
@@ -63,6 +67,13 @@ func (h *TaraProject) Register(api huma.API) {
 	del.DefaultStatus = http.StatusNoContent
 	del.Description = "Owner only. The project disappears for all members at once, with all its content, and is deleted permanently after a grace period (30 days by default). Until then, an operator can restore it."
 	Register(api, del, project(PermManage).AllowArchived(), h.Delete)
+	// Favourites are personal, so every role may set them (PermRead).
+	addFavorite := op("add-tara-project-favorite", http.MethodPut, favorite, "Mark a TARA project as a favourite of the caller")
+	addFavorite.DefaultStatus = http.StatusNoContent
+	Register(api, addFavorite, project(PermRead), h.AddFavorite)
+	removeFavorite := op("remove-tara-project-favorite", http.MethodDelete, favorite, "Remove a TARA project from the caller's favourites")
+	removeFavorite.DefaultStatus = http.StatusNoContent
+	Register(api, removeFavorite, project(PermRead), h.RemoveFavorite)
 }
 
 type TaraProjectBody struct {
@@ -73,8 +84,10 @@ type TaraProjectBody struct {
 	Description         *string    `json:"description,omitempty"`
 	CreatedAt           time.Time  `json:"created_at"`
 	// Role is the caller's highest role in the project.
-	Role    db.ProjectRole `json:"role" enum:"VIEWER,EDITOR,OWNER"`
-	Version int32          `json:"version" doc:"Raised by every change of the settings; send it as If-Match to change or delete the project."`
+	Role db.ProjectRole `json:"role" enum:"VIEWER,EDITOR,OWNER"`
+	// IsFavorite tells whether the caller marked the project as a favourite.
+	IsFavorite bool  `json:"is_favorite"`
+	Version    int32 `json:"version" doc:"Raised by every change of the settings; send it as If-Match to change or delete the project."`
 }
 
 type TaraProjectOutput struct {
@@ -88,6 +101,7 @@ type TaraProjectListOutput struct {
 
 type ListTaraProjectsInput struct {
 	Archived OptionalBoolQuery `query:"archived" doc:"true: archived only; false: active only; omitted: both"`
+	Favorite bool              `query:"favorite" doc:"Return only the caller's favourite projects."`
 }
 
 // OptionalBoolQuery distinguishes an omitted query flag from explicit false.
@@ -159,7 +173,7 @@ func (h *TaraProject) Create(ctx context.Context, in *CreateTaraProjectInput) (*
 	if err != nil {
 		return nil, err
 	}
-	return toTaraProjectOutput(db.TaraProject{ID: p.ID, Name: p.Name, Description: p.Description, CreatedAt: p.CreatedAt, Version: p.Version}, db.ProjectRoleOWNER), nil
+	return toTaraProjectOutput(db.TaraProject{ID: p.ID, Name: p.Name, Description: p.Description, CreatedAt: p.CreatedAt, Version: p.Version}, db.ProjectRoleOWNER, false), nil
 }
 
 // List returns only projects the caller has a role in.
@@ -172,7 +186,9 @@ func (h *TaraProject) List(ctx context.Context, in *ListTaraProjectsInput) (*Tar
 	if in.Archived.Set {
 		archived = &in.Archived.Value
 	}
-	projects, err := h.store.ListTaraProjects(ctx, db.ListTaraProjectsParams{UserID: userID, GroupIds: callerGroups(ctx), Archived: archived})
+	projects, err := h.store.ListTaraProjects(ctx, db.ListTaraProjectsParams{
+		UserID: userID, GroupIds: callerGroups(ctx), Archived: archived, OnlyFavorites: in.Favorite,
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -180,7 +196,7 @@ func (h *TaraProject) List(ctx context.Context, in *ListTaraProjectsInput) (*Tar
 	for _, p := range projects {
 		out.Body = append(out.Body, toTaraProjectBody(db.TaraProject{
 			ID: p.ID, Name: p.Name, Description: p.Description, CreatedAt: p.CreatedAt, DefaultRatingMethod: p.DefaultRatingMethod, ArchivedAt: p.ArchivedAt, Version: p.Version,
-		}, p.Role))
+		}, p.Role, p.IsFavorite))
 	}
 	return out, nil
 }
@@ -190,7 +206,7 @@ func (h *TaraProject) Get(ctx context.Context, _ *TaraProjectIDInput) (*TaraProj
 	if err != nil {
 		return nil, mapTaraProjectError(err)
 	}
-	return toTaraProjectOutput(p, RoleFromContext(ctx)), nil
+	return h.output(ctx, p)
 }
 
 func (h *TaraProject) Replace(ctx context.Context, in *ReplaceTaraProjectInput) (*TaraProjectOutput, error) {
@@ -238,7 +254,7 @@ func (h *TaraProject) changeSettings(ctx context.Context, precondition IfMatch, 
 	if err != nil {
 		return nil, mapTaraProjectError(err)
 	}
-	return toTaraProjectOutput(p, RoleFromContext(ctx)), nil
+	return h.output(ctx, p)
 }
 
 type DeleteTaraProjectInput struct {
@@ -258,6 +274,37 @@ func (h *TaraProject) Delete(ctx context.Context, in *DeleteTaraProjectInput) (*
 	return nil, nil
 }
 
+// AddFavorite marks the project as a favourite of the caller. Repeating it changes nothing.
+func (h *TaraProject) AddFavorite(ctx context.Context, _ *TaraProjectIDInput) (*struct{}, error) {
+	userID, err := callerID(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return nil, h.store.AddProjectFavorite(ctx, db.AddProjectFavoriteParams{UserID: userID, ProjectID: projectIDFromContext(ctx)})
+}
+
+// RemoveFavorite removes the project from the caller's favourites. Repeating it changes nothing.
+func (h *TaraProject) RemoveFavorite(ctx context.Context, _ *TaraProjectIDInput) (*struct{}, error) {
+	userID, err := callerID(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return nil, h.store.RemoveProjectFavorite(ctx, db.RemoveProjectFavoriteParams{UserID: userID, ProjectID: projectIDFromContext(ctx)})
+}
+
+// output adds the caller's role and favourite flag to a single project.
+func (h *TaraProject) output(ctx context.Context, p db.TaraProject) (*TaraProjectOutput, error) {
+	userID, err := callerID(ctx)
+	if err != nil {
+		return nil, err
+	}
+	favorite, err := h.store.IsProjectFavorite(ctx, db.IsProjectFavoriteParams{UserID: userID, ProjectID: p.ID})
+	if err != nil {
+		return nil, err
+	}
+	return toTaraProjectOutput(p, RoleFromContext(ctx), favorite), nil
+}
+
 func parseUUID(s string) (pgtype.UUID, error) {
 	var id pgtype.UUID
 	if err := id.Scan(s); err != nil {
@@ -273,7 +320,7 @@ func mapTaraProjectError(err error) error {
 	return err
 }
 
-func toTaraProjectBody(p db.TaraProject, role db.ProjectRole) TaraProjectBody {
+func toTaraProjectBody(p db.TaraProject, role db.ProjectRole, favorite bool) TaraProjectBody {
 	var archivedAt *time.Time
 	if p.ArchivedAt.Valid {
 		archivedAt = &p.ArchivedAt.Time
@@ -286,6 +333,7 @@ func toTaraProjectBody(p db.TaraProject, role db.ProjectRole) TaraProjectBody {
 		Description:         p.Description,
 		CreatedAt:           p.CreatedAt.Time,
 		Role:                role,
+		IsFavorite:          favorite,
 		Version:             p.Version,
 	}
 }
@@ -322,11 +370,11 @@ func (h *TaraProject) changeArchiveState(ctx context.Context, event string, upda
 	if err != nil {
 		return nil, mapTaraProjectError(err)
 	}
-	return toTaraProjectOutput(p, RoleFromContext(ctx)), nil
+	return h.output(ctx, p)
 }
 
-func toTaraProjectOutput(p db.TaraProject, role db.ProjectRole) *TaraProjectOutput {
-	return &TaraProjectOutput{ETag: etag(p.Version), Body: toTaraProjectBody(p, role)}
+func toTaraProjectOutput(p db.TaraProject, role db.ProjectRole, favorite bool) *TaraProjectOutput {
+	return &TaraProjectOutput{ETag: etag(p.Version), Body: toTaraProjectBody(p, role, favorite)}
 }
 
 // sameText reports whether two optional texts are equal; nil equals only nil.

@@ -523,7 +523,7 @@ describe('damage scenario impact', () => {
     await user.click(radio('Financial', 'Negligible'))
     await user.click(screen.getByRole('button', { name: 'Save' }))
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('could not be saved')
+    expect(await screen.findByRole('alert')).toHaveTextContent('Stored ratings are reloaded; your draft is kept.')
     expect(radio('Financial', 'Negligible')).toBeChecked()
   })
 

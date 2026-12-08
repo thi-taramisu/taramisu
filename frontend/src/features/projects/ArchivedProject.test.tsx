@@ -41,6 +41,14 @@ describe('archived project', () => {
     expect(screen.queryByRole('button', { name: 'Add asset' })).not.toBeInTheDocument()
   })
 
+  it('shows the asset page without "Delete asset"', async () => {
+    renderArchived(`${project}/assets/a-01`)
+    await findBanner()
+
+    expect(await screen.findByRole('heading', { name: /Headlamp on\/off command/ })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Delete asset' })).not.toBeInTheDocument()
+  })
+
   it('lists the relations of a damage scenario without changing them', async () => {
     renderArchived(`${project}/damage-scenarios/ds-01/relations`)
     await findBanner()

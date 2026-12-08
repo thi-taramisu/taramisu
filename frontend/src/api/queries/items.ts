@@ -1,8 +1,9 @@
+import { useSearchParams } from 'react-router-dom'
 import { useQueries, useQuery, useQueryClient, type QueryKey } from '@tanstack/react-query'
 import { useApi } from '../ApiProvider'
 import { useSessionMutation } from './session'
 import { isNotFound } from '../errors'
-import type { CiaProperty, NewAsset, PatchAssetBody } from '../models/asset'
+import type { Asset, CiaProperty, NewAsset, PatchAssetBody } from '../models/asset'
 import type { AttackFeasibilityRatingBody, AttackPathBody, PatchAttackPathBody } from '../models/attackPath'
 import type { DamageScenarioBody, ImpactRatingBody, PatchDamageScenarioBody } from '../models/damageScenario'
 import type { ItemDefinitionBody, PatchItemDefinitionBody } from '../models/item'
@@ -153,13 +154,16 @@ export function useDeleteItem(projectId: string, itemId: string) {
   })
 }
 
-/** Creates an asset in the given item; the item is part of the call, so one dialog can create in any item. */
+/**
+ * Creates an asset in the given item; the item is part of the call, so one dialog can create in any item. The views
+ * are refreshed after a failure too: the backend creates the asset before its properties, so it can exist anyway.
+ */
 export function useCreateAsset(projectId: string) {
   const api = useApi()
   const invalidate = useInvalidateProject(projectId)
   return useSessionMutation({
     mutationFn: ({ itemId, asset }: { itemId: string; asset: NewAsset }) => api.content.addAsset(projectId, itemId, asset),
-    onSuccess: invalidate,
+    onSettled: invalidate,
   })
 }
 
@@ -168,10 +172,34 @@ export function useAsset(projectId: string, assetId: string) {
   return useQuery({ queryKey: keys.asset(projectId, assetId), queryFn: () => api.assets.get(projectId, assetId) })
 }
 
+/** Refreshes the views after a failure too: the backend saves the fields and each property separately, so part can be saved. */
 export function useUpdateAsset(projectId: string, assetId: string) {
   const api = useApi()
   const invalidate = useInvalidateProject(projectId)
-  return useSessionMutation({ mutationFn: (body: PatchAssetBody) => api.assets.update(projectId, assetId, body), onSuccess: invalidate })
+  return useSessionMutation({
+    mutationFn: ({ body, seen }: { body: PatchAssetBody; seen?: Asset }) => api.assets.update(projectId, assetId, body, seen),
+    onSettled: invalidate,
+  })
+}
+
+/**
+ * Deletes an asset. Its own queries are left out of the refresh: refetching them would end in a 404 while its
+ * page is still mounted. If the page is opened again, the refetch shows the not-found state.
+ */
+export function useDeleteAsset(projectId: string, assetId: string) {
+  const api = useApi()
+  const queryClient = useQueryClient()
+  return useSessionMutation({
+    mutationFn: (version?: number) => api.assets.delete(projectId, assetId, version),
+    onSuccess: () => {
+      const own = keys.asset(projectId, assetId)
+      void queryClient.invalidateQueries({ queryKey: ['search'] })
+      return queryClient.invalidateQueries({
+        queryKey: keys.project(projectId),
+        predicate: (query) => !own.every((part, index) => query.queryKey[index] === part),
+      })
+    },
+  })
 }
 
 export function useAssetRelations(projectId: string, assetId: string) {
@@ -192,51 +220,80 @@ export function useSetAssetDamageLink(projectId: string, assetId: string) {
   })
 }
 
+/** Prefer the item from the URL/tree/cache over scanning a project's collections. */
+function useDamageItemId(projectId: string, id: string) {
+  const [params] = useSearchParams()
+  const client = useQueryClient()
+  const scenario = client.getQueryData<{ item_definition_id: string }>(keys.damageScenario(projectId, id))
+  return params.get('itemId') ?? scenario?.item_definition_id
+}
+
 export function useDamageScenario(projectId: string, damageScenarioId: string) {
+  const itemId = useDamageItemId(projectId, damageScenarioId)
   const api = useApi()
   return useQuery({
     queryKey: keys.damageScenario(projectId, damageScenarioId),
-    queryFn: () => api.damageScenarios.get(projectId, damageScenarioId),
+    queryFn: () => api.damageScenarios.get(projectId, damageScenarioId, itemId),
   })
 }
 
 export function useImpactRatings(projectId: string, damageScenarioId: string) {
+  const itemId = useDamageItemId(projectId, damageScenarioId)
   const api = useApi()
   return useQuery({
     queryKey: keys.impactRatings(projectId, damageScenarioId),
-    queryFn: () => api.damageScenarios.impactRatings(projectId, damageScenarioId),
+    queryFn: () => api.damageScenarios.impactRatings(projectId, damageScenarioId, itemId),
   })
 }
 
 export function useDamageScenarioRelations(projectId: string, damageScenarioId: string) {
+  const itemId = useDamageItemId(projectId, damageScenarioId)
   const api = useApi()
   return useQuery({
     queryKey: keys.damageScenarioRelations(projectId, damageScenarioId),
-    queryFn: () => api.damageScenarios.relations(projectId, damageScenarioId),
+    queryFn: () => api.damageScenarios.relations(projectId, damageScenarioId, itemId),
   })
 }
 
 export function useCreateDamageScenario(projectId: string) {
   const api = useApi()
   const invalidate = useInvalidateProject(projectId)
-  return useSessionMutation({ mutationFn: (body: DamageScenarioBody) => api.damageScenarios.create(projectId, body), onSuccess: invalidate })
+  return useSessionMutation({ mutationFn: (body: DamageScenarioBody) => api.damageScenarios.create(projectId, body), onSuccess: invalidate, onError: invalidate })
+}
+
+export function useDeleteDamageScenario(projectId: string, damageScenarioId: string, expectedVersion?: number) {
+  const itemId = useDamageItemId(projectId, damageScenarioId)
+  const api = useApi()
+  const queryClient = useQueryClient()
+  const invalidate = useInvalidateProject(projectId)
+  return useSessionMutation({
+    mutationFn: () => api.damageScenarios.delete(projectId, damageScenarioId, expectedVersion, itemId),
+    onSuccess: () => {
+      queryClient.removeQueries({ queryKey: keys.damageScenario(projectId, damageScenarioId) })
+      return invalidate()
+    },
+  })
 }
 
 export function useUpdateDamageScenario(projectId: string, damageScenarioId: string) {
+  const itemId = useDamageItemId(projectId, damageScenarioId)
   const api = useApi()
-  const invalidate = useInvalidateProject(projectId)
+  const storeSaved = useStoreSaved(projectId, keys.damageScenario(projectId, damageScenarioId))
   return useSessionMutation({
-    mutationFn: (body: PatchDamageScenarioBody) => api.damageScenarios.update(projectId, damageScenarioId, body),
-    onSuccess: invalidate,
+    mutationFn: (body: PatchDamageScenarioBody) => api.damageScenarios.update(projectId, damageScenarioId, body, itemId),
+    onSuccess: storeSaved,
   })
 }
 
 export function useUpdateImpactRatings(projectId: string, damageScenarioId: string) {
+  const itemId = useDamageItemId(projectId, damageScenarioId)
+  const queryClient = useQueryClient()
   const api = useApi()
-  const invalidate = useInvalidateProject(projectId)
+  const storeSaved = useStoreSaved(projectId, keys.impactRatings(projectId, damageScenarioId))
   return useSessionMutation({
-    mutationFn: (body: ImpactRatingBody[]) => api.damageScenarios.updateImpactRatings(projectId, damageScenarioId, body),
-    onSuccess: invalidate,
+    mutationFn: (body: ImpactRatingBody[]) => api.damageScenarios.updateImpactRatings(projectId, damageScenarioId, body, itemId),
+    onSuccess: storeSaved,
+    onError: () => queryClient.invalidateQueries({ queryKey: keys.impactRatings(projectId, damageScenarioId) }),
   })
 }
 
@@ -255,13 +312,14 @@ function useStoreSaved(projectId: string, key: QueryKey) {
 
 /** Links an asset with the given properties or changes them; no properties remove the link. */
 export function useSetDamageScenarioAssetLink(projectId: string, damageScenarioId: string) {
+  const itemId = useDamageItemId(projectId, damageScenarioId)
   const api = useApi()
   const storeSaved = useStoreSaved(projectId, keys.damageScenarioRelations(projectId, damageScenarioId))
   return useSessionMutation({
     mutationFn: ({ assetId, properties }: { assetId: string; properties: CiaProperty[] }) =>
       properties.length > 0
-        ? api.damageScenarios.linkAsset(projectId, damageScenarioId, assetId, properties)
-        : api.damageScenarios.unlinkAsset(projectId, damageScenarioId, assetId),
+        ? api.damageScenarios.linkAsset(projectId, damageScenarioId, assetId, properties, itemId)
+        : api.damageScenarios.unlinkAsset(projectId, damageScenarioId, assetId, itemId),
     onSuccess: storeSaved,
   })
 }
@@ -281,12 +339,13 @@ function useLinkMutation<Relations>(
 }
 
 export function useSetDamageScenarioThreatLink(projectId: string, damageScenarioId: string) {
+  const itemId = useDamageItemId(projectId, damageScenarioId)
   const api = useApi()
   return useLinkMutation(
     projectId,
     keys.damageScenarioRelations(projectId, damageScenarioId),
-    (id) => api.damageScenarios.linkThreatScenario(projectId, damageScenarioId, id),
-    (id) => api.damageScenarios.unlinkThreatScenario(projectId, damageScenarioId, id),
+    (id) => api.damageScenarios.linkThreatScenario(projectId, damageScenarioId, id, itemId),
+    (id) => api.damageScenarios.unlinkThreatScenario(projectId, damageScenarioId, id, itemId),
   )
 }
 

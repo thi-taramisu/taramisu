@@ -149,21 +149,25 @@ func (q *Queries) ListPurgeableTaraProjects(ctx context.Context, cutoff pgtype.T
 }
 
 const listTaraProjects = `-- name: ListTaraProjects :many
-SELECT p.id, p.name, p.description, p.archived_at, p.default_rating_method, p.created_at, p.version, max(a.project_role)::project_role AS role
+SELECT p.id, p.name, p.description, p.archived_at, p.default_rating_method, p.created_at, p.version, max(a.project_role)::project_role AS role,
+    bool_or(f.user_id IS NOT NULL)::boolean AS is_favorite
 FROM tara_project p
 JOIN project_role_assignment a ON a.tara_project_id = p.id
 LEFT JOIN iam_group g ON g.id = a.group_id
+LEFT JOIN project_favorite f ON f.tara_project_id = p.id AND f.user_id = $1
 WHERE p.deleted_at IS NULL
   AND (a.user_id = $1 OR g.external_iam_group_id = ANY($2::text[]))
   AND ($3::boolean IS NULL OR (p.archived_at IS NOT NULL) = $3::boolean)
 GROUP BY p.id
+HAVING NOT $4::boolean OR bool_or(f.user_id IS NOT NULL)
 ORDER BY p.created_at DESC, p.id
 `
 
 type ListTaraProjectsParams struct {
-	UserID   pgtype.UUID
-	GroupIds []string
-	Archived *bool
+	UserID        pgtype.UUID
+	GroupIds      []string
+	Archived      *bool
+	OnlyFavorites bool
 }
 
 type ListTaraProjectsRow struct {
@@ -175,12 +179,18 @@ type ListTaraProjectsRow struct {
 	CreatedAt           pgtype.Timestamptz
 	Version             int32
 	Role                ProjectRole
+	IsFavorite          bool
 }
 
-// List only projects the caller has a role in, with the caller's highest role. Projects marked as
-// deleted are left out.
+// List only projects the caller has a role in, with the caller's highest role and favourite flag.
+// Projects marked as deleted are left out. only_favorites restricts the list to the caller's favourites.
 func (q *Queries) ListTaraProjects(ctx context.Context, arg ListTaraProjectsParams) ([]ListTaraProjectsRow, error) {
-	rows, err := q.db.Query(ctx, listTaraProjects, arg.UserID, arg.GroupIds, arg.Archived)
+	rows, err := q.db.Query(ctx, listTaraProjects,
+		arg.UserID,
+		arg.GroupIds,
+		arg.Archived,
+		arg.OnlyFavorites,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -197,6 +207,7 @@ func (q *Queries) ListTaraProjects(ctx context.Context, arg ListTaraProjectsPara
 			&i.CreatedAt,
 			&i.Version,
 			&i.Role,
+			&i.IsFavorite,
 		); err != nil {
 			return nil, err
 		}
