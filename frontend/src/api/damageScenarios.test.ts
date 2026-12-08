@@ -16,7 +16,7 @@ let scenarios: (typeof scenario)[] = []
 let storedRatings: (ImpactRatingBody & { id: string; damage_scenario_id: string; version: number })[] = []
 let propertyLinks: { id: string; damage_scenario_id: string; asset_cybersecurity_property_id: string; version: number }[] = []
 const server = setupServer()
-beforeAll(() => server.listen({ onUnhandledRequest: 'error' }))
+beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
 afterEach(() => {
   server.resetHandlers()
   scenarios = []
