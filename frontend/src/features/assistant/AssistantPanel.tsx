@@ -10,7 +10,9 @@ import { AssistantError, useAskAssistant, type AssistantMessage } from '../../ap
 
 // The backend accepts at most 20 messages; older ones are dropped from the request, not from the view.
 const MAX_HISTORY = 20
-const SUGGESTIONS = ['Which projects do I have?', 'Which item definitions are in my projects?']
+// Both suggestions need only the project list. A question that reads every project can run into the limit of model
+// calls per question when the user has many projects.
+const SUGGESTIONS = ['Which projects do I have?', 'What is my role in each of my projects?']
 
 type Usage = { input_tokens: number; output_tokens: number }
 type ChatEntry = AssistantMessage & { toolsUsed?: string[]; usage?: Usage }
