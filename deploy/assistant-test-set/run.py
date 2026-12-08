@@ -13,8 +13,9 @@ record a new ID, so the runner reads the IDs from the export; {id:Path} in a que
 Upper and lower case do not matter. A name only counts as a whole name: "Headlamp ECU" inside "Headlamp ECU v2" or
 inside "Adaptive headlamp ECU" is not a hit.
 
-A question that the assistant gives up on (HTTP 502, for example after too many tool rounds) counts as wrong.
-Other failures (the model API stays busy, the stack is down) are errors and are not scored.
+A question that the assistant gives up on (it still asks for tools in its last tool round: HTTP 502 "the assistant
+did not finish its answer") counts as wrong. Other failures (the model API rejects the request or stays busy, the
+stack is down) are errors and are not scored.
 
 Model output varies, so --runs asks every question several times. All answers and the totals go to
 results/<time>.json; the totals are printed.
@@ -65,6 +66,10 @@ TRACE_ID_RE = re.compile(r"[0-9a-f]{32}")
 # The model API allows only short bursts of calls and then answers 429 for a few seconds. A question that hits
 # the limit is asked again after these waits (seconds), so a run does not lose it.
 RATE_LIMIT_WAITS = (10, 20, 40)
+
+# The detail of the 502 that the API sends when the model used up its tool rounds (assistantError in
+# backend/internal/httpapi/handlers/assistant.go).
+GAVE_UP = "the assistant did not finish its answer"
 
 # Models write typographic apostrophes and hyphens; the texts in questions.json use the plain ones.
 PLAIN = str.maketrans({"\u2018": "'", "\u2019": "'", "\u2010": "-", "\u2011": "-"})
@@ -200,8 +205,10 @@ def ask(stack: seed.Stack, text: str) -> dict[str, Any]:
     if status != 200:
         # An API error names its reason in "detail"; the proxy answers with an HTML page.
         detail = body.get("detail", body) if isinstance(body, dict) else " ".join(str(body).split())[:200]
-        # 502: the assistant gave up on the question; everything else says nothing about the assistant.
-        return {**result, "no_answer" if status == 502 else "error": f"HTTP {status}: {detail}"}
+        # Only this 502 is the assistant giving up on the question. Every other failure says nothing about the
+        # assistant, also another 502: the model API rejected the request, or the proxy did not reach the API.
+        gave_up = status == 502 and detail == GAVE_UP
+        return {**result, "no_answer" if gave_up else "error": f"HTTP {status}: {detail}"}
     return {
         **result,
         "answer": body["answer"],

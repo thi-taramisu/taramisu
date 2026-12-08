@@ -54,6 +54,27 @@ class ScoreTest(unittest.TestCase):
         self.assertTrue(score({}, f"No project has the ID {made_up} or IT-7.", asked=f"Name {made_up} and IT-7?")["correct"])
 
 
+class FakeStack:
+    """Answers every request with one prepared response."""
+
+    def __init__(self, status: int, body: object) -> None:
+        self.response = (status, body, {})
+
+    def send(self, *args: object, **kwargs: object) -> tuple:
+        return self.response
+
+
+class AskTest(unittest.TestCase):
+    def test_only_the_502_for_used_up_tool_rounds_counts_as_giving_up(self) -> None:
+        gave_up = run.ask(FakeStack(502, {"status": 502, "detail": "the assistant did not finish its answer"}), "?")
+        self.assertEqual(gave_up.get("no_answer"), "HTTP 502: the assistant did not finish its answer")
+        self.assertNotIn("error", gave_up)
+        for body in ({"status": 502, "detail": "the assistant could not process the request"}, "<html>502 Bad Gateway</html>"):
+            failed = run.ask(FakeStack(502, body), "?")
+            self.assertIn("HTTP 502", failed.get("error", ""))
+            self.assertNotIn("no_answer", failed)
+
+
 def model_call(time: str, messages: list[dict], output: str) -> dict:
     """One model call as Langfuse returns it: the request and the reply are JSON texts."""
     return {"type": "GENERATION", "startTime": time, "input": run.json.dumps({"messages": messages}), "output": output}

@@ -196,7 +196,8 @@ IDs; `{id:Headlamp ECU v2}` in a question becomes the ID. A name only counts as 
 The runner prints the totals and writes them with every answer to `results/<time>.json` (not committed):
 
 - **correct** and **wrong**, in total, per category and per run (minimum, mean, maximum: the spread between the runs).
-  A question the assistant gives up on (HTTP 502) is wrong; other failures are errors and are not scored.
+  A question the assistant gives up on (HTTP 502 "the assistant did not finish its answer") is wrong; other
+  failures, also every other 502, are errors and are not scored.
 - **invented IDs**, tokens and seconds per answer.
 - **tool rounds** (model calls per question) and **failed tool calls**, read from Langfuse if `iam/.env` names one
   (see above); without Langfuse they are left out. A tool call also fails when the tool is right to refuse, for
