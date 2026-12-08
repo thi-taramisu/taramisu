@@ -32,10 +32,12 @@ var versionedOperations = []string{
 
 // unversioned change records that have nothing to overwrite: a link has no fields besides its two
 // ends, an attachment cannot be edited, and deleting one that is already gone returns 404. A title
-// image is replaced as a whole and removing it is idempotent; both raise the project's version.
+// image is replaced as a whole and removing it is idempotent; both raise the project's version. A
+// favourite is a personal flag without fields; setting and removing it is idempotent.
 var unversioned = []string{
 	"delete-threat-damage-link", "delete-threat-attack-path-link", "delete-attachment",
 	"replace-project-title-image", "delete-project-title-image",
+	"add-tara-project-favorite", "remove-tara-project-favorite",
 }
 
 // TestEveryChangeIsDeclaredForVersions makes adding a PUT, PATCH, or DELETE a conscious decision about

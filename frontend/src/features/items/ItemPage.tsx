@@ -5,14 +5,13 @@ import { isNotFound } from '../../api/errors'
 import { useItem, useItemAssets } from '../../api/queries/items'
 import { useTranslation } from 'react-i18next'
 import { useProjectAccess } from '../../api/queries/projects'
-import { canShowElements } from '../../api/projectFeatures'
 
 /** Item page: header from the item API, delete action and the asset count on the Assets tab. */
 export function ItemPage() {
   const { t } = useTranslation()
   const { projectId = '', entityId = '' } = useParams()
   const item = useItem(projectId, entityId)
-  const assets = useItemAssets(projectId, entityId, { enabled: canShowElements(projectId, 'assets') })
+  const assets = useItemAssets(projectId, entityId)
   const { canEdit } = useProjectAccess(projectId)
 
   if (isNotFound(item.error)) {
@@ -46,7 +45,7 @@ export function ItemPage() {
               {t('ui:refreshItemError')}
             </p>
           )}
-          {canEdit && <DeleteItemDialog item={item.data} />}
+          {canEdit && <DeleteItemDialog projectId={projectId} item={item.data} />}
         </>
       }
       tabLabels={assets.data ? { assets: t('navigation.assetsWithCount', { count: assets.data.length }) } : undefined}
