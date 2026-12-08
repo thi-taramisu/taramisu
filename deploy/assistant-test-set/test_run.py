@@ -81,6 +81,18 @@ class AskTest(unittest.TestCase):
             self.assertNotIn("no_answer", failed)
 
 
+    def test_a_200_that_is_not_the_assistants_response_is_an_error(self) -> None:
+        answer = {"answer": "It has one item.", "tools_used": ["list_projects"], "usage": {"input_tokens": 9, "output_tokens": 3}}
+        asked = run.ask(FakeStack(200, answer), "?")
+        self.assertEqual((asked["answer"], asked["tools_used"], asked["input_tokens"], asked["output_tokens"]),
+                         ("It has one item.", ["list_projects"], 9, 3))
+        for body in ("<html>Welcome</html>", {"answer": "It has one item."}, {"usage": {"input_tokens": 9, "output_tokens": 3}},
+                     {"answer": "It has one item.", "usage": {}}, ["It has one item."], None):
+            failed = run.ask(FakeStack(200, body), "?")
+            self.assertIn("HTTP 200 without an answer", failed.get("error", ""), body)
+            self.assertNotIn("answer", failed)
+
+
 def model_call(time: str, messages: list[dict], output: str) -> dict:
     """One model call as Langfuse returns it: the request and the reply are JSON texts."""
     return {"type": "GENERATION", "startTime": time, "input": run.json.dumps({"messages": messages}), "output": output}

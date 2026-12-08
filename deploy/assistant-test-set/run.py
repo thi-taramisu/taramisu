@@ -211,12 +211,16 @@ def ask(stack: seed.Stack, text: str) -> dict[str, Any]:
         # assistant, also another 502: the model API rejected the request, or the proxy did not reach the API.
         gave_up = status == 502 and detail == GAVE_UP
         return {**result, "no_answer" if gave_up else "error": f"HTTP {status}: {detail}"}
+    usage = body.get("usage") if isinstance(body, dict) else None
+    if not (isinstance(usage, dict) and isinstance(body.get("answer"), str) and {"input_tokens", "output_tokens"} <= set(usage)):
+        # Not the assistant's response, for example a fallback page of a proxy. The run goes on with the next question.
+        return {**result, "error": f"HTTP 200 without an answer: {' '.join(str(body).split())[:200]}"}
     return {
         **result,
         "answer": body["answer"],
         "tools_used": body.get("tools_used") or [],
-        "input_tokens": body["usage"]["input_tokens"],
-        "output_tokens": body["usage"]["output_tokens"],
+        "input_tokens": usage["input_tokens"],
+        "output_tokens": usage["output_tokens"],
     }
 
 
