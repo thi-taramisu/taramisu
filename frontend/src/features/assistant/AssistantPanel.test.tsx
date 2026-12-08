@@ -13,6 +13,7 @@ import { AuthContext, defaultAuthContext, type AuthContextValue } from '../../au
 import { ProjectListPage } from '../../pages/ProjectListPage'
 import { WorkspaceLayout } from '../workspace/WorkspaceLayout'
 import { AssistantPanel } from './AssistantPanel'
+import { AssistantProvider } from './AssistantProvider'
 
 const baseUrl = 'http://api.test'
 const assistantUrl = `${baseUrl}/api/v1/assistant`
@@ -25,21 +26,50 @@ afterAll(() => server.close())
 
 const signedIn: AuthContextValue = { ...defaultAuthContext, status: 'authenticated', accessToken: 'token' }
 
-function renderAt(path: string, ui: ReactNode, auth: AuthContextValue) {
-  render(
-    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+/** The app's providers around ui. Rendering the result again with another auth changes the session. */
+function providers(path: string, ui: ReactNode) {
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  const api = { client: createApiClient({ baseUrl }), ...createMockItemApi() }
+  return (auth: AuthContextValue) => (
+    <QueryClientProvider client={queryClient}>
       <AuthContext.Provider value={auth}>
-        <ApiProvider api={{ client: createApiClient({ baseUrl }), ...createMockItemApi() }}>
-          <MemoryRouter initialEntries={[path]}>{ui}</MemoryRouter>
+        <ApiProvider api={api}>
+          <AssistantProvider>
+            <MemoryRouter initialEntries={[path]}>{ui}</MemoryRouter>
+          </AssistantProvider>
         </ApiProvider>
       </AuthContext.Provider>
-    </QueryClientProvider>,
+    </QueryClientProvider>
   )
+}
+
+function renderAt(path: string, ui: ReactNode, auth: AuthContextValue) {
+  render(providers(path, ui)(auth))
   return userEvent.setup()
 }
 
 function renderPanel(onClose = () => {}, auth = signedIn) {
   return renderAt('/projects/headlamp', <AssistantPanel open onClose={onClose} />, auth)
+}
+
+const noUsage = { input_tokens: 0, output_tokens: 0 }
+
+/** Answers the questions with "Answer 1", "Answer 2" and so on and holds the second answer back until release() is called. */
+function holdSecondAnswer() {
+  let release: (() => void) | undefined
+  const held = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  const bodies: unknown[] = []
+  server.use(
+    http.post(assistantUrl, async ({ request }) => {
+      bodies.push(await request.json())
+      const number = bodies.length
+      if (number === 2) await held
+      return HttpResponse.json({ answer: `Answer ${number}`, tools_used: [], usage: noUsage })
+    }),
+  )
+  return { bodies, release: () => release?.() }
 }
 
 describe('AssistantPanel', () => {
@@ -183,6 +213,36 @@ describe('AssistantPanel', () => {
 
     expect(onClose).toHaveBeenCalledOnce()
   })
+
+  it('forgets the conversation and an answer that is on its way when the user signs out', async () => {
+    // The conversation lives above the pages, so it does not end with them. Whoever signs in next in this browser
+    // must not see it, and must not get the answer to a question of the user before.
+    const { bodies, release } = holdSecondAnswer()
+    const tree = providers('/projects/headlamp', <AssistantPanel open onClose={() => {}} />)
+    const { rerender } = render(tree(signedIn))
+    const user = userEvent.setup()
+    const input = screen.getByRole('textbox', { name: 'Message to the assistant' })
+    await user.type(input, 'First{Enter}')
+    await screen.findByText('Answer 1')
+    await user.type(input, 'Second{Enter}')
+    await screen.findByText('Thinking…')
+
+    rerender(tree(defaultAuthContext))
+
+    await waitFor(() => expect(screen.queryByText('Answer 1')).not.toBeInTheDocument())
+    expect(screen.queryByText('First')).not.toBeInTheDocument()
+    expect(screen.queryByText('Second')).not.toBeInTheDocument()
+
+    rerender(tree(signedIn))
+    // The next session does not wait for the answer of the last one either.
+    expect(screen.queryByText('Thinking…')).not.toBeInTheDocument()
+    release()
+    await user.type(input, 'Third{Enter}')
+    await screen.findByText('Answer 3')
+
+    expect(screen.queryByText('Answer 2')).not.toBeInTheDocument()
+    expect(bodies[2]).toEqual({ messages: [{ role: 'user', content: 'Third' }] })
+  })
 })
 
 // The list page and the workspace share the panel and its open state; both show it only when enabled (#393).
@@ -228,6 +288,33 @@ describe('AssistantPanel on the project list', () => {
     expect(await screen.findByRole('navigation', { name: 'Project elements' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Assistant' })).toHaveAttribute('aria-pressed', 'true')
     expect(screen.getByRole('complementary', { name: 'Assistant' })).toBeInTheDocument()
+  })
+
+  it('keeps the conversation and an answer that is on its way when a project is opened', async () => {
+    const { bodies, release } = holdSecondAnswer()
+    const user = renderAt('/projects', pages, signedIn)
+    await user.click(await screen.findByRole('button', { name: 'Assistant' }))
+    const input = screen.getByRole('textbox', { name: 'Message to the assistant' })
+    await user.type(input, 'First{Enter}')
+    await screen.findByText('Answer 1')
+    await user.type(input, 'Second{Enter}')
+
+    const allProjects = (await screen.findByRole('heading', { name: 'All Projects' })).closest('section')
+    await user.click(await within(allProjects!).findByRole('link', { name: 'Battery Security' }))
+    await screen.findByRole('navigation', { name: 'Project elements' })
+
+    // The workspace has a panel of its own. It shows what was asked on the project list.
+    const panel = screen.getByRole('complementary', { name: 'Assistant' })
+    expect(input).not.toBeInTheDocument()
+    expect(within(panel).getByText('First')).toBeInTheDocument()
+    expect(within(panel).getByText('Answer 1')).toBeInTheDocument()
+    expect(within(panel).getByText('Second')).toBeInTheDocument()
+    expect(within(panel).getByText('Thinking…')).toBeInTheDocument()
+
+    release()
+
+    expect(await within(panel).findByText('Answer 2')).toBeInTheDocument()
+    expect(bodies).toHaveLength(2)
   })
 
   it('hides the assistant when the API reports it as disabled, even if the panel was left open', async () => {
