@@ -43,7 +43,13 @@ export function AppHeader({ collapsed, onToggleSidebar }: AppHeaderProps) {
             </Button>
           </>
         ) : (
-          <Button type="button" variant="outline" size="sm" onClick={() => void signIn()}>
+          // Back to this page after signing in, as after a sign-out in another tab.
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => void signIn(`${window.location.pathname}${window.location.search}${window.location.hash}`)}
+          >
             <LogIn className="size-4" />
             {t('navigation.signIn')}
           </Button>

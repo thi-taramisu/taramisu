@@ -1,3 +1,4 @@
+import { QueryClientContext } from '@tanstack/react-query'
 import { createContext, useContext, useMemo, type ReactNode } from 'react'
 import { createApiClient, type ApiClient } from './client'
 import { createItemApi } from './items'
@@ -40,25 +41,32 @@ export function ApiProvider({
   api?: Partial<Api>
   children: ReactNode
 }) {
-  const { accessToken, signOut } = useAuth()
-  // Created once, so the mocked parts of the projects survive a new token (and with it a new client).
+  const { getAccessToken, recoverSession } = useAuth()
+  // Absent in tests that render the API without queries.
+  const queryClient = useContext(QueryClientContext)
+  // Created once, so the mocked parts of the projects survive a new client.
   const projectMocks = useMemo(
     () => ({ extras: createMockProjectExtras(), example: createExampleProjectApi() }),
     [],
   )
-  // Created once, so edits in the item mocks survive a new token (and with it a new project service).
+  // Created once, so edits in the item mocks survive a new project service.
   const defaultMocks = useMemo(() => createMockItemApi(), [])
 
   const client = useMemo(
     () =>
       api?.client ??
       createApiClient({
-        getToken: () => accessToken,
-        onUnauthorized: () => {
-          void signOut({ localOnly: true })
+        // The token at request time, renewed first if needed: requests must not send a replaced or expired one.
+        getToken: getAccessToken,
+        // An expired token, or one another tab has replaced, is renewed first; the failed queries then load again.
+        onUnauthorized: (rejectedToken) => {
+          void recoverSession(rejectedToken).then((recovered) => {
+            // Several requests may fail with the same token; queries already loading again are not restarted.
+            if (recovered) void queryClient?.invalidateQueries(undefined, { cancelRefetch: false })
+          })
         },
       }),
-    [accessToken, api?.client, signOut],
+    [api?.client, getAccessToken, queryClient, recoverSession],
   )
   const defaultProjects = useMemo(() => createProjectApi(client, projectMocks), [client, projectMocks])
   const defaultItems = useMemo(() => createItemApi(client, defaultMocks), [client, defaultMocks])

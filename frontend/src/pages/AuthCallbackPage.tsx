@@ -8,7 +8,7 @@ export function AuthCallbackPage() {
   const { t } = useTranslation()
   const [searchParams] = useSearchParams()
   const navigate = useNavigate()
-  const { completeCallback, signIn } = useAuth()
+  const { completeCallback, signIn, status } = useAuth()
   const [failed, setFailed] = useState(false)
   const handledRef = useRef(false)
 
@@ -20,8 +20,9 @@ export function AuthCallbackPage() {
       .then((returnTo) => {
         navigate(returnTo, { replace: true })
       })
-      .catch(() => setFailed(true))
-  }, [completeCallback, navigate, searchParams])
+      // A code already used (a duplicated or restored callback tab): if the browser is signed in, carry on.
+      .catch(() => (status === 'authenticated' ? navigate('/projects', { replace: true }) : setFailed(true)))
+  }, [completeCallback, navigate, searchParams, status])
 
   if (failed) {
     return (
