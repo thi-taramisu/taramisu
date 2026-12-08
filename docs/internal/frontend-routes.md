@@ -64,6 +64,9 @@ Auth values: public means no login, user means logged in, and read, write and ma
 [project roles](architecture/iam/project-roles.md#permissions): read for Viewer, Editor and Owner, write (`edit`) for Editor and
 Owner, manage for Owner only. Route guards follow with the frontend role ticket.
 
+Project files (#415): import a JSON export from the project list to open the newly created project.
+General settings offers a JSON download for server-backed projects.
+
 Projects (#248): the list, creating, renaming (Settings, General), archiving, restoring (#361) and deleting use `/api/v1/projects`.
 Favorites, owner and image are mocked in memory until they are connected (#375 favorites). Every project opens its workspace and has
 its settings, and the settings' Back link leads to the workspace.
