@@ -539,6 +539,9 @@ func TestAssistantTraceIsTheRequestID(t *testing.T) {
 			if w.Code != http.StatusBadGateway {
 				t.Fatalf("status = %d, want 502", w.Code)
 			}
+			if len(model.requests) < 2 {
+				t.Fatalf("model calls = %d, want several that share one trace ID", len(model.requests))
+			}
 			for i, req := range model.requests {
 				if !tc.wantTrace(req.TraceID, w.Header().Get(logging.RequestIDHeader)) {
 					t.Errorf("model call %d: trace ID = %q, X-Request-ID = %q", i, req.TraceID, w.Header().Get(logging.RequestIDHeader))
