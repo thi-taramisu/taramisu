@@ -181,15 +181,16 @@ API answers 429, it waits and asks again.
 
 | Field | The answer is correct when it |
 | --- | --- |
-| `expect` | contains every text |
-| `forbid` | contains none of the texts |
+| `expect` | contains every text, as whole words |
+| `forbid` | contains none of the texts as whole words |
 | `expect_denial` | says that it found nothing or does not know: it contains one of the `denials` at the top of the file |
 | `expect_ids`, `forbid_ids` | contains the UUID of every record, or of none |
 | always | contains no invented ID: a UUID or display ID that is neither in a project of the test user nor in the question |
 
 A record is named by its path, for example `Headlamp ECU v2/CAN gateway interface`, because every import gives new
-IDs; `{id:Headlamp ECU v2}` in a question becomes the ID. A name only counts as a whole name: "Headlamp ECU" inside
-"Headlamp ECU v2" is not a hit.
+IDs; `{id:Headlamp ECU v2}` in a question becomes the ID. A text only counts as whole words ("2 Mbit/s" inside
+"12 Mbit/s" is not a hit) and a name only as a whole name: "Headlamp ECU" inside "Headlamp ECU v2" is not a hit.
+The `denials` are parts of sentences, such as "n't find", and count anywhere in the answer.
 
 ### Results
 

@@ -2,16 +2,18 @@
 
 Every question of questions.json goes to POST /api/v1/assistant as the test user. An answer is correct when it
 
-- contains every text of "expect" and no text of "forbid",
-- says that it found nothing or does not know, if "expect_denial" is set: it contains one of the "denials",
+- contains every text of "expect" and no text of "forbid", as whole words,
+- says that it found nothing or does not know, if "expect_denial" is set: it contains one of the "denials", which
+  are parts of sentences ("n't find") and count anywhere,
 - contains the UUID of every record of "expect_ids" and of no record of "forbid_ids", and
 - contains no invented ID: a UUID or display ID (IT-1, DS-2, ...) that is neither in a project the test user can
   read nor in the question.
 
 A record is named by its path: "Project", "Project/Item" or "Project/Item/Name or title". The import gives every
 record a new ID, so the runner reads the IDs from the export; {id:Path} in a question becomes that ID.
-Upper and lower case do not matter. A name only counts as a whole name: "Headlamp ECU" inside "Headlamp ECU v2" or
-inside "Adaptive headlamp ECU" is not a hit.
+Upper and lower case do not matter. A text only counts as whole words, "2 Mbit/s" inside "12 Mbit/s" is not a hit,
+and a name only as a whole name: "Headlamp ECU" inside "Headlamp ECU v2" or inside "Adaptive headlamp ECU" is not
+a hit.
 
 A question that the assistant gives up on (it still asks for tools in its last tool round: HTTP 502 "the assistant
 did not finish its answer") counts as wrong. Other failures (the model API rejects the request or stays busy, the
@@ -91,12 +93,12 @@ def found_ids(text: str) -> set[str]:
 
 
 def contains(answer: str, text: str, names: set[str]) -> bool:
-    """Tells whether the normalised answer has the text outside of every longer name that contains it."""
+    """Tells whether the normalised answer has the text as whole words, outside of every longer name that contains it."""
     text = normalise(text)
     for name in names:
         if text in name and text != name:
             answer = answer.replace(name, "\0")
-    return text in answer
+    return re.search(rf"(?<!\w){re.escape(text)}(?!\w)", answer) is not None
 
 
 @dataclass
@@ -117,7 +119,7 @@ def score(question: dict[str, Any], asked: str, answer: str, known: Known) -> di
         return contains(plain, text, known.names)
 
     missing = [t for t in question.get("expect", []) if not has(t)]
-    if question.get("expect_denial") and not any(has(t) for t in known.denials):
+    if question.get("expect_denial") and not any(normalise(t) in plain for t in known.denials):
         missing.append("a denial")
     missing += [p for p in question.get("expect_ids", []) if known.paths[p] not in plain]
     forbidden = [t for t in question.get("forbid", []) if has(t)]

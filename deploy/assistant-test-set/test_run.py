@@ -31,6 +31,12 @@ class ScoreTest(unittest.TestCase):
         self.assertFalse(score(question, "The item is the Adaptive headlamp ECU.")["correct"])
         self.assertTrue(score(question, "Headlamp ECU v2 and headlamp ecu have it.")["correct"])
 
+    def test_a_text_inside_a_longer_word_or_number_is_no_hit(self) -> None:
+        self.assertTrue(score({"forbid": ["2 Mbit/s"]}, "CAN FD at up to 12 Mbit/s.")["correct"])
+        self.assertEqual(score({"expect": ["2 Mbit/s"]}, "CAN FD at up to 12 Mbit/s.")["missing"], ["2 Mbit/s"])
+        self.assertEqual(score({"expect": ["Headlamp ECU"]}, "Both Headlamp ECUs have it.")["missing"], ["Headlamp ECU"])
+        self.assertTrue(score({"expect": ["Headlamp ECU", "2 Mbit/s"]}, "**Headlamp ECU**: (2 Mbit/s).")["correct"])
+
     def test_forbidden_text_and_missing_text_make_an_answer_wrong(self) -> None:
         question = {"expect": ["500 kbit/s"], "forbid": ["2 Mbit/s"]}
         self.assertTrue(score(question, "Classic CAN at 500 kbit/s.")["correct"])
