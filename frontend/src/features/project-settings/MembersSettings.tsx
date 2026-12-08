@@ -1,3 +1,4 @@
+import { useActionToast } from '@/components/toast/useActionToast'
 import { useTranslation } from 'react-i18next'
 import { useState } from 'react'
 import { CircleX } from 'lucide-react'
@@ -16,14 +17,20 @@ function isLastOwner(member: Member, members: Member[]) {
 
 export function MembersSettings() {
   const { t } = useTranslation()
+  const notify = useActionToast()
   const [members, setMembers] = useState<Member[]>(headlampMembers)
   const [memberToRemove, setMemberToRemove] = useState<Member | null>(null)
 
   function changeRole(id: string, role: ProjectRole) {
+    const member = members.find((entry) => entry.id === id)
+    if (!member || isLastOwner(member, members) || member.role === role) return
+    notify({ tone: 'success', title: t('feedback.memberRoleChanged', { name: member.email }), description: t('feedback.localOnly') })
     setMembers((prev) => prev.map((m) => (m.id === id && !isLastOwner(m, prev) ? { ...m, role } : m)))
   }
 
   function remove(member: Member) {
+    if (isLastOwner(member, members)) return
+    notify({ tone: 'success', title: t('feedback.memberRemoved', { name: member.email }), description: t('feedback.localOnly') })
     setMembers((prev) => (isLastOwner(member, prev) ? prev : prev.filter((m) => m.id !== member.id)))
     setMemberToRemove(null)
   }
@@ -33,9 +40,10 @@ export function MembersSettings() {
       <div className="flex items-center justify-between gap-4">
         <h1 className="text-lg font-semibold">{t('navigation.members')}</h1>
         <AddMemberDialog
-          onAdd={(member) =>
+          onAdd={(member) => {
             setMembers((prev) => [...prev, { ...member, id: crypto.randomUUID(), added: new Date().toISOString().slice(0, 10) }])
-          }
+            notify({ tone: 'success', title: t('feedback.memberAdded', { name: member.email }), description: t('feedback.localOnly') })
+          }}
         />
       </div>
       <Table>

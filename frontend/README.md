@@ -130,6 +130,18 @@ Each login owns a query client. Signing out or restoring a different session dis
 Refreshing the current login keeps its cache. Mutations use `useSessionMutation` to skip cache updates and optimistic rollbacks
 when the session ends before a request completes.
 
+## Action feedback
+
+Use `useActionToast()` from `components/toast/` for the outcome of an explicit action. It uses the shared Sonner card from #388
+([ADR 0008](../docs/internal/adr/0008-frontend-toasts.md)) and ignores callbacks after the initiating page or login has ended.
+The single notification host lives outside the routes: successful create/delete feedback survives navigation, but not sign-out.
+
+Create/save/delete, archive/restore, favorites, imports and relation changes have English/German feedback. Save forms no longer show an
+additional “Saved” line. Create-and-link and multi-step saves report success only once all steps finish. Keep field validation, failed saves
+that need their form, partial saves and page/query errors inline; do not show a second notification for the same failure. The members page
+on the workspace redesign branch is still a local prototype; its notifications say so. Navigation, theme choices, search filters, unsaved
+field changes and assistant conversation updates do not need confirmation toasts. Skeleton loading is tracked separately in #358.
+
 ## Global search
 
 Open Search from the shared header on the project list, workspace, or settings pages, or press **Ctrl/Cmd + K** on any route. The centered dialog
