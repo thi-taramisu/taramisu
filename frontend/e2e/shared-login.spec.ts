@@ -130,7 +130,10 @@ test('signing out in one tab signs out every tab and Authentik, and signing in a
   // Authentik's own session ends as well, once the signing-out tab has reached Authentik, so signing in again asks
   // for the password.
   await expect
-    .poll(async () => (await context.request.get('/auth/api/v3/core/users/me/', { failOnStatusCode: false })).status())
+    .poll(async () => (await context.request.get('/auth/api/v3/core/users/me/', { failOnStatusCode: false })).status(), {
+      // Revoking the token may take up to 2 seconds before the tab loads Authentik's logout.
+      timeout: 15_000,
+    })
     .toBe(403)
   await expect(page).toHaveURL(/\/projects$/)
   await signInButton(other).click()

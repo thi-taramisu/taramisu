@@ -419,8 +419,9 @@ class EnrollmentTest(unittest.TestCase):
             allow_redirects=False,
         )
         self.assertEqual(resp_after_logout.status_code, 302)
-        self.assertNotIn("/auth/callback", resp_after_logout.headers["Location"])
-        self.assertIn("/flow/", resp_after_logout.headers["Location"])
+        location = resp_after_logout.headers["Location"]
+        self.assertFalse(location.startswith("http://localhost/auth/callback"), location)
+        self.assertTrue(urllib.parse.urlparse(location).path.endswith("/if/flow/default-authentication-flow/"), location)
 
 
 suite = unittest.defaultTestLoader.loadTestsFromTestCase(EnrollmentTest)
