@@ -272,12 +272,23 @@ export function createMockItemApi(projects: ProjectService = createMockProjectAp
           // Below each linked asset in the tree, as a shared element can have several parents.
           for (const assetId of new Set(body.asset_properties.map((link) => link.asset_id))) {
             const asset = entry.assets.find((a) => a.id === assetId)!
-            asset.damageScenarios += 1
+            asset.damageScenarios = (asset.damageScenarios ?? 0) + 1
             const node = entry.children.find((child) => child.type === 'assets' && child.id === assetId)
             if (node) node.children = [...(node.children ?? []), { type: 'damage-scenarios', id: scenario.id, code: scenario.code, name: scenario.title }]
           }
           return scenario
         }),
+      delete: (projectId, damageScenarioId) => run(() => {
+        const { entry } = findDamageScenario(projectId, damageScenarioId)
+        entry.damageScenarios = entry.damageScenarios.filter((row) => row.id !== damageScenarioId)
+        entry.damageScenarioLinks = entry.damageScenarioLinks.filter((row) => row.damage_scenario_id !== damageScenarioId)
+        entry.threatDamageLinks = entry.threatDamageLinks.filter((row) => row.damage_scenario_id !== damageScenarioId)
+        entry.impactRatings = entry.impactRatings.filter((row) => row.damage_scenario_id !== damageScenarioId)
+        entry.risks = entry.risks.map((group) => ({
+          ...group, rows: group.rows.filter((row) => row.damageScenario?.id !== damageScenarioId),
+        }))
+        syncLinks(entry)
+      }),
       get: (projectId, damageScenarioId) => run(() => findDamageScenario(projectId, damageScenarioId).scenario),
       update: (projectId, damageScenarioId, body) =>
         run(() => {

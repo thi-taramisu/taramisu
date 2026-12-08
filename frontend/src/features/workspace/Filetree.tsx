@@ -54,6 +54,7 @@ interface BranchProps {
 
 function FiletreeBranch({ node, projectId, selectedPath, search, ancestors, shared, activeKey, onKeyDown }: BranchProps) {
   const { t } = useTranslation()
+  const itemId = node.type === 'items' ? node.id : ancestors.find((parent) => parent.type === 'items')?.id
   const path = [...ancestors, node]
   const selected = hierarchyPathKey(path) === activeKey
   const linkSearch = hierarchySearch(search, path, shared.has(`${node.type}/${node.id}`))
@@ -80,7 +81,7 @@ function FiletreeBranch({ node, projectId, selectedPath, search, ancestors, shar
               </Button>
             </CollapsibleTrigger>
           ) : <span aria-hidden="true" className="w-6 shrink-0" />}
-          <FiletreeLink node={node} projectId={projectId} search={linkSearch} selected={selected} icon={Icon} onKeyDown={onKeyDown} />
+          <FiletreeLink itemId={itemId} node={node} projectId={projectId} search={linkSearch} selected={selected} icon={Icon} onKeyDown={onKeyDown} />
         </div>
         {hasChildren && (
           <CollapsibleContent asChild forceMount hidden={!expanded}>
