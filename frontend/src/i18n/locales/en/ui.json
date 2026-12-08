@@ -548,5 +548,12 @@
     "treeHint": "Will appear in the tree below the item.",
     "createError": "The asset could not be created. Please try again.",
     "similarExisting": "Similar existing:"
-  }
+  },
+  "deleteDamageScenario": "Delete damage scenario",
+  "deleteDamageScenarioTitle": "Delete “{{name}}”?",
+  "deleteDamageScenarioWarning": "Its impact ratings and links will also be deleted. This cannot be undone.",
+  "deleteDamageScenarioError": "The damage scenario could not be deleted. Please try again.",
+  "concurrentChange": "This element was changed by someone else. Reload the page before saving or deleting it.",
+  "threatCrudPending": "Threat scenario links will be available when the threat scenario API is connected.",
+  "partialRatingsError": "Some ratings may already have been saved. Stored ratings are reloaded; your draft is kept."
 }
