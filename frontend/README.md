@@ -67,6 +67,23 @@ Items without such elements have no section. The mock API derives the section fr
 element moves to its linked positions as soon as it is linked and back once its last link is removed. Damage scenarios created without
 assets start there.
 
+Drag and drop in the tree (#349) adds links:
+
+- Damage scenarios, threat scenarios and attack paths can be dragged onto a parent of their item that they are not linked to yet: damage
+  scenario → asset, threat scenario → damage scenario, attack path → threat scenario. Assets without C / I / A properties are no target.
+- Valid targets are highlighted, collapsed branches open when an element is held over them, and the pointer carries a card with the icon,
+  type, ID and name.
+- A drop links right away; existing links stay, as elements can have several parents. A toast names both elements by type and ID and
+  offers an undo, so there is nothing to confirm. An asset link gets all properties of the asset; they are refined on the Relations tab.
+- An element dragged from below a parent (not from "Unassigned") gets **Move** before the undo in its toast: it removes the link
+  to that parent. The undo of the move restores the old link, for a damage scenario with its properties, and removes the new one.
+- While an item is dragged, a delete zone appears at the bottom centre. Dropping the item there opens its delete confirmation, which stays
+  a dialog because deleting cannot be undone. `isDeletable` in `treeDragDrop.ts` decides what the zone offers; only items so far, so it
+  has to be extended once other element types can be deleted.
+- Dragging uses the native HTML drag and drop of the browser and is only offered in editable projects; the Relations tabs remain the way
+  to link without dragging. `e2e/tree-drag-drop.spec.ts` covers the drag in Chromium.
+- Toasts go through `showToast` in `src/components/toast/` ([ADR 0008](../docs/internal/adr/0008-frontend-toasts.md)).
+
 Element detail pages show breadcrumbs for the selected position in the project tree. Shared elements offer
 a dropdown with all paths (#255).
 Selecting an occurrence in the hierarchy selects that exact path. The `hierarchy` query parameter preserves the choice across tabs,

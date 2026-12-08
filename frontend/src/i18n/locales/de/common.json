@@ -27,6 +27,7 @@
     "entityTabs": "Registerkarten: {{type}}",
     "expandElement": "{{name}} ausklappen",
     "collapseElement": "{{name}} einklappen",
+    "dropToDelete": "Hier ablegen, um {{name}} zu löschen",
     "assetsWithCount": "Assets ({{count, number}})",
     "tabs": {
       "definition": "Definition",
