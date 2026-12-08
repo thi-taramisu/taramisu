@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"slices"
 	"strings"
@@ -40,6 +41,8 @@ type assistantStore struct {
 	listLimit        int32
 	// noRoleIn is a project the caller has no role in.
 	noRoleIn string
+	// extraProjects is how many more projects the caller has besides the two named ones.
+	extraProjects int
 }
 
 func (s *assistantStore) GetProjectRole(ctx context.Context, p db.GetProjectRoleParams) (db.ProjectRole, error) {
@@ -58,6 +61,13 @@ func (s *assistantStore) ListTaraProjects(context.Context, db.ListTaraProjectsPa
 			return nil, err
 		}
 		rows = append(rows, db.ListTaraProjectsRow{ID: uuid, Name: assistantProjectNames[id], Role: db.ProjectRoleVIEWER})
+	}
+	for n := range s.extraProjects {
+		var uuid pgtype.UUID
+		if err := uuid.Scan(fmt.Sprintf("00000000-0000-4000-8000-%012d", n)); err != nil {
+			return nil, err
+		}
+		rows = append(rows, db.ListTaraProjectsRow{ID: uuid, Name: fmt.Sprintf("Project %d", n), Role: db.ProjectRoleVIEWER})
 	}
 	return rows, nil
 }
@@ -232,6 +242,77 @@ func TestAssistantReadsTwoProjects(t *testing.T) {
 	if demo.ToolCallID != "call_1" || !strings.Contains(demo.Content, `"Demo ECU"`) ||
 		gateway.ToolCallID != "call_2" || !strings.Contains(gateway.Content, `"Gateway ECU"`) {
 		t.Errorf("tool results = %+v and %+v, want each project under its call", demo, gateway)
+	}
+}
+
+// The project list has no limit of its own. The tool cuts a long list and tells the model, so the model does not
+// present the part it got as all projects.
+func TestAssistantCutsLongProjectList(t *testing.T) {
+	for name, tc := range map[string]struct {
+		projects int
+		wantNote string
+	}{
+		"a list at the limit stays as the route returns it": {100, ""},
+		"a longer list is cut":                              {101, "Only the 100 newest of 101 projects are listed."},
+	} {
+		t.Run(name, func(t *testing.T) {
+			model := &fakeModel{replies: []llm.Message{toolCall("call_1", "list_projects", "{}"), {Role: "assistant", Content: "Done."}}}
+			handler, token, store := assistantAPI(t, model)
+			store.extraProjects = tc.projects - len(assistantProjectNames)
+
+			if w := request(handler, http.MethodPost, assistantPath, askQuestion, token); w.Code != http.StatusOK {
+				t.Fatalf("status = %d, body = %s", w.Code, w.Body)
+			}
+			result := lastToolResult(model, 1).Content
+			var cut struct {
+				Projects []json.RawMessage `json:"projects"`
+				Note     string            `json:"note"`
+			}
+			var plain []json.RawMessage
+			if tc.wantNote == "" {
+				if err := json.Unmarshal([]byte(result), &plain); err != nil || len(plain) != tc.projects {
+					t.Errorf("tool result has %d projects (error %v), want the list of %d as it is", len(plain), err, tc.projects)
+				}
+			} else if err := json.Unmarshal([]byte(result), &cut); err != nil || len(cut.Projects) != 100 || cut.Note != tc.wantNote {
+				t.Errorf("tool result has %d projects and the note %q (error %v), want 100 and %q", len(cut.Projects), cut.Note, err, tc.wantNote)
+			}
+		})
+	}
+}
+
+// A model can ask for many tools at once, for example one per project. Calls over the limit of a question do not
+// run; each gets an error as its result, so the model can still answer with the data it has.
+func TestAssistantLimitsToolCallsPerQuestion(t *testing.T) {
+	round := func(first, count int) llm.Message {
+		calls := make([]llm.ToolCall, count)
+		for i := range calls {
+			calls[i] = call(fmt.Sprintf("call_%d", first+i), "get_project", projectArg(itemProjectID))
+		}
+		return llm.Message{Role: "assistant", ToolCalls: calls}
+	}
+	model := &fakeModel{replies: []llm.Message{round(1, 15), round(16, 10), {Role: "assistant", Content: "Demo ECU."}}}
+	handler, token, store := assistantAPI(t, model)
+
+	w := request(handler, http.MethodPost, assistantPath, askQuestion, token)
+
+	if w.Code != http.StatusOK {
+		t.Fatalf("status = %d, body = %s", w.Code, w.Body)
+	}
+	if len(store.projectReads) != 20 {
+		t.Errorf("project reads = %d, want 20: the limit counts the calls of all rounds", len(store.projectReads))
+	}
+	messages := model.requests[2].Messages
+	for i, result := range messages[len(messages)-10:] {
+		refused := result.Content == `{"error":"more than 20 tool calls for one question; answer with the data you have"}`
+		if result.Role != "tool" || result.ToolCallID != fmt.Sprintf("call_%d", 16+i) || refused != (i >= 5) {
+			t.Errorf("result %d of the second round = %+v, want calls 16 to 20 answered and 21 to 25 refused", i, result)
+		}
+	}
+	var out struct {
+		ToolsUsed []string `json:"tools_used"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &out); err != nil || len(out.ToolsUsed) != 20 {
+		t.Errorf("tools_used has %d entries (error %v), want the 20 calls that ran", len(out.ToolsUsed), err)
 	}
 }
 

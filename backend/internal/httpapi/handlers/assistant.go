@@ -34,6 +34,10 @@ const maxToolRounds = 5
 // maxToolItems bounds how many records a list tool sends to the model.
 const maxToolItems = 100
 
+// maxToolCalls bounds the tool calls of one question. A model can ask for many tools in one round, for example one
+// per project; each call reads a route of this API and adds its result to the next model call.
+const maxToolCalls = 20
+
 // maxQuestionLength bounds a user message in characters. The schema allows more per message, because the
 // conversation also carries the assistant's earlier answers, which can be longer than a question.
 const maxQuestionLength = 4000
@@ -177,7 +181,11 @@ func (h *Assistant) tools(authorization string) map[string]assistantTool {
 				"archived_at (null for an active project). The other tools need a project ID from this list.",
 			parameters: noParameters,
 			run: func(ctx context.Context, _ string) (any, error) {
-				return h.get(ctx, authorization, "/api/v1/projects")
+				projects, err := h.get(ctx, authorization, "/api/v1/projects")
+				if err != nil {
+					return nil, err
+				}
+				return firstProjects(projects)
 			},
 		},
 		"get_project": {
@@ -192,6 +200,23 @@ func (h *Assistant) tools(authorization string) map[string]assistantTool {
 			run:        h.projectRoute(authorization, "/item-definitions?limit="+strconv.Itoa(maxToolItems)),
 		},
 	}
+}
+
+// firstProjects cuts the project list to maxToolItems projects and tells the model so. The route has no limit of
+// its own and returns the newest projects first.
+func firstProjects(list any) (any, error) {
+	raw, _ := list.(json.RawMessage)
+	var projects []json.RawMessage
+	if err := json.Unmarshal(raw, &projects); err != nil {
+		return nil, fmt.Errorf("decode the project list: %w", err)
+	}
+	if len(projects) <= maxToolItems {
+		return list, nil
+	}
+	return map[string]any{
+		"projects": projects[:maxToolItems],
+		"note":     fmt.Sprintf("Only the %d newest of %d projects are listed.", maxToolItems, len(projects)),
+	}, nil
 }
 
 // projectRoute returns a tool that reads the route below the project the call names in project_id.
@@ -313,6 +338,7 @@ func runToolLoop(ctx context.Context, client llm.Client, model string, messages 
 
 	result := toolLoopResult{toolsUsed: []string{}}
 	traceID := llm.NewTraceID() // one trace for all model calls of this question
+	toolCalls := 0
 	for round := range maxToolRounds {
 		completion, err := client.Complete(ctx, llm.Request{Model: model, Messages: messages, Tools: definitions, TraceID: traceID})
 		if err != nil {
@@ -329,7 +355,14 @@ func runToolLoop(ctx context.Context, client llm.Client, model string, messages 
 		}
 		messages = append(messages, reply)
 		for _, call := range reply.ToolCalls {
-			output, err := runTool(ctx, tools, call)
+			var output string
+			var err error
+			if toolCalls++; toolCalls > maxToolCalls {
+				// The call does not run, but the model API wants a result for every call.
+				err = &toolError{message: fmt.Sprintf("more than %d tool calls for one question; answer with the data you have", maxToolCalls)}
+			} else {
+				output, err = runTool(ctx, tools, call)
+			}
 			var failed *toolError
 			switch {
 			case errors.As(err, &failed):
