@@ -55,8 +55,10 @@ Dependabot opens the dependency update PRs. [`.github/dependabot.yml`](../../../
 schedule, grouping, and limits.
 
 * **Version updates:** Every Monday morning, one run per entry in the file, for example the Go modules or the frontend npm
-  packages. Minor and patch releases of an entry arrive as one grouped PR, each major release as its own PR. GitHub Actions are
-  pinned to major tags, so all their updates share one PR. Each entry keeps at most three version-update PRs open.
+  packages. Minor and patch releases of an entry arrive as one grouped PR, each major release as its own PR. New `golang` and
+  `python` base images also arrive as their own PR, and major versions of `node` and `@types/node` are ignored (see language
+  runtimes below). GitHub Actions are pinned to major tags, so all their updates share one PR. Each entry keeps at most three
+  version-update PRs open.
 * **Security updates:** A fix for a Dependabot alert gets its own PR as soon as one exists, outside the weekly schedule.
 
 ### Who reviews and merges
@@ -82,6 +84,11 @@ The team that owns the labelled area reviews and merges the PR. Dependabot PRs a
 * **Versions Dependabot does not see:** It only edits manifests, lockfiles, Dockerfiles, Compose files, and `uses:` lines. Update
   copies of the same version in the same PR: image tags and tool versions in `.github/workflows/`, image tags in the `deploy/`
   test scripts, the `.nvmrc` files, and version numbers in READMEs.
+* **Language runtimes:** CI tests with the Go version from `backend/go.mod` and the Node.js version from the `.nvmrc` files,
+  while the images build with the tag in the Dockerfile. Keep both on the same release: merge a `golang` image update together
+  with the `go` line in `go.mod`. A Go module update can also raise that line above the `golang` image; the image build then
+  fails until the image is updated. A new Node.js major is raised by hand, together with the `node` image tags, the `.nvmrc`
+  files, `@types/node`, and the `engines` field in `docs/docusaurus/package.json`.
 * **Stateful services:** CI starts PostgreSQL, Authentik, and SeaweedFS on empty volumes, so it does not test an upgrade of
   existing data. Read the upgrade notes before merging such an update. PostgreSQL major versions are excluded in
   `dependabot.yml`, because a new major version cannot start on an existing data volume.
