@@ -60,6 +60,27 @@ class ScoreTest(unittest.TestCase):
         self.assertTrue(score({}, f"No project has the ID {made_up} or IT-7.", asked=f"Name {made_up} and IT-7?")["correct"])
 
 
+class PathsTest(unittest.TestCase):
+    ITEM = {"id": "item", "name": "CAN gateway interface", "function": "Routes frames.",
+            "assets": [{"id": "asset", "name": "CAN gateway"}, {"id": "key", "name": "Routing table"}],
+            "attack_paths": [{"id": "path", "title": "Spoofed frames"}]}
+
+    def test_names_the_project_its_items_and_their_records(self) -> None:
+        paths: dict[str, str] = {}
+        run.add_paths(paths, "Headlamp ECU", {"project": {"id": V1}, "items": [self.ITEM]})
+        self.assertEqual(paths, {
+            "Headlamp ECU": V1, "Headlamp ECU/CAN gateway interface": "item", "Headlamp ECU/CAN gateway interface/CAN gateway": "asset",
+            "Headlamp ECU/CAN gateway interface/Routing table": "key", "Headlamp ECU/CAN gateway interface/Spoofed frames": "path"})
+
+    def test_two_records_with_one_path_end_the_run(self) -> None:
+        same_name = {**self.ITEM, "attack_paths": [{"id": "path", "title": "CAN gateway"}]}
+        with self.assertRaises(SystemExit) as stopped:
+            run.add_paths({}, "Headlamp ECU", {"project": {"id": V1}, "items": [same_name]})
+        self.assertIn("'Headlamp ECU/CAN gateway interface/CAN gateway'", str(stopped.exception))
+        with self.assertRaises(SystemExit):
+            run.add_paths({}, "Headlamp ECU", {"project": {"id": V1}, "items": [self.ITEM, {**self.ITEM, "id": "second"}]})
+
+
 class FakeStack:
     """Answers every request with one prepared response."""
 

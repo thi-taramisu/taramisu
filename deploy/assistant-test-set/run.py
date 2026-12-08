@@ -148,6 +148,28 @@ def known_names() -> set[str]:
     return names
 
 
+def add_paths(paths: dict[str, str], name: str, export: dict[str, Any]) -> None:
+    """Adds the path and UUID of an exported project, of its items and of their records with a name or title.
+
+    Ends the run when a path is taken: two records of one item with the same name, for example an asset and an attack
+    path, would share it, and a question would get the ID of the one that came last.
+    """
+
+    def add(path: str, record_id: str) -> None:
+        if path in paths:
+            raise SystemExit(f"The test set has two records '{path}'. Rename one in projects/, so that a path names one record.")
+        paths[path] = record_id
+
+    add(name, export["project"]["id"])
+    for item in export.get("items") or []:
+        add(f"{name}/{item['name']}", item["id"])
+        for records in item.values():
+            for record in records if isinstance(records, list) else []:
+                label = record.get("name") or record.get("title")
+                if label:
+                    add(f"{name}/{item['name']}/{label}", record["id"])
+
+
 def read_ids(stack: seed.Stack) -> tuple[dict[str, str], set[str]]:
     """Reads the IDs of the seeded data: the UUID of every path of the test set, and every ID the test user can read."""
     paths: dict[str, str] = {}
@@ -156,15 +178,7 @@ def read_ids(stack: seed.Stack) -> tuple[dict[str, str], set[str]]:
         found = [p for p in stack.expect(200, owner, "GET", "/api/v1/projects") or [] if p["name"] == name]
         if len(found) != 1:
             raise SystemExit(f"'{owner}' has {len(found)} projects named '{name}', expected one. Run seed.py first.")
-        export = stack.expect(200, owner, "GET", f"/api/v1/projects/{found[0]['id']}/export")
-        paths[name] = export["project"]["id"]
-        for item in export.get("items") or []:
-            paths[f"{name}/{item['name']}"] = item["id"]
-            for records in item.values():
-                for record in records if isinstance(records, list) else []:
-                    label = record.get("name") or record.get("title")
-                    if label:
-                        paths[f"{name}/{item['name']}/{label}"] = record["id"]
+        add_paths(paths, name, stack.expect(200, owner, "GET", f"/api/v1/projects/{found[0]['id']}/export"))
 
     readable: set[str] = set()
     for project in stack.expect(200, seed.TEST_USER, "GET", "/api/v1/projects") or []:
