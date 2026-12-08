@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { createMockItemApi } from '../../api/mocks/mockItemApi'
 import { renderApp } from '../../test/renderApp'
@@ -57,6 +57,29 @@ describe('delete zone of the tree', () => {
 
     await waitFor(() => expect(versions).toEqual([version]))
     expect(version).toEqual(expect.any(Number))
+  })
+
+  it('keeps the version loaded first when the item is refetched while the dialog is open', async () => {
+    const api = createMockItemApi()
+    const versions: (number | undefined)[] = []
+    const remove = api.items.delete
+    api.items.delete = (projectId, itemId, version) => {
+      versions.push(version)
+      return remove(projectId, itemId, version)
+    }
+    const { user, queryClient } = renderApp(project, api)
+    const { version } = await api.items.get('headlamp', 'i-01')
+
+    const dialog = await dropOnDeleteZone('Headlamp system')
+    const confirm = within(dialog).getByRole('button', { name: 'Delete item' })
+    await waitFor(() => expect(confirm).toBeEnabled())
+    // Someone else saves the item, and a refetch brings the new version into the cache.
+    const updated = await api.items.update('headlamp', 'i-01', { name: 'Headlamp system' })
+    act(() => queryClient.setQueryData(['projects', 'headlamp', 'items', 'i-01'], updated))
+    await user.click(confirm)
+
+    await waitFor(() => expect(versions).toEqual([version]))
+    expect(updated.version).not.toBe(version)
   })
 
   it('deletes nothing when the confirmation is cancelled', async () => {

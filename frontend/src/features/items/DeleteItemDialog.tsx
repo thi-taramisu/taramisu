@@ -71,7 +71,8 @@ export function DeleteItemDialog({ projectId, item, open: controlledOpen, onOpen
   const [shownVersion, setShownVersion] = useState(open ? item.version : undefined)
   // The tree knows no record versions; the item is loaded for it then.
   const loadedItem = useItem(projectId, item.id, { enabled: open && shownVersion === undefined })
-  const version = shownVersion ?? loadedItem.data?.version
+  // The version as first loaded, so a refetch meanwhile does not change the version that is deleted.
+  if (open && shownVersion === undefined && loadedItem.data?.version !== undefined) setShownVersion(loadedItem.data.version)
   function setOpen(next: boolean) {
     setShownVersion(next ? item.version : undefined)
     if (onOpenChange) onOpenChange(next)
@@ -91,7 +92,7 @@ export function DeleteItemDialog({ projectId, item, open: controlledOpen, onOpen
   const loaded = children.isSuccess && unassigned.isSuccess && (shownVersion !== undefined || loadedItem.isSuccess)
 
   function handleDelete() {
-    deleteItem.mutate(version, {
+    deleteItem.mutate(shownVersion, {
       onSuccess: () => {
         setOpen(false)
         if (onDeleted) onDeleted()
