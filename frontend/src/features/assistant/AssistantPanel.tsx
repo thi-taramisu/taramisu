@@ -19,6 +19,11 @@ const TOOL_LABELS: Record<string, string> = {
   list_projects: 'project list',
   get_project: 'project',
   list_item_definitions: 'item definitions',
+  list_assets: 'assets',
+  list_cybersecurity_properties: 'cybersecurity properties',
+  list_damage_scenarios: 'damage scenarios',
+  list_impact_ratings: 'impact ratings',
+  list_damage_scenario_property_links: 'damage scenario links',
 }
 
 const UNKNOWN_TOOL_LABEL = 'project data'
