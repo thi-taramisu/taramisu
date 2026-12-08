@@ -524,6 +524,8 @@ describe('renewals that fail', () => {
     })
 
     await vi.waitFor(() => expect(requests).toEqual(['rt-0']), { timeout: 3_000 })
+    // Ends only once the renewal has stored its login, so it cannot write into the next test's browser.
+    await vi.waitFor(async () => expect(await storedRefreshToken()).toBe('rt-1'), { timeout: 3_000 })
   })
 
   it('a timer that fires before the login is due waits for it again instead of stopping', async () => {
@@ -544,6 +546,8 @@ describe('renewals that fail', () => {
       await vi.advanceTimersByTimeAsync(65_000)
     })
     await vi.waitFor(() => expect(requests).toEqual(['rt-0']), { timeout: 3_000 })
+    // Ends only once the renewal has stored its login, so it cannot write into the next test's browser.
+    await vi.waitFor(async () => expect(await storedRefreshToken()).toBe('rt-1'), { timeout: 3_000 })
   })
 
   it('a renewal that stores its login just after a sign-out cleared it is signed out and revoked too', async () => {
