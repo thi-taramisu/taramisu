@@ -1,3 +1,4 @@
+import { useActionToast } from '@/components/toast/useActionToast'
 import { useTranslation } from 'react-i18next'
 import { useId, useState, type FormEvent } from 'react'
 import { ChevronDown, Eraser, MessageSquareText } from 'lucide-react'
@@ -84,6 +85,7 @@ function ImpactForm({ projectId, damageScenarioId, ratings }: { projectId: strin
   const [saved, setSaved] = useState(values)
   const [errors, setErrors] = useState<FormErrors>({})
   const update = useUpdateImpactRatings(projectId, damageScenarioId)
+  const notify = useActionToast()
   const { canEdit } = useProjectAccess(projectId)
   const dirty = IMPACT_CATEGORIES.some(({ value }) =>
     (Object.keys(values[value]) as (keyof CategoryValues)[]).some((key) => values[value][key] !== saved[value][key]),
@@ -113,6 +115,7 @@ function ImpactForm({ projectId, damageScenarioId, ratings }: { projectId: strin
       {
         // Takes over the saved values only where nothing was edited while saving.
         onSuccess: (updated) => {
+          notify({ tone: 'success', title: t('feedback.impactSaved') })
           setValues((current) => (current === values ? toValues(updated) : current))
           setSaved(toValues(updated))
         },
@@ -138,9 +141,6 @@ function ImpactForm({ projectId, damageScenarioId, ratings }: { projectId: strin
       {canEdit && (
         <div className="flex items-center gap-3">
           <Button type="submit" disabled={!dirty || update.isPending}>{t('ui:save')}</Button>
-          <output aria-live="polite" className="text-sm text-muted-foreground">
-            {update.isSuccess && !dirty && t('ui:saved')}
-          </output>
           {update.isError && (
             <p role="alert" className="text-sm text-destructive">{t('ui:saveImpactError')}</p>
           )}

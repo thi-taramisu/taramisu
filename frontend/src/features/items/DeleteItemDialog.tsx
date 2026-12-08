@@ -1,3 +1,4 @@
+import { useActionToast } from '@/components/toast/useActionToast'
 import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 import { useState } from 'react'
@@ -56,6 +57,7 @@ export function DeleteItemDialog({ item }: { item: ItemDefinition }) {
   const projectId = item.tara_project_id
   const [open, setOpen] = useState(false)
   const navigate = useNavigate()
+  const notify = useActionToast()
   // The warning must name what is deleted, so the action waits for the counts. They are loaded
   // separately because the tree shows a failed request as an item with nothing below it.
   const children = useItemChildren(projectId, item.id, { enabled: open })
@@ -69,7 +71,10 @@ export function DeleteItemDialog({ item }: { item: ItemDefinition }) {
   const loaded = children.isSuccess && unassigned.isSuccess
 
   function handleDelete() {
-    deleteItem.mutate(undefined, { onSuccess: () => navigate(`/projects/${projectId}`) })
+    deleteItem.mutate(undefined, { onSuccess: () => {
+      notify({ tone: 'success', title: t('feedback.itemDeleted', { name: item.name }) })
+      navigate(`/projects/${projectId}`)
+    } })
   }
 
   return (

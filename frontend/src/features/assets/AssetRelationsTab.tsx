@@ -1,3 +1,4 @@
+import { useRelationFeedback } from '../relations/useRelationFeedback'
 import { useTranslation } from 'react-i18next'
 import { useParams } from 'react-router-dom'
 import type { Asset, AssetRelations } from '../../api/models/asset'
@@ -20,6 +21,7 @@ export function AssetRelationsTab() {
 
 function Relations({ projectId, asset }: { projectId: string; asset: Asset }) {
   const { t } = useTranslation()
+  const feedback = useRelationFeedback()
   const relations = useAssetRelations(projectId, asset.id)
   // Links stay within the item that owns the asset.
   const itemDamageScenarios = useItemDamageScenarios(projectId, asset.item_definition_id)
@@ -55,10 +57,10 @@ function Relations({ projectId, asset }: { projectId: string; asset: Asset }) {
               ? t('ui:damageScenariosLoadError')
               : undefined
         }
-        error={damageLink.isError ? t('ui:saveRelationError') : undefined}
+
         // New links start with all properties of the asset, as in the create dialog; they are refined in the list.
-        onAdd={(damageScenarioId) => damageLink.mutate({ damageScenarioId, properties })}
-        onRemove={(damageScenarioId) => damageLink.mutate({ damageScenarioId, properties: [] })}
+        onAdd={(damageScenarioId) => damageLink.mutate({ damageScenarioId, properties }, feedback('linked', candidates.find((entry) => entry.id === damageScenarioId)))}
+        onRemove={(damageScenarioId) => damageLink.mutate({ damageScenarioId, properties: [] }, feedback('unlinked', damageScenarios.find((entry) => entry.id === damageScenarioId)))}
         rows={damageScenarios.map((ds) => ({
           id: ds.id,
           code: ds.code,
@@ -70,7 +72,7 @@ function Relations({ projectId, asset }: { projectId: string; asset: Asset }) {
               requireOne
               showUnavailable
               pending={damageLink.isPending}
-              onChange={(next) => damageLink.mutate({ damageScenarioId: ds.id, properties: next })}
+              onChange={(next) => damageLink.mutate({ damageScenarioId: ds.id, properties: next }, feedback('propertiesUpdated', ds))}
             />
           ),
         }))}

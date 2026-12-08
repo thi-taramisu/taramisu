@@ -1,3 +1,4 @@
+import { useActionToast } from '@/components/toast/useActionToast'
 import { useTranslation } from 'react-i18next'
 import { useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { ListTree } from 'lucide-react'
@@ -62,10 +63,10 @@ export function CreateElementDialog({
 }: CreateElementDialogProps) {
   const { t } = useTranslation()
   const id = useId()
+  const notify = useActionToast()
   const navigate = useNavigate()
   const [name, setName] = useState(initialName)
   const [nameError, setNameError] = useState<string>()
-  const [created, setCreated] = useState<string>()
   const [pending, setPending] = useState(false)
   const [failed, setFailed] = useState(false)
   const formRef = useRef<HTMLFormElement>(null)
@@ -82,7 +83,6 @@ export function CreateElementDialog({
 
   function close() {
     reset()
-    setCreated(undefined)
     onOpenChange(false)
   }
 
@@ -108,9 +108,9 @@ export function CreateElementDialog({
     try {
       const element = await onCreate(trimmed, event.currentTarget)
       if (!element) return
+      notify({ tone: 'success', title: t('feedback.elementCreated', { name: element.name }) })
       if (another) {
         reset()
-        setCreated(element.name)
       } else {
         close()
         navigate(element.path)
@@ -151,7 +151,6 @@ export function CreateElementDialog({
                 setName(event.target.value)
                 onNameChange?.(event.target.value)
                 setNameError(undefined)
-                setCreated(undefined)
               }}
               aria-invalid={Boolean(nameError)}
               aria-describedby={nameError ? `${id}-name-error` : undefined}
@@ -175,7 +174,6 @@ export function CreateElementDialog({
             </p>
           )}
           <DialogFooter className="items-center sm:flex-wrap">
-            <output className="w-full text-sm text-muted-foreground">{created && t('ui:created', { name: created })}</output>
             <Button type="button" variant="ghost" disabled={pending} onClick={() => handleOpenChange(false)}>
               {t('ui:cancel')}
             </Button>

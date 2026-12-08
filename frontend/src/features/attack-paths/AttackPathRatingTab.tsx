@@ -1,3 +1,4 @@
+import { useActionToast } from '@/components/toast/useActionToast'
 import { useTranslation } from 'react-i18next'
 import { useId, useState, type FormEvent } from 'react'
 import { Eraser } from 'lucide-react'
@@ -60,6 +61,7 @@ function RatingForm({ projectId, attackPathId, rating }: { projectId: string; at
   // Last saved state; kept here so a failed refetch cannot make the form dirty again.
   const [saved, setSaved] = useState(values)
   const update = useUpdateAttackPathRating(projectId, attackPathId)
+  const notify = useActionToast()
   const { canEdit } = useProjectAccess(projectId)
   const dirty = JSON.stringify(values) !== JSON.stringify(saved)
   const { open, total, feasibility } = summarize(values.scores)
@@ -77,6 +79,7 @@ function RatingForm({ projectId, attackPathId, rating }: { projectId: string; at
       {
         // Takes over the saved values only where nothing was edited while saving.
         onSuccess: (updated) => {
+          notify({ tone: 'success', title: t('feedback.ratingSaved') })
           setValues((current) => (current === values ? toValues(updated) : current))
           setSaved(toValues(updated))
         },
@@ -136,9 +139,6 @@ function RatingForm({ projectId, attackPathId, rating }: { projectId: string; at
       {canEdit && (
         <div className="flex items-center gap-3">
           <Button type="submit" disabled={!dirty || update.isPending}>{t('ui:save')}</Button>
-          <output aria-live="polite" className="text-sm text-muted-foreground">
-            {update.isSuccess && !dirty && t('ui:saved')}
-          </output>
           {update.isError && (
             <p role="alert" className="text-sm text-destructive">{t('ui:theRatingCouldNotBeSavedPleaseTryAgain')}</p>
           )}

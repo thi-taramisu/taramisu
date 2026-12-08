@@ -1,3 +1,4 @@
+import { notifications } from '@/test/notifications'
 import { act, screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { ApiError } from '../../api/errors'
@@ -187,7 +188,7 @@ describe('damage scenario relations', () => {
 
     await add(user, 'Threat Scenarios', 'Add Threat Scenario', /TS-3/)
 
-    expect(await section('Threat Scenarios').findByRole('alert')).toHaveTextContent('The link could not be changed')
+    expect(await notifications().findByText('The link could not be changed. Please try again.')).toBeInTheDocument()
     expect(section('Threat Scenarios').getAllByRole('listitem')).toHaveLength(1)
   })
 
@@ -198,7 +199,7 @@ describe('damage scenario relations', () => {
 
     await remove(user, 'Threat Scenarios', TS01)
 
-    expect(await section('Threat Scenarios').findByRole('alert')).toHaveTextContent('The link could not be changed')
+    expect(await notifications().findByText('The link could not be changed. Please try again.')).toBeInTheDocument()
     await waitFor(() => expect(section('Threat Scenarios').getByRole('button', { name: `Remove link to ${TS01}` })).toHaveFocus())
   })
 

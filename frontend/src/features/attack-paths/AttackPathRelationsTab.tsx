@@ -1,3 +1,4 @@
+import { useRelationFeedback } from '../relations/useRelationFeedback'
 import { useTranslation } from 'react-i18next'
 import { useParams } from 'react-router-dom'
 import { exampleProject } from '../../api/mocks/data/headlamp'
@@ -19,6 +20,7 @@ export function AttackPathRelationsTab() {
 
 function Relations({ projectId, path }: { projectId: string; path: AttackPath }) {
   const { t } = useTranslation()
+  const feedback = useRelationFeedback()
   const relations = useAttackPathRelations(projectId, path.id)
   // Links stay within the item that owns the attack path.
   const itemThreats = useItemThreatScenarios(projectId, path.item_definition_id)
@@ -41,9 +43,8 @@ function Relations({ projectId, path }: { projectId: string; path: AttackPath })
         candidatesLoading={itemThreats.isPending}
         candidatesError={itemThreats.isLoadingError ? t('ui:loadItemThreatsError') : undefined}
         pending={link.isPending}
-        error={link.isError ? t('ui:saveRelationError') : undefined}
-        onAdd={(id) => link.mutate({ id, linked: true })}
-        onRemove={(id) => link.mutate({ id, linked: false })}
+        onAdd={(id) => link.mutate({ id, linked: true }, feedback('linked', itemThreats.data?.find((entry) => entry.id === id)))}
+        onRemove={(id) => link.mutate({ id, linked: false }, feedback('unlinked', threatScenarios.find((entry) => entry.id === id)))}
         rows={threatScenarios}
         renderCreateDialog={(dialog) => (
           <CreateThreatScenarioDialog

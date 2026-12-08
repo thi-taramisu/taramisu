@@ -1,3 +1,4 @@
+import { notifications } from '@/test/notifications'
 import { act, screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { ApiError } from '../../api/errors'
@@ -88,7 +89,7 @@ describe('threat scenario definition', () => {
     await user.type(screen.getByLabelText('Technical Notes'), 'Attacker with OBD access')
     await user.click(screen.getByRole('button', { name: 'Save' }))
 
-    expect(await screen.findByText('Saved.')).toBeInTheDocument()
+    expect(await notifications().findByText(/^Threat scenario “.*” saved$/)).toBeInTheDocument()
     expect(await screen.findByRole('heading', { name: 'Forged low beam command, Threat Scenario TS-1' })).toBeInTheDocument()
     expect(await within(tree()).findByRole('link', { name: /TS-1 Forged low beam command/ })).toBeInTheDocument()
     expect(await api.threatScenarios.get('headlamp', 'ts-01')).toMatchObject({ title: 'Forged low beam command', cause_of_compromise: null, elicitation_method: null, technical_notes: 'Attacker with OBD access' })
@@ -185,7 +186,7 @@ describe('threat scenario definition', () => {
 
     await user.click(save)
 
-    expect(await screen.findByText('Saved.')).toBeInTheDocument()
+    expect(await notifications().findByText(/^Threat scenario “.*” saved$/)).toBeInTheDocument()
     expect((await api.threatScenarios.relations('headlamp', 'ts-01')).targets).toEqual([
       { assetId: 'a-01', property: 'I' },
       { assetId: 'a-01', property: 'A' },
@@ -212,7 +213,7 @@ describe('threat scenario definition', () => {
 
     expect(field.getByRole('checkbox', { name: /· Integrity/ })).not.toBeChecked()
     await user.click(screen.getByRole('button', { name: 'Save' }))
-    expect(await screen.findByText('Saved.')).toBeInTheDocument()
+    expect(await notifications().findByText(/^Threat scenario “.*” saved$/)).toBeInTheDocument()
     expect((await api.threatScenarios.relations('headlamp', 'ts-01')).targets).toEqual([])
   })
 
@@ -229,7 +230,7 @@ describe('threat scenario definition', () => {
     await user.type(await screen.findByLabelText('Cause of Compromise'), ' via gateway')
     await user.click(screen.getByRole('button', { name: 'Save' }))
 
-    expect(await screen.findByText('Saved.')).toBeInTheDocument()
+    expect(await notifications().findByText(/^Threat scenario “.*” saved$/)).toBeInTheDocument()
   })
 
   it('points to the Relations tab while no damage scenario is linked', async () => {
@@ -283,7 +284,7 @@ describe('threat scenario definition', () => {
 
     await user.click(screen.getByRole('button', { name: 'Save' }))
 
-    expect(await screen.findByText('Saved.')).toBeInTheDocument()
+    expect(await notifications().findByText(/^Threat scenario “.*” saved$/)).toBeInTheDocument()
   })
 
   it('keeps the saved fields when only the targets fail and retries only the targets', async () => {
@@ -299,6 +300,7 @@ describe('threat scenario definition', () => {
     await user.click(screen.getByRole('button', { name: 'Save' }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent('The fields were saved, but the targets could not be saved.')
+    expect(notifications().queryByText(/saved$/)).not.toBeInTheDocument()
     expect(await screen.findByRole('heading', { name: 'Forged low beam command, Threat Scenario TS-1' })).toBeInTheDocument()
     expect(await within(tree()).findByRole('link', { name: /TS-1 Forged low beam command/ })).toBeInTheDocument()
 
@@ -306,7 +308,7 @@ describe('threat scenario definition', () => {
     api.threatScenarios.setTargets = setTargets
     await user.click(screen.getByRole('button', { name: 'Save' }))
 
-    expect(await screen.findByText('Saved.')).toBeInTheDocument()
+    expect(await notifications().findByText(/^Threat scenario “.*” saved$/)).toBeInTheDocument()
     expect((await api.threatScenarios.relations('headlamp', 'ts-01')).targets).toEqual([
       { assetId: 'a-01', property: 'I' },
       { assetId: 'a-01', property: 'A' },
@@ -402,6 +404,7 @@ describe('threat scenario relations', () => {
     await user.click(dialog.getByRole('button', { name: 'Create & open' }))
 
     expect(await screen.findByRole('heading', { name: 'Headlamp flickers, Damage Scenario DS-2' })).toBeInTheDocument()
+    expect(notifications().getAllByText('“Headlamp flickers” created')).toHaveLength(1)
     expect((await api.threatScenarios.relations('headlamp', 'ts-01')).damageScenarios.map((ds) => ds.code)).toEqual(['DS-1', 'DS-2'])
   })
 
@@ -421,6 +424,7 @@ describe('threat scenario relations', () => {
     await user.click(dialog.getByRole('button', { name: 'Create & open' }))
 
     expect(await dialog.findByRole('alert')).toHaveTextContent('DS-2 was created, but it could not be linked.')
+    expect(notifications().queryByText(/created$/)).not.toBeInTheDocument()
     expect(dialog.getByLabelText(/Name/)).toHaveAttribute('readonly')
     expect(dialog.getByRole('button', { name: 'Add Asset' })).toBeDisabled()
 
@@ -428,6 +432,7 @@ describe('threat scenario relations', () => {
     await user.click(dialog.getByRole('button', { name: 'Create & open' }))
 
     expect(await screen.findByRole('heading', { name: 'Headlamp flickers, Damage Scenario DS-2' })).toBeInTheDocument()
+    expect(notifications().getAllByText('“Headlamp flickers” created')).toHaveLength(1)
     expect((await api.threatScenarios.relations('headlamp', 'ts-01')).damageScenarios.map((ds) => ds.code)).toEqual(['DS-1', 'DS-2'])
     expect((await api.content.damageScenarios('headlamp', 'i-01')).map((ds) => ds.code)).toEqual(['DS-1', 'DS-2'])
   })
@@ -466,7 +471,7 @@ describe('threat scenario relations', () => {
     await user.click((await findSection('Attack Paths')).getByRole('button', { name: 'Add Attack Path' }))
     await user.click(within(await screen.findByRole('dialog', { name: 'Add Attack Path' })).getByRole('button', { name: /AP-3/ }))
 
-    expect(await section('Attack Paths').findByRole('alert')).toHaveTextContent('The link could not be changed')
+    expect(await notifications().findByText('The link could not be changed. Please try again.')).toBeInTheDocument()
     expect(section('Attack Paths').getAllByRole('listitem')).toHaveLength(2)
   })
 

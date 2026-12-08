@@ -1,3 +1,4 @@
+import { useActionToast } from '@/components/toast/useActionToast'
 import { useTranslation } from 'react-i18next'
 import { useId, useState, type FormEvent } from 'react'
 import { useParams } from 'react-router-dom'
@@ -45,6 +46,7 @@ function DefinitionForm({ projectId, scenario }: { projectId: string; scenario: 
   const [saved, setSaved] = useState(values)
   const [titleError, setTitleError] = useState<string>()
   const update = useUpdateDamageScenario(projectId, scenario.id)
+  const notify = useActionToast()
   const { canEdit } = useProjectAccess(projectId)
   const dirty = (Object.keys(values) as (keyof FormValues)[]).some((key) =>
     // The title is saved trimmed, so surrounding spaces alone are no change.
@@ -74,6 +76,7 @@ function DefinitionForm({ projectId, scenario }: { projectId: string; scenario: 
       {
         // Takes over the saved values only where nothing was edited while saving.
         onSuccess: (updated) => {
+          notify({ tone: 'success', title: t('feedback.damageSaved', { name: updated.title }) })
           setValues((current) => (current === values ? toValues(updated) : current))
           setSaved(toValues(updated))
         },
@@ -117,9 +120,6 @@ function DefinitionForm({ projectId, scenario }: { projectId: string; scenario: 
       {canEdit && (
         <div className="flex items-center gap-3">
           <Button type="submit" disabled={!dirty || update.isPending}>{t('ui:save')}</Button>
-          <output aria-live="polite" className="text-sm text-muted-foreground">
-            {update.isSuccess && !dirty && t('ui:saved')}
-          </output>
           {update.isError && (
             <p role="alert" className="text-sm text-destructive">{t('ui:saveDamageError')}</p>
           )}

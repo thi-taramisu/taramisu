@@ -1,4 +1,6 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { holdRequest } from '@/test/holdRequest'
+import { notifications } from '@/test/notifications'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { renderApp } from '../../test/renderApp'
 import { createMockItemApi } from '../../api/mocks/mockItemApi'
@@ -96,7 +98,7 @@ describe('create item', () => {
     const hiddenTree = screen.getByRole('navigation', { name: 'Project elements', hidden: true })
     expect(await within(hiddenTree).findByRole('link', { name: /Telematics unit/, hidden: true })).toBeInTheDocument()
     expect(within(dialog).getByLabelText(/Name/)).toHaveValue('')
-    expect(within(dialog).getByRole('status')).toHaveTextContent('Telematics unit created.')
+    expect(await notifications().findByText('“Telematics unit” created')).toBeInTheDocument()
     expect(location()).toHaveTextContent(new RegExp(`^${project}$`))
   })
 })
@@ -217,7 +219,7 @@ describe('item page', () => {
     await user.type(boundary, 'Lamps only')
     await user.click(screen.getByRole('button', { name: 'Save' }))
 
-    expect(await screen.findByText('Saved.')).toBeInTheDocument()
+    expect(await notifications().findByText(/^Item “.*” saved$/)).toBeInTheDocument()
     expect((await api.items.get('headlamp', 'i-01')).boundary).toBe('Lamps only')
   })
 
@@ -232,7 +234,7 @@ describe('item page', () => {
     await user.selectOptions(scope, 'COMPONENT')
     await user.selectOptions(phase, 'Product development')
     await user.click(screen.getByRole('button', { name: 'Save' }))
-    expect(await screen.findByText('Saved.')).toBeInTheDocument()
+    expect(await notifications().findByText(/^Item “.*” saved$/)).toBeInTheDocument()
     const saved = await api.items.get('headlamp', 'i-01')
     expect([saved.scope_type, saved.lifecycle_phase]).toEqual(['COMPONENT', 'Product development'])
 
@@ -254,7 +256,7 @@ describe('item page', () => {
     await user.type(screen.getByLabelText('Architectural design'), 'Lamp ECU on CAN')
     await user.click(screen.getByRole('button', { name: 'Save' }))
 
-    expect(await screen.findByText('Saved.')).toBeInTheDocument()
+    expect(await notifications().findByText(/^Item “.*” saved$/)).toBeInTheDocument()
     const saved = await api.items.get('headlamp', 'i-01')
     expect([saved.item_definition_wp_09_01, saved.cybersecurity_specs_wp_10_01, saved.architectural_design]).toEqual([
       'Imported definition',
@@ -277,7 +279,7 @@ describe('item page', () => {
     await user.type(boundary, ' and wiring')
     await user.click(screen.getByRole('button', { name: 'Save' }))
 
-    expect(await screen.findByText('Saved.')).toBeInTheDocument()
+    expect(await notifications().findByText(/^Item “.*” saved$/)).toBeInTheDocument()
     expect((await api.items.get('headlamp', 'i-01')).lifecycle_phase).toBe('Production')
   })
 
@@ -298,7 +300,7 @@ describe('item page', () => {
     await user.click(screen.getByRole('button', { name: 'Save' }))
 
     expect(screen.getByText('* Required for a complete item definition.')).toBeInTheDocument()
-    expect(await screen.findByText('Saved.')).toBeInTheDocument()
+    expect(await notifications().findByText(/^Item “.*” saved$/)).toBeInTheDocument()
     expect((await api.items.get('headlamp', 'i-01')).boundary).toBeNull()
   })
 
@@ -409,7 +411,7 @@ describe('review findings', () => {
     expect(await screen.findByRole('heading', { name: 'Headlamp system' })).toBeInTheDocument()
   })
 
-  it('shows "Saved." after saving a name with surrounding spaces', async () => {
+  it('shows a success toast after saving a name with surrounding spaces', async () => {
     const { user, api } = renderApp(`${project}/items/i-01`)
 
     const name = await screen.findByLabelText(/Name/)
@@ -417,7 +419,7 @@ describe('review findings', () => {
     await user.type(name, '  Front lighting  ')
     await user.click(screen.getByRole('button', { name: 'Save' }))
 
-    expect(await screen.findByText('Saved.')).toBeInTheDocument()
+    expect(await notifications().findByText(/^Item “.*” saved$/)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
     expect((await api.items.get('headlamp', 'i-01')).name).toBe('Front lighting')
   })
@@ -432,7 +434,7 @@ describe('review findings', () => {
     api.items.get = () => Promise.reject(new Error('network'))
     await user.click(screen.getByRole('button', { name: 'Save' }))
 
-    expect(await screen.findByText('Saved.')).toBeInTheDocument()
+    expect(await notifications().findByText(/^Item “.*” saved$/)).toBeInTheDocument()
     expect(await screen.findByRole('alert')).toHaveTextContent('could not be refreshed')
     expect(screen.getByLabelText(/Boundary/)).toHaveDisplayValue(/ saved$/)
   })
@@ -510,4 +512,24 @@ describe('project from the backend', () => {
     expect(await screen.findByText('Risks: not implemented yet')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Assets' })).toBeInTheDocument()
   })
+
+  it('keeps unsent edits while acknowledging the completed save once', async () => {
+    const api = createMockItemApi()
+    const update = holdRequest(api.items.update)
+    api.items.update = update.held
+    const { user } = renderApp('/projects/headlamp/items/i-01', api)
+    const name = await screen.findByLabelText(/Name/)
+    await user.clear(name)
+    await user.type(name, 'Sent name')
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    await user.type(name, ' unsent')
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
+    await act(() => update.release())
+    expect(await notifications().findByText('Item “Sent name” saved')).toBeInTheDocument()
+    expect(name).toHaveValue('Sent name unsent')
+    expect(notifications().getAllByText('Item “Sent name” saved')).toHaveLength(1)
+    expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled()
+    expect(update.calls).toBe(1)
+  })
+
 })
