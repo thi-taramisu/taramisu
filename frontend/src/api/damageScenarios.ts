@@ -1,5 +1,6 @@
 import { QueryClient } from '@tanstack/react-query'
-import { createScenarioScope, metadata, requireVersion, type RecordMetadata } from './damageScenarioScope'
+import { createScenarioScope, metadata, type RecordMetadata } from './damageScenarioScope'
+import { requireVersion } from './versions'
 import type { ApiClient } from './client'
 import { ApiError } from './errors'
 import type { components } from './schema'

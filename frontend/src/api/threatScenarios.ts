@@ -9,7 +9,7 @@ import { readAllPages } from './pagination'
 import type { components } from './schema'
 import type { ThreatScenarioService } from './services/threatScenarios'
 import { unwrap } from './unwrap'
-import { ifMatch } from './versions'
+import { requireVersion } from './versions'
 
 // REAL: threat scenarios on `/api/v1/item-definitions/{item_definition_id}/threat-scenarios`. Their links to damage
 // scenarios and attack paths need the adapters of those types (#350, #397), so real threat scenarios have none yet.
@@ -95,7 +95,7 @@ export function createThreatScenarioApi(
     const current = await targetsOf(projectId, itemId, id)
     for (const { link, target } of current) {
       if (wanted.some((next) => same(next, target))) continue
-      await unwrap(client.DELETE(targetLink, { params: { path: { item_definition_id: itemId, id: link.id } }, headers: ifMatch(link.version) }))
+      await unwrap(client.DELETE(targetLink, { params: { path: { item_definition_id: itemId, id: link.id } }, headers: requireVersion(link.version) }))
     }
     const added = wanted.filter((next) => !current.some(({ target }) => same(next, target)))
     if (added.length > 0) {
@@ -151,11 +151,11 @@ export function createThreatScenarioApi(
     update: async (projectId, id, body, version) => {
       const itemId = await owners.itemOf(projectId, id)
       const patch = body.title === undefined ? body : { ...body, title: body.title.trim() }
-      return toThreatScenario(await unwrap(client.PATCH(member, { ...inThreat(itemId, id), headers: ifMatch(version), body: patch })))
+      return toThreatScenario(await unwrap(client.PATCH(member, { ...inThreat(itemId, id), headers: requireVersion(version), body: patch })))
     },
     delete: async (projectId, id, version) => {
       const itemId = await owners.itemOf(projectId, id)
-      await unwrap(client.DELETE(member, { ...inThreat(itemId, id), headers: ifMatch(version) }))
+      await unwrap(client.DELETE(member, { ...inThreat(itemId, id), headers: requireVersion(version) }))
       owners.forget(projectId, id)
     },
     relations,
