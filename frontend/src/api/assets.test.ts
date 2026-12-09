@@ -33,7 +33,7 @@ const assetsOf = (itemId: string) => `${baseUrl}/api/v1/item-definitions/${itemI
 const propertiesOf = (itemId: string, assetId: string) => `${assetsOf(itemId)}/${assetId}/cybersecurity-properties`
 const ifMatch = (request: Request) => request.headers.get('If-Match') ?? 'no If-Match'
 
-beforeAll(() => server.listen({ onUnhandledRequest: 'error' }))
+beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
 afterEach(() => server.resetHandlers())
 afterAll(() => server.close())
 

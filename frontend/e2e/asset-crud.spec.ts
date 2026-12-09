@@ -9,6 +9,7 @@ test('creates, edits and deletes an asset of a project from the backend', async 
   await stubItemsApi(page)
   await stubAssetsApi(page)
   await stubThreatScenariosApi(page)
+  await page.route(/\/api\/v1\/item-definitions\/[^/]+\/(damage-scenarios|damage-scenario-asset-properties)(\?.*)?$/, (route) => route.fulfill({ json: [] }))
   await page.goto('/projects')
   await page.getByRole('button', { name: 'Create Project', exact: true }).click()
   await page.getByRole('dialog').getByLabel('Project name').fill('Brake system')

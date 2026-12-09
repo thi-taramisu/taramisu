@@ -11,6 +11,7 @@ import { sentryEnabled } from './sentry.ts'
 import { ApiProvider } from './api/ApiProvider'
 import { retryTransient } from './api/errors'
 import { AuthProvider } from './auth/AuthContext'
+import { AssistantProvider } from './features/assistant/AssistantProvider'
 
 const queryClient = new QueryClient({ defaultOptions: { queries: { retry: retryTransient } } })
 
@@ -25,7 +26,9 @@ createRoot(document.getElementById('root')!, sentryEnabled ? {
         <BrowserRouter>
           <AuthProvider>
             <ApiProvider>
-              <App />
+              <AssistantProvider>
+                <App />
+              </AssistantProvider>
             </ApiProvider>
           </AuthProvider>
         </BrowserRouter>

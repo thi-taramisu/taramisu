@@ -24,7 +24,7 @@ const ecu: ItemDefinition = {
   created_at: '2026-11-20T08:00:00Z',
 }
 
-beforeAll(() => server.listen({ onUnhandledRequest: 'error' }))
+beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
 afterEach(() => server.resetHandlers())
 afterAll(() => server.close())
 
@@ -168,7 +168,13 @@ describe('createItemApi', () => {
     expect((await rejection(api.items.delete(projectId, ecu.id))).status).toBe(409)
   })
 
-  it('has no risks, damage scenarios and attack paths below the items of real projects, without asking the backend', async () => {
+  it('loads real assets and scenarios while risks and attack paths are still unavailable', async () => {
+    server.use(
+      http.get(`${items}/:itemId`, () => HttpResponse.json(ecu)),
+      http.get(`${baseUrl}/api/v1/item-definitions/${ecu.id}/damage-scenarios`, () => HttpResponse.json([])),
+      http.get(`${baseUrl}/api/v1/item-definitions/${ecu.id}/damage-scenario-asset-properties`, () => HttpResponse.json([])),
+      http.get(`${baseUrl}/api/v1/item-definitions/${ecu.id}/assets`, () => HttpResponse.json([])),
+    )
     const api = createApi()
 
     expect(await api.content.risks(projectId, ecu.id)).toEqual([])
@@ -191,6 +197,9 @@ describe('createItemApi', () => {
     const assets = `${baseUrl}/api/v1/item-definitions/${ecu.id}/assets`
     const firmware = { id: 'a1000000-0000-4000-8000-000000000001', item_definition_id: ecu.id, display_id: 'AS-1', version: 1, name: 'Firmware' }
     server.use(
+      http.get(`${items}/:itemId`, () => HttpResponse.json(ecu)),
+      http.get(`${baseUrl}/api/v1/item-definitions/${ecu.id}/damage-scenarios`, () => HttpResponse.json([])),
+      http.get(`${baseUrl}/api/v1/item-definitions/${ecu.id}/damage-scenario-asset-properties`, () => HttpResponse.json([])),
       http.get(assets, () => HttpResponse.json([firmware])),
       http.get(`${assets}/${firmware.id}/cybersecurity-properties`, () =>
         HttpResponse.json([{ id: 'p-1', asset_id: firmware.id, property_type: 'INTEGRITY' }]),

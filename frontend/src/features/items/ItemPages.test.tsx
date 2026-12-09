@@ -484,7 +484,7 @@ describe('project from the backend', () => {
 
     expect(await within(tree()).findByRole('link', { name: 'Battery ECU' })).toHaveAttribute('href', `${battery}/items/${item.id}`)
     await user.click(within(tree()).getByRole('button', { name: 'New' }))
-    expect(screen.getAllByRole('menuitem').map((entry) => entry.textContent)).toEqual(['Item', 'Asset', 'Threat Scenario'])
+    expect(screen.getAllByRole('menuitem').map((entry) => entry.textContent)).toEqual(['Item', 'Asset', 'Damage Scenario', 'Threat Scenario'])
   })
 
   it('warns before deleting that everything below the item is deleted too', async () => {

@@ -14,10 +14,11 @@ import (
 
 // unversionedTables have no version column: links have no fields to overwrite, users and groups are
 // mirrored from Authentik, attachments are only uploaded and deleted, display ID counters are only
-// raised by create queries, and the audit history and the status row are never edited.
+// raised by create queries, favourites are only set and removed, and the audit history and the
+// status row are never edited.
 var unversionedTables = []string{
 	"service_status", "iam_user", "iam_group", "audit_event", "threat_damage_link", "threat_attack_path_link",
-	"attachment", "display_id_counter",
+	"attachment", "display_id_counter", "project_favorite",
 }
 
 var (

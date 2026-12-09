@@ -48,7 +48,7 @@ const threatsOf = (itemId: string) => `${baseUrl}/api/v1/item-definitions/${item
 const linksOf = (itemId: string) => `${baseUrl}/api/v1/item-definitions/${itemId}/threat-scenario-asset-properties`
 const ifMatch = (request: Request) => request.headers.get('If-Match') ?? 'no If-Match'
 
-beforeAll(() => server.listen({ onUnhandledRequest: 'error' }))
+beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
 afterEach(() => server.resetHandlers())
 afterAll(() => server.close())
 
