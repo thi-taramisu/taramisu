@@ -2,10 +2,12 @@ import { expect, test } from '@playwright/test'
 import { stubAssetsApi } from './support/assetsApi.ts'
 import { stubItemsApi } from './support/itemsApi.ts'
 import { stubProjectsApi } from './support/projectsApi.ts'
+import { stubThreatScenariosApi } from './support/threatScenariosApi.ts'
 
 test('persists a real-project damage scenario and impact ratings across reloads, then deletes it', async ({ page }, testInfo) => {
   await stubProjectsApi(page)
   await stubItemsApi(page)
+  await stubThreatScenariosApi(page)
   await stubAssetsApi(page)
   let scenario: Record<string, unknown> | undefined
   let ratings: Record<string, unknown>[] = []

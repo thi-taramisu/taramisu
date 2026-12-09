@@ -44,8 +44,8 @@ test('creates, edits and deletes an asset of a project from the backend', async 
   await expect(page.getByLabel('Identification Source')).toHaveValue('CATALOGUE')
   await expect(page.getByRole('checkbox', { name: /Integrity/ })).toBeChecked()
   await expect(page.getByLabel('Availability description')).toHaveValue('No braking without the signal')
-  await page.getByRole('link', { name: 'Relations' }).click()
-  await expect(page.getByText('Relations: not implemented yet')).toBeVisible()
+  await page.getByRole('link', { name: 'Relations 0' }).click()
+  await expect(page.getByRole('region', { name: 'Damage Scenarios' })).toBeVisible()
 
   await page.getByRole('button', { name: 'Delete asset' }).click()
   await page.getByRole('alertdialog').getByRole('button', { name: 'Delete asset' }).click()
