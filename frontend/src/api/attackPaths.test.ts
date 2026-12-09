@@ -28,6 +28,9 @@ beforeEach(() => server.use(
   http.get(`${baseUrl}/api/v1/item-definitions/${item.id}/assets`, () => HttpResponse.json([])),
   http.get(`${baseUrl}/api/v1/item-definitions/${item.id}/damage-scenarios`, () => HttpResponse.json([])),
   http.get(`${baseUrl}/api/v1/item-definitions/${item.id}/damage-scenario-asset-properties`, () => HttpResponse.json([])),
+  http.get(`${baseUrl}/api/v1/item-definitions/${item.id}/threat-scenarios`, () => HttpResponse.json([])),
+  http.get(`${baseUrl}/api/v1/item-definitions/${item.id}/threat-damage-links`, () => HttpResponse.json([])),
+  http.get(`${baseUrl}/api/v1/item-definitions/${item.id}/threat-attack-path-links`, () => HttpResponse.json([])),
   http.get(paths, () => HttpResponse.json([path])),
   http.get(url, () => HttpResponse.json(path)),
 ))
@@ -50,7 +53,8 @@ describe('real attack paths', () => {
     const api = createApi()
     expect(await api.attackPaths.list(projectId, item.id)).toHaveLength(101)
     expect(pages).toEqual([0, 100])
-    expect(await api.content.children(projectId, item.id)).toContainEqual({ type: 'attack-paths', id: 'path-100', code: 'AP-101', name: path.title })
+    // Without a threat scenario the paths are unassigned, as in the example project.
+    expect(await api.content.unassigned(projectId, item.id)).toContainEqual({ type: 'attack-paths', id: 'path-100', code: 'AP-101', name: path.title })
     expect(await api.content.attackPaths(projectId, item.id)).toHaveLength(101)
   })
 
@@ -285,5 +289,87 @@ describe('real feasibility ratings', () => {
       return new HttpResponse(null, { status: 204 })
     }))
     await createApi().attackPaths.deleteRating(projectId, path.id, 5)
+  })
+})
+
+describe('threat scenario links of real attack paths', () => {
+  const threats = `${baseUrl}/api/v1/item-definitions/${item.id}/threat-scenarios`
+  const links = `${baseUrl}/api/v1/item-definitions/${item.id}/threat-attack-path-links`
+  const spoofing = { id: 'threat-1', item_definition_id: item.id, display_id: 'TS-1', version: 1, title: 'Spoofed CAN message' }
+  const replay = { id: 'threat-2', item_definition_id: item.id, display_id: 'TS-2', version: 1, title: 'Replayed command' }
+
+  /** The link routes as the backend has them: no version, so no If-Match on delete. */
+  function linkStore(initial: { id: string; threat_scenario_id: string; attack_path_id: string }[] = []) {
+    const stored = [...initial]
+    const deleteHeaders: (string | null)[] = []
+    server.use(
+      http.get(threats, () => HttpResponse.json([spoofing, replay])),
+      http.get(links, () => HttpResponse.json(stored)),
+      http.post(links, async ({ request }) => {
+        const body = (await request.json()) as { threat_scenario_id: string; attack_path_id: string }
+        const row = { id: `link-${stored.length + 1}`, ...body }
+        stored.push(row)
+        return HttpResponse.json(row, { status: 201 })
+      }),
+      http.delete(`${links}/:id`, ({ params, request }) => {
+        deleteHeaders.push(request.headers.get('If-Match'))
+        stored.splice(stored.findIndex((row) => row.id === params.id), 1)
+        return new HttpResponse(null, { status: 204 })
+      }),
+    )
+    return { stored, deleteHeaders }
+  }
+
+  it('names the linked threat scenarios and lists the path below the item once one is linked', async () => {
+    linkStore([{ id: 'link-1', threat_scenario_id: spoofing.id, attack_path_id: path.id }])
+    const api = createApi()
+
+    expect(await api.attackPaths.relations(projectId, path.id)).toEqual({ threatScenarios: [{ id: spoofing.id, code: 'TS-1', name: spoofing.title }] })
+    expect(await api.content.children(projectId, item.id)).toContainEqual({ type: 'attack-paths', id: path.id, code: 'AP-100', name: path.title })
+    expect(await api.content.unassigned(projectId, item.id)).not.toContainEqual(expect.objectContaining({ id: path.id }))
+  })
+
+  it('links and unlinks a threat scenario, removing the link without If-Match', async () => {
+    const { stored, deleteHeaders } = linkStore()
+    const api = createApi()
+
+    expect((await api.attackPaths.linkThreatScenario(projectId, path.id, replay.id)).threatScenarios).toEqual([{ id: replay.id, code: 'TS-2', name: replay.title }])
+    expect(stored).toEqual([{ id: 'link-1', threat_scenario_id: replay.id, attack_path_id: path.id }])
+    expect((await api.attackPaths.unlinkThreatScenario(projectId, path.id, replay.id)).threatScenarios).toEqual([])
+    expect(stored).toEqual([])
+    expect(deleteHeaders).toEqual([null])
+  })
+
+  it('creates a path linked to the chosen threat scenarios', async () => {
+    const { stored } = linkStore()
+    server.use(http.post(paths, () => HttpResponse.json({ ...path, id: 'path-new' }, { status: 201 })))
+
+    await createApi().attackPaths.create(projectId, { item_definition_id: item.id, title: 'Exploit', threat_scenario_ids: [spoofing.id, replay.id] })
+
+    expect(stored.map((link) => [link.threat_scenario_id, link.attack_path_id])).toEqual([[spoofing.id, 'path-new'], [replay.id, 'path-new']])
+  })
+
+  it('rejects threat scenarios of another item with 422 before creating anything', async () => {
+    linkStore()
+    let created = false
+    server.use(http.post(paths, () => { created = true; return HttpResponse.json(path, { status: 201 }) }))
+
+    await expect(createApi().attackPaths.create(projectId, { item_definition_id: item.id, title: 'Exploit', threat_scenario_ids: ['threat-elsewhere'] }))
+      .rejects.toMatchObject({ status: 422 })
+    expect(created).toBe(false)
+  })
+
+  it('deletes the new path with its version again when a link fails, and keeps the link error', async () => {
+    linkStore()
+    const deleted: (string | null)[] = []
+    server.use(
+      http.post(paths, () => HttpResponse.json({ ...path, id: 'path-new', version: 1 }, { status: 201 })),
+      http.post(links, () => HttpResponse.json({ title: 'Conflict' }, { status: 409 })),
+      http.delete(`${paths}/path-new`, ({ request }) => { deleted.push(request.headers.get('If-Match')); return new HttpResponse(null, { status: 204 }) }),
+    )
+
+    await expect(createApi().attackPaths.create(projectId, { item_definition_id: item.id, title: 'Exploit', threat_scenario_ids: [spoofing.id] }))
+      .rejects.toMatchObject({ status: 409 })
+    expect(deleted).toEqual(['"1"'])
   })
 })

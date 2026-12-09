@@ -6,6 +6,8 @@ import { readAllPages } from './pagination'
 import type { components } from './schema'
 import type { AttackPathService } from './services/attackPaths'
 import type { ItemService } from './services/items'
+import type { EntityRef } from './models/tree'
+import { createThreatLinks } from './threatLinks'
 import { unwrap } from './unwrap'
 
 type Schemas = components['schemas']
@@ -52,12 +54,15 @@ function versionHeaders(version?: number) {
   return { 'If-Match': `"${version}"` }
 }
 
-async function unsupportedRelations(): Promise<never> {
-  throw new ApiError(501, 'Threat scenario integration is not available in this workspace yet.')
+/** What the attack paths need of the threat scenarios of an item; `./items.ts` passes their adapter. */
+export interface AttackPathThreats {
+  /** The threat scenarios of an item, to name the linked ones. */
+  list(projectId: string, itemId: string): Promise<EntityRef[]>
 }
 
 /** Real attack paths; headlamp stays in memory. Flat UI URLs resolve the owner only inside the requested project. */
-export function createAttackPathApi(client: ApiClient, items: ItemService, example: AttackPathService): AttackPathService {
+export function createAttackPathApi(client: ApiClient, items: ItemService, example: AttackPathService, threatScenarios: AttackPathThreats): AttackPathService {
+  const threatLinks = createThreatLinks(client).attackPaths
   // Routing hints only: responses still come from the API, and item ownership is checked on every call.
   const owners = new Map<string, string>()
   const lookups = new Map<string, Promise<string>>()
@@ -116,16 +121,36 @@ export function createAttackPathApi(client: ApiClient, items: ItemService, examp
     }
   }
 
+  async function relations(projectId: string, id: string) {
+    const { item_definition_id: itemId } = await scope(projectId, id)
+    const threatIds = (await threatLinks.list(itemId)).filter((link) => link.otherId === id).map((link) => link.threatScenarioId)
+    const named = threatIds.length ? await threatScenarios.list(projectId, itemId) : []
+    return { threatScenarios: named.filter((threat) => threatIds.includes(threat.id)) }
+  }
+
   return {
     list,
     get,
     create: async (projectId, body) => {
       if (isExampleProject(projectId)) return example.create(projectId, body)
-      if (body.threat_scenario_ids.length) throw new ApiError(501, 'Threat scenario integration is not available yet.')
-      await items.get(projectId, body.item_definition_id)
-      return remember(projectId, await unwrap(client.POST(collection, {
-        params: { path: { item_definition_id: body.item_definition_id } }, body: { title: body.title.trim() },
-      })))
+      const itemId = body.item_definition_id
+      if (new Set(body.threat_scenario_ids).size !== body.threat_scenario_ids.length) throw new ApiError(422, 'A threat scenario is given twice.')
+      await items.get(projectId, itemId)
+      if (body.threat_scenario_ids.length) {
+        const known = await threatScenarios.list(projectId, itemId)
+        if (!body.threat_scenario_ids.every((threatId) => known.some((threat) => threat.id === threatId))) throw new ApiError(422, 'A threat scenario is not one of the item.')
+      }
+      const created = await unwrap(client.POST(collection, { params: { path: { item_definition_id: itemId } }, body: { title: body.title.trim() } }))
+      try {
+        for (const threatId of body.threat_scenario_ids) await threatLinks.add(itemId, threatId, created.id)
+      } catch (error) {
+        // Without its links the new attack path is not what was asked for; the links go with it.
+        try {
+          await unwrap(client.DELETE(member, { params: { path: { item_definition_id: itemId, id: created.id } }, headers: versionHeaders(created.version) }))
+        } catch { /* Cleanup is best effort; keep the original failure for the caller. */ }
+        throw error
+      }
+      return remember(projectId, created)
     },
     update: async (projectId, id, body, version) => {
       if (isExampleProject(projectId)) return example.update(projectId, id, body, version)
@@ -178,8 +203,16 @@ export function createAttackPathApi(client: ApiClient, items: ItemService, examp
       const headers = versionHeaders(version)
       await unwrap(client.DELETE(ratingPath, { params: { path: await scope(projectId, id) }, headers }))
     },
-    relations: (projectId, id) => isExampleProject(projectId) ? example.relations(projectId, id) : unsupportedRelations(),
-    linkThreatScenario: (projectId, id, threatId) => isExampleProject(projectId) ? example.linkThreatScenario(projectId, id, threatId) : unsupportedRelations(),
-    unlinkThreatScenario: (projectId, id, threatId) => isExampleProject(projectId) ? example.unlinkThreatScenario(projectId, id, threatId) : unsupportedRelations(),
+    relations: (projectId, id) => isExampleProject(projectId) ? example.relations(projectId, id) : relations(projectId, id),
+    linkThreatScenario: async (projectId, id, threatId) => {
+      if (isExampleProject(projectId)) return example.linkThreatScenario(projectId, id, threatId)
+      await threatLinks.add((await scope(projectId, id)).item_definition_id, threatId, id)
+      return relations(projectId, id)
+    },
+    unlinkThreatScenario: async (projectId, id, threatId) => {
+      if (isExampleProject(projectId)) return example.unlinkThreatScenario(projectId, id, threatId)
+      await threatLinks.remove((await scope(projectId, id)).item_definition_id, threatId, id)
+      return relations(projectId, id)
+    },
   }
 }

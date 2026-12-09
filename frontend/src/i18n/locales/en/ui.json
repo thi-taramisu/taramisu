@@ -588,7 +588,6 @@
   "deleteDamageScenarioWarning": "Its impact ratings and links will also be deleted. This cannot be undone.",
   "deleteDamageScenarioError": "The damage scenario could not be deleted. Please try again.",
   "concurrentChange": "This element was changed by someone else. Reload the page before saving or deleting it.",
-  "threatCrudPending": "Threat scenario links will be available when the threat scenario API is connected.",
   "partialRatingsError": "Some ratings may already have been saved. Stored ratings are reloaded; your draft is kept.",
   "attackPathApi": {
     "unsupportedRatingMethod": "This rating uses {{method}}, which this editor does not support yet. The saved rating has been left unchanged.",

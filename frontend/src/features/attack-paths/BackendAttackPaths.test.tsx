@@ -34,6 +34,9 @@ async function setup({ readOnly = false, steps, initialRating = null }: { readOn
     http.get(`${baseUrl}/api/v1/item-definitions/${item.id}/assets`, () => HttpResponse.json([])),
     http.get(`${baseUrl}/api/v1/item-definitions/${item.id}/damage-scenarios`, () => HttpResponse.json([])),
     http.get(`${baseUrl}/api/v1/item-definitions/${item.id}/damage-scenario-asset-properties`, () => HttpResponse.json([])),
+    http.get(`${baseUrl}/api/v1/item-definitions/${item.id}/threat-scenarios`, () => HttpResponse.json([])),
+    http.get(`${baseUrl}/api/v1/item-definitions/${item.id}/threat-damage-links`, () => HttpResponse.json([])),
+    http.get(`${baseUrl}/api/v1/item-definitions/${item.id}/threat-attack-path-links`, () => HttpResponse.json([])),
     http.get(pathsUrl, () => HttpResponse.json(paths)),
     http.get(memberUrl, ({ params }) => {
       const path = paths.find((entry) => entry.id === params.id)

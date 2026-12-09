@@ -62,8 +62,13 @@ export function useDeleteAttackPath(projectId: string, id: string, version?: num
   return useSessionMutation({
     mutationFn: () => api.attackPaths.delete(projectId, id, version),
     onSuccess: async () => {
+      // An attack path without a threat scenario is listed in the "Unassigned" section of its item.
       const prune = (nodes: TreeNode[]): TreeNode[] => nodes.filter((node) => node.type !== 'attack-paths' || node.id !== id)
-        .map((node) => node.children ? { ...node, children: prune(node.children) } : node)
+        .map((node) => ({
+          ...node,
+          ...(node.children && { children: prune(node.children) }),
+          ...(node.unassigned && { unassigned: prune(node.unassigned) }),
+        }))
       client.setQueryData<TreeNode[]>(['projects', projectId, 'tree'], (tree) => tree && prune(tree))
       // Cancel this page's reads before navigating away; a late response must not restore a deleted record.
       await client.cancelQueries({ queryKey: key(projectId, id) })

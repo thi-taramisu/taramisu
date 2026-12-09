@@ -85,9 +85,6 @@ function Relations({ projectId, scenario }: { projectId: string; scenario: Damag
           ),
         }))}
       />
-      {relations.data.threatScenariosAvailable === false ? (
-        <output className="text-sm text-muted-foreground">{t('ui:threatCrudPending')}</output>
-      ) : (
       <RelationSection
         projectId={projectId}
         type="threat-scenarios"
@@ -109,7 +106,6 @@ function Relations({ projectId, scenario }: { projectId: string; scenario: Damag
           <CreateThreatScenarioDialog {...dialog} projectId={projectId} projectName={exampleProject.name} lockedItemId={scenario.item_definition_id} />
         )}
       />
-      )}
       <p className="text-xs text-muted-foreground">
         {t('ui:relationsHint')}
       </p>

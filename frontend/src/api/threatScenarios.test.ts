@@ -4,8 +4,10 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest
 import type { AssetApi } from './assets'
 import { createApiClient } from './client'
 import { ApiError } from './errors'
+import type { ImpactRating } from './models/damageScenario'
 import type { ItemDefinition } from './models/item'
-import { createThreatScenarioApi } from './threatScenarios'
+import type { ThreatLink, ThreatLinkRoute, ThreatLinks } from './threatLinks'
+import { createThreatScenarioApi, type ThreatScenarioDependencies } from './threatScenarios'
 
 const baseUrl = 'http://api.test'
 const projectId = '6f1c2a34-5b6d-4e7f-8a9b-0c1d2e3f4a5b'
@@ -45,6 +47,7 @@ const firmware = {
   ],
 }
 const threatsOf = (itemId: string) => `${baseUrl}/api/v1/item-definitions/${itemId}/threat-scenarios`
+const causesOf = (itemId: string) => `${baseUrl}/api/v1/item-definitions/${itemId}/damage-scenario-asset-properties`
 const linksOf = (itemId: string) => `${baseUrl}/api/v1/item-definitions/${itemId}/threat-scenario-asset-properties`
 const ifMatch = (request: Request) => request.headers.get('If-Match') ?? 'no If-Match'
 
@@ -52,11 +55,73 @@ beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
 afterEach(() => server.resetHandlers())
 afterAll(() => server.close())
 
+const brakeFailure = { id: 'd1000000-0000-4000-8000-000000000001', code: 'DS-1', title: 'Brakes fail' }
+const lockedDoors = { id: 'd1000000-0000-4000-8000-000000000002', code: 'DS-2', title: 'Doors stay locked' }
+const injection = { id: 'c1000000-0000-4000-8000-000000000001', code: 'AP-1', title: 'Inject via OBD' }
+
+/** In-memory link routes; `./threatLinks.test.ts` covers their requests. */
+function fakeLinks(): ThreatLinks & { stored: { damageScenarios: ThreatLink[]; attackPaths: ThreatLink[] } } {
+  const stored = { damageScenarios: [] as ThreatLink[], attackPaths: [] as ThreatLink[] }
+  const route = (kind: keyof typeof stored): ThreatLinkRoute => ({
+    list: async () => stored[kind],
+    add: async (_itemId, threatScenarioId, otherId) => {
+      stored[kind] = [...stored[kind], { id: `${kind}-${stored[kind].length + 1}`, threatScenarioId, otherId }]
+    },
+    remove: async (_itemId, threatScenarioId, otherId) => {
+      stored[kind] = stored[kind].filter((link) => !(link.threatScenarioId === threatScenarioId && link.otherId === otherId))
+    },
+  })
+  return { damageScenarios: route('damageScenarios'), attackPaths: route('attackPaths'), stored }
+}
+
 function createApi(items: ItemDefinition[] = [ecu]) {
   const listItems = vi.fn<(projectId: string) => Promise<ItemDefinition[]>>(async () => items)
   const assets = { list: vi.fn<AssetApi['list']>(async () => [firmware]) }
-  return { api: createThreatScenarioApi(createApiClient({ baseUrl }), listItems, assets), listItems, assets }
+  const links = fakeLinks()
+  const damageScenarios = {
+    list: vi.fn<ThreatScenarioDependencies['damageScenarios']['list']>(async () => [brakeFailure, lockedDoors]),
+    impactRatings: vi.fn<ThreatScenarioDependencies['damageScenarios']['impactRatings']>(async (_projectId, id): Promise<ImpactRating[]> => id === brakeFailure.id
+      ? [{ id: 'ir-1', version: 1, damage_scenario_id: id, impact_category: 'SAFETY', rating_value: 'SEVERE', omission_or_rating_rationale: null, is_omitted_by_pm_15_07: false, reused_from_functional_safety: false }]
+      : []),
+  }
+  const attackPaths = { list: vi.fn<ThreatScenarioDependencies['attackPaths']['list']>(async () => [injection]) }
+  const api = createThreatScenarioApi(createApiClient({ baseUrl }), listItems, { assets, links, damageScenarios, attackPaths })
+  return { api, listItems, assets, links, damageScenarios, attackPaths }
 }
+
+/**
+ * Stubs the routes of the ECU: its threat scenarios, the targets (threat scenario asset property links) and the
+ * causes (damage scenario asset property links), and records the target writes.
+ */
+function stubEcu({ threats = [spoofing], targets = [] as TargetLink[], causes = [] as CauseLink[] } = {}) {
+  const stored = { targets: [...targets], writes: [] as string[] }
+  server.use(
+    http.get(threatsOf(ecu.id), () => HttpResponse.json(threats)),
+    http.get(linksOf(ecu.id), () => HttpResponse.json(stored.targets)),
+    http.get(causesOf(ecu.id), () => HttpResponse.json(causes)),
+    http.delete(`${linksOf(ecu.id)}/:id`, ({ params, request }) => {
+      stored.writes.push(`DELETE ${String(params.id)} ${ifMatch(request)}`)
+      stored.targets = stored.targets.filter((link) => link.id !== params.id)
+      return new HttpResponse(null, { status: 204 })
+    }),
+    http.post(linksOf(ecu.id), async ({ request }) => {
+      const body = await request.json() as Omit<TargetLink, 'id' | 'version'>
+      stored.writes.push(`POST ${body.threat_scenario_id} ${body.asset_cybersecurity_property_id}`)
+      const link = { ...body, id: `l-${stored.targets.length + 10}`, version: 1 }
+      stored.targets = [...stored.targets, link]
+      return HttpResponse.json(link, { status: 201 })
+    }),
+  )
+  return stored
+}
+
+type TargetLink = { id: string; threat_scenario_id: string; asset_cybersecurity_property_id: string; version: number }
+type CauseLink = { id: string; damage_scenario_id: string; asset_cybersecurity_property_id: string; version: number }
+/** Firmware integrity leads to the brake failure, firmware confidentiality to the locked doors. */
+const causes: CauseLink[] = [
+  { id: 'c-1', damage_scenario_id: brakeFailure.id, asset_cybersecurity_property_id: 'p-i', version: 1 },
+  { id: 'c-2', damage_scenario_id: lockedDoors.id, asset_cybersecurity_property_id: 'p-c', version: 1 },
+]
 
 async function rejection(promise: Promise<unknown>) {
   const error = await promise.then(
@@ -124,11 +189,48 @@ describe('createThreatScenarioApi', () => {
     expect(listItems).not.toHaveBeenCalled()
   })
 
-  it('does not create a threat scenario linked to damage scenarios, which are not connected yet', async () => {
+  it('creates the threat scenario linked to the chosen damage scenarios of its item', async () => {
+    server.use(http.post(threatsOf(ecu.id), () => HttpResponse.json(spoofing, { status: 201 })))
+    const { api, links } = createApi()
+
+    await api.service.create(projectId, { item_definition_id: ecu.id, title: 'Spoofed', damage_scenario_ids: [brakeFailure.id, lockedDoors.id] })
+    expect(links.stored.damageScenarios.map((link) => [link.threatScenarioId, link.otherId]))
+      .toEqual([[spoofing.id, brakeFailure.id], [spoofing.id, lockedDoors.id]])
+  })
+
+  it('rejects damage scenarios of another item or given twice with 422, before creating anything', async () => {
+    let created = false
+    server.use(http.post(threatsOf(ecu.id), () => { created = true; return HttpResponse.json(spoofing, { status: 201 }) }))
     const { api } = createApi()
 
-    const create = api.service.create(projectId, { item_definition_id: ecu.id, title: 'Spoofed', damage_scenario_ids: ['ds-1'] })
-    expect((await rejection(create)).status).toBe(501)
+    const elsewhere = api.service.create(projectId, { item_definition_id: ecu.id, title: 'Spoofed', damage_scenario_ids: ['ds-elsewhere'] })
+    expect((await rejection(elsewhere)).status).toBe(422)
+    const twice = api.service.create(projectId, { item_definition_id: ecu.id, title: 'Spoofed', damage_scenario_ids: [brakeFailure.id, brakeFailure.id] })
+    expect((await rejection(twice)).status).toBe(422)
+    expect(created).toBe(false)
+  })
+
+  it('deletes the new threat scenario with its version again when a link fails, and keeps the link error', async () => {
+    let deleted: string | null = null
+    server.use(
+      http.post(threatsOf(ecu.id), () => HttpResponse.json(spoofing, { status: 201 })),
+      http.delete(`${threatsOf(ecu.id)}/${spoofing.id}`, ({ request }) => { deleted = ifMatch(request); return new HttpResponse(null, { status: 204 }) }),
+    )
+    const { api, links } = createApi()
+    links.damageScenarios.add = async () => { throw new ApiError(409, 'Conflict') }
+
+    const create = api.service.create(projectId, { item_definition_id: ecu.id, title: 'Spoofed', damage_scenario_ids: [brakeFailure.id] })
+    expect((await rejection(create)).status).toBe(409)
+    expect(deleted).toBe('"3"')
+  })
+
+  it('refuses to change or delete without the version that was shown with 428, without asking the backend', async () => {
+    stubEcu()
+    const { api } = createApi()
+
+    // Only the list of the owner lookup is stubbed: a write would fail the test.
+    expect((await rejection(api.service.update(projectId, spoofing.id, { title: 'Forged' }))).status).toBe(428)
+    expect((await rejection(api.service.delete(projectId, spoofing.id))).status).toBe(428)
   })
 
   it('changes the fields with the trimmed title and the version that was shown', async () => {
@@ -174,40 +276,42 @@ describe('createThreatScenarioApi', () => {
     expect((await rejection(api.service.get(projectId, spoofing.id))).status).toBe(404)
   })
 
-  it('reads the risks the backend calculated and names the attack paths they come from', async () => {
-    const risksOf = `${baseUrl}/api/v1/threat-scenarios/${spoofing.id}/risks`
-    const pathId = 'c1000000-0000-4000-8000-000000000001'
+  it('reads the risks the backend calculated with the impact ratings, targeted causes and attack paths they come from', async () => {
     const value = { id: 'r-1', threat_scenario_id: spoofing.id, impact_rating_id: 'ir-1', risk_score: 4, determination_method: 'RISK_MATRIX', version: 1 }
-    server.use(
-      http.get(threatsOf(ecu.id), () => HttpResponse.json([spoofing])),
-      http.get(risksOf, () => HttpResponse.json({
-        attack_paths: [{ id: pathId, feasibility_rating: 'HIGH', is_partial_early_stage: false }],
-        feasibility: { rating: 'HIGH', attack_path_id: pathId },
-        max_risk_score: 4,
-        risk_values: [value],
-      })),
-      http.get(`${baseUrl}/api/v1/item-definitions/${ecu.id}/attack-paths`, () =>
-        HttpResponse.json([{ id: pathId, item_definition_id: ecu.id, display_id: 'AP-1', version: 1, title: 'Inject via OBD' }])),
-    )
-    const { api } = createApi()
+    stubEcu({ causes, targets: [{ id: 'l-1', threat_scenario_id: spoofing.id, asset_cybersecurity_property_id: 'p-i', version: 1 }] })
+    server.use(http.get(`${baseUrl}/api/v1/threat-scenarios/${spoofing.id}/risks`, () => HttpResponse.json({
+      attack_paths: [{ id: injection.id, feasibility_rating: 'HIGH', is_partial_early_stage: false }],
+      feasibility: { rating: 'HIGH', attack_path_id: injection.id },
+      max_risk_score: 4,
+      risk_values: [value],
+    })))
+    const { api, links } = createApi()
+    await links.damageScenarios.add(ecu.id, spoofing.id, brakeFailure.id)
+    await links.attackPaths.add(ecu.id, spoofing.id, injection.id)
 
     expect(await api.service.risks(projectId, spoofing.id)).toEqual({
-      damageScenarios: [],
-      attackPaths: [{ id: pathId, code: 'AP-1', name: 'Inject via OBD', feasibility: 'HIGH', isPartial: false }],
-      feasibility: { rating: 'HIGH', attackPathId: pathId },
+      damageScenarios: [{
+        id: brakeFailure.id,
+        code: 'DS-1',
+        name: 'Brakes fail',
+        targetedCauses: [{ asset: { id: firmware.id, code: 'AS-1', name: 'Firmware' }, property: 'I' }],
+        impactRatings: [{ id: 'ir-1', impact_category: 'SAFETY', rating_value: 'SEVERE' }],
+      }],
+      attackPaths: [{ id: injection.id, code: 'AP-1', name: 'Inject via OBD', feasibility: 'HIGH', isPartial: false }],
+      feasibility: { rating: 'HIGH', attackPathId: injection.id },
       riskValues: [value],
     })
   })
 
-  it('reads no attack paths for risks without one and has no feasibility then', async () => {
-    server.use(
-      http.get(threatsOf(ecu.id), () => HttpResponse.json([spoofing])),
-      http.get(`${baseUrl}/api/v1/threat-scenarios/${spoofing.id}/risks`, () => HttpResponse.json({ attack_paths: [], risk_values: [] })),
-    )
-    const { api } = createApi()
+  it('reads nothing of the other types for the risks of a threat scenario without links', async () => {
+    stubEcu()
+    server.use(http.get(`${baseUrl}/api/v1/threat-scenarios/${spoofing.id}/risks`, () => HttpResponse.json({ attack_paths: [], risk_values: [] })))
+    const { api, damageScenarios, attackPaths, assets } = createApi()
 
-    // The attack path route is not stubbed: asking for it would fail the test.
     expect(await api.service.risks(projectId, spoofing.id)).toEqual({ damageScenarios: [], attackPaths: [], feasibility: null, riskValues: [] })
+    expect(damageScenarios.list).not.toHaveBeenCalled()
+    expect(attackPaths.list).not.toHaveBeenCalled()
+    expect(assets.list).not.toHaveBeenCalled()
   })
 
   it('rejects the risks of a threat scenario of another project with 404, without asking for them', async () => {
@@ -217,69 +321,79 @@ describe('createThreatScenarioApi', () => {
     expect((await rejection(api.service.risks(projectId, spoofing.id))).status).toBe(404)
   })
 
-  it('has no links to damage scenarios and attack paths, which are not connected yet', async () => {
-    server.use(
-      http.get(threatsOf(ecu.id), () => HttpResponse.json([spoofing])),
-      http.get(linksOf(ecu.id), () => HttpResponse.json([])),
-    )
-    const { api, assets } = createApi()
+  it('reads the linked damage scenarios with the asset properties that lead to them, and the linked attack paths', async () => {
+    stubEcu({ causes })
+    const { api, links } = createApi()
+    await links.damageScenarios.add(ecu.id, spoofing.id, brakeFailure.id)
+    await links.damageScenarios.add(ecu.id, 'another', lockedDoors.id)
+    await links.attackPaths.add(ecu.id, spoofing.id, injection.id)
 
-    expect(await api.service.relations(projectId, spoofing.id)).toEqual({ damageScenarios: [], attackPaths: [], targets: [] })
-    // Without a target nothing needs the assets.
-    expect(assets.list).not.toHaveBeenCalled()
-    expect((await rejection(api.service.linkDamageScenario(projectId, spoofing.id, 'ds-1'))).status).toBe(501)
-    expect((await rejection(api.service.linkAttackPath(projectId, spoofing.id, 'ap-1'))).status).toBe(501)
+    expect(await api.service.relations(projectId, spoofing.id)).toEqual({
+      damageScenarios: [{ id: brakeFailure.id, code: 'DS-1', name: 'Brakes fail', causes: [{ asset: { id: firmware.id, code: 'AS-1', name: 'Firmware' }, property: 'I' }] }],
+      attackPaths: [{ id: injection.id, code: 'AP-1', name: 'Inject via OBD' }],
+      targets: [],
+    })
+  })
+
+  it('links and unlinks damage scenarios and attack paths', async () => {
+    stubEcu({ causes })
+    const { api, links } = createApi()
+
+    expect((await api.service.linkDamageScenario(projectId, spoofing.id, brakeFailure.id)).damageScenarios.map((ds) => ds.id)).toEqual([brakeFailure.id])
+    expect((await api.service.linkAttackPath(projectId, spoofing.id, injection.id)).attackPaths.map((path) => path.id)).toEqual([injection.id])
+    expect((await api.service.unlinkAttackPath(projectId, spoofing.id, injection.id)).attackPaths).toEqual([])
+    expect((await api.service.unlinkDamageScenario(projectId, spoofing.id, brakeFailure.id)).damageScenarios).toEqual([])
+    expect(links.stored).toEqual({ damageScenarios: [], attackPaths: [] })
+  })
+
+  it('removes the targets that no longer lead to a linked damage scenario when one is unlinked', async () => {
+    const stored = stubEcu({
+      causes,
+      targets: [
+        { id: 'l-1', threat_scenario_id: spoofing.id, asset_cybersecurity_property_id: 'p-i', version: 2 },
+        { id: 'l-2', threat_scenario_id: spoofing.id, asset_cybersecurity_property_id: 'p-c', version: 1 },
+      ],
+    })
+    const { api, links } = createApi()
+    await links.damageScenarios.add(ecu.id, spoofing.id, brakeFailure.id)
+    await links.damageScenarios.add(ecu.id, spoofing.id, lockedDoors.id)
+
+    const relations = await api.service.unlinkDamageScenario(projectId, spoofing.id, brakeFailure.id)
+    expect(stored.writes).toEqual(['DELETE l-1 "2"'])
+    expect(relations.targets).toEqual([{ assetId: firmware.id, property: 'C' }])
   })
 
   it('reads the targets from the asset property links of the threat scenario', async () => {
-    server.use(
-      http.get(threatsOf(ecu.id), () => HttpResponse.json([spoofing])),
-      http.get(linksOf(ecu.id), () => HttpResponse.json([
+    stubEcu({
+      targets: [
         { id: 'l-1', threat_scenario_id: spoofing.id, asset_cybersecurity_property_id: 'p-i', version: 1 },
         { id: 'l-2', threat_scenario_id: 'another', asset_cybersecurity_property_id: 'p-c', version: 1 },
-      ])),
-    )
+      ],
+    })
     const { api } = createApi()
 
     expect((await api.service.relations(projectId, spoofing.id)).targets).toEqual([{ assetId: firmware.id, property: 'I' }])
   })
 
   it('replaces the targets: removes the old links with their version and adds the new ones', async () => {
-    const calls: string[] = []
-    let links = [{ id: 'l-1', threat_scenario_id: spoofing.id, asset_cybersecurity_property_id: 'p-i', version: 2 }]
-    server.use(
-      http.get(threatsOf(ecu.id), () => HttpResponse.json([spoofing])),
-      http.get(linksOf(ecu.id), () => HttpResponse.json(links)),
-      http.delete(`${linksOf(ecu.id)}/:id`, ({ params, request }) => {
-        calls.push(`DELETE ${String(params.id)} ${ifMatch(request)}`)
-        links = links.filter((link) => link.id !== params.id)
-        return new HttpResponse(null, { status: 204 })
-      }),
-      http.post(linksOf(ecu.id), async ({ request }) => {
-        const body = await request.json() as { threat_scenario_id: string; asset_cybersecurity_property_id: string }
-        calls.push(`POST ${JSON.stringify(body)}`)
-        const link = { ...body, id: 'l-2', version: 1 }
-        links = [...links, link]
-        return HttpResponse.json(link, { status: 201 })
-      }),
-    )
-    const { api } = createApi()
+    const stored = stubEcu({ causes, targets: [{ id: 'l-1', threat_scenario_id: spoofing.id, asset_cybersecurity_property_id: 'p-i', version: 2 }] })
+    const { api, links } = createApi()
+    await links.damageScenarios.add(ecu.id, spoofing.id, brakeFailure.id)
+    await links.damageScenarios.add(ecu.id, spoofing.id, lockedDoors.id)
 
     const relations = await api.service.setTargets(projectId, spoofing.id, [{ assetId: firmware.id, property: 'C' }])
-    expect(calls).toEqual([
-      'DELETE l-1 "2"',
-      `POST {"threat_scenario_id":"${spoofing.id}","asset_cybersecurity_property_id":"p-c"}`,
-    ])
+    expect(stored.writes).toEqual(['DELETE l-1 "2"', `POST ${spoofing.id} p-c`])
     expect(relations.targets).toEqual([{ assetId: firmware.id, property: 'C' }])
   })
 
-  it('rejects a target on a property the asset does not have with 422', async () => {
-    server.use(
-      http.get(threatsOf(ecu.id), () => HttpResponse.json([spoofing])),
-      http.get(linksOf(ecu.id), () => HttpResponse.json([])),
-    )
-    const { api } = createApi()
+  it('rejects a target on a property the asset does not have, or that leads to no linked damage scenario, with 422 and changes none', async () => {
+    const stored = stubEcu({ causes, targets: [{ id: 'l-1', threat_scenario_id: spoofing.id, asset_cybersecurity_property_id: 'p-i', version: 1 }] })
+    const { api, links } = createApi()
+    await links.damageScenarios.add(ecu.id, spoofing.id, brakeFailure.id)
 
     expect((await rejection(api.service.setTargets(projectId, spoofing.id, [{ assetId: firmware.id, property: 'A' }]))).status).toBe(422)
+    // Confidentiality only leads to the locked doors, which are not linked.
+    expect((await rejection(api.service.setTargets(projectId, spoofing.id, [{ assetId: firmware.id, property: 'C' }]))).status).toBe(422)
+    expect(stored.writes).toEqual([])
   })
 })

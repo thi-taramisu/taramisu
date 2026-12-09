@@ -8,6 +8,7 @@ import type { AssetService } from './services/assets'
 import type { ItemApi, ItemContentService, ItemService } from './services/items'
 import { createDamageScenarioApi } from './damageScenarios'
 import type { ThreatScenarioService } from './services/threatScenarios'
+import { createThreatLinks } from './threatLinks'
 import { createThreatScenarioApi } from './threatScenarios'
 import { unwrap } from './unwrap'
 import { createAttackPathApi } from './attackPaths'
@@ -61,31 +62,59 @@ export function createItemApi(client: ApiClient, example: ItemApi, queryClient =
     },
   }
 
-  const damage = createDamageScenarioApi(client, items, example.damageScenarios, queryClient)
+  // The adapters name the elements they link to with each other's lists, so they refer to each other lazily.
+  const threatNames = { list: (projectId: string, itemId: string) => realThreats.list(projectId, itemId) }
+  const links = createThreatLinks(client)
+  const damage = createDamageScenarioApi(client, items, example.damageScenarios, {
+    ...threatNames,
+    pruneTargets: (itemId) => realThreats.pruneTargets(itemId),
+  }, queryClient)
   const realAssets = createAssetApi(client, items.list)
-  const realThreats = createThreatScenarioApi(client, items.list, realAssets)
+  const attackPaths = createAttackPathApi(client, items, example.attackPaths, threatNames)
+  const realThreats = createThreatScenarioApi(client, items.list, {
+    assets: realAssets,
+    links,
+    damageScenarios: { list: damage.list, impactRatings: (projectId, id, itemId) => damage.service.impactRatings(projectId, id, itemId) },
+    attackPaths,
+  })
 
-  const attackPaths = createAttackPathApi(client, items, example.attackPaths)
+  /**
+   * The threat scenarios and attack paths of an item, split as in the example project: those with a link upwards (to a
+   * damage scenario, to a threat scenario) are listed below the item, the others under "Unassigned".
+   */
+  async function linkedTree(projectId: string, itemId: string) {
+    const [threats, paths, damageLinks, pathLinks] = await Promise.all([
+      realThreats.list(projectId, itemId),
+      attackPaths.list(projectId, itemId),
+      links.damageScenarios.list(itemId),
+      links.attackPaths.list(itemId),
+    ])
+    const threatNodes = threats.map((threat) => ({ type: 'threat-scenarios' as const, ...threat }))
+    const pathNodes = paths.map(({ id, code, title }) => ({ type: 'attack-paths' as const, id, code, name: title }))
+    const hasDamage = (id: string) => damageLinks.some((link) => link.threatScenarioId === id)
+    const hasThreat = (id: string) => pathLinks.some((link) => link.otherId === id)
+    return {
+      children: [...threatNodes.filter((node) => hasDamage(node.id)), ...pathNodes.filter((node) => hasThreat(node.id))],
+      unassigned: [...threatNodes.filter((node) => !hasDamage(node.id)), ...pathNodes.filter((node) => !hasThreat(node.id))],
+    }
+  }
 
   const content: ItemContentService = {
     children: async (projectId, itemId) => {
       if (isExampleProject(projectId)) return example.content.children(projectId, itemId)
-      const [assets, scenarios, paths] = await Promise.all([
+      const [assets, scenarios, linked] = await Promise.all([
         realAssets.names(projectId, itemId),
         damage.tree(projectId, itemId),
-        attackPaths.list(projectId, itemId),
+        linkedTree(projectId, itemId),
       ])
-      return [
-        ...assets.map(({ id, code, name }) => ({ type: 'assets' as const, id, code, name })),
-        ...scenarios.children,
-        ...paths.map(({ id, code, title }) => ({ type: 'attack-paths' as const, id, code, name: title })),
-      ]
+      return [...assets.map(({ id, code, name }) => ({ type: 'assets' as const, id, code, name })), ...scenarios.children, ...linked.children]
     },
-    // Damage scenarios without asset property links appear under Unassigned, as do all threat scenarios for now.
+    // Damage scenarios without asset property links, threat scenarios without damage scenarios and attack paths
+    // without threat scenarios appear under Unassigned.
     unassigned: async (projectId, itemId) => {
       if (isExampleProject(projectId)) return example.content.unassigned(projectId, itemId)
-      const [tree, threats] = await Promise.all([damage.tree(projectId, itemId), realThreats.list(projectId, itemId)])
-      return [...tree.unassigned, ...threats.map((threat) => ({ type: 'threat-scenarios' as const, ...threat }))]
+      const [scenarios, linked] = await Promise.all([damage.tree(projectId, itemId), linkedTree(projectId, itemId)])
+      return [...scenarios.unassigned, ...linked.unassigned]
     },
     assets: async (projectId, itemId) => {
       if (isExampleProject(projectId)) return example.content.assets(projectId, itemId)
