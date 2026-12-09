@@ -126,6 +126,19 @@ export function createMockThreatScenarioService(db: Map<string, StoredItem>): Th
         renameNodes(entry.children, { type: 'threat-scenarios', id: scenario.id, name: scenario.title })
         return scenario
       }),
+    delete: (projectId, threatScenarioId) =>
+      run(() => {
+        const { entry, scenario } = findThreatScenario(projectId, threatScenarioId)
+        const other = (link: { threat_scenario_id: string }) => link.threat_scenario_id !== scenario.id
+        entry.threatScenarios = entry.threatScenarios.filter((ts) => ts.id !== scenario.id)
+        entry.threatDamageLinks = entry.threatDamageLinks.filter(other)
+        entry.threatAttackPathLinks = entry.threatAttackPathLinks.filter(other)
+        entry.threatTargets = entry.threatTargets.filter(other)
+        entry.riskValues = entry.riskValues.filter(other)
+        entry.risks = entry.risks.map((group) => ({ ...group, rows: group.rows.filter((row) => row.threatScenario.id !== scenario.id) }))
+        // Removes the threat scenario below its damage scenarios in the tree.
+        syncLinks(entry)
+      }),
     relations: (projectId, threatScenarioId) =>
       run(() => {
         const { entry, scenario } = findThreatScenario(projectId, threatScenarioId)

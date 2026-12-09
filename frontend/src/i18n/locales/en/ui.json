@@ -212,6 +212,10 @@
   "deleteAssetTitle": "Delete \"{{name}}\"?",
   "deleteAssetLinks": "Its cybersecurity properties and their links to damage and threat scenarios are deleted with it; the scenarios themselves remain. ",
   "deleteAssetError": "The asset could not be deleted. Please try again.",
+  "deleteThreatScenario": "Delete threat scenario",
+  "deleteThreatScenarioTitle": "Delete \"{{name}}\"?",
+  "deleteThreatScenarioLinks": "Its links to damage scenarios and attack paths, its targets, risk values and treatment decisions are deleted with it; the damage scenarios and attack paths themselves remain. ",
+  "deleteThreatScenarioError": "The threat scenario could not be deleted. Please try again.",
   "omitRequiresRating": "{{category}} can only be omitted if another category is rated.",
   "omitRequiresRationale": "A rationale is required to omit {{category}}.",
   "clearCategory": "Clear {{category}}",
@@ -584,6 +588,18 @@
   "deleteDamageScenarioWarning": "Its impact ratings and links will also be deleted. This cannot be undone.",
   "deleteDamageScenarioError": "The damage scenario could not be deleted. Please try again.",
   "concurrentChange": "This element was changed by someone else. Reload the page before saving or deleting it.",
-  "threatCrudPending": "Threat scenario links will be available when the threat scenario API is connected.",
-  "partialRatingsError": "Some ratings may already have been saved. Stored ratings are reloaded; your draft is kept."
+  "partialRatingsError": "Some ratings may already have been saved. Stored ratings are reloaded; your draft is kept.",
+  "attackPathApi": {
+    "unsupportedRatingMethod": "This rating uses {{method}}, which this editor does not support yet. The saved rating has been left unchanged.",
+    "delete": "Delete attack path",
+    "deleteTitle": "Delete “{{name}}”?",
+    "deleteDescription": "This deletes the attack path, its rating and its threat scenario links. Linked threat scenarios stay. This cannot be undone.",
+    "deleteError": "The attack path could not be deleted. Please try again.",
+    "conflict": "This record has changed or its version is missing. Your edits are still here. Reload the page to load the latest version before saving again.",
+    "deleteRating": "Delete rating",
+    "deleteRatingTitle": "Delete this rating?",
+    "deleteRatingDescription": "This removes the saved feasibility rating. The attack path stays.",
+    "deleteRatingError": "The rating could not be deleted. Please try again.",
+    "unsupportedSteps": "These steps were saved in a format this view cannot edit. They are kept unchanged when you save."
+  }
 }

@@ -212,6 +212,10 @@
   "deleteAssetTitle": "„{{name}}“ löschen?",
   "deleteAssetLinks": "Seine Cybersecurity-Eigenschaften und deren Verknüpfungen mit Schadens- und Bedrohungsszenarien werden mit gelöscht; die Szenarien selbst bleiben erhalten. ",
   "deleteAssetError": "Das Asset konnte nicht gelöscht werden. Bitte versuche es erneut.",
+  "deleteThreatScenario": "Bedrohungsszenario löschen",
+  "deleteThreatScenarioTitle": "„{{name}}“ löschen?",
+  "deleteThreatScenarioLinks": "Seine Verknüpfungen mit Schadensszenarien und Angriffspfaden, seine Ziele, Risikowerte und Behandlungsentscheidungen werden mit gelöscht; die Schadensszenarien und Angriffspfade selbst bleiben erhalten. ",
+  "deleteThreatScenarioError": "Das Bedrohungsszenario konnte nicht gelöscht werden. Bitte versuche es erneut.",
   "omitRequiresRating": "Die Kategorie „{{category}}“ kann nur ausgelassen werden, wenn eine andere Kategorie bewertet ist.",
   "omitRequiresRationale": "Für das Auslassen der Kategorie „{{category}}“ ist eine Begründung erforderlich.",
   "clearCategory": "{{category}} zurücksetzen",
@@ -584,6 +588,18 @@
   "deleteDamageScenarioWarning": "Zugehörige Auswirkungsbewertungen und Verknüpfungen werden ebenfalls gelöscht. Dies kann nicht rückgängig gemacht werden.",
   "deleteDamageScenarioError": "Das Schadensszenario konnte nicht gelöscht werden. Bitte erneut versuchen.",
   "concurrentChange": "Dieses Element wurde zwischenzeitlich geändert. Lade die Seite vor dem Speichern oder Löschen neu.",
-  "threatCrudPending": "Verknüpfungen zu Bedrohungsszenarien sind verfügbar, sobald deren API angebunden ist.",
-  "partialRatingsError": "Einige Bewertungen können bereits gespeichert sein. Gespeicherte Bewertungen werden neu geladen; dein Entwurf bleibt erhalten."
+  "partialRatingsError": "Einige Bewertungen können bereits gespeichert sein. Gespeicherte Bewertungen werden neu geladen; dein Entwurf bleibt erhalten.",
+  "attackPathApi": {
+    "unsupportedRatingMethod": "Diese Bewertung verwendet {{method}}, was dieser Editor noch nicht unterstützt. Die gespeicherte Bewertung bleibt unverändert.",
+    "delete": "Angriffspfad löschen",
+    "deleteTitle": "„{{name}}“ löschen?",
+    "deleteDescription": "Der Angriffspfad, seine Bewertung und seine Verknüpfungen mit Bedrohungsszenarien werden gelöscht. Die Bedrohungsszenarien bleiben erhalten. Dies kann nicht rückgängig gemacht werden.",
+    "deleteError": "Der Angriffspfad konnte nicht gelöscht werden. Bitte versuche es erneut.",
+    "conflict": "Dieser Eintrag wurde geändert oder seine Version fehlt. Deine Eingaben bleiben erhalten. Lade die Seite neu, um vor dem erneuten Speichern die aktuelle Version zu laden.",
+    "deleteRating": "Bewertung löschen",
+    "deleteRatingTitle": "Diese Bewertung löschen?",
+    "deleteRatingDescription": "Die gespeicherte Machbarkeitsbewertung wird entfernt. Der Angriffspfad bleibt erhalten.",
+    "deleteRatingError": "Die Bewertung konnte nicht gelöscht werden. Bitte versuche es erneut.",
+    "unsupportedSteps": "Diese Schritte liegen in einem Format vor, das diese Ansicht nicht bearbeiten kann. Beim Speichern bleiben sie unverändert."
+  }
 }

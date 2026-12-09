@@ -16,8 +16,8 @@ import type { ThreatScenarioService } from './services/threatScenarios'
 import { useAuth } from '@/auth/useAuth'
 
 /**
- * Everything the app reads from the backend. Projects, items, damage scenarios and impact ratings use
- * the real backend. The example project stays mocked. Tests pass mocks through `api`.
+ * App services for projects, items, assets, damage scenarios and attack paths. The example
+ * project stays mocked. Tests pass mocks through `api`.
  */
 export interface Api {
   client: ApiClient

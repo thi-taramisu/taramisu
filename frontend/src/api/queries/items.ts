@@ -4,7 +4,6 @@ import { useApi } from '../ApiProvider'
 import { useSessionMutation } from './session'
 import { isNotFound } from '../errors'
 import type { Asset, CiaProperty, NewAsset, PatchAssetBody } from '../models/asset'
-import type { AttackFeasibilityRatingBody, AttackPathBody, PatchAttackPathBody } from '../models/attackPath'
 import type { DamageScenarioBody, ImpactRatingBody, PatchDamageScenarioBody } from '../models/damageScenario'
 import type { ItemDefinitionBody, PatchItemDefinitionBody } from '../models/item'
 import type { PatchThreatScenarioBody, ThreatScenarioBody, ThreatTarget } from '../models/threatScenario'
@@ -31,9 +30,6 @@ const keys = {
   threatScenario: (projectId: string, id: string) => ['projects', projectId, 'threat-scenarios', id] as const,
   threatScenarioRelations: (projectId: string, id: string) => ['projects', projectId, 'threat-scenarios', id, 'relations'] as const,
   threatScenarioRisks: (projectId: string, id: string) => ['projects', projectId, 'threat-scenarios', id, 'risks'] as const,
-  attackPath: (projectId: string, id: string) => ['projects', projectId, 'attack-paths', id] as const,
-  attackPathRating: (projectId: string, id: string) => ['projects', projectId, 'attack-paths', id, 'rating'] as const,
-  attackPathRelations: (projectId: string, id: string) => ['projects', projectId, 'attack-paths', id, 'relations'] as const,
 }
 
 /** Sidebar tree: the items of the project with the elements below them and their unassigned elements. */
@@ -387,17 +383,41 @@ export function useUpdateThreatScenario(projectId: string, threatScenarioId: str
   const api = useApi()
   const storeSaved = useStoreSaved(projectId, keys.threatScenario(projectId, threatScenarioId))
   return useSessionMutation({
-    mutationFn: (body: PatchThreatScenarioBody) => api.threatScenarios.update(projectId, threatScenarioId, body),
+    mutationFn: ({ body, version }: { body: PatchThreatScenarioBody; version?: number }) =>
+      api.threatScenarios.update(projectId, threatScenarioId, body, version),
     onSuccess: storeSaved,
   })
 }
 
+/**
+ * Deletes a threat scenario. Its own queries are left out of the refresh: refetching them would end in a 404 while
+ * its page is still mounted. If the page is opened again, the refetch shows the not-found state.
+ */
+export function useDeleteThreatScenario(projectId: string, threatScenarioId: string) {
+  const api = useApi()
+  const queryClient = useQueryClient()
+  return useSessionMutation({
+    mutationFn: (version?: number) => api.threatScenarios.delete(projectId, threatScenarioId, version),
+    onSuccess: () => {
+      const own = keys.threatScenario(projectId, threatScenarioId)
+      void queryClient.invalidateQueries({ queryKey: ['search'] })
+      return queryClient.invalidateQueries({
+        queryKey: keys.project(projectId),
+        predicate: (query) => !own.every((part, index) => query.queryKey[index] === part),
+      })
+    },
+  })
+}
+
+/** Refreshes the views after a failure too: the backend changes the targets link by link, so part can be saved. */
 export function useSetThreatTargets(projectId: string, threatScenarioId: string) {
   const api = useApi()
   const storeSaved = useStoreSaved(projectId, keys.threatScenarioRelations(projectId, threatScenarioId))
+  const invalidate = useInvalidateProject(projectId)
   return useSessionMutation({
     mutationFn: (targets: ThreatTarget[]) => api.threatScenarios.setTargets(projectId, threatScenarioId, targets),
     onSuccess: storeSaved,
+    onError: invalidate,
   })
 }
 
@@ -420,11 +440,13 @@ export function useThreatScenariosRisks(projectId: string, threatScenarioIds: st
   })
 }
 
-export function useThreatScenarioRelations(projectId: string, threatScenarioId: string) {
+/** @param enabled false where the view shows nothing of the relations, so they are not requested */
+export function useThreatScenarioRelations(projectId: string, threatScenarioId: string, enabled = true) {
   const api = useApi()
   return useQuery({
     queryKey: keys.threatScenarioRelations(projectId, threatScenarioId),
     queryFn: () => api.threatScenarios.relations(projectId, threatScenarioId),
+    enabled,
   })
 }
 
@@ -448,51 +470,7 @@ export function useSetThreatAttackPathLink(projectId: string, threatScenarioId: 
   )
 }
 
-export function useAttackPath(projectId: string, attackPathId: string) {
-  const api = useApi()
-  return useQuery({ queryKey: keys.attackPath(projectId, attackPathId), queryFn: () => api.attackPaths.get(projectId, attackPathId) })
-}
-
-export function useCreateAttackPath(projectId: string) {
-  const api = useApi()
-  const invalidate = useInvalidateProject(projectId)
-  return useSessionMutation({ mutationFn: (body: AttackPathBody) => api.attackPaths.create(projectId, body), onSuccess: invalidate })
-}
-
-export function useUpdateAttackPath(projectId: string, attackPathId: string) {
-  const api = useApi()
-  const invalidate = useInvalidateProject(projectId)
-  return useSessionMutation({ mutationFn: (body: PatchAttackPathBody) => api.attackPaths.update(projectId, attackPathId, body), onSuccess: invalidate })
-}
-
-export function useAttackPathRating(projectId: string, attackPathId: string) {
-  const api = useApi()
-  return useQuery({ queryKey: keys.attackPathRating(projectId, attackPathId), queryFn: () => api.attackPaths.rating(projectId, attackPathId) })
-}
-
-export function useUpdateAttackPathRating(projectId: string, attackPathId: string) {
-  const api = useApi()
-  const invalidate = useInvalidateProject(projectId)
-  return useSessionMutation({
-    mutationFn: (body: AttackFeasibilityRatingBody) => api.attackPaths.updateRating(projectId, attackPathId, body),
-    onSuccess: invalidate,
-  })
-}
-
-export function useAttackPathRelations(projectId: string, attackPathId: string) {
-  const api = useApi()
-  return useQuery({ queryKey: keys.attackPathRelations(projectId, attackPathId), queryFn: () => api.attackPaths.relations(projectId, attackPathId) })
-}
-
-export function useSetAttackPathThreatLink(projectId: string, attackPathId: string) {
-  const api = useApi()
-  return useLinkMutation(
-    projectId,
-    keys.attackPathRelations(projectId, attackPathId),
-    (id) => api.attackPaths.linkThreatScenario(projectId, attackPathId, id),
-    (id) => api.attackPaths.unlinkThreatScenario(projectId, attackPathId, id),
-  )
-}
+export { useAttackPath, useCreateAttackPath, useUpdateAttackPath, useAttackPathRating, useUpdateAttackPathRating, useAttackPathRelations, useSetAttackPathThreatLink } from './attackPaths'
 
 /** A link made by dropping an element in the tree (#349). */
 export interface TreeLink {

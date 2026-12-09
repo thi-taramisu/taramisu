@@ -39,7 +39,6 @@ export interface LinkedAsset extends EntityRef {
 /** Content of the Relations tab. */
 export interface DamageScenarioRelations {
   assets: LinkedAsset[]
-  threatScenariosAvailable?: boolean
   threatScenarios: EntityRef[]
 }
 
