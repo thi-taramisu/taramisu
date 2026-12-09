@@ -694,6 +694,15 @@ type ProjectRoleAssignment struct {
 	Version       int32
 }
 
+type ProjectTitleImage struct {
+	ID          pgtype.UUID
+	ContentType string
+	SizeBytes   int64
+	Sha256      string
+	Pending     bool
+	CreatedAt   pgtype.Timestamptz
+}
+
 type RiskTreatmentDecision struct {
 	ID                   pgtype.UUID
 	ThreatScenarioID     pgtype.UUID
@@ -724,6 +733,7 @@ type TaraProject struct {
 	Description         *string
 	ArchivedAt          pgtype.Timestamptz
 	DefaultRatingMethod *string
+	TitleImageID        pgtype.UUID
 	CreatedAt           pgtype.Timestamptz
 	DeletedAt           pgtype.Timestamptz
 	Version             int32
