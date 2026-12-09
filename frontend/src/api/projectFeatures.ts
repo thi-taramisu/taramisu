@@ -2,13 +2,12 @@ import { isExampleProject } from './mocks/data/headlamp'
 import type { EntityType } from './models/tree'
 
 /**
- * Whether the frontend can show and create elements of one type in a project. Items, assets, damage and threat
- * scenarios work everywhere; attack paths only in the mocked example project so far. Projects from the backend get
- * each type once its routes are connected, one by one (e.g. attack paths #397), by adding the type here.
- * Components ask this instead of checking for the example project themselves.
+ * Whether the frontend can show and create elements of one type in a project. Items, assets, damage scenarios, threat
+ * scenarios and attack paths work everywhere now; a type whose routes are not connected yet would be left out here
+ * for projects from the backend. Components ask this instead of checking for the example project themselves.
  */
 export function canShowElements(projectId: string, type: EntityType) {
-  return type === 'items' || type === 'assets' || type === 'damage-scenarios' || type === 'threat-scenarios' || isExampleProject(projectId)
+  return type === 'items' || type === 'assets' || type === 'damage-scenarios' || type === 'threat-scenarios' || type === 'attack-paths' || isExampleProject(projectId)
 }
 
 /** Whether a project has the damage and threat scenarios, which the relations, usage and risks of its assets are built on. */

@@ -10,6 +10,7 @@ import { cn } from '@/lib/utils'
 import type { AnalysisApproach, AttackPath, AttackStep } from '../../api/models/attackPath'
 import { useAttackPath, useUpdateAttackPath } from '../../api/queries/items'
 import { useProjectAccess } from '../../api/queries/projects'
+import { isVersionConflict } from './writeErrors'
 import { AttackStepsField, type StepDraft } from './AttackStepsField'
 
 const APPROACHES: { value: AnalysisApproach; label: string }[] = [
@@ -54,13 +55,13 @@ function DefinitionForm({ projectId, path }: { projectId: string; path: AttackPa
   // Last saved state; kept here so a failed refetch cannot make the form dirty again.
   const [saved, setSaved] = useState(path)
   const [titleError, setTitleError] = useState<string>()
-  const update = useUpdateAttackPath(projectId, path.id)
+  const update = useUpdateAttackPath(projectId, path.id, saved.version)
   const { canEdit } = useProjectAccess(projectId)
   const dirty =
     values.title.trim() !== saved.title ||
     (values.analysis_approach || null) !== saved.analysis_approach ||
     values.is_partial_early_stage !== saved.is_partial_early_stage ||
-    JSON.stringify(toSteps(steps)) !== JSON.stringify(saved.attack_steps_and_weaknesses ?? [])
+    (!saved.unsupported_steps && JSON.stringify(toSteps(steps)) !== JSON.stringify(saved.attack_steps_and_weaknesses ?? []))
 
   function change(next: Partial<FormValues>) {
     setValues((prev) => ({ ...prev, ...next }))
@@ -81,7 +82,8 @@ function DefinitionForm({ projectId, path }: { projectId: string; path: AttackPa
         title,
         analysis_approach: values.analysis_approach || null,
         is_partial_early_stage: values.is_partial_early_stage,
-        attack_steps_and_weaknesses: toSteps(steps),
+        // Steps in an unsupported format are left as they are.
+        ...(!saved.unsupported_steps && { attack_steps_and_weaknesses: toSteps(steps) }),
       },
       {
         // Takes over the saved values only where nothing was edited while saving.
@@ -93,6 +95,11 @@ function DefinitionForm({ projectId, path }: { projectId: string; path: AttackPa
       },
     )
   }
+
+  const partialCheckbox = (
+    <Label className="font-normal">
+      <Checkbox checked={values.is_partial_early_stage} onCheckedChange={(checked) => change({ is_partial_early_stage: checked === true })} />{t('ui:partialAttackPath')}</Label>
+  )
 
   return (
     <form onSubmit={handleSubmit} noValidate className="grid max-w-3xl gap-4">
@@ -132,17 +139,21 @@ function DefinitionForm({ projectId, path }: { projectId: string; path: AttackPa
           </NativeSelect>
         </div>
         <hr className="border-border" />
-        <AttackStepsField
-          actions={
-            <Label className="font-normal">
-              <Checkbox checked={values.is_partial_early_stage} onCheckedChange={(checked) => change({ is_partial_early_stage: checked === true })} />{t('ui:partialAttackPath')}</Label>
-          }
-          steps={steps}
-          onChange={(next) => {
-            setSteps(next)
-            if (!update.isPending) update.reset()
-          }}
-        />
+        {saved.unsupported_steps ? (
+          <div className="grid gap-2">
+            {partialCheckbox}
+            <p role="note" className="text-sm text-muted-foreground">{t('ui:attackPathApi.unsupportedSteps')}</p>
+          </div>
+        ) : (
+          <AttackStepsField
+            actions={partialCheckbox}
+            steps={steps}
+            onChange={(next) => {
+              setSteps(next)
+              if (!update.isPending) update.reset()
+            }}
+          />
+        )}
       </fieldset>
       {canEdit && (
         <div className="flex items-center gap-3">
@@ -151,7 +162,7 @@ function DefinitionForm({ projectId, path }: { projectId: string; path: AttackPa
             {update.isSuccess && !dirty && t('ui:saved')}
           </output>
           {update.isError && (
-            <p role="alert" className="text-sm text-destructive">{t('ui:theAttackPathCouldNotBeSavedPleaseTryAgain')}</p>
+            <p role="alert" className="text-sm text-destructive">{t(isVersionConflict(update.error) ? 'ui:attackPathApi.conflict' : 'ui:theAttackPathCouldNotBeSavedPleaseTryAgain')}</p>
           )}
         </div>
       )}
