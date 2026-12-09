@@ -2,7 +2,8 @@ import { QueryClient } from '@tanstack/react-query'
 import { createAssetApi } from './assets'
 import type { ApiClient } from './client'
 import { isExampleProject } from './mocks/data/headlamp'
-import type { Asset, ItemAsset } from './models/asset'
+import { ApiError } from './errors'
+import type { Asset, AssetRelations, ItemAsset } from './models/asset'
 import { readAllPages, type PageRequest } from './pagination'
 import type { AssetService } from './services/assets'
 import type { ItemApi, ItemContentService, ItemService } from './services/items'
@@ -25,9 +26,21 @@ const inProject = (projectId: string) => ({ params: { path: { project_id: projec
 const inItem = (projectId: string, itemId: string) => ({ params: { path: { project_id: projectId, item_id: itemId } } })
 const none = async () => []
 
-/** Asset row of the item views. Scenarios are not connected yet, so real assets have no counts or risk. */
-function toItemAsset({ id, code, name, properties }: Asset): ItemAsset {
-  return { id, code, name, component: '', properties: properties.map((p) => p.property), damageScenarios: 0, threatScenarios: 0, maxRisk: null }
+/**
+ * Asset row of the item views with the number of scenarios it leads to. The highest risk needs the risks of every
+ * linked threat scenario, which the asset's Risks tab loads, so the table leaves it empty for real assets.
+ */
+function toItemAsset({ id, code, name, properties }: Asset, relations?: AssetRelations): ItemAsset {
+  return {
+    id,
+    code,
+    name,
+    component: '',
+    properties: properties.map((p) => p.property),
+    damageScenarios: relations?.damageScenarios.length ?? 0,
+    threatScenarios: relations?.threatScenarios.length ?? 0,
+    maxRisk: null,
+  }
 }
 
 export function createItemApi(client: ApiClient, example: ItemApi, queryClient = new QueryClient()): ItemApi {
@@ -69,7 +82,11 @@ export function createItemApi(client: ApiClient, example: ItemApi, queryClient =
     ...threatNames,
     pruneTargets: (itemId) => realThreats.pruneTargets(itemId),
   }, queryClient)
-  const realAssets = createAssetApi(client, items.list)
+  const realAssets = createAssetApi(client, items.list, async (projectId, itemId, assetId) => {
+    const relations = (await realThreats.assetRelations(projectId, itemId)).get(assetId)
+    if (!relations) throw new ApiError(404, 'Asset not found.')
+    return relations
+  })
   const attackPaths = createAttackPathApi(client, items, example.attackPaths, threatNames)
   const realThreats = createThreatScenarioApi(client, items.list, {
     assets: realAssets,
@@ -118,7 +135,8 @@ export function createItemApi(client: ApiClient, example: ItemApi, queryClient =
     },
     assets: async (projectId, itemId) => {
       if (isExampleProject(projectId)) return example.content.assets(projectId, itemId)
-      return (await realAssets.list(projectId, itemId)).map(toItemAsset)
+      const [assets, relations] = await Promise.all([realAssets.list(projectId, itemId), realThreats.assetRelations(projectId, itemId)])
+      return assets.map((asset) => toItemAsset(asset, relations.get(asset.id)))
     },
     addAsset: async (projectId, itemId, asset) => {
       if (isExampleProject(projectId)) return example.content.addAsset(projectId, itemId, asset)

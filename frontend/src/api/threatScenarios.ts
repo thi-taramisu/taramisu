@@ -1,6 +1,7 @@
 import type { AssetApi } from './assets'
 import type { ApiClient } from './client'
 import { ApiError } from './errors'
+import type { AssetRelations, CiaProperty } from './models/asset'
 import type { ItemDefinition } from './models/item'
 import type { ImpactRating } from './models/damageScenario'
 import type { ThreatCause, ThreatScenario, ThreatScenarioRelations, ThreatScenarioRisks, ThreatTarget } from './models/threatScenario'
@@ -24,6 +25,8 @@ const risks = '/api/v1/threat-scenarios/{threat_scenario_id}/risks'
 const causeLinks = '/api/v1/item-definitions/{item_definition_id}/damage-scenario-asset-properties'
 const targetLinks = '/api/v1/item-definitions/{item_definition_id}/threat-scenario-asset-properties'
 const targetLink = '/api/v1/item-definitions/{item_definition_id}/threat-scenario-asset-properties/{id}'
+
+const CIA_ORDER: CiaProperty[] = ['C', 'I', 'A']
 
 const inItem = (itemId: string) => ({ params: { path: { item_definition_id: itemId } } })
 const inThreat = (itemId: string, id: string) => ({ params: { path: { item_definition_id: itemId, id } } })
@@ -65,6 +68,11 @@ export interface ThreatScenarioApi {
    * does (`syncLinks`). The backend does not check this rule, so every change that can take a cause away calls it.
    */
   pruneTargets(itemId: string): Promise<void>
+  /**
+   * For each asset of the item, the damage scenarios it leads to and the threat scenarios linked to them, as in the
+   * example project.
+   */
+  assetRelations(projectId: string, itemId: string): Promise<Map<string, AssetRelations>>
 }
 
 /**
@@ -193,6 +201,38 @@ export function createThreatScenarioApi(
     }
   }
 
+  /** The relations of every asset of the item, read with one request per route. */
+  async function assetRelations(projectId: string, itemId: string): Promise<Map<string, AssetRelations>> {
+    const [declared, causes] = await Promise.all([assets.list(projectId, itemId), readCauseLinks(itemId)])
+    const none = () => new Map(declared.map((asset) => [asset.id, { damageScenarios: [], threatScenarios: [] }]))
+    if (causes.length === 0) return none()
+    const [scenarios, threats, damageLinks, targets] = await Promise.all([
+      damageScenarios.list(projectId, itemId),
+      rawList(projectId, itemId),
+      links.damageScenarios.list(itemId),
+      readTargetLinks(itemId),
+    ])
+    return new Map(declared.map((asset) => {
+      const propertyOf = (propertyId: string) => asset.properties.find((p) => p.id === propertyId)?.property
+      const linkedScenarios = scenarios.flatMap((ds) => {
+        const linked = new Set(causes.filter((link) => link.damage_scenario_id === ds.id).map((link) => propertyOf(link.asset_cybersecurity_property_id)))
+        return linked.size && [...linked].some(Boolean)
+          ? [{ id: ds.id, code: ds.code, name: ds.title, linkedProperties: CIA_ORDER.filter((p) => linked.has(p)) }]
+          : []
+      })
+      const damageIds = linkedScenarios.map((ds) => ds.id)
+      const threatScenarios = threats.flatMap((threat) => {
+        const damageScenarioIds = damageLinks
+          .filter((link) => link.threatScenarioId === threat.id && damageIds.includes(link.otherId))
+          .map((link) => link.otherId)
+        if (damageScenarioIds.length === 0) return []
+        const targeted = new Set(targets.filter((link) => link.threat_scenario_id === threat.id).map((link) => propertyOf(link.asset_cybersecurity_property_id)))
+        return [{ id: threat.id, code: threat.display_id, name: threat.title, targetedProperties: CIA_ORDER.filter((p) => targeted.has(p)), damageScenarioIds }]
+      })
+      return [asset.id, { damageScenarios: linkedScenarios, threatScenarios }]
+    }))
+  }
+
   const service: ThreatScenarioService = {
     create: async (projectId, { item_definition_id: itemId, title, damage_scenario_ids }) => {
       if (new Set(damage_scenario_ids).size !== damage_scenario_ids.length) throw new ApiError(422, 'A damage scenario is given twice.')
@@ -256,5 +296,6 @@ export function createThreatScenarioApi(
     list: async (projectId, itemId) =>
       (await rawList(projectId, itemId)).map((entry) => ({ id: entry.id, code: entry.display_id, name: entry.title })),
     pruneTargets,
+    assetRelations,
   }
 }

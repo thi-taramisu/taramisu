@@ -4,6 +4,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest
 import { createAssetApi } from './assets'
 import { createApiClient } from './client'
 import { ApiError } from './errors'
+import type { AssetRelations } from './models/asset'
 import type { ItemDefinition } from './models/item'
 
 const baseUrl = 'http://api.test'
@@ -39,7 +40,8 @@ afterAll(() => server.close())
 
 function createApi(items: ItemDefinition[] = [ecu]) {
   const listItems = vi.fn<(projectId: string) => Promise<ItemDefinition[]>>(async () => items)
-  return { api: createAssetApi(createApiClient({ baseUrl }), listItems), listItems }
+  const relationsOf = vi.fn<(projectId: string, itemId: string, assetId: string) => Promise<AssetRelations>>(async () => ({ damageScenarios: [], threatScenarios: [] }))
+  return { api: createAssetApi(createApiClient({ baseUrl }), listItems, relationsOf), listItems, relationsOf }
 }
 
 async function rejection(promise: Promise<unknown>) {
@@ -268,11 +270,14 @@ describe('createAssetApi', () => {
     expect((await rejection(api.service.get(projectId, firmware.id))).status).toBe(404)
   })
 
-  it('has no relations for assets of real projects, since the scenarios are not connected yet', async () => {
+  it('reads the relations of an asset of a real project from the scenarios of its item', async () => {
     server.use(http.get(assetsOf(ecu.id), () => HttpResponse.json([firmware])))
-    const { api } = createApi()
+    const { api, relationsOf } = createApi()
+    const relations = { damageScenarios: [{ id: 'ds-1', code: 'DS-1', name: 'Brakes fail', linkedProperties: ['I' as const] }], threatScenarios: [] }
+    relationsOf.mockResolvedValueOnce(relations)
 
-    expect(await api.service.relations(projectId, firmware.id)).toEqual({ damageScenarios: [], threatScenarios: [] })
+    expect(await api.service.relations(projectId, firmware.id)).toEqual(relations)
+    expect(relationsOf).toHaveBeenCalledWith(projectId, ecu.id, firmware.id)
   })
 
   it('rejects with the status and detail of the backend', async () => {

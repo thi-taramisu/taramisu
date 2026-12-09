@@ -396,4 +396,18 @@ describe('createThreatScenarioApi', () => {
     expect((await rejection(api.service.setTargets(projectId, spoofing.id, [{ assetId: firmware.id, property: 'C' }]))).status).toBe(422)
     expect(stored.writes).toEqual([])
   })
+
+  it('reads the relations of every asset of an item at once, as the example project derives them', async () => {
+    stubEcu({ causes, targets: [{ id: 'l-1', threat_scenario_id: spoofing.id, asset_cybersecurity_property_id: 'p-i', version: 1 }] })
+    const { api, links } = createApi()
+    await links.damageScenarios.add(ecu.id, spoofing.id, brakeFailure.id)
+
+    expect((await api.assetRelations(projectId, ecu.id)).get(firmware.id)).toEqual({
+      damageScenarios: [
+        { id: brakeFailure.id, code: 'DS-1', name: 'Brakes fail', linkedProperties: ['I'] },
+        { id: lockedDoors.id, code: 'DS-2', name: 'Doors stay locked', linkedProperties: ['C'] },
+      ],
+      threatScenarios: [{ id: spoofing.id, code: 'TS-1', name: 'Spoofed CAN message', targetedProperties: ['I'], damageScenarioIds: [brakeFailure.id] }],
+    })
+  })
 })

@@ -1,5 +1,5 @@
 import type { ApiClient } from './client'
-import type { Asset, AssetProperty, CiaProperty, NewAsset } from './models/asset'
+import type { Asset, AssetProperty, AssetRelations, CiaProperty, NewAsset } from './models/asset'
 import type { ItemDefinition } from './models/item'
 import type { components } from './schema'
 import type { AssetService } from './services/assets'
@@ -9,8 +9,8 @@ import { unwrap } from './unwrap'
 import { ifMatch } from './versions'
 
 // REAL: assets on `/api/v1/item-definitions/{item_definition_id}/assets` with their cybersecurity properties
-// as a sub-resource. Relations need the damage and threat scenarios, which are not connected yet, so real
-// assets have none. The display ID (`code`, e.g. AS-1) is the backend's `display_id`.
+// as a sub-resource. Their relations come from the links of the damage and threat scenarios, which the item API
+// passes in. The display ID (`code`, e.g. AS-1) is the backend's `display_id`.
 
 type BackendAsset = components['schemas']['Asset']
 type BackendProperty = components['schemas']['AssetCybersecurityProperty']
@@ -46,8 +46,13 @@ export interface AssetApi {
 /**
  * @param listItems the items of a project. Asset routes need the item, which the asset page URL does not have,
  *   so an asset that was not listed before is looked up in the items of its project.
+ * @param relationsOf the damage and threat scenarios an asset of the item leads to
  */
-export function createAssetApi(client: ApiClient, listItems: (projectId: string) => Promise<ItemDefinition[]>): AssetApi {
+export function createAssetApi(
+  client: ApiClient,
+  listItems: (projectId: string) => Promise<ItemDefinition[]>,
+  relationsOf: (projectId: string, itemId: string, assetId: string) => Promise<AssetRelations>,
+): AssetApi {
   const owners = createOwnerLookup(listItems, (projectId, itemId) => rawAssets(projectId, itemId), 'Asset not found.')
   const itemIdOf = owners.itemOf
 
@@ -117,8 +122,7 @@ export function createAssetApi(client: ApiClient, listItems: (projectId: string)
       return get(projectId, assetId)
     },
     relations: async (projectId, assetId) => {
-      await itemIdOf(projectId, assetId)
-      return { damageScenarios: [], threatScenarios: [] }
+      return relationsOf(projectId, await itemIdOf(projectId, assetId), assetId)
     },
     delete: async (projectId, assetId, version) => {
       const itemId = await itemIdOf(projectId, assetId)
