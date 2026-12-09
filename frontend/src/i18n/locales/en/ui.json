@@ -591,9 +591,6 @@
   "partialRatingsError": "Some ratings may already have been saved. Stored ratings are reloaded; your draft is kept.",
   "attackPathApi": {
     "unsupportedRatingMethod": "This rating uses {{method}}, which this editor does not support yet. The saved rating has been left unchanged.",
-    "treeHint": "Attack paths are listed below their item until threat scenario integration is available.",
-    "itemRequired": "Select an item. If none is available, create an item first.",
-    "relationsPending": "Threat scenario links for backend projects will be available once threat scenario integration is connected.",
     "delete": "Delete attack path",
     "deleteTitle": "Delete “{{name}}”?",
     "deleteDescription": "This deletes the attack path, its rating and its threat scenario links. Linked threat scenarios stay. This cannot be undone.",

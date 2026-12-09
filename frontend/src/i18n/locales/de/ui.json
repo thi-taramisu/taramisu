@@ -591,9 +591,6 @@
   "partialRatingsError": "Einige Bewertungen können bereits gespeichert sein. Gespeicherte Bewertungen werden neu geladen; dein Entwurf bleibt erhalten.",
   "attackPathApi": {
     "unsupportedRatingMethod": "Diese Bewertung verwendet {{method}}, was dieser Editor noch nicht unterstützt. Die gespeicherte Bewertung bleibt unverändert.",
-    "treeHint": "Angriffspfade stehen unter ihrem Item, bis die Anbindung der Bedrohungsszenarien verfügbar ist.",
-    "itemRequired": "Wähle ein Item aus. Falls keines vorhanden ist, lege zuerst ein Item an.",
-    "relationsPending": "Verknüpfungen mit Bedrohungsszenarien für Backend-Projekte folgen mit deren API-Anbindung.",
     "delete": "Angriffspfad löschen",
     "deleteTitle": "„{{name}}“ löschen?",
     "deleteDescription": "Der Angriffspfad, seine Bewertung und seine Verknüpfungen mit Bedrohungsszenarien werden gelöscht. Die Bedrohungsszenarien bleiben erhalten. Dies kann nicht rückgängig gemacht werden.",

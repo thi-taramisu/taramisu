@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import { useParams } from 'react-router-dom'
-import { exampleProject, isExampleProject } from '../../api/mocks/data/headlamp'
 import type { AttackPath } from '../../api/models/attackPath'
+import { useProject } from '../../api/queries/projects'
 import { useAttackPath, useAttackPathRelations, useItemThreatScenarios, useSetAttackPathThreatLink } from '../../api/queries/items'
 import { RelationSection } from '../relations/RelationSection'
 import { RelationsQueryStatus } from '../relations/RelationsQueryStatus'
@@ -10,13 +10,6 @@ import { formatEntityId } from '../workspace/entities'
 
 /** Relations tab of an attack path ("AP Relations" wireframe): the threat scenarios it realizes. */
 export function AttackPathRelationsTab() {
-  const { t } = useTranslation()
-  const { projectId = '' } = useParams()
-  if (!isExampleProject(projectId)) return <p className="text-sm text-muted-foreground">{t('ui:attackPathApi.relationsPending')}</p>
-  return <ExampleRelationsTab />
-}
-
-function ExampleRelationsTab() {
   const { projectId = '', entityId = '' } = useParams()
   const { data: path } = useAttackPath(projectId, entityId)
   if (!path) return null
@@ -27,6 +20,7 @@ function ExampleRelationsTab() {
 function Relations({ projectId, path }: { projectId: string; path: AttackPath }) {
   const { t } = useTranslation()
   const relations = useAttackPathRelations(projectId, path.id)
+  const projectName = useProject(projectId).data?.name ?? ''
   // Links stay within the item that owns the attack path.
   const itemThreats = useItemThreatScenarios(projectId, path.item_definition_id)
   const link = useSetAttackPathThreatLink(projectId, path.id)
@@ -56,7 +50,7 @@ function Relations({ projectId, path }: { projectId: string; path: AttackPath })
           <CreateThreatScenarioDialog
             {...dialog}
             projectId={projectId}
-            projectName={exampleProject.name}
+            projectName={projectName}
             lockedItemId={path.item_definition_id}
             onCreated={(created) => link.mutateAsync({ id: created.id, linked: true })}
             onCreatedError={(created) => t('ui:createdLinkError', { code: formatEntityId(created.code) })}
