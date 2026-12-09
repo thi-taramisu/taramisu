@@ -55,7 +55,7 @@ test('item diagram, settings and risk views remain usable in dark mode', async (
   await expect(page.getByText('Body control ECU', { exact: true })).toBeVisible()
   await page.getByRole('link', { name: 'Assets (4)', exact: true }).click()
   await expect(page.getByRole('table')).toBeVisible()
-  await page.getByRole('button', { name: 'Add Asset', exact: true }).click()
+  await page.getByRole('button', { name: 'Add asset', exact: true }).click()
   await expect(page.getByRole('dialog')).toBeVisible()
   await page.keyboard.press('Escape')
   await page.getByRole('link', { name: 'Risks', exact: true }).click()

@@ -49,7 +49,7 @@ test('persists a real-project damage scenario and impact ratings across reloads,
     },
   )
   await page.goto('/projects')
-  await page.getByRole('button', { name: 'Create Project', exact: true }).click()
+  await page.getByRole('button', { name: 'Create project', exact: true }).click()
   await page.getByRole('dialog').getByLabel('Project name').fill('Battery integration')
   await page.getByRole('dialog').getByRole('button', { name: 'Create', exact: true }).click()
   await page.getByRole('link', { name: 'Battery integration', exact: true }).click()
@@ -60,7 +60,7 @@ test('persists a real-project damage scenario and impact ratings across reloads,
   await page.getByRole('dialog').getByRole('button', { name: 'Create & open' }).click()
   await expect(page.getByRole('heading', { name: 'Battery pack' })).toBeVisible()
   await tree.getByRole('button', { name: 'New' }).click()
-  await page.getByRole('menuitem', { name: 'Damage Scenario', exact: true }).click()
+  await page.getByRole('menuitem', { name: 'Damage scenario', exact: true }).click()
   await page.getByRole('dialog').getByLabel(/Name/).fill('Thermal runaway')
   await page.getByRole('dialog').getByRole('button', { name: 'Create & open' }).click()
   await expect(page.getByRole('heading', { name: /^Thermal runaway/ })).toBeVisible()

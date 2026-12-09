@@ -23,9 +23,9 @@ describe('threat scenario risks', () => {
     renderApp(risks)
 
     await screen.findByRole('region', { name: 'Risk overview' })
-    expect(valueOf('Attack Feasibility')).toHaveTextContent(/^Medium\s*via AP-2$/)
+    expect(valueOf('Attack feasibility')).toHaveTextContent(/^Medium\s*via AP-2$/)
     expect(overview().queryByRole('link')).not.toBeInTheDocument()
-    expect(valueOf('Highest Risk')).toHaveTextContent(/^Risk 4\s*in DS-1 · Safety$/)
+    expect(valueOf('Highest risk')).toHaveTextContent(/^Risk 4\s*in DS-1 · Safety$/)
     expect(screen.queryByRole('list', { name: 'Notes on the risk values' })).not.toBeInTheDocument()
   })
 
@@ -35,8 +35,8 @@ describe('threat scenario risks', () => {
     const block = await findDamageScenario(DS01)
     expect(block.getByText('max.')).toHaveTextContent(/^max\. Risk 4$/)
     expect(rowsOf(block).map((item) => item.textContent)).toEqual([
-      expect.stringMatching(/^SafetySevere impactMedium feasibility4Highest$/),
-      expect.stringMatching(/^OperationalModerate impactMedium feasibility2$/),
+      expect.stringMatching(/^SafetySevere impactMedium attack feasibility4Highest$/),
+      expect.stringMatching(/^OperationalModerate impactMedium attack feasibility2$/),
       'FinancialNot rated',
     ])
     expect(block.getByText('Privacy').parentElement).toHaveTextContent(/^Omitted:Privacy$/)
@@ -52,11 +52,11 @@ describe('threat scenario risks', () => {
     renderApp(risks)
 
     const table = within((await findDamageScenario(DS01)).getByRole('table', { name: 'Risk values per impact category' }))
-    expect(table.getAllByRole('columnheader').map((header) => header.textContent)).toEqual(['Category', 'Impact', 'Feasibility', 'Risk'])
+    expect(table.getAllByRole('columnheader').map((header) => header.textContent)).toEqual(['Category', 'Impact', 'Attack feasibility', 'Risk'])
     const safety = table.getByRole('rowheader', { name: 'Safety' }).closest('tr')!
     expect(within(safety).getAllByRole('cell').map((cell) => cell.textContent)).toEqual([
       'Severe impact',
-      'Medium feasibility',
+      'Medium attack feasibility',
       '4Highest',
     ])
   })
@@ -72,8 +72,8 @@ describe('threat scenario risks', () => {
 
     await findDamageScenario(DS01)
     expect(damageScenario(DS01).getAllByText('Highest')).toHaveLength(1)
-    expect(rowsOf(damageScenario(`${formatEntityId(ds.code)} Glare`))[0]).toHaveTextContent(/^FinancialSevere impactMedium feasibility4Highest$/)
-    expect(valueOf('Highest Risk')).toHaveTextContent(/^Risk 4\s*in DS-1 · Safety and 1 more$/)
+    expect(rowsOf(damageScenario(`${formatEntityId(ds.code)} Glare`))[0]).toHaveTextContent(/^FinancialSevere impactMedium attack feasibility4Highest$/)
+    expect(valueOf('Highest risk')).toHaveTextContent(/^Risk 4\s*in DS-1 · Safety and 1 more$/)
   })
 
   it('marks no row as highest while all risk values are equal', async () => {
@@ -91,7 +91,7 @@ describe('threat scenario risks', () => {
     const block = await findDamageScenario(`${formatEntityId(ds.code)} Glare`)
     expect(block.getAllByRole('button', { name: /^Risk \d, calculation of/ })).toHaveLength(2)
     expect(block.queryByText('Highest')).not.toBeInTheDocument()
-    expect(valueOf('Highest Risk')).toHaveTextContent(/and 1 more$/)
+    expect(valueOf('Highest risk')).toHaveTextContent(/and 1 more$/)
   })
 
   it('shows the calculation with the risk matrix in a popover of the risk value', async () => {
@@ -135,8 +135,8 @@ describe('threat scenario risks', () => {
     renderApp(risks, api)
 
     await screen.findByRole('region', { name: 'Risk overview' })
-    expect(valueOf('Attack Feasibility')).toHaveTextContent(/^High\s*via AP-1$/)
-    expect(rowsOf(damageScenario(DS01))[0]).toHaveTextContent(/^SafetySevere impactHigh feasibility5/)
+    expect(valueOf('Attack feasibility')).toHaveTextContent(/^High\s*via AP-1$/)
+    expect(rowsOf(damageScenario(DS01))[0]).toHaveTextContent(/^SafetySevere impactHigh attack feasibility5/)
   })
 
   it('separates several damage scenarios', async () => {
@@ -181,7 +181,7 @@ describe('threat scenario risks', () => {
     renderApp(risks, api)
 
     await screen.findByRole('region', { name: 'Risk overview' })
-    expect(valueOf('Attack Feasibility')).toHaveTextContent(/^High\s*via AP-1$/)
+    expect(valueOf('Attack feasibility')).toHaveTextContent(/^High\s*via AP-1$/)
     expect(screen.queryByRole('list', { name: 'Notes on the risk values' })).not.toBeInTheDocument()
   })
 
@@ -196,7 +196,7 @@ describe('threat scenario risks', () => {
     // Its values stay visible, but neither raise nor mark the highest risk of the threat scenario.
     expect(block.getByRole('button', { name: 'Risk 4, calculation of DS-1 Safety' })).toBeInTheDocument()
     expect(block.queryByText('Highest')).not.toBeInTheDocument()
-    expect(valueOf('Highest Risk')).toHaveTextContent('Not determined yet')
+    expect(valueOf('Highest risk')).toHaveTextContent('Not determined yet')
   })
 
   it('has no highest risk while no impact is rated', async () => {
@@ -207,7 +207,7 @@ describe('threat scenario risks', () => {
     renderApp(`${project}/threat-scenarios/ts-02/risks`, api)
 
     await screen.findByRole('region', { name: 'Risk overview' })
-    expect(valueOf('Highest Risk')).toHaveTextContent('Not determined yet')
+    expect(valueOf('Highest risk')).toHaveTextContent('Not determined yet')
     expect(screen.queryByRole('button', { name: /calculation of/ })).not.toBeInTheDocument()
   })
 

@@ -96,13 +96,13 @@ describe('GeneralSettings', () => {
     projects.restore = async (projectId) => ({ ...await restore(projectId), version: ++version })
     const update = vi.spyOn(projects, 'update')
     const { user } = await renderGeneral(projects, 'battery-security')
-    const lifecycle = screen.getByRole('region', { name: 'Danger Zone' })
+    const lifecycle = screen.getByRole('region', { name: 'Danger zone' })
 
-    await user.click(within(lifecycle).getByRole('button', { name: 'Archive Project' }))
+    await user.click(within(lifecycle).getByRole('button', { name: 'Archive project' }))
     const dialog = await screen.findByRole('alertdialog', { name: 'Archive Battery Security' })
-    await user.click(within(dialog).getByRole('button', { name: 'Archive Project' }))
-    await user.click(await within(lifecycle).findByRole('button', { name: 'Unarchive Project' }))
-    await within(lifecycle).findByRole('button', { name: 'Archive Project' })
+    await user.click(within(dialog).getByRole('button', { name: 'Archive project' }))
+    await user.click(await within(lifecycle).findByRole('button', { name: 'Unarchive project' }))
+    await within(lifecycle).findByRole('button', { name: 'Archive project' })
     await user.click(screen.getByRole('button', { name: 'Save' }))
 
     expect(await screen.findByText('Saved.')).toBeInTheDocument()
@@ -129,13 +129,13 @@ describe('GeneralSettings', () => {
     const { user } = renderApp('/projects/headlamp/settings', createMockItemApi(), projects)
 
     expect(await screen.findByRole('alert')).toHaveTextContent('The project could not be loaded.')
-    expect(screen.queryByRole('region', { name: 'Danger Zone' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Danger zone' })).not.toBeInTheDocument()
 
     fail = false
     await user.click(screen.getByRole('button', { name: 'Retry' }))
 
     expect(await screen.findByLabelText('Name')).toHaveValue('Headlamp System')
-    expect(await screen.findByRole('region', { name: 'Danger Zone' })).toBeInTheDocument()
+    expect(await screen.findByRole('region', { name: 'Danger zone' })).toBeInTheDocument()
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 

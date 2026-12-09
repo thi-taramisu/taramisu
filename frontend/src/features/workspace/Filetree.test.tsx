@@ -205,12 +205,12 @@ describe('Filetree', () => {
 
       expect(unassignedSection('IT-1 Headlamp')).toHaveAccessibleName('Unassigned in IT-1 Headlamp, 3 elements')
       expect(unassignedSection('IT-1 Headlamp')).toHaveAttribute('aria-expanded', 'true')
-      const damage = within(screen.getByRole('list', { name: 'Damage Scenarios in IT-1 Headlamp' }))
+      const damage = within(screen.getByRole('list', { name: 'Damage scenarios in IT-1 Headlamp' }))
       expect(damage.getByRole('link', { name: 'DS-2 Unsafe cell operation' })).toHaveAttribute('href', `${project}/damage-scenarios/ds-02?itemId=i-01`)
       // Linked to the unassigned damage scenario, so it is shown below it and not on its own.
       expect(damage.getByRole('link', { name: 'TS-1 Firmware tampering' })).toBeInTheDocument()
-      expect(within(screen.getByRole('list', { name: 'Threat Scenarios in IT-1 Headlamp' })).getAllByRole('link').map((link) => link.textContent)).toEqual(['TS-2 Replayed command'])
-      expect(within(screen.getByRole('list', { name: 'Attack Paths in IT-1 Headlamp' })).getByRole('link', { name: 'AP-1 Manipulated firmware' })).toBeInTheDocument()
+      expect(within(screen.getByRole('list', { name: 'Threat scenarios in IT-1 Headlamp' })).getAllByRole('link').map((link) => link.textContent)).toEqual(['TS-2 Replayed command'])
+      expect(within(screen.getByRole('list', { name: 'Attack paths in IT-1 Headlamp' })).getByRole('link', { name: 'AP-1 Manipulated firmware' })).toBeInTheDocument()
     })
 
     it('shows no section for items whose elements are all linked', () => {

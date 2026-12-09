@@ -13,7 +13,7 @@ const location = () => screen.getByTestId('location')
 async function openNewItemDialog(user: ReturnType<typeof renderApp>['user']) {
   await user.click(await within(tree()).findByRole('button', { name: 'New' }))
   await user.click(screen.getByRole('menuitem', { name: 'Item' }))
-  return screen.getByRole('dialog', { name: 'New Item' })
+  return screen.getByRole('dialog', { name: 'New item' })
 }
 
 describe('sidebar tree', () => {
@@ -51,7 +51,7 @@ describe('create item', () => {
 
     await user.click(await within(tree()).findByRole('button', { name: 'New' }))
 
-    for (const name of ['Item', 'Asset', 'Damage Scenario', 'Threat Scenario', 'Attack Path']) {
+    for (const name of ['Item', 'Asset', 'Damage scenario', 'Threat scenario', 'Attack path']) {
       expect(screen.getByRole('menuitem', { name })).not.toHaveAttribute('aria-disabled')
     }
   })
@@ -210,7 +210,7 @@ describe('item page', () => {
     const boundary = await screen.findByLabelText(/Boundary/)
     expect(screen.getByLabelText(/Name/)).toHaveValue('Headlamp system')
     expect(screen.getByLabelText(/Functions/)).toHaveDisplayValue(/high beam/)
-    expect(screen.getByLabelText(/Operational Environment/)).toHaveDisplayValue(/OBD-II/)
+    expect(screen.getByLabelText(/Operational environment/)).toHaveDisplayValue(/OBD-II/)
     expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
 
     await user.clear(boundary)
@@ -385,7 +385,7 @@ describe('review findings', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Create & open' }))
     await user.keyboard('{Escape}')
 
-    expect(screen.getByRole('dialog', { name: 'New Item' })).toBeInTheDocument()
+    expect(screen.getByRole('dialog', { name: 'New item' })).toBeInTheDocument()
     expect(within(dialog).getByRole('button', { name: 'Cancel' })).toBeDisabled()
   })
 
@@ -442,7 +442,7 @@ describe('review findings', () => {
     api.content.addAsset = () => Promise.reject(new Error('network'))
     const { user } = renderApp(`${project}/items/i-01/assets`, api)
 
-    await user.click(await screen.findByRole('button', { name: 'Add Asset' }))
+    await user.click(await screen.findByRole('button', { name: 'Add asset' }))
     const dialog = screen.getByRole('dialog')
     await user.type(within(dialog).getByLabelText(/Name/), 'LED driver')
     await user.click(within(dialog).getByRole('button', { name: 'Create & open' }))
@@ -484,7 +484,7 @@ describe('project from the backend', () => {
 
     expect(await within(tree()).findByRole('link', { name: 'Battery ECU' })).toHaveAttribute('href', `${battery}/items/${item.id}`)
     await user.click(within(tree()).getByRole('button', { name: 'New' }))
-    expect(screen.getAllByRole('menuitem').map((entry) => entry.textContent)).toEqual(['Item', 'Asset', 'Damage Scenario'])
+    expect(screen.getAllByRole('menuitem').map((entry) => entry.textContent)).toEqual(['Item', 'Asset', 'Damage scenario'])
   })
 
   it('warns before deleting that everything below the item is deleted too', async () => {
@@ -509,7 +509,7 @@ describe('project from the backend', () => {
     expect(await within(table).findByRole('link', { name: 'Cell voltages' })).toBeInTheDocument()
     expect(within(table).getAllByRole('columnheader').map((cell) => cell.textContent)).toEqual(['ID', 'Asset', 'Properties'])
     expect(screen.getByRole('link', { name: 'Assets (1)' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Add Asset' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Add asset' })).toBeInTheDocument()
     await user.click(screen.getByRole('link', { name: 'Risks' }))
     expect(await screen.findByText('Risks: not implemented yet')).toBeInTheDocument()
   })

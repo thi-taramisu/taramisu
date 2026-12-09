@@ -42,7 +42,7 @@ function Relations({ projectId, asset }: { projectId: string; asset: Asset }) {
         direction="down"
         title={t('ui:relationDamageTitle')}
         pluralLabel={t('ui:relationDamagePlural')}
-        elementLabel={t('entities.damage-scenarios')}
+        elementLabel={t('entitiesInline.damage-scenarios')}
         removeEffect={t('ui:removeLinkWithTargets')}
         // A link needs at least one property, so an asset without any cannot be linked [RQ-15-02].
         candidates={properties.length > 0 ? candidates : []}

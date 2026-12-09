@@ -18,8 +18,8 @@ describe('ItemAssetsTab', () => {
   it('adds assets to this item with "Create & add another" and keeps the table up to date', async () => {
     const { user, api } = renderAssets()
 
-    await user.click(await screen.findByRole('button', { name: 'Add Asset' }))
-    const dialog = screen.getByRole('dialog', { name: 'New Asset' })
+    await user.click(await screen.findByRole('button', { name: 'Add asset' }))
+    const dialog = screen.getByRole('dialog', { name: 'New asset' })
     // The tab belongs to one item, so the item cannot be changed here.
     expect(within(dialog).getByLabelText('Item')).toBeDisabled()
     await user.type(within(dialog).getByLabelText(/Name/), 'LED driver config')
@@ -30,7 +30,7 @@ describe('ItemAssetsTab', () => {
     expect(within(dialog).getByLabelText(/Name/)).toHaveDisplayValue('')
     expect(within(dialog).getByRole('checkbox', { name: 'Integrity' })).not.toBeChecked()
     await user.click(within(dialog).getByRole('button', { name: 'Cancel' }))
-    expect(screen.getByRole('button', { name: 'Add Asset' })).toHaveFocus()
+    expect(screen.getByRole('button', { name: 'Add asset' })).toHaveFocus()
     const row = (await screen.findByRole('cell', { name: 'LED driver config' })).closest('tr')!
     expect(within(row).getByText('AS-5')).toBeInTheDocument()
     expect(within(row).getByLabelText('Properties I')).toBeInTheDocument()
