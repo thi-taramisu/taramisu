@@ -79,9 +79,9 @@ design. The example project (`headlamp`) keeps its mocked content.
 
 Assets (#251): projects from the backend create, show, edit and delete their assets through
 `/api/v1/item-definitions/{item_definition_id}/assets` and the C / I / A properties through its `cybersecurity-properties`. "+ New"
-offers items and assets. The asset table of an item shows the scenario counts but no highest risk and no component column, and the asset's Risks and Relations
-tabs are derived from the scenario links (#254). The asset page has "Delete asset", which returns to the item. Real assets have
-no display ID yet; it follows with `display_id` from the backend.
+offers items and assets. The asset table of an item shows the scenario counts but no highest risk and no component column,
+and the asset's Risks and Relations tabs are derived from the scenario links (#254). The asset page has "Delete asset", which
+returns to the item. Real assets have no display ID yet; it follows with `display_id` from the backend.
 
 Threat scenarios (#254): projects from the backend create, show, edit and delete their threat scenarios through
 `/api/v1/item-definitions/{item_definition_id}/threat-scenarios`; saving and deleting send the version that was shown (`If-Match`), so a
