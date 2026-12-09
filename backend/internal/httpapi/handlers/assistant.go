@@ -247,28 +247,55 @@ func projectIDArgument(arguments string) (pgtype.UUID, error) {
 // get reads path with a GET request to this API's own router and passes the route's JSON on to the model. The
 // request carries the caller's token, so the route authenticates and authorizes it like a request from outside.
 func (h *Assistant) get(ctx context.Context, authorization, path string) (any, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, path, http.NoBody)
+	body, err := readRoute(ctx, h.routes, authorization, path)
+	var denied *routeDeniedError
+	if errors.As(err, &denied) && denied.status != http.StatusUnauthorized {
+		// The model named a project the caller cannot read, or the caller lost access while the model was working.
+		// The model can tell the user or try another project.
+		return nil, &toolError{message: denied.Error()}
+	}
 	if err != nil {
 		return nil, err
+	}
+	return body, nil
+}
+
+// readRoute reads path with a GET request to routes, this API's own router, as the caller with the given
+// authorization header. The assistant's tools read through it.
+func readRoute(ctx context.Context, routes http.Handler, authorization, path string) (json.RawMessage, error) {
+	res, err := sendRoute(ctx, routes, authorization, http.MethodGet, path, nil, nil)
+	if err != nil {
+		return nil, err
+	}
+	switch res.status {
+	case http.StatusOK:
+		return json.RawMessage(res.body.Bytes()), nil
+	case http.StatusUnauthorized, http.StatusForbidden, http.StatusNotFound:
+		return nil, &routeDeniedError{status: res.status, detail: res.detail()}
+	default:
+		return nil, fmt.Errorf("GET %s: status %d: %s", path, res.status, res.detail())
+	}
+}
+
+// sendRoute sends a request to routes, this API's own router, as the caller with the given authorization header.
+// The assistant's and the MCP endpoint's tools send through it.
+func sendRoute(ctx context.Context, routes http.Handler, authorization, method, path string, body []byte, header http.Header) (*routeResponse, error) {
+	req, err := http.NewRequestWithContext(ctx, method, path, bytes.NewReader(body))
+	if err != nil {
+		return nil, err
+	}
+	for name, values := range header {
+		req.Header[name] = values
+	}
+	if body != nil {
+		req.Header.Set("Content-Type", "application/json")
 	}
 	req.Header.Set("Authorization", authorization)
 	// The route logs under the ID of the question, so its log lines can be traced back to it.
 	req.Header.Set(logging.RequestIDHeader, logging.RequestID(ctx))
 	res := &routeResponse{header: http.Header{}}
-	h.routes.ServeHTTP(res, req)
-
-	switch res.status {
-	case http.StatusOK:
-		return json.RawMessage(res.body.Bytes()), nil
-	case http.StatusUnauthorized:
-		return nil, &routeDeniedError{status: res.status, detail: res.detail()}
-	case http.StatusForbidden, http.StatusNotFound:
-		// The model named a project the caller cannot read, or the caller lost access while the model was working.
-		// The model can tell the user or try another project.
-		return nil, &toolError{message: fmt.Sprintf("status %d: %s", res.status, res.detail())}
-	default:
-		return nil, fmt.Errorf("GET %s: status %d: %s", path, res.status, res.detail())
-	}
+	routes.ServeHTTP(res, req)
+	return res, nil
 }
 
 // routeResponse collects a route's response in memory.
