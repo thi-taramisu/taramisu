@@ -30,7 +30,7 @@ test('creates, edits and deletes a threat scenario of a project from the backend
   await dialog.getByLabel(/Name/).fill('Forged brake pressure')
   await dialog.getByRole('button', { name: 'Create & open' }).click()
   await expect(page.getByRole('heading', { name: /^Forged brake pressure ?, Threat Scenario TS-1$/ })).toBeVisible()
-  // Unassigned until damage scenarios can be linked (#350).
+  // Unassigned without a damage scenario; threat-scenario-links.spec.ts links one.
   await expect(tree.getByRole('link', { name: 'TS-1 Forged brake pressure' })).toBeVisible()
 
   await page.getByLabel(/Name/).fill('Forged brake pressure signal')

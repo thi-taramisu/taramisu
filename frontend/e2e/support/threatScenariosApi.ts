@@ -91,3 +91,41 @@ export async function stubThreatScenariosApi(page: Page) {
     return route.fulfill({ json: link })
   })
 }
+
+interface ThreatLink {
+  id: string
+  threat_scenario_id: string
+  damage_scenario_id?: string
+  attack_path_id?: string
+}
+
+/**
+ * Serves the links of threat scenarios to damage scenarios (`threat-damage-links`) and attack paths
+ * (`threat-attack-path-links`) from memory: list, create and delete, without a version, as in `backend/openapi.json`.
+ * Also serves `/api/v1/threat-scenarios/{threat_scenario_id}/risks` with the linked attack paths; the stub rates no
+ * attack path, so it has no feasibility and no risk values. Call it after `stubItemsApi`, whose empty lists it replaces.
+ */
+export async function stubThreatLinksApi(page: Page) {
+  const links = { 'threat-damage-links': new Map<string, ThreatLink>(), 'threat-attack-path-links': new Map<string, ThreatLink>() }
+
+  await page.route(/\/api\/v1\/item-definitions\/[^/]+\/(threat-damage-links|threat-attack-path-links)(\/[^/?]+)?(\?.*)?$/, async (route) => {
+    const request = route.request()
+    const [, , , , , kind, linkId] = new URL(request.url()).pathname.split('/')
+    const stored = links[kind as keyof typeof links]
+    if (!linkId) {
+      if (request.method() === 'GET') return route.fulfill({ json: [...stored.values()] })
+      const link: ThreatLink = { ...(request.postDataJSON() as Omit<ThreatLink, 'id'>), id: crypto.randomUUID() }
+      stored.set(link.id, link)
+      return route.fulfill({ status: 201, json: link })
+    }
+    if (!stored.has(linkId)) return route.fulfill(problem(404, 'Not Found', 'link not found'))
+    stored.delete(linkId)
+    return route.fulfill({ status: 204 })
+  })
+
+  await page.route(/\/api\/v1\/threat-scenarios\/[^/]+\/risks(\?.*)?$/, async (route) => {
+    const threatId = new URL(route.request().url()).pathname.split('/')[4]
+    const paths = [...links['threat-attack-path-links'].values()].filter((link) => link.threat_scenario_id === threatId)
+    return route.fulfill({ json: { attack_paths: paths.map((link) => ({ id: link.attack_path_id, feasibility_rating: null, is_partial_early_stage: false })), risk_values: [] } })
+  })
+}
