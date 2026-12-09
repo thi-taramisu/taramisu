@@ -117,7 +117,11 @@ Authentik has no dynamic client registration, so the client uses the public clie
 claude mcp add --transport http --client-id taramisu --callback-port 33418 taramisu http://localhost/api/v1/mcp
 ```
 
+`--client-id` is the value of `OIDC_CLIENT_ID` (default: `taramisu`).
+
 Then run `/mcp` in Claude Code, select `taramisu` and log in in the browser.
+
+The login metadata builds its URLs from the `Host` and `X-Forwarded-Proto` headers, so reach the API only through the proxy.
 
 ## Archived projects
 

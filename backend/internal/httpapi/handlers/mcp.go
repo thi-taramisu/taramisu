@@ -68,25 +68,42 @@ func NewMCP(routes http.Handler, spec *huma.OpenAPI) http.Handler {
 			if err != nil {
 				return nil, nil, err
 			}
-			return mcpRead(ctx, routes, req, path)
+			return mcpCall(ctx, routes, req, http.MethodGet, path, nil, nil)
 		})
 	}
 	return mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return server },
 		&mcp.StreamableHTTPOptions{Stateless: true, JSONResponse: true})
 }
 
-// mcpRead returns the route's JSON. A refusal keeps the route's message; other errors stay internal.
-func mcpRead(ctx context.Context, routes http.Handler, req *mcp.CallToolRequest, path string) (*mcp.CallToolResult, any, error) {
-	body, err := readRoute(ctx, routes, req.Extra.Header.Get("Authorization"), path)
-	var denied *routeDeniedError
-	switch {
-	case errors.As(err, &denied):
-		return nil, nil, denied
-	case err != nil:
-		slog.ErrorContext(ctx, "mcp tool failed", "tool", req.Params.Name, "error", err)
-		return nil, nil, errors.New("internal server error")
+// mcpCall returns the route's JSON. A refusal goes back to the model with the route's message; other errors stay
+// internal.
+func mcpCall(ctx context.Context, routes http.Handler, req *mcp.CallToolRequest, method, path string, body []byte, header http.Header) (*mcp.CallToolResult, any, error) {
+	res, err := sendRoute(ctx, routes, req.Extra.Header.Get("Authorization"), method, path, body, header)
+	if err == nil && res.status < http.StatusInternalServerError {
+		if res.status >= http.StatusBadRequest {
+			return nil, nil, mcpRefusal(res)
+		}
+		return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: res.body.String()}}}, nil, nil
 	}
-	return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: string(body)}}}, nil, nil
+	if err == nil {
+		err = fmt.Errorf("%s %s: status %d: %s", method, path, res.status, res.detail())
+	}
+	slog.ErrorContext(ctx, "mcp tool failed", "tool", req.Params.Name, "error", err)
+	return nil, nil, errors.New("internal server error")
+}
+
+// mcpRefusal is the route's message with the arguments an invalid request names.
+func mcpRefusal(res *routeResponse) error {
+	var problem struct {
+		Errors []struct{ Message, Location string } `json:"errors"`
+	}
+	_ = json.Unmarshal(res.body.Bytes(), &problem)
+	var message strings.Builder
+	fmt.Fprintf(&message, "status %d: %s", res.status, res.detail())
+	for _, e := range problem.Errors {
+		fmt.Fprintf(&message, "; %s: %s", e.Location, e.Message)
+	}
+	return errors.New(message.String())
 }
 
 // mcpRoute builds a tool's request to its GET operation.

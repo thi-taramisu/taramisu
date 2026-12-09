@@ -1,11 +1,38 @@
 package handlers
 
 import (
+	"net/http"
 	"strings"
 	"testing"
 
 	"github.com/danielgtaylor/huma/v2"
+	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
+
+// A route refusing a call with 4xx is the caller's mistake: the model gets the route's message and can correct the call.
+// Only a 5xx is an internal error.
+func TestMCPCallReturnsTheRoutesRefusal(t *testing.T) {
+	for _, tc := range []struct {
+		status int
+		body   string
+		want   string
+	}{
+		{http.StatusUnprocessableEntity, `{"detail":"validation failed","errors":[{"message":"is not a UUID","location":"path.project_id"}]}`, "status 422: validation failed; path.project_id: is not a UUID"},
+		{http.StatusBadRequest, `{"detail":"bad request"}`, "status 400: bad request"},
+		{http.StatusInternalServerError, `{"detail":"database down"}`, "internal server error"},
+	} {
+		routes := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			w.Header().Set("Content-Type", "application/problem+json")
+			w.WriteHeader(tc.status)
+			_, _ = w.Write([]byte(tc.body))
+		})
+		req := &mcp.CallToolRequest{Params: &mcp.CallToolParamsRaw{Name: "get_project"}, Extra: &mcp.RequestExtra{Header: http.Header{}}}
+		_, _, err := mcpCall(t.Context(), routes, req, http.MethodGet, "/api/v1/x", nil, nil)
+		if err == nil || err.Error() != tc.want {
+			t.Errorf("status %d: error = %v, want %q", tc.status, err, tc.want)
+		}
+	}
+}
 
 func TestNewMCPReadTool(t *testing.T) {
 	maximum := 100.0

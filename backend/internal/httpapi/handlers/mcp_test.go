@@ -13,6 +13,7 @@ import (
 	"github.com/thi-taramisu/taramisu/backend/internal/auth/authtest"
 	"github.com/thi-taramisu/taramisu/backend/internal/db"
 	"github.com/thi-taramisu/taramisu/backend/internal/httpapi"
+	"github.com/thi-taramisu/taramisu/backend/internal/httpapi/handlers"
 )
 
 // mcpStore adds the project list and the page offset to the assistant's fake.
@@ -104,8 +105,14 @@ func TestMCPOffersEveryReadOperation(t *testing.T) {
 			reads = append(reads, item.Get.OperationID)
 		}
 	}
-	if len(list.Tools) != len(reads) {
-		t.Errorf("%d tools for %d read operations %v; add a tool or list the operation as not offered", len(list.Tools), len(reads), reads)
+	offered := handlers.MCPReadOperationIDs()
+	slices.Sort(offered)
+	slices.Sort(reads)
+	if !slices.Equal(offered, reads) {
+		t.Errorf("read tools offer operations %v, the API has %v; add a tool or list the operation as not offered", offered, reads)
+	}
+	if len(list.Tools) != len(offered) {
+		t.Errorf("%d tools listed for %d read tools", len(list.Tools), len(offered))
 	}
 }
 
@@ -171,8 +178,8 @@ func TestMCPToolErrors(t *testing.T) {
 			}
 		})
 	}
-	if len(store.projectRequests) != 0 {
-		t.Errorf("project reads = %v, want none", store.projectRequests)
+	if len(store.projectReads) != 0 {
+		t.Errorf("project reads = %v, want none", store.projectReads)
 	}
 }
 

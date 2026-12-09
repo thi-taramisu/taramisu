@@ -261,18 +261,12 @@ func (h *Assistant) get(ctx context.Context, authorization, path string) (any, e
 }
 
 // readRoute reads path with a GET request to routes, this API's own router, as the caller with the given
-// authorization header. The assistant's and the MCP endpoint's tools read through it.
+// authorization header. The assistant's tools read through it.
 func readRoute(ctx context.Context, routes http.Handler, authorization, path string) (json.RawMessage, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, path, http.NoBody)
+	res, err := sendRoute(ctx, routes, authorization, http.MethodGet, path, nil, nil)
 	if err != nil {
 		return nil, err
 	}
-	req.Header.Set("Authorization", authorization)
-	// The route logs under the ID of the question, so its log lines can be traced back to it.
-	req.Header.Set(logging.RequestIDHeader, logging.RequestID(ctx))
-	res := &routeResponse{header: http.Header{}}
-	routes.ServeHTTP(res, req)
-
 	switch res.status {
 	case http.StatusOK:
 		return json.RawMessage(res.body.Bytes()), nil
@@ -281,6 +275,27 @@ func readRoute(ctx context.Context, routes http.Handler, authorization, path str
 	default:
 		return nil, fmt.Errorf("GET %s: status %d: %s", path, res.status, res.detail())
 	}
+}
+
+// sendRoute sends a request to routes, this API's own router, as the caller with the given authorization header.
+// The assistant's and the MCP endpoint's tools send through it.
+func sendRoute(ctx context.Context, routes http.Handler, authorization, method, path string, body []byte, header http.Header) (*routeResponse, error) {
+	req, err := http.NewRequestWithContext(ctx, method, path, bytes.NewReader(body))
+	if err != nil {
+		return nil, err
+	}
+	for name, values := range header {
+		req.Header[name] = values
+	}
+	if body != nil {
+		req.Header.Set("Content-Type", "application/json")
+	}
+	req.Header.Set("Authorization", authorization)
+	// The route logs under the ID of the question, so its log lines can be traced back to it.
+	req.Header.Set(logging.RequestIDHeader, logging.RequestID(ctx))
+	res := &routeResponse{header: http.Header{}}
+	routes.ServeHTTP(res, req)
+	return res, nil
 }
 
 // routeResponse collects a route's response in memory.

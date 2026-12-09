@@ -778,7 +778,7 @@ def mcp_request(base_url: str, method: str, token: str | None = None) -> tuple[i
 
 class MCPTest(unittest.TestCase):
     def test_login_discovery(self) -> None:
-        """Verifies that an MCP client without a token finds the Authentik login through NGINX (#450)."""
+        """Verifies that an MCP client without a token finds the Authentik login through NGINX (#448)."""
         status, headers, _ = mcp_request(STACK.base_url, "tools/list")
         self.assertEqual(status, 401)
         metadata_url = f"{STACK.base_url}/.well-known/oauth-protected-resource/api/v1/mcp"
