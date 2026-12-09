@@ -1,12 +1,17 @@
+import { QueryClient } from '@tanstack/react-query'
+import { createAssetApi } from './assets'
 import type { ApiClient } from './client'
-import { ApiError } from './errors'
 import { isExampleProject } from './mocks/data/headlamp'
+import type { Asset, ItemAsset } from './models/asset'
 import { readAllPages, type PageRequest } from './pagination'
+import type { AssetService } from './services/assets'
 import type { ItemApi, ItemContentService, ItemService } from './services/items'
+import { createDamageScenarioApi } from './damageScenarios'
 import { unwrap } from './unwrap'
+import { ifMatch } from './versions'
 
-// REAL: item definitions on `/api/v1/projects/{project_id}/item-definitions`. Everything below the items
-// (assets, risks, scenarios) has no frontend adapter yet, so real items have nothing below them. The example
+// REAL: item definitions on `/api/v1/projects/{project_id}/item-definitions` and their assets (`./assets.ts`).
+// Damage scenarios also use their backend routes; risks, threats and attack paths remain unavailable. The example
 // project is served completely by the mock item API until it lives in the backend.
 
 const collection = '/api/v1/projects/{project_id}/item-definitions'
@@ -16,7 +21,12 @@ const inProject = (projectId: string) => ({ params: { path: { project_id: projec
 const inItem = (projectId: string, itemId: string) => ({ params: { path: { project_id: projectId, item_id: itemId } } })
 const none = async () => []
 
-export function createItemApi(client: ApiClient, example: ItemApi): ItemApi {
+/** Asset row of the item views. Scenarios are not connected yet, so real assets have no counts or risk. */
+function toItemAsset({ id, code, name, properties }: Asset): ItemAsset {
+  return { id, code, name, component: '', properties: properties.map((p) => p.property), damageScenarios: 0, threatScenarios: 0, maxRisk: null }
+}
+
+export function createItemApi(client: ApiClient, example: ItemApi, queryClient = new QueryClient()): ItemApi {
   const items: ItemService = {
     list: async (projectId, page) => {
       if (isExampleProject(projectId)) return example.items.list(projectId, page)
@@ -33,39 +43,62 @@ export function createItemApi(client: ApiClient, example: ItemApi): ItemApi {
       if (isExampleProject(projectId)) return example.items.create(projectId, body)
       return unwrap(client.POST(collection, { ...inProject(projectId), body: { ...body, name: body.name.trim() } }))
     },
-    update: (projectId, itemId, body) => {
+    update: (projectId, itemId, body, version) => {
       if (isExampleProject(projectId)) return example.items.update(projectId, itemId, body)
       const name = body.name?.trim()
-      return unwrap(client.PATCH(member, { ...inItem(projectId, itemId), body: name === undefined ? body : { ...body, name } }))
+      return unwrap(client.PATCH(member, {
+        ...inItem(projectId, itemId),
+        headers: ifMatch(version),
+        body: name === undefined ? body : { ...body, name },
+      }))
     },
-    delete: async (projectId, itemId) => {
+    delete: async (projectId, itemId, version) => {
       if (isExampleProject(projectId)) return example.items.delete(projectId, itemId)
-      await unwrap(client.DELETE(member, inItem(projectId, itemId)))
+      await unwrap(client.DELETE(member, { ...inItem(projectId, itemId), headers: ifMatch(version) }))
     },
   }
 
+  const damage = createDamageScenarioApi(client, items, example.damageScenarios, queryClient)
+  const realAssets = createAssetApi(client, items.list)
+
   const content: ItemContentService = {
-    children: (projectId, itemId) => (isExampleProject(projectId) ? example.content.children(projectId, itemId) : none()),
-    unassigned: (projectId, itemId) => (isExampleProject(projectId) ? example.content.unassigned(projectId, itemId) : none()),
-    assets: (projectId, itemId) => (isExampleProject(projectId) ? example.content.assets(projectId, itemId) : none()),
+    children: async (projectId, itemId) => {
+      if (isExampleProject(projectId)) return example.content.children(projectId, itemId)
+      const [assets, scenarios] = await Promise.all([realAssets.names(projectId, itemId), damage.tree(projectId, itemId)])
+      return [...assets.map(({ id, code, name }) => ({ type: 'assets' as const, id, code, name })), ...scenarios.children]
+    },
+    // Damage scenarios without asset property links appear under Unassigned.
+    unassigned: (projectId, itemId) => (isExampleProject(projectId) ? example.content.unassigned(projectId, itemId) : damage.tree(projectId, itemId).then((tree) => tree.unassigned)),
+    assets: async (projectId, itemId) => {
+      if (isExampleProject(projectId)) return example.content.assets(projectId, itemId)
+      return (await realAssets.list(projectId, itemId)).map(toItemAsset)
+    },
     addAsset: async (projectId, itemId, asset) => {
       if (isExampleProject(projectId)) return example.content.addAsset(projectId, itemId, asset)
-      throw new ApiError(501, 'Assets cannot be added to this project yet.')
+      return toItemAsset(await realAssets.create(projectId, itemId, asset))
     },
     risks: (projectId, itemId) => (isExampleProject(projectId) ? example.content.risks(projectId, itemId) : none()),
     threatScenarios: (projectId, itemId) =>
       isExampleProject(projectId) ? example.content.threatScenarios(projectId, itemId) : none(),
     damageScenarios: (projectId, itemId) =>
-      isExampleProject(projectId) ? example.content.damageScenarios(projectId, itemId) : none(),
+      isExampleProject(projectId) ? example.content.damageScenarios(projectId, itemId) : damage.list(projectId, itemId).then((rows) => rows.map((row) => ({ id: row.id, name: row.title, code: row.code }))),
     attackPaths: (projectId, itemId) => (isExampleProject(projectId) ? example.content.attackPaths(projectId, itemId) : none()),
   }
 
-  // Assets, scenarios and attack paths only exist in the example project, so their mocks serve every request.
+  const assetsOf = (projectId: string) => (isExampleProject(projectId) ? example.assets : realAssets.service)
+  const assets: AssetService = {
+    get: (projectId, assetId) => assetsOf(projectId).get(projectId, assetId),
+    update: (projectId, assetId, body, seen) => assetsOf(projectId).update(projectId, assetId, body, seen),
+    relations: (projectId, assetId) => assetsOf(projectId).relations(projectId, assetId),
+    delete: (projectId, assetId, version) => assetsOf(projectId).delete(projectId, assetId, version),
+  }
+
+  // Scenarios and attack paths only exist in the example project, so their mocks serve every request.
   return {
     items,
     content,
-    assets: example.assets,
-    damageScenarios: example.damageScenarios,
+    assets,
+    damageScenarios: damage.service,
     threatScenarios: example.threatScenarios,
     attackPaths: example.attackPaths,
   }

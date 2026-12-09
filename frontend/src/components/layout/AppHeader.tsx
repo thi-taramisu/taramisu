@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { LogIn, LogOut, Menu, UserCircle } from 'lucide-react'
 import { useAuth } from '@/auth/useAuth'
 import { Button } from '@/components/ui/button'
@@ -8,9 +9,11 @@ import { ThemeToggle } from '@/features/theme/ThemeToggle'
 type AppHeaderProps = {
   collapsed: boolean
   onToggleSidebar: () => void
+  children?: ReactNode
 }
 
-export function AppHeader({ collapsed, onToggleSidebar }: AppHeaderProps) {
+/** Top bar of the start page; page-specific controls go into `children` before the account controls. */
+export function AppHeader({ collapsed, onToggleSidebar, children }: AppHeaderProps) {
   const { t } = useTranslation()
   const { status, user, signIn, signOut } = useAuth()
 
@@ -31,6 +34,7 @@ export function AppHeader({ collapsed, onToggleSidebar }: AppHeaderProps) {
       <div className="ml-auto flex min-w-0 max-w-full flex-wrap items-center justify-end gap-3">
         <LanguageSelector />
         <ThemeToggle />
+        {children}
         {status === 'authenticated' && user ? (
           <>
             <span className="flex min-w-0 items-center gap-1.5 text-sm text-muted-foreground" title={user.email}>

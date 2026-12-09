@@ -24,6 +24,9 @@ The same commands remain available through `make -C backend`. Backend `run`, `te
 remain backend-specific. Both `down` commands now stop frontend and proxy as well as backend and IAM.
 The stack restarts with Docker (`restart: unless-stopped`) until it is stopped with `down`.
 
+Run `make -C deploy loadtest` against the running stack to exercise authenticated project listing.
+See [API load testing](../docs/internal/dev-workflow/load-testing.md) for requirements, thresholds, and results.
+
 > **Warning:** `make -C deploy reset` (or `make -C backend reset`) deletes all six stack data volumes,
 > including Authentik accounts and pgAdmin settings. Use `down` for a normal stop. Reset keeps `iam/.env` and `storage/.env`.
 
@@ -121,7 +124,7 @@ LLM_API_KEY=...   # personal SAIA key from https://saia.gwdg.de/keys
 ```
 
 With the flag off, the API does not send questions to the LLM service (the assistant endpoint answers 503), and
-`GET /api/v1/assistant` reports `{"enabled": false}`, so the workspace hides the Assistant button and panel.
+`GET /api/v1/assistant` reports `{"enabled": false}`, so the workspace and the project list hide the Assistant button and panel.
 With the flag on but no `LLM_API_KEY`, the panel is shown and answers that the assistant is not available.
 
 ## Assistant tracing with Langfuse (optional)

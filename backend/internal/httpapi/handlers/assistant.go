@@ -1,12 +1,13 @@
 package handlers
 
-// AI assistant prototype (#229). The API runs the tool loop: the model asks for a tool, the API runs it and sends
-// the result back, until the model answers.
+// AI assistant prototype (#229, #411). The API runs the tool loop: the model asks for a tool, the API runs it and
+// sends the result back, until the model answers.
 //
 // A tool is a GET route of this API. The API sends the request to its own router with the caller's token, so a
 // tool passes the same authentication and access check as a request from the browser and the assistant needs no
-// database access of its own. The routes are fixed to the project from the URL and no tool takes parameters, so
-// the model cannot reach other projects.
+// database access of its own. The assistant belongs to no project: the model lists the caller's projects and
+// passes a project ID to the project tools. Only a valid UUID reaches the path, so the model can only read the
+// routes the tools name, and only in projects the caller can read.
 
 import (
 	"bytes"
@@ -15,7 +16,9 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"net/http"
+	"slices"
 	"strconv"
 	"unicode/utf8"
 
@@ -31,19 +34,24 @@ const maxToolRounds = 5
 // maxToolItems bounds how many records a list tool sends to the model.
 const maxToolItems = 100
 
+// maxToolCalls bounds the tool calls of one question. A model can ask for many tools in one round, for example one
+// per project; each call reads a route of this API and adds its result to the next model call.
+const maxToolCalls = 20
+
 // maxQuestionLength bounds a user message in characters. The schema allows more per message, because the
 // conversation also carries the assistant's earlier answers, which can be longer than a question.
 const maxQuestionLength = 4000
 
 const assistantSystemPrompt = `You are the assistant of Taramisu, a tool for threat analysis and risk assessment (TARA)
-according to ISO/SAE 21434. Answer questions about the current project. Use the tools to read project data and
-never invent data that the tools did not return. You can only read; if the user asks you to change something,
-explain how to do it in the tool. Never mention tool or function names; when asked what you can do, describe it in
-plain words, for example that you can read the project's name and description and list its item definitions.
-Answer in the language of the user's last message.`
+according to ISO/SAE 21434. Answer questions about the TARA projects the user can read. Use the tools to read
+project data and never invent data that the tools did not return. Take project IDs only from the list of the user's
+projects. If a question is about one project and it is unclear which one, ask the user; say which project an answer
+is about. You can only read; if the user asks you to change something, explain how to do it in the tool. Never
+mention tool or function names; when asked what you can do, describe it in plain words, for example that you can
+list the user's projects, read a project's name and description and list its item definitions. Answer in the
+language of the user's last message.`
 
 type Assistant struct {
-	access ProjectAccessStore
 	routes http.Handler
 	client llm.Client
 	model  string
@@ -51,8 +59,8 @@ type Assistant struct {
 
 // NewAssistant returns the assistant handler. routes serves this API's routes; the tools read through it.
 // Without a client, every question gets 503.
-func NewAssistant(access ProjectAccessStore, routes http.Handler, client llm.Client, model string) *Assistant {
-	return &Assistant{access: access, routes: routes, client: client, model: model}
+func NewAssistant(routes http.Handler, client llm.Client, model string) *Assistant {
+	return &Assistant{routes: routes, client: client, model: model}
 }
 
 type AssistantMessage struct {
@@ -61,7 +69,6 @@ type AssistantMessage struct {
 }
 
 type AssistantInput struct {
-	ProjectPath
 	// Authorization is the caller's bearer token, which the tools send along when they call this API's routes.
 	// It is hidden because the operation's security scheme already documents it.
 	Authorization string `header:"Authorization" hidden:"true"`
@@ -75,7 +82,7 @@ type AssistantInput struct {
 type AssistantOutput struct {
 	Body struct {
 		Answer string `json:"answer"`
-		// ToolsUsed lists the tools the model called, so the user can see where the answer comes from.
+		// ToolsUsed lists the tool calls that returned data, so the user can see where the answer comes from.
 		ToolsUsed []string `json:"tools_used"`
 		// Usage sums the tokens of all model calls for this question, so the cost of a question is visible.
 		Usage AssistantUsage `json:"usage"`
@@ -90,12 +97,12 @@ type AssistantUsage struct {
 
 func (h *Assistant) Register(api huma.API) {
 	Register(api, huma.Operation{
-		OperationID: "ask-assistant", Method: http.MethodPost, Path: "/api/v1/projects/{project_id}/assistant",
-		Summary:     "Ask the AI assistant about a project (prototype)",
-		Description: "Read-only. The assistant reads the project through tools and answers; nothing is stored.",
+		OperationID: "ask-assistant", Method: http.MethodPost, Path: "/api/v1/assistant",
+		Summary:     "Ask the AI assistant about the caller's projects (prototype)",
+		Description: "Read-only. The assistant reads the projects the caller can read through tools and answers; nothing is stored.",
 		Tags:        []string{"Assistant"}, Security: []map[string][]string{{"bearer": {}}},
 		Errors: []int{401, 422, 429, 500, 502, 503},
-	}, InProject(h.access, ScopeProject("project_id"), PermRead).AllowArchived(), h.Ask) // POST, but it only reads
+	}, WithoutProject(), h.Ask) // POST, but it only reads; each tool checks the caller's access to its project
 	Register(api, huma.Operation{
 		OperationID: "assistant-status", Method: http.MethodGet, Path: "/api/v1/assistant",
 		Summary:     "Report whether the AI assistant is enabled",
@@ -134,7 +141,7 @@ func (h *Assistant) Ask(ctx context.Context, in *AssistantInput) (*AssistantOutp
 	for _, m := range in.Body.Messages {
 		messages = append(messages, llm.Message{Role: m.Role, Content: m.Content})
 	}
-	tools := h.tools(projectIDFromContext(ctx), in.Authorization)
+	tools := h.tools(in.Authorization)
 	result, err := runToolLoop(ctx, h.client, h.model, messages, tools)
 	if err != nil {
 		return nil, assistantError(err)
@@ -145,35 +152,112 @@ func (h *Assistant) Ask(ctx context.Context, in *AssistantInput) (*AssistantOutp
 	return out, nil
 }
 
-// assistantTool is a read-only function the model may call. It has no parameters on purpose.
+// assistantTool is a read-only function the model may call.
 type assistantTool struct {
 	description string
-	run         func(context.Context) (any, error)
+	// parameters is the JSON schema of the tool's arguments.
+	parameters map[string]any
+	// run reads the data for the call's arguments, a JSON object. A *toolError goes back to the model.
+	run func(ctx context.Context, arguments string) (any, error)
 }
 
-// tools returns the tools bound to the authorized project. Each one reads a route of this API as the caller.
-func (h *Assistant) tools(projectID pgtype.UUID, authorization string) map[string]assistantTool {
-	project := "/api/v1/projects/" + projectID.String()
+// noParameters is the schema of a tool without arguments.
+var noParameters = map[string]any{"type": "object", "properties": map[string]any{}}
+
+// projectParameters is the schema of a tool that reads one project.
+var projectParameters = map[string]any{
+	"type": "object",
+	"properties": map[string]any{
+		"project_id": map[string]any{"type": "string", "description": "ID of the project, from list_projects"},
+	},
+	"required": []string{"project_id"},
+}
+
+// tools returns the tools of a question. Each one reads a route of this API as the caller.
+func (h *Assistant) tools(authorization string) map[string]assistantTool {
 	return map[string]assistantTool{
+		"list_projects": {
+			description: "Lists the TARA projects the user can read: ID, name, description, the user's role and " +
+				"archived_at (null for an active project). The other tools need a project ID from this list.",
+			parameters: noParameters,
+			run: func(ctx context.Context, _ string) (any, error) {
+				projects, err := h.get(ctx, authorization, "/api/v1/projects")
+				if err != nil {
+					return nil, err
+				}
+				return firstProjects(projects)
+			},
+		},
 		"get_project": {
-			description: "Returns the current TARA project: name, description and the user's role in it.",
-			run:         h.route(authorization, project),
+			description: "Returns one TARA project: name, description and the user's role in it.",
+			parameters:  projectParameters,
+			run:         h.projectRoute(authorization, ""),
 		},
 		"list_item_definitions": {
-			description: "Lists the item definitions of the current project (items and components with boundary, " +
+			description: "Lists the item definitions of one project (items and components with boundary, " +
 				"functions, operational environment and lifecycle phase).",
-			run: h.route(authorization, project+"/item-definitions?limit="+strconv.Itoa(maxToolItems)),
+			parameters: projectParameters,
+			run:        h.projectRoute(authorization, "/item-definitions?limit="+strconv.Itoa(maxToolItems)),
 		},
 	}
 }
 
-// route returns a tool that reads path with a GET request to this API's own router and passes the route's JSON
-// on to the model. The request carries the caller's token, so the route authenticates and authorizes it like a
-// request from outside.
-func (h *Assistant) route(authorization, path string) func(context.Context) (any, error) {
-	return func(ctx context.Context) (any, error) {
-		return readRoute(ctx, h.routes, authorization, path)
+// firstProjects cuts the project list to maxToolItems projects and tells the model so. The route has no limit of
+// its own and returns the newest projects first.
+func firstProjects(list any) (any, error) {
+	raw, _ := list.(json.RawMessage)
+	var projects []json.RawMessage
+	if err := json.Unmarshal(raw, &projects); err != nil {
+		return nil, fmt.Errorf("decode the project list: %w", err)
 	}
+	if len(projects) <= maxToolItems {
+		return list, nil
+	}
+	return map[string]any{
+		"projects": projects[:maxToolItems],
+		"note":     fmt.Sprintf("Only the %d newest of %d projects are listed.", maxToolItems, len(projects)),
+	}, nil
+}
+
+// projectRoute returns a tool that reads the route below the project the call names in project_id.
+func (h *Assistant) projectRoute(authorization, suffix string) func(context.Context, string) (any, error) {
+	return func(ctx context.Context, arguments string) (any, error) {
+		id, err := projectIDArgument(arguments)
+		if err != nil {
+			return nil, err
+		}
+		return h.get(ctx, authorization, "/api/v1/projects/"+id.String()+suffix)
+	}
+}
+
+// projectIDArgument reads project_id from a tool call's arguments. A missing or malformed ID is a tool error, so
+// the model can list the projects and try again. The ID goes into the path in its canonical form, so the model
+// cannot add path segments or query parameters.
+func projectIDArgument(arguments string) (pgtype.UUID, error) {
+	var args struct {
+		ProjectID string `json:"project_id"`
+	}
+	var id pgtype.UUID
+	if json.Unmarshal([]byte(arguments), &args) != nil || id.Scan(args.ProjectID) != nil {
+		return pgtype.UUID{}, &toolError{message: "project_id must be the ID of a project from list_projects"}
+	}
+	return id, nil
+}
+
+// get reads path with a GET request to this API's own router and passes the route's JSON on to the model. The
+// request carries the caller's token, so the route authenticates and authorizes it like a request from outside.
+func (h *Assistant) get(ctx context.Context, authorization, path string) (any, error) {
+	body, err := readRoute(ctx, h.routes, authorization, path)
+	var denied *routeDeniedError
+	if errors.As(err, &denied) && denied.status != http.StatusUnauthorized {
+		// The model named a project the caller cannot read, or the caller lost access while the model was working.
+		// The model can tell the user or try another project.
+		return nil, &toolError{message: denied.Error()}
+	}
+	if err != nil {
+		return nil, err
+	}
+	return body, nil
 }
 
 // readRoute reads path with a GET request to routes, this API's own router, as the caller with the given
@@ -230,14 +314,20 @@ func (r *routeResponse) detail() string {
 	return problem.Detail
 }
 
-// routeDeniedError is a route refusing a tool's request: the caller's token expired or they lost access to the
-// project while the model was working. The caller gets the same response as for a direct request to the route.
+// routeDeniedError is a route refusing a tool's request because the caller's token expired while the model was
+// working. The caller gets the same response as for a direct request to the route.
 type routeDeniedError struct {
 	status int
 	detail string
 }
 
 func (e *routeDeniedError) Error() string { return fmt.Sprintf("status %d: %s", e.status, e.detail) }
+
+// toolError is a tool call the model can recover from: an unknown tool, a missing or malformed argument, or a
+// project the caller cannot read. It goes back to the model as the tool's result, and the question goes on.
+type toolError struct{ message string }
+
+func (e *toolError) Error() string { return e.message }
 
 var errToolRoundsExceeded = errors.New("assistant did not answer within the tool round limit")
 
@@ -250,16 +340,17 @@ type toolLoopResult struct {
 
 // runToolLoop asks the model until it answers without tool calls, running the requested tools in between.
 func runToolLoop(ctx context.Context, client llm.Client, model string, messages []llm.Message, tools map[string]assistantTool) (toolLoopResult, error) {
+	// Sorted by name, so every question sends the tools in the same order.
 	definitions := make([]llm.Tool, 0, len(tools))
-	for name, tool := range tools {
+	for _, name := range slices.Sorted(maps.Keys(tools)) {
 		definitions = append(definitions, llm.Tool{Type: "function", Function: llm.Function{
-			Name: name, Description: tool.description,
-			Parameters: map[string]any{"type": "object", "properties": map[string]any{}},
+			Name: name, Description: tools[name].description, Parameters: tools[name].parameters,
 		}})
 	}
 
 	result := toolLoopResult{toolsUsed: []string{}}
 	traceID := llm.NewTraceID() // one trace for all model calls of this question
+	toolCalls := 0
 	for round := range maxToolRounds {
 		completion, err := client.Complete(ctx, llm.Request{Model: model, Messages: messages, Tools: definitions, TraceID: traceID})
 		if err != nil {
@@ -276,12 +367,24 @@ func runToolLoop(ctx context.Context, client llm.Client, model string, messages 
 		}
 		messages = append(messages, reply)
 		for _, call := range reply.ToolCalls {
-			output, err := runTool(ctx, tools, call)
-			if err != nil {
-				return toolLoopResult{}, err
+			var output string
+			var err error
+			if toolCalls++; toolCalls > maxToolCalls {
+				// The call does not run, but the model API wants a result for every call.
+				err = &toolError{message: fmt.Sprintf("more than %d tool calls for one question; answer with the data you have", maxToolCalls)}
+			} else {
+				output, err = runTool(ctx, tools, call)
 			}
-			// A tool the model made up was not run, so it is not listed as used.
-			if _, known := tools[call.Function.Name]; known {
+			var failed *toolError
+			switch {
+			case errors.As(err, &failed):
+				// The model gets the error and can try again or tell the user. Nothing was read, so the tool is
+				// not listed as used.
+				slog.InfoContext(ctx, "assistant tool call failed", "tool", call.Function.Name, "error", failed.message)
+				output = toolErrorResult(failed.message)
+			case err != nil:
+				return toolLoopResult{}, err
+			default:
 				result.toolsUsed = append(result.toolsUsed, call.Function.Name)
 			}
 			messages = append(messages, llm.Message{Role: "tool", ToolCallID: call.ID, Content: output})
@@ -290,14 +393,14 @@ func runToolLoop(ctx context.Context, client llm.Client, model string, messages 
 	return toolLoopResult{}, errToolRoundsExceeded
 }
 
-// runTool runs one tool call and returns its result as JSON. An unknown tool is reported to the model,
-// which can then answer without it; a failing tool is an error of the request.
+// runTool runs one tool call and returns its result as JSON. An unknown tool and a call the tool refuses are a
+// *toolError for the model; any other error fails the request.
 func runTool(ctx context.Context, tools map[string]assistantTool, call llm.ToolCall) (string, error) {
 	tool, ok := tools[call.Function.Name]
 	if !ok {
-		return fmt.Sprintf(`{"error":"unknown tool %q"}`, call.Function.Name), nil
+		return "", &toolError{message: fmt.Sprintf("unknown tool %q", call.Function.Name)}
 	}
-	result, err := tool.run(ctx)
+	result, err := tool.run(ctx, call.Function.Arguments)
 	if err != nil {
 		return "", fmt.Errorf("tool %s: %w", call.Function.Name, err)
 	}
@@ -306,6 +409,12 @@ func runTool(ctx context.Context, tools map[string]assistantTool, call llm.ToolC
 		return "", fmt.Errorf("tool %s: %w", call.Function.Name, err)
 	}
 	return string(encoded), nil
+}
+
+// toolErrorResult is the tool result that reports an error to the model.
+func toolErrorResult(message string) string {
+	encoded, _ := json.Marshal(map[string]string{"error": message}) // a map of strings always encodes
+	return string(encoded)
 }
 
 func assistantError(err error) error {
