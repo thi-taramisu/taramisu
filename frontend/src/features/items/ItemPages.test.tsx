@@ -486,19 +486,21 @@ describe('project from the backend', () => {
     expect(screen.getAllByRole('menuitem').map((entry) => entry.textContent)).toEqual(['Item', 'Asset', 'Damage Scenario', 'Threat Scenario', 'Attack Path'])
   })
 
-  it('warns before deleting that everything below the item is deleted too', async () => {
+  it('names what is deleted with the item, since the frontend loads every element type of the project', async () => {
     const api = createMockItemApi()
     const item = await api.items.create('battery-security', { name: 'Battery ECU', scope_type: 'ITEM' })
+    await api.content.addAsset('battery-security', item.id, { name: 'Cell voltages', properties: ['I'] })
+    await api.threatScenarios.create('battery-security', { item_definition_id: item.id, title: 'Forged cell voltages', damage_scenario_ids: [] })
     const { user } = renderApp(`${battery}/items/${item.id}`, api)
 
     await user.click(await screen.findByRole('button', { name: 'Delete item' }))
     const dialog = screen.getByRole('alertdialog', { name: 'Delete "Battery ECU"?' })
-    expect(dialog).toHaveTextContent('Everything below the item, such as its assets and scenarios, is deleted with it. This cannot be undone.')
+    await waitFor(() => expect(dialog).toHaveTextContent(/This also deletes its .*1 asset.*1 threat scenario.*This cannot be undone\./))
     await user.click(within(dialog).getByRole('button', { name: 'Delete item' }))
     await waitFor(async () => expect(await api.items.list('battery-security')).toEqual([]))
   })
 
-  it('shows the assets of the item without the columns that need the scenarios, and Risks as a placeholder', async () => {
+  it('shows the assets of the item with the columns of the scenarios, and Risks as a placeholder', async () => {
     const api = createMockItemApi()
     const item = await api.items.create('battery-security', { name: 'Battery ECU', scope_type: 'ITEM' })
     await api.content.addAsset('battery-security', item.id, { name: 'Cell voltages', properties: ['I'] })
@@ -506,7 +508,7 @@ describe('project from the backend', () => {
 
     const table = await screen.findByRole('table')
     expect(await within(table).findByRole('link', { name: 'Cell voltages' })).toBeInTheDocument()
-    expect(within(table).getAllByRole('columnheader').map((cell) => cell.textContent)).toEqual(['ID', 'Asset', 'Properties'])
+    expect(within(table).getAllByRole('columnheader').map((cell) => cell.textContent)).toEqual(['ID', 'Asset', 'Component / interface', 'Properties', 'Damage', 'Threats', 'Max related'])
     expect(screen.getByRole('link', { name: 'Assets (1)' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Add Asset' })).toBeInTheDocument()
     await user.click(screen.getByRole('link', { name: 'Risks' }))

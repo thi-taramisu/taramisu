@@ -14,3 +14,11 @@ export function canShowElements(projectId: string, type: EntityType) {
 export function hasScenarios(projectId: string) {
   return canShowElements(projectId, 'damage-scenarios') && canShowElements(projectId, 'threat-scenarios')
 }
+
+/**
+ * Whether a project has the risk table of its items. Projects from the backend do not yet: it is outside #254, which
+ * connects the risks of threat scenarios.
+ */
+export function hasItemRiskTable(projectId: string) {
+  return isExampleProject(projectId)
+}

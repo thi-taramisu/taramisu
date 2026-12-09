@@ -2,12 +2,20 @@ import { useTranslation } from 'react-i18next'
 import { useParams } from 'react-router-dom'
 import { Badge } from '@/components/ui/badge'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { hasItemRiskTable } from '../../api/projectFeatures'
 import { useItemRisks } from '../../api/queries/items'
 import { EntityLink } from '../workspace/EntityLink'
+import { Placeholder } from '../workspace/Placeholder'
 import { RiskBadge } from './RiskBadge'
 
 /** Risks tab of an item ("Item Summary" wireframe): read-only, one row per asset × damage × threat. */
 export function ItemRisksTab() {
+  const { t } = useTranslation()
+  const { projectId = '' } = useParams()
+  return hasItemRiskTable(projectId) ? <RiskTable /> : <Placeholder title={t('navigation.tabs.risks')} />
+}
+
+function RiskTable() {
   const { t } = useTranslation()
   const { projectId = '', entityId = '' } = useParams()
   const { data: groups, isError } = useItemRisks(projectId, entityId)
