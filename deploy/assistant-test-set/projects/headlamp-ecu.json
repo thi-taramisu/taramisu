@@ -1,0 +1,263 @@
+{
+  "format_version": 1,
+  "project": {
+    "name": "Headlamp ECU",
+    "description": "First generation of an adaptive headlamp control unit. Dummy data for the assistant test set."
+  },
+  "items": [
+    {
+      "name": "Adaptive headlamp ECU",
+      "scope_type": "ITEM",
+      "lifecycle_phase": "Concept",
+      "boundary": "ECU, camera interface and diagnostic port; the vehicle bus is outside the boundary.",
+      "functions": "Adjusts the light distribution to oncoming traffic based on camera images.",
+      "operational_environment": "Road vehicle, workshop diagnostics over the OBD port.",
+      "assets": [
+        {
+          "name": "Camera image stream",
+          "description": "Frames from the front camera to the ECU.",
+          "identification_source": "ITEM_DEF",
+          "cybersecurity_properties": [
+            {
+              "id": "camera-integrity",
+              "property_type": "INTEGRITY",
+              "description": "Frames must not be changed on the way to the ECU."
+            },
+            {
+              "id": "camera-availability",
+              "property_type": "AVAILABILITY",
+              "description": "Frames must arrive in time."
+            }
+          ]
+        },
+        {
+          "name": "Firmware image",
+          "description": "Software stored on the ECU.",
+          "identification_source": "ITEM_DEF",
+          "cybersecurity_properties": [
+            {
+              "id": "firmware-integrity",
+              "property_type": "INTEGRITY",
+              "description": "Only signed firmware may run."
+            },
+            {
+              "id": "firmware-confidentiality",
+              "property_type": "CONFIDENTIALITY"
+            }
+          ]
+        }
+      ],
+      "damage_scenarios": [
+        {
+          "id": "glare",
+          "title": "Headlamp glares oncoming traffic",
+          "functionality_adverse_relation": "Light distribution is not adapted.",
+          "road_user_harm_description": "Oncoming drivers are blinded and may cause an accident.",
+          "impact_ratings": [
+            {
+              "id": "glare-safety",
+              "impact_category": "SAFETY",
+              "rating_value": "SEVERE",
+              "omission_or_rating_rationale": "Taken from the hazard analysis.",
+              "reused_from_functional_safety": true
+            },
+            {
+              "id": "glare-financial",
+              "impact_category": "FINANCIAL",
+              "rating_value": "MODERATE"
+            }
+          ],
+          "asset_property_links": [
+            {
+              "asset_cybersecurity_property_id": "camera-integrity",
+              "compromise_mechanism_note": "Changed frames show no oncoming car."
+            }
+          ]
+        },
+        {
+          "id": "lamp-off",
+          "title": "Headlamp switches off at night",
+          "functionality_adverse_relation": "No light on the road.",
+          "road_user_harm_description": "The driver cannot see obstacles.",
+          "impact_ratings": [
+            {
+              "id": "lamp-off-safety",
+              "impact_category": "SAFETY",
+              "rating_value": "MAJOR"
+            },
+            {
+              "id": "lamp-off-privacy",
+              "impact_category": "PRIVACY",
+              "rating_value": "OMITTED",
+              "is_omitted_by_pm_15_07": true,
+              "omission_or_rating_rationale": "No personal data involved."
+            }
+          ],
+          "asset_property_links": [
+            {
+              "asset_cybersecurity_property_id": "camera-availability"
+            }
+          ]
+        }
+      ],
+      "threat_scenarios": [
+        {
+          "title": "Spoofed camera frames",
+          "cause_of_compromise": "Camera link is not authenticated.",
+          "elicitation_method": "STRIDE",
+          "asset_property_links": [
+            {
+              "asset_cybersecurity_property_id": "camera-integrity"
+            }
+          ],
+          "damage_scenario_links": [
+            {
+              "damage_scenario_id": "glare"
+            }
+          ],
+          "attack_path_links": [
+            {
+              "attack_path_id": "inject-frames"
+            }
+          ],
+          "risk_values": [
+            {
+              "id": "spoofed-frames-glare-safety",
+              "impact_rating_id": "glare-safety"
+            }
+          ],
+          "risk_treatment_decisions": [
+            {
+              "risk_value_id": "spoofed-frames-glare-safety",
+              "treatment_option": "REDUCING",
+              "decision_rationale": "Authenticate the camera link."
+            }
+          ]
+        },
+        {
+          "title": "Firmware replaced with a manipulated image",
+          "cause_of_compromise": "Diagnostic port accepts unsigned images.",
+          "elicitation_method": "GROUP_DISCUSSION",
+          "technical_notes": "Needs physical access.",
+          "asset_property_links": [
+            {
+              "asset_cybersecurity_property_id": "firmware-integrity"
+            }
+          ],
+          "damage_scenario_links": [
+            {
+              "damage_scenario_id": "glare"
+            },
+            {
+              "damage_scenario_id": "lamp-off"
+            }
+          ],
+          "attack_path_links": [
+            {
+              "attack_path_id": "flash-firmware"
+            }
+          ]
+        }
+      ],
+      "attack_paths": [
+        {
+          "id": "inject-frames",
+          "title": "Inject frames on the camera link",
+          "analysis_approach": "BOTTOM_UP",
+          "is_partial_early_stage": false,
+          "attack_steps_and_weaknesses": {
+            "steps": [
+              "Connect to the camera cable",
+              "Send prepared frames"
+            ],
+            "weaknesses": [
+              "No message authentication"
+            ]
+          },
+          "feasibility_rating": {
+            "rating_method": "ATTACK_POTENTIAL",
+            "ap_elapsed_time": 1,
+            "ap_specialist_expertise": 3,
+            "ap_knowledge_of_item": 3,
+            "ap_window_of_opportunity": 4,
+            "ap_equipment": 4,
+            "ap_total_score": 15,
+            "feasibility_rating": "MEDIUM",
+            "rationale": "Needs a few hours and standard tools."
+          }
+        },
+        {
+          "id": "flash-firmware",
+          "title": "Flash a modified firmware over the diagnostic port",
+          "analysis_approach": "TOP_DOWN",
+          "is_partial_early_stage": true
+        }
+      ]
+    },
+    {
+      "name": "CAN gateway interface",
+      "scope_type": "COMPONENT",
+      "lifecycle_phase": "Concept",
+      "boundary": "CAN transceiver and message filter of the headlamp ECU; the other bus participants are outside the boundary.",
+      "functions": "Receives vehicle speed and steering angle and sends the lamp status.",
+      "operational_environment": "Classic CAN at 500 kbit/s on the body network.",
+      "assets": [
+        {
+          "name": "Vehicle speed signal",
+          "description": "Speed value received over CAN.",
+          "identification_source": "ITEM_DEF",
+          "cybersecurity_properties": [
+            {
+              "id": "speed-integrity",
+              "property_type": "INTEGRITY",
+              "description": "The speed value must not be changed."
+            }
+          ]
+        },
+        {
+          "name": "Lamp status message",
+          "description": "Status the ECU reports to the instrument cluster.",
+          "identification_source": "ITEM_DEF",
+          "cybersecurity_properties": [
+            {
+              "id": "status-integrity",
+              "property_type": "INTEGRITY",
+              "description": "The status must match the real lamp state."
+            },
+            {
+              "id": "status-availability",
+              "property_type": "AVAILABILITY",
+              "description": "The status must be sent in every cycle."
+            }
+          ]
+        }
+      ],
+      "damage_scenarios": [
+        {
+          "id": "wrong-speed",
+          "title": "Beam levelling follows a wrong speed",
+          "functionality_adverse_relation": "The beam is set for a speed the vehicle does not have.",
+          "road_user_harm_description": "The road ahead is lit too short at high speed.",
+          "impact_ratings": [
+            {
+              "id": "wrong-speed-safety",
+              "impact_category": "SAFETY",
+              "rating_value": "MODERATE"
+            },
+            {
+              "id": "wrong-speed-operational",
+              "impact_category": "OPERATIONAL",
+              "rating_value": "MAJOR"
+            }
+          ],
+          "asset_property_links": [
+            {
+              "asset_cybersecurity_property_id": "speed-integrity",
+              "compromise_mechanism_note": "A changed speed value moves the beam."
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

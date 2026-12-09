@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/http/httptest"
 	"slices"
 	"strings"
 	"testing"
@@ -511,6 +512,45 @@ func TestAssistantStopsAfterMaxToolRounds(t *testing.T) {
 	// The tools of the last round do not run, because no model call is left to read their results.
 	if len(store.projectReads) != 4 {
 		t.Errorf("project reads = %d, want 4", len(store.projectReads))
+	}
+}
+
+// The response names the trace of a question in X-Request-ID, also when the assistant gives no answer, so a
+// measurement can look up the model calls of every question.
+func TestAssistantTraceIsTheRequestID(t *testing.T) {
+	const nginxID = "0123456789abcdef0123456789abcdef"
+	for name, tc := range map[string]struct {
+		requestID string
+		wantTrace func(trace, responseID string) bool
+	}{
+		"an ID in trace form names the trace": {nginxID, func(trace, responseID string) bool { return trace == nginxID && responseID == nginxID }},
+		"any other ID gets a new trace ID":    {"make-run-1", func(trace, responseID string) bool { return llm.IsTraceID(trace) && responseID == "make-run-1" }},
+	} {
+		t.Run(name, func(t *testing.T) {
+			model := &fakeModel{replies: []llm.Message{toolCall("call", "get_project", projectArg(itemProjectID))}} // never answers
+			handler, token, _ := assistantAPI(t, model)
+			r := httptest.NewRequest(http.MethodPost, assistantPath, strings.NewReader(askQuestion))
+			r.Header.Set("Content-Type", "application/json")
+			r.Header.Set("Authorization", *token)
+			r.Header.Set(logging.RequestIDHeader, tc.requestID)
+			w := httptest.NewRecorder()
+			handler.ServeHTTP(w, r)
+
+			if w.Code != http.StatusBadGateway {
+				t.Fatalf("status = %d, want 502", w.Code)
+			}
+			if len(model.requests) < 2 {
+				t.Fatalf("model calls = %d, want several that share one trace ID", len(model.requests))
+			}
+			for i, req := range model.requests {
+				if !tc.wantTrace(req.TraceID, w.Header().Get(logging.RequestIDHeader)) {
+					t.Errorf("model call %d: trace ID = %q, X-Request-ID = %q", i, req.TraceID, w.Header().Get(logging.RequestIDHeader))
+				}
+				if req.TraceID != model.requests[0].TraceID {
+					t.Errorf("model call %d: trace ID = %q, want the ID of the first call %q", i, req.TraceID, model.requests[0].TraceID)
+				}
+			}
+		})
 	}
 }
 
