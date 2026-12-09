@@ -1,7 +1,7 @@
 import type { AssetApi } from './assets'
 import type { ApiClient } from './client'
 import { ApiError } from './errors'
-import type { AssetRelations, CiaProperty } from './models/asset'
+import type { Asset, AssetRelations, CiaProperty } from './models/asset'
 import type { ItemDefinition } from './models/item'
 import type { ImpactRating } from './models/damageScenario'
 import type { ThreatCause, ThreatScenario, ThreatScenarioRelations, ThreatScenarioRisks, ThreatTarget } from './models/threatScenario'
@@ -72,7 +72,7 @@ export interface ThreatScenarioApi {
    * For each asset of the item, the damage scenarios it leads to and the threat scenarios linked to them, as in the
    * example project.
    */
-  assetRelations(projectId: string, itemId: string): Promise<Map<string, AssetRelations>>
+  assetRelations(projectId: string, itemId: string, declared?: Asset[]): Promise<Map<string, AssetRelations>>
 }
 
 /**
@@ -201,9 +201,12 @@ export function createThreatScenarioApi(
     }
   }
 
-  /** The relations of every asset of the item, read with one request per route. */
-  async function assetRelations(projectId: string, itemId: string): Promise<Map<string, AssetRelations>> {
-    const [declared, causes] = await Promise.all([assets.list(projectId, itemId), readCauseLinks(itemId)])
+  /**
+   * The relations of every asset of the item, read with one request per route.
+   * @param known the assets of the item, if the caller has already read them
+   */
+  async function assetRelations(projectId: string, itemId: string, known?: Asset[]): Promise<Map<string, AssetRelations>> {
+    const [declared, causes] = await Promise.all([known ?? assets.list(projectId, itemId), readCauseLinks(itemId)])
     const none = () => new Map(declared.map((asset) => [asset.id, { damageScenarios: [], threatScenarios: [] }]))
     if (causes.length === 0) return none()
     const [scenarios, threats, damageLinks, targets] = await Promise.all([

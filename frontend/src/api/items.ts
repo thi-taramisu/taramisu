@@ -97,9 +97,15 @@ export function createItemApi(client: ApiClient, example: ItemApi, queryClient =
 
   /**
    * The threat scenarios and attack paths of an item, split as in the example project: those with a link upwards (to a
-   * damage scenario, to a threat scenario) are listed below the item, the others under "Unassigned".
+   * damage scenario, to a threat scenario) are listed below the item, the others under "Unassigned". Shared by both
+   * parts of the tree like `damage.tree`, so opening the tree reads each route once per item.
    */
-  async function linkedTree(projectId: string, itemId: string) {
+  const linkedTree = (projectId: string, itemId: string) => queryClient.fetchQuery({
+    queryKey: ['projects', projectId, 'items', itemId, 'linked-tree'],
+    queryFn: () => loadLinkedTree(projectId, itemId),
+    staleTime: 30_000,
+  })
+  async function loadLinkedTree(projectId: string, itemId: string) {
     const [threats, paths, damageLinks, pathLinks] = await Promise.all([
       realThreats.list(projectId, itemId),
       attackPaths.list(projectId, itemId),
@@ -135,7 +141,8 @@ export function createItemApi(client: ApiClient, example: ItemApi, queryClient =
     },
     assets: async (projectId, itemId) => {
       if (isExampleProject(projectId)) return example.content.assets(projectId, itemId)
-      const [assets, relations] = await Promise.all([realAssets.list(projectId, itemId), realThreats.assetRelations(projectId, itemId)])
+      const assets = await realAssets.list(projectId, itemId)
+      const relations = await realThreats.assetRelations(projectId, itemId, assets)
       return assets.map((asset) => toItemAsset(asset, relations.get(asset.id)))
     },
     addAsset: async (projectId, itemId, asset) => {
