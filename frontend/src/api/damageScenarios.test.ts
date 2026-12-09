@@ -297,6 +297,69 @@ describe('review regressions', () => {
     expect(removed).toBe('link-100')
   })
 
+  describe('removes threat scenario targets that no longer lead to a linked damage scenario', () => {
+    const target = { id: 'target-real', threat_scenario_id: 'threat-real', asset_cybersecurity_property_id: 'property-real', version: 3 }
+    let targets: (typeof target)[] = []
+    let threatLinks: { id: string; threat_scenario_id: string; damage_scenario_id: string }[] = []
+    function stubThreat(deleteTarget = (): Response => {
+      targets = []
+      return new HttpResponse(null, { status: 204 })
+    }) {
+      scenarios = [scenario]
+      targets = [target]
+      threatLinks = [{ id: 'threat-link', threat_scenario_id: 'threat-real', damage_scenario_id: scenario.id }]
+      propertyLinks = [{ id: 'link-real', damage_scenario_id: scenario.id, asset_cybersecurity_property_id: 'property-real', version: 1 }]
+      server.use(
+        http.get(`${base}/threat-damage-links`, () => HttpResponse.json(threatLinks)),
+        http.delete(`${base}/threat-damage-links/:id`, () => {
+          threatLinks = []
+          return new HttpResponse(null, { status: 204 })
+        }),
+        http.get(`${base}/threat-scenario-asset-properties`, () => HttpResponse.json(targets)),
+        http.delete(`${base}/threat-scenario-asset-properties/${target.id}`, ({ request }) => {
+          expect(request.headers.get('If-Match')).toBe('"3"')
+          return deleteTarget()
+        }),
+      )
+    }
+
+    it('after the asset property is unlinked', async () => {
+      const service = api().damageScenarios
+      stubThreat()
+      await service.unlinkAsset(projectId, scenario.id, 'asset-real', itemId)
+      expect(targets).toEqual([])
+    })
+
+    it('after the threat scenario is unlinked', async () => {
+      const service = api().damageScenarios
+      stubThreat()
+      await service.unlinkThreatScenario(projectId, scenario.id, 'threat-real', itemId)
+      expect(targets).toEqual([])
+    })
+
+    it('after the damage scenario is deleted, keeping the delete if the cleanup fails', async () => {
+      const service = api().damageScenarios
+      stubThreat(() => HttpResponse.json({ title: 'Unavailable' }, { status: 503 }))
+      server.use(http.delete(`${base}/damage-scenarios/${scenario.id}`, () => {
+        // The backend removes the links of a deleted damage scenario.
+        scenarios = []
+        propertyLinks = []
+        threatLinks = []
+        return new HttpResponse(null, { status: 204 })
+      }))
+      await expect(service.delete(projectId, scenario.id, 1)).resolves.toBeUndefined()
+      expect(scenarios).toEqual([])
+      expect(targets).toEqual([target])
+    })
+
+    it('keeps a target that still leads to the damage scenario', async () => {
+      const service = api().damageScenarios
+      stubThreat()
+      await service.unlinkThreatScenario(projectId, scenario.id, 'threat-other', itemId)
+      expect(targets).toEqual([target])
+    })
+  })
+
   it('requires original versions before any scenario or rating write', async () => {
     const service = api().damageScenarios
     scenarios = [scenario]

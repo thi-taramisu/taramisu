@@ -66,6 +66,8 @@ export interface ThreatScenarioApi {
   /**
    * Removes the targets of the item's threat scenarios that no longer lead to a linked damage scenario, as the mock
    * does (`syncLinks`). The backend does not check this rule, so every change that can take a cause away calls it.
+   * Best effort: it runs after that change succeeded and never rejects, so a failure cannot report the change as
+   * failed. A target it misses is not shown and is removed with the next save of the targets.
    */
   pruneTargets(itemId: string): Promise<void>
   /**
@@ -105,6 +107,12 @@ export function createThreatScenarioApi(
   }
 
   async function pruneTargets(itemId: string) {
+    try {
+      await removeStaleTargets(itemId)
+    } catch { /* See `ThreatScenarioApi.pruneTargets`: the change that called it has succeeded already. */ }
+  }
+
+  async function removeStaleTargets(itemId: string) {
     const [targets, damageLinks, causes] = await Promise.all([readTargetLinks(itemId), links.damageScenarios.list(itemId), readCauseLinks(itemId)])
     for (const target of targets) {
       const leads = damageLinks.some((link) => link.threatScenarioId === target.threat_scenario_id &&
@@ -122,14 +130,17 @@ export function createThreatScenarioApi(
     ])
     const damageIds = damageLinks.filter((link) => link.threatScenarioId === id).map((link) => link.otherId)
     const pathIds = pathLinks.filter((link) => link.threatScenarioId === id).map((link) => link.otherId)
-    const ownTargets = targets.filter((link) => link.threat_scenario_id === id)
-    // Most threat scenarios have few links, so the other types are only read when one needs a name.
+    // Most threat scenarios have few links, so the other types are only read when one needs a name. Without a linked
+    // damage scenario no target leads anywhere, so there is none to show.
     const [scenarios, causes, paths, declared] = await Promise.all([
       damageIds.length ? damageScenarios.list(projectId, itemId) : [],
       damageIds.length ? readCauseLinks(itemId) : [],
       pathIds.length ? attackPaths.list(projectId, itemId) : [],
-      damageIds.length || ownTargets.length ? assets.list(projectId, itemId) : [],
+      damageIds.length ? assets.list(projectId, itemId) : [],
     ])
+    const causeIdsOf = new Set(causes.filter((link) => damageIds.includes(link.damage_scenario_id)).map((link) => link.asset_cybersecurity_property_id))
+    // Only targets that lead to a linked damage scenario count, as in the mock; others are left over from a missed cleanup.
+    const ownTargets = targets.filter((link) => link.threat_scenario_id === id && causeIdsOf.has(link.asset_cybersecurity_property_id))
     const properties = declared.flatMap((asset) => asset.properties.map((p) => ({ id: p.id, asset, property: p.property })))
     const causeOf = (propertyId: string): ThreatCause[] => properties
       .filter((p) => p.id === propertyId)
@@ -229,7 +240,12 @@ export function createThreatScenarioApi(
           .filter((link) => link.threatScenarioId === threat.id && damageIds.includes(link.otherId))
           .map((link) => link.otherId)
         if (damageScenarioIds.length === 0) return []
-        const targeted = new Set(targets.filter((link) => link.threat_scenario_id === threat.id).map((link) => propertyOf(link.asset_cybersecurity_property_id)))
+        // As in `relations`: only targets that lead to a damage scenario linked to the threat scenario count.
+        const leads = (propertyId: string) => causes.some((cause) => cause.asset_cybersecurity_property_id === propertyId &&
+          damageLinks.some((link) => link.threatScenarioId === threat.id && link.otherId === cause.damage_scenario_id))
+        const targeted = new Set(targets
+          .filter((link) => link.threat_scenario_id === threat.id && leads(link.asset_cybersecurity_property_id))
+          .map((link) => propertyOf(link.asset_cybersecurity_property_id)))
         return [{ id: threat.id, code: threat.display_id, name: threat.title, targetedProperties: CIA_ORDER.filter((p) => targeted.has(p)), damageScenarioIds }]
       })
       return [asset.id, { damageScenarios: linkedScenarios, threatScenarios }]

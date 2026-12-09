@@ -363,16 +363,31 @@ describe('createThreatScenarioApi', () => {
     expect(relations.targets).toEqual([{ assetId: firmware.id, property: 'C' }])
   })
 
-  it('reads the targets from the asset property links of the threat scenario', async () => {
+  it('reads the targets from the asset property links of the threat scenario, only those that lead to a linked damage scenario', async () => {
     stubEcu({
+      causes,
       targets: [
         { id: 'l-1', threat_scenario_id: spoofing.id, asset_cybersecurity_property_id: 'p-i', version: 1 },
-        { id: 'l-2', threat_scenario_id: 'another', asset_cybersecurity_property_id: 'p-c', version: 1 },
+        // Left over: confidentiality only leads to the locked doors, which are not linked.
+        { id: 'l-2', threat_scenario_id: spoofing.id, asset_cybersecurity_property_id: 'p-c', version: 1 },
+        { id: 'l-3', threat_scenario_id: 'another', asset_cybersecurity_property_id: 'p-i', version: 1 },
       ],
     })
-    const { api } = createApi()
+    const { api, links } = createApi()
+    await links.damageScenarios.add(ecu.id, spoofing.id, brakeFailure.id)
 
     expect((await api.service.relations(projectId, spoofing.id)).targets).toEqual([{ assetId: firmware.id, property: 'I' }])
+  })
+
+  it('keeps an unlink that succeeded when removing the targets that no longer lead anywhere fails', async () => {
+    stubEcu({ causes, targets: [{ id: 'l-1', threat_scenario_id: spoofing.id, asset_cybersecurity_property_id: 'p-i', version: 1 }] })
+    server.use(http.delete(`${linksOf(ecu.id)}/:id`, () => HttpResponse.json({ status: 503, title: 'Unavailable' }, { status: 503 })))
+    const { api, links } = createApi()
+    await links.damageScenarios.add(ecu.id, spoofing.id, brakeFailure.id)
+
+    const relations = await api.service.unlinkDamageScenario(projectId, spoofing.id, brakeFailure.id)
+    expect(relations).toMatchObject({ damageScenarios: [], targets: [] })
+    expect(links.stored.damageScenarios).toEqual([])
   })
 
   it('replaces the targets: removes the old links with their version and adds the new ones', async () => {
@@ -398,7 +413,14 @@ describe('createThreatScenarioApi', () => {
   })
 
   it('reads the relations of every asset of an item at once, as the example project derives them', async () => {
-    stubEcu({ causes, targets: [{ id: 'l-1', threat_scenario_id: spoofing.id, asset_cybersecurity_property_id: 'p-i', version: 1 }] })
+    stubEcu({
+      causes,
+      targets: [
+        { id: 'l-1', threat_scenario_id: spoofing.id, asset_cybersecurity_property_id: 'p-i', version: 1 },
+        // Left over: confidentiality only leads to the locked doors, which the threat scenario does not lead to.
+        { id: 'l-2', threat_scenario_id: spoofing.id, asset_cybersecurity_property_id: 'p-c', version: 1 },
+      ],
+    })
     const { api, links } = createApi()
     await links.damageScenarios.add(ecu.id, spoofing.id, brakeFailure.id)
 
