@@ -500,7 +500,7 @@ describe('project from the backend', () => {
     await waitFor(async () => expect(await api.items.list('battery-security')).toEqual([]))
   })
 
-  it('shows the assets of the item with the columns of the scenarios, and Risks as a placeholder', async () => {
+  it('shows the assets of the item with the columns of the scenarios but no component, and Risks as a placeholder', async () => {
     const api = createMockItemApi()
     const item = await api.items.create('battery-security', { name: 'Battery ECU', scope_type: 'ITEM' })
     await api.content.addAsset('battery-security', item.id, { name: 'Cell voltages', properties: ['I'] })
@@ -508,7 +508,7 @@ describe('project from the backend', () => {
 
     const table = await screen.findByRole('table')
     expect(await within(table).findByRole('link', { name: 'Cell voltages' })).toBeInTheDocument()
-    expect(within(table).getAllByRole('columnheader').map((cell) => cell.textContent)).toEqual(['ID', 'Asset', 'Component / interface', 'Properties', 'Damage', 'Threats', 'Max related'])
+    expect(within(table).getAllByRole('columnheader').map((cell) => cell.textContent)).toEqual(['ID', 'Asset', 'Properties', 'Damage', 'Threats', 'Max related'])
     expect(screen.getByRole('link', { name: 'Assets (1)' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Add Asset' })).toBeInTheDocument()
     await user.click(screen.getByRole('link', { name: 'Risks' }))

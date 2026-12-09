@@ -300,8 +300,8 @@ A target has to lead to a linked damage scenario (RQ-15-03). The backend does no
 Creating a threat scenario or an attack path with links deletes the new element again when a link fails.
 
 The asset relations, the scenario counts of the asset table and the asset Risks tab are derived from the links. The asset table
-leaves the highest risk empty, since it would need the risks of every threat scenario of the item. The risk table of an item is not
-part of #254 and stays a placeholder for backend projects (`hasItemRiskTable`).
+leaves the highest risk empty and has no Component / interface column, since backend assets have no such field. The risk table of
+an item is not part of #254 and stays a placeholder for backend projects (`hasItemRiskTable`).
 
 ## Attack path API integration (#253)
 

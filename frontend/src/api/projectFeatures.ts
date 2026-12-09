@@ -15,6 +15,11 @@ export function hasScenarios(projectId: string) {
   return canShowElements(projectId, 'damage-scenarios') && canShowElements(projectId, 'threat-scenarios')
 }
 
+/** Whether the assets of a project name their component or interface. Assets from the backend have no such field. */
+export function hasAssetComponents(projectId: string) {
+  return isExampleProject(projectId)
+}
+
 /**
  * Whether a project has the risk table of its items. Projects from the backend do not yet: it is outside #254, which
  * connects the risks of threat scenarios.
