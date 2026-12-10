@@ -121,6 +121,11 @@ claude mcp add --transport http --client-id taramisu --callback-port 33418 taram
 
 Then run `/mcp` in Claude Code, select `taramisu` and log in in the browser.
 
+With `MCP_WRITE_ENABLED=true` (in `iam/.env` for the stack), MCP also offers experimental tools that create and change
+analysis content (`mcpWriteTools`). A change of an existing record takes its `version` and sends it as `If-Match`. The client
+asks before each call; the audit history records the user as the actor. Deleting, members, and project operations are not
+offered.
+
 The login metadata builds its URLs from the `Host` and `X-Forwarded-Proto` headers, so reach the API only through the proxy.
 
 ## Archived projects

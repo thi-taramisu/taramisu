@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/danielgtaylor/huma/v2"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/thi-taramisu/taramisu/backend/internal/auth/authtest"
@@ -43,18 +44,18 @@ func (b bearer) RoundTrip(r *http.Request) (*http.Response, error) {
 }
 
 // mcpAPI returns the API, a token and the store for a user with the given role.
-func mcpAPI(t *testing.T, role db.ProjectRole) (http.Handler, string, *mcpStore) {
+func mcpAPI(t *testing.T, role db.ProjectRole, opts ...httpapi.Option) (http.Handler, string, *mcpStore) {
 	t.Helper()
 	store := &mcpStore{assistantStore: &assistantStore{itemStore: newItemStore()}}
 	store.role = role
 	fixture := authtest.NewFixture(t, store)
-	return httpapi.New(store, fixture.Manager), "Bearer " + fixture.Token(t, nil), store
+	return httpapi.New(store, fixture.Manager, opts...), "Bearer " + fixture.Token(t, nil), store
 }
 
 // mcpSession connects an MCP client as a user with the given role.
-func mcpSession(t *testing.T, role db.ProjectRole) (*mcp.ClientSession, *mcpStore) {
+func mcpSession(t *testing.T, role db.ProjectRole, opts ...httpapi.Option) (*mcp.ClientSession, *mcpStore) {
 	t.Helper()
-	api, token, store := mcpAPI(t, role)
+	api, token, store := mcpAPI(t, role, opts...)
 	server := httptest.NewServer(api)
 	t.Cleanup(server.Close)
 
@@ -113,6 +114,52 @@ func TestMCPOffersEveryReadOperation(t *testing.T) {
 	}
 	if len(list.Tools) != len(offered) {
 		t.Errorf("%d tools listed for %d read tools", len(list.Tools), len(offered))
+	}
+}
+
+// mcpWriteNotOffered are the write operations without a tool besides DELETE (see mcpWriteTools).
+var mcpWriteNotOffered = []string{
+	"replace-item-definition", "replace-asset", "replace-asset-cybersecurity-property", "replace-damage-scenario",
+	"replace-damage-scenario-asset-property", "replace-impact-rating", "replace-threat-scenario",
+	"replace-threat-scenario-asset-property", "replace-attack-path", "replace-risk-treatment-decision",
+	"create-tara-project", "import-tara-project", "replace-tara-project", "update-tara-project", "archive-tara-project",
+	"unarchive-tara-project", "add-tara-project-favorite", "add-project-member", "update-project-member", "upload-attachment", "ask-assistant",
+}
+
+// With MCP_WRITE_ENABLED, every POST, PUT, and PATCH under /api/ is a tool too, unless it is listed as not offered.
+func TestMCPOffersWriteOperationsOnlyWhenEnabled(t *testing.T) {
+	session, _ := mcpSession(t, db.ProjectRoleEDITOR, httpapi.WithMCPWrite())
+	list, err := session.ListTools(t.Context(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var reads, writes []string
+	for path, item := range httpapi.OpenAPI().Paths {
+		if !strings.HasPrefix(path, "/api/") {
+			continue
+		}
+		if item.Get != nil && !slices.Contains(mcpNotOffered, item.Get.OperationID) {
+			reads = append(reads, item.Get.OperationID)
+		}
+		for _, op := range []*huma.Operation{item.Post, item.Put, item.Patch} {
+			if op != nil && !slices.Contains(mcpWriteNotOffered, op.OperationID) {
+				writes = append(writes, op.OperationID)
+			}
+		}
+	}
+	var writeTools int
+	for _, tool := range list.Tools {
+		if tool.Annotations.ReadOnlyHint {
+			continue
+		}
+		writeTools++
+		creates := strings.HasPrefix(tool.Name, "create_")
+		if creates != (tool.Annotations.DestructiveHint != nil && !*tool.Annotations.DestructiveHint) {
+			t.Errorf("tool %s: destructive hint = %v; only creating tools are not destructive", tool.Name, tool.Annotations.DestructiveHint)
+		}
+	}
+	if writeTools != len(writes) || len(list.Tools) != len(reads)+len(writes) {
+		t.Errorf("%d write tools for %d write operations %v; add a tool or list the operation as not offered", writeTools, len(writes), writes)
 	}
 }
 
@@ -180,6 +227,63 @@ func TestMCPToolErrors(t *testing.T) {
 	}
 	if len(store.projectReads) != 0 {
 		t.Errorf("project reads = %v, want none", store.projectReads)
+	}
+}
+
+func TestMCPWriteToolsChangeAsTheCaller(t *testing.T) {
+	session, store := mcpSession(t, db.ProjectRoleEDITOR, httpapi.WithMCPWrite())
+	call := func(name string, args map[string]any) (string, bool) {
+		t.Helper()
+		result, err := session.CallTool(t.Context(), &mcp.CallToolParams{Name: name, Arguments: args})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return toolText(t, result), result.IsError
+	}
+
+	text, isError := call("create_item_definition", map[string]any{"project_id": itemProjectID, "name": "Wiper ECU", "scope_type": "ITEM"})
+	if isError || !strings.Contains(text, `"Wiper ECU"`) {
+		t.Errorf("create_item_definition = %s", text)
+	}
+	// The audit history records the caller as the actor, as for a change in the app.
+	if len(store.audit.changes) != 1 || store.audit.changes[0].Event != "item_definition.created" || store.audit.actors[0].UserID.String() != itemUserID {
+		t.Errorf("audit = %+v, %+v", store.audit.actors, store.audit.changes)
+	}
+	// Only the given fields change; null clears one.
+	text, isError = call("update_item_definition", map[string]any{
+		"project_id": itemProjectID, "item_definition_id": itemDefinitionID, "version": 0, "name": "Headlamp v2", "boundary": nil,
+	})
+	if isError || store.patch.Name == nil || *store.patch.Name != "Headlamp v2" || !store.patch.SetBoundary || store.patch.ScopeType != nil {
+		t.Errorf("update_item_definition = %s, patch = %+v", text, store.patch)
+	}
+	if text, isError = call("update_item_definition", map[string]any{
+		"project_id": itemProjectID, "item_definition_id": itemDefinitionID, "version": 5, "name": "Stale",
+	}); !isError || !strings.Contains(text, "status 412") {
+		t.Errorf("stale version = %s, want a 412 tool error", text)
+	}
+	if text, isError = call("update_item_definition", map[string]any{
+		"project_id": itemProjectID, "item_definition_id": itemDefinitionID, "name": "No version",
+	}); !isError || !strings.Contains(text, "version") {
+		t.Errorf("without version = %s, want a tool error naming it", text)
+	}
+	if len(store.audit.changes) != 1 {
+		t.Errorf("audit events = %d, want none for the refused changes", len(store.audit.changes))
+	}
+}
+
+func TestMCPWriteToolsKeepTheRoleCheck(t *testing.T) {
+	session, store := mcpSession(t, db.ProjectRoleVIEWER, httpapi.WithMCPWrite())
+	result, err := session.CallTool(t.Context(), &mcp.CallToolParams{
+		Name: "create_item_definition", Arguments: map[string]any{"project_id": itemProjectID, "name": "Wiper ECU", "scope_type": "ITEM"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if text := toolText(t, result); !result.IsError || !strings.Contains(text, "status 403") {
+		t.Errorf("viewer create = %s, want a 403 tool error", text)
+	}
+	if len(store.audit.changes) != 0 {
+		t.Errorf("audit events = %d, want none", len(store.audit.changes))
 	}
 }
 
