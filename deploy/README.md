@@ -177,6 +177,12 @@ python3 deploy/assistant-test-set/run.py --runs 1 --only list-projects
 The runner asks every question of `questions.json` as `dev`, several times because model output varies. When the model
 API answers 429, it waits and asks again.
 
+SAIA limits the requests per API key: 10 per 10 seconds, 400 per hour and 800 per day (headers
+`x-ratelimit-*-requests-hour` and `-day`, as of 2026-12-10). One run of three takes about 370 model calls, so it uses up
+the hour and leaves room for one more run that day. Once the hourly limit is reached, the API answers 429 for up to an
+hour; the runner then gives up on the question and counts it as an error, not as wrong. Run the full set at most once
+per hour, or use `--runs 1` and `--only` for a quick check.
+
 ### Questions
 
 | Field | The answer is correct when it |
