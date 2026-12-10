@@ -1,10 +1,13 @@
 import { expect, test } from '@playwright/test'
+import { stubAssetsApi } from './support/assetsApi.ts'
 import { stubItemsApi } from './support/itemsApi.ts'
 import { stubProjectsApi } from './support/projectsApi.ts'
 
 test('creates, edits and deletes an item of a project from the backend', async ({ page }) => {
   await stubProjectsApi(page)
   await stubItemsApi(page)
+  await stubAssetsApi(page)
+  await page.route(/\/api\/v1\/item-definitions\/[^/]+\/(damage-scenarios|damage-scenario-asset-properties)(\?.*)?$/, (route) => route.fulfill({ json: [] }))
   await page.goto('/projects')
   await page.getByRole('button', { name: 'Create Project', exact: true }).click()
   await page.getByRole('dialog').getByLabel('Project name').fill('Brake system')
@@ -13,7 +16,7 @@ test('creates, edits and deletes an item of a project from the backend', async (
 
   const tree = page.getByRole('navigation', { name: 'Project elements' })
   await tree.getByRole('button', { name: 'New' }).click()
-  await expect(page.getByRole('menuitem')).toHaveText(['Item'])
+  await expect(page.getByRole('menuitem')).toHaveText(['Item', 'Asset', 'Damage Scenario', 'Attack Path'])
   await page.getByRole('menuitem', { name: 'Item' }).click()
   const dialog = page.getByRole('dialog', { name: 'New Item' })
   await dialog.getByLabel(/Name/).fill('Brake controller')
@@ -34,8 +37,8 @@ test('creates, edits and deletes an item of a project from the backend', async (
   await expect(page.getByLabel(/Functions/)).toHaveValue('Braking on driver request')
   await expect(page.getByLabel('Scope type')).toHaveValue('COMPONENT')
   await expect(page.getByLabel('Architectural design')).toHaveValue('Brake ECU on the chassis CAN')
-  await page.getByRole('link', { name: 'Assets' }).click()
-  await expect(page.getByText('Assets: not implemented yet')).toBeVisible()
+  await page.getByRole('link', { name: 'Assets (0)' }).click()
+  await expect(page.getByText('No assets yet.')).toBeVisible()
 
   await page.getByRole('button', { name: 'Delete item' }).click()
   await page.getByRole('alertdialog').getByRole('button', { name: 'Delete item' }).click()

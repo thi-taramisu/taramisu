@@ -67,7 +67,27 @@ Items without such elements have no section. The mock API derives the section fr
 element moves to its linked positions as soon as it is linked and back once its last link is removed. Damage scenarios created without
 assets start there.
 
-Element detail pages show breadcrumbs from the first matching path in the current project tree (relations can have several parents).
+Drag and drop in the tree (#349) adds links:
+
+- Damage scenarios, threat scenarios and attack paths can be dragged onto a parent of their item that they are not linked to yet: damage
+  scenario → asset, threat scenario → damage scenario, attack path → threat scenario. Assets without C / I / A properties are no target.
+- Valid targets are highlighted, collapsed branches open when an element is held over them, and the pointer carries a card with the icon,
+  type, ID and name.
+- A drop links right away; existing links stay, as elements can have several parents. A toast names both elements by type and ID and
+  offers an undo, so there is nothing to confirm. An asset link gets all properties of the asset; they are refined on the Relations tab.
+- An element dragged from below a parent (not from "Unassigned") gets **Move** before the undo in its toast: it removes the link
+  to that parent. The undo of the move restores the old link, for a damage scenario with its properties, and removes the new one.
+- While an item is dragged, a delete zone appears at the bottom centre. Dropping the item there opens its delete confirmation, which stays
+  a dialog because deleting cannot be undone. `isDeletable` in `treeDragDrop.ts` decides what the zone offers; only items so far, so it
+  has to be extended once other element types can be deleted.
+- Dragging uses the native HTML drag and drop of the browser and is only offered in editable projects; the Relations tabs remain the way
+  to link without dragging. `e2e/tree-drag-drop.spec.ts` covers the drag in Chromium.
+- Toasts go through `showToast` in `src/components/toast/` ([ADR 0008](../docs/internal/adr/0008-frontend-toasts.md)).
+
+Element detail pages show breadcrumbs for the selected position in the project tree. Shared elements offer
+a dropdown with all paths (#255).
+Selecting an occurrence in the hierarchy selects that exact path. The `hierarchy` query parameter preserves the choice across tabs,
+graph toggles, browser history and reloads. Invalid or removed paths fall back to the first available path.
 Segments display the element code and name, or just the name when no code exists (including items). Parent links preserve query
 parameters; long labels wrap without shortening. If the path cannot be loaded, the breadcrumb shows "Path unavailable".
 Elements in an "Unassigned" section get an "Unassigned" step after their item, as in the tree; it has no page, so it is not a link.
@@ -96,8 +116,11 @@ src/api/
   queries/backend.ts       # REAL: hooks on the client (health, current user)
   projects.ts              # REAL: ProjectService on /api/v1/projects, with mocked extras (see below)
   items.ts                 # REAL: ItemService on /api/v1/projects/{project_id}/item-definitions (see below)
+  assets.ts                # REAL: AssetService on /api/v1/item-definitions/{item_definition_id}/assets and their properties
+  attackPaths.ts           # REAL: attack paths and feasibility ratings
+  pagination.ts            # reads all pages of a list route
   unwrap.ts                # turns openapi-fetch results into data or an ApiError
-  projectFeatures.ts       # which element types a project can show (below items only the example project so far)
+  projectFeatures.ts       # which element types a project can show
   errors.ts                # ApiError, which every service rejects with
   models/                  # domain types of the views; hand-written until their routes are in the spec
   services/                # service interfaces the views use (e.g. ItemService, ProjectService)
@@ -107,24 +130,25 @@ src/api/
   mocks/                   # MOCK: in-memory services and their seed data (mocks/data/)
 ```
 
-`ApiProvider` decides between real and mock services: by default it provides the real client, project and item services and the mock
-asset and scenario services; tests pass mocks through its `api` prop. Once a route is in the spec, implement its service on the client (rejecting
-with `ApiError` and the HTTP status), derive the model from `components['schemas']` in `schema.d.ts`, and use it as the default in
-`ApiProvider`.
+`ApiProvider` provides real services for projects, items, assets, damage scenarios and attack paths, plus a mock threat scenario
+service. Tests pass mocks through the `api` prop. Implement newly connected services on the typed client, reject errors as
+`ApiError` with the HTTP status, and derive the model from `components['schemas']` in `schema.d.ts`.
 
-Project fields the backend does not have yet (`favorite`, `archived`, `owner`, `image`) come from `mocks/mockProjectExtras.ts`, kept in
+Project archive status comes from `archived_at` in the API. `favorite`, `owner` and `image` come from `mocks/mockProjectExtras.ts`, kept in
 memory by project ID and reset on reload; each is marked with the issue that moves it to the backend. The example project (`headlamp`) is
 served by the mock project and item APIs until it exists in the backend; the real services hand its calls to them
-(`isExampleProject` in `mocks/data/headlamp.ts`). Real items have nothing below them yet: their content is empty, and components ask
-`canShowElements(projectId, type)` (`projectFeatures.ts`) per element type, e.g. to show the Assets and Risks tabs as placeholders
-and to offer in "+ New" only the types the project has. Backend projects get each type there once its routes are connected.
-The E2E tests run without a backend and stub `/api/v1/projects` and the item routes with `e2e/support/projectsApi.ts` and
-`e2e/support/itemsApi.ts`. Components never import from `mocks/` except for data that has no service yet (project settings, example
+(`isExampleProject` in `mocks/data/headlamp.ts`). Real items show assets, damage scenarios and attack paths in the tree. Components ask
+`canShowElements(projectId, type)` (`projectFeatures.ts`) per element type, e.g. to show the tabs built on the scenarios (Risks, asset
+Relations) as placeholders and to offer in "+ New" only the types the project has; `hasScenarios` hides the scenario columns of the
+asset table. Backend projects get each type there once its routes are connected. The E2E tests run without a backend and stub
+`/api/v1/projects`, item, asset and attack path routes with `e2e/support/projectsApi.ts`, `e2e/support/itemsApi.ts` and
+`e2e/support/assetsApi.ts`. Components never import from `mocks/` except for data that has no service yet (project settings, example
 project).
 
 Whether the current user can change a project comes from `useProjectAccess(projectId).canEdit` in `queries/projects.ts`. Components use it
-instead of checking `archived` or the role themselves: they disable New, hide delete and link actions and show forms disabled. Read-only roles
-can later be added there in one place. The backend rejects writes to archived projects itself (#233), so this only shapes the UI.
+instead of checking `archived` or the role themselves: they disable New, hide delete and link actions and show forms disabled.
+Only Owners and Editors can edit; Viewers and Reviewers are read-only. The backend rejects writes to archived projects itself
+(#233), so this only shapes the UI.
 
 When the session ends, `useResetQueriesOnSignOut` (in `App`) cancels and resets all queries, so the ended session's data is not shown
 again. Mutations use `useSessionMutation` instead of `useMutation`: its callbacks, which write responses into the cache or undo optimistic
@@ -229,3 +253,64 @@ Literal JSX text and user-facing attributes such as labels, titles and placehold
 Tests, mocks, fixtures, stories and palette demos are excluded. For intentional text, put a comment
 such as `{/* i18n-allow-next-line */}` immediately above the line reported in the warning.
 The exception applies only to hardcoded text on that line.
+
+## Damage scenario API (#252)
+
+Damage scenarios and impact ratings use the typed backend client for real projects. Headlamp remains an isolated mock example.
+This integration builds on the item and project CRUD services from #250 and #248.
+
+The New menu can create a damage scenario in an existing item. Backend scenarios without asset links appear in the item’s "Unassigned" section.
+Definition changes use PATCH; deleting a scenario removes its ratings and links and returns to the item.
+The real creation flow supports asset property links as well as an initially unlinked scenario.
+
+The adapter carries the owning item in damage-scenario links (`?itemId=…`) and caches ownership identifiers for older links.
+It loads complete paginated collections and briefly caches asset/property metadata in the project query cache.
+Relations translate C/I/A selections to backend cybersecurity-property IDs. Impact ratings are read per scenario and saved per
+category with POST or PUT, including incomplete drafts and clearing a rating. Existing rows require the original form version
+through `If-Match`; a missing version blocks the write. Partial saves reload persisted ratings while preserving the draft for retry.
+A concurrency conflict requires reloading the form rather than silently adopting a newer version.
+If initial asset links fail, creation attempts to delete the new scenario and preserves the initial error even if cleanup fails.
+Backend errors retain their HTTP status and never switch a real request to mock data.
+
+Backend display codes are used when available; none are synthesized. Asset columns that require complete scenario data remain hidden.
+The real threat-relations section stays unavailable until threat-scenario CRUD (#379) supplies names and codes.
+Frontend API and browser tests intercept HTTP requests using the OpenAPI contract;
+they do not replace a deployed-backend acceptance test.
+
+Analysis content is editable by owners and editors only; archived projects remain read-only.
+Successful damage scenario and impact rating saves update the query cache immediately, then refresh
+related views in the background. A failed refresh keeps the saved data. Logout or an account change
+cancels pending project queries and clears project and analysis data from the cache; token refresh
+preserves it.
+
+## Attack path API integration (#253)
+
+The attack path adapter builds on the project and item services from #314/#345. Real projects use
+`src/api/attackPaths.ts` for paginated attack path lists, creation, definition edits, deletion and
+attack-potential feasibility ratings (load, replace and delete). The example project stays in memory.
+The adapter uses the OpenAPI spec and generated TypeScript types, maps `display_id` to the view's
+`code`, and normalizes omitted optional fields to null without losing zero scores.
+Item and attack-path collections share `src/api/pagination.ts` (`readAllPages`, merged with #381).
+The adapter remembers each path's owning item within its project and shares concurrent owner lookups;
+item access is still checked on every call and definitions are always read from the backend.
+
+Use **+ New → Attack Path** and select its owning item. Real paths appear directly below that item
+so paths without a threat link remain reachable. Definition and rating writes send the version the
+user actually edited as `If-Match`; a new rating sends `If-None-Match: *`. A stale version keeps the
+form input and shows a conflict message. Rating saves explicitly send `ATTACK_POTENTIAL`, independent
+of the method inherited from the project when the path was created. Viewers and archived projects have no edit actions.
+Deletion asks for confirmation and removes the path's rating and links, while linked threats stay.
+
+Threat scenario CRUD is still a separate integration (#379). Real projects therefore show a notice
+on the Relations tab instead of mock relations or a false empty state; the example retains its
+existing relation controls. The backend supports further rating methods since #283; this editor still
+only offers Attack Potential and leaves existing CVSS/Attack Vector ratings read-only.
+The editable step format is an array of objects containing only
+`description` strings. Paths with other step JSON still load and can be renamed and rated; their
+steps are shown as read-only and left out of every save, so no data is lost.
+
+Focused regression checks:
+
+```sh
+npm test -- src/api/attackPaths.test.ts src/features/attack-paths/BackendAttackPaths.test.tsx
+```
