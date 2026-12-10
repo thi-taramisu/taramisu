@@ -14,9 +14,9 @@ describe('ItemAssetsTab', () => {
     const row = (await section.findByRole('link', { name: 'Headlamp on/off command' })).closest('li')!
     expect(within(row).getByText('Body control ECU')).toBeInTheDocument()
     expect(within(row).getByLabelText('Properties I, A')).toBeInTheDocument()
-    expect(row).toHaveTextContent(/Damage\s*1/)
-    expect(row).toHaveTextContent(/Threats\s*1/)
-    expect(row).toHaveTextContent(/Max related\s*4/)
+    expect(row).toHaveTextContent(/Damage Scenarios\s*1/)
+    expect(row).toHaveTextContent(/Threat Scenarios\s*1/)
+    expect(row).toHaveTextContent(/Highest Risk\s*4/)
     expect(section.getByRole('link', { name: 'Camera image data' })).toHaveAttribute(
       'href',
       '/projects/headlamp/assets/a-03',

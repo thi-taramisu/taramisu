@@ -34,7 +34,12 @@ export function ItemAssetsTab() {
         emptyText={t('ui:noAssets')}
         rows={assets.data.map((asset) => ({
           ...asset,
-          details: <CiaProperties properties={asset.properties} />,
+          details: (
+            <div className="shrink-0 text-right">
+              <p aria-hidden="true" className="text-xs text-muted-foreground">{t('ui:properties')}</p>
+              <CiaProperties properties={asset.properties} />
+            </div>
+          ),
           summary: withScenarios ? <AssetSummary asset={asset} /> : undefined,
         }))}
         renderCreateDialog={({ open, onOpenChange, returnFocusTo }) => (
@@ -64,16 +69,16 @@ function AssetSummary({ asset }: { asset: ItemAsset }) {
         </div>
       )}
       <div className="flex items-center gap-1">
-        <dt>{t('ui:damage')}</dt>
+        <dt>{t('ui:relationDamageTitle')}</dt>
         <dd className="text-foreground tabular-nums">{asset.damageScenarios}</dd>
       </div>
       <div className="flex items-center gap-1">
-        <dt>{t('ui:threats')}</dt>
+        <dt>{t('ui:relationThreatsTitle')}</dt>
         <dd className="text-foreground tabular-nums">{asset.threatScenarios}</dd>
       </div>
       {asset.maxRisk !== null && (
         <div className="flex items-center gap-1">
-          <dt>{t('ui:maxRelated')}</dt>
+          <dt>{t('ui:highestRisk')}</dt>
           <dd><RiskBadge value={asset.maxRisk} prefix="" /></dd>
         </div>
       )}
