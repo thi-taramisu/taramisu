@@ -34,6 +34,41 @@ func TestMCPCallReturnsTheRoutesRefusal(t *testing.T) {
 	}
 }
 
+// The model cannot send headers, only the version argument; the messages of 412 and 428 must not ask for headers.
+func TestMCPCallRephrasesVersionRefusals(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		status  int
+		detail  string
+		ifMatch string
+		want    string
+	}{
+		{"no rating yet", http.StatusPreconditionFailed, "the record does not exist; send If-None-Match: * to create it", `"3"`, "call without version"},
+		{"changed meanwhile", http.StatusPreconditionFailed, "the record was changed in the meantime; reload it and apply the change again", `"3"`, "pass its current version"},
+		{"exists already", http.StatusPreconditionFailed, "the record exists already; reload it and send its ETag as If-Match to replace it", "", "pass its version to change it"},
+		{"version missing", http.StatusPreconditionRequired, "send the version the change is based on as If-Match; read the record to get its ETag", "", "pass the version"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			routes := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				w.Header().Set("Content-Type", "application/problem+json")
+				w.WriteHeader(tc.status)
+				_, _ = w.Write([]byte(`{"detail":"` + tc.detail + `"}`))
+			})
+			header := http.Header{}
+			if tc.ifMatch != "" {
+				header.Set("If-Match", tc.ifMatch)
+			} else {
+				header.Set("If-None-Match", "*")
+			}
+			req := &mcp.CallToolRequest{Params: &mcp.CallToolParamsRaw{Name: "set_attack_feasibility_rating"}, Extra: &mcp.RequestExtra{Header: http.Header{}}}
+			_, _, err := mcpCall(t.Context(), routes, req, http.MethodPut, "/api/v1/x", []byte(`{}`), header)
+			if err == nil || !strings.Contains(err.Error(), tc.want) || strings.Contains(err.Error(), "If-") || strings.Contains(err.Error(), "ETag") {
+				t.Errorf("error = %v, want %q and no header names", err, tc.want)
+			}
+		})
+	}
+}
+
 func TestNewMCPReadTool(t *testing.T) {
 	maximum := 100.0
 	uuidParam := func(name string) *huma.Param {
@@ -196,7 +231,7 @@ func TestNewMCPWriteTool(t *testing.T) {
 func TestMCPRefusal(t *testing.T) {
 	res := &routeResponse{status: http.StatusUnprocessableEntity}
 	res.body.WriteString(`{"detail":"validation failed","errors":[{"message":"expected length >= 1","location":"body.name"}]}`)
-	if got := mcpRefusal(res).Error(); got != "status 422: validation failed; body.name: expected length >= 1" {
+	if got := mcpRefusal(res, nil).Error(); got != "status 422: validation failed; body.name: expected length >= 1" {
 		t.Errorf("refusal = %q", got)
 	}
 }

@@ -121,7 +121,7 @@ func mcpCall(ctx context.Context, routes http.Handler, req *mcp.CallToolRequest,
 	res, err := sendRoute(ctx, routes, req.Extra.Header.Get("Authorization"), method, path, body, header)
 	if err == nil && res.status < http.StatusInternalServerError {
 		if res.status >= http.StatusBadRequest {
-			return nil, nil, mcpRefusal(res)
+			return nil, nil, mcpRefusal(res, header)
 		}
 		return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: res.body.String()}}}, nil, nil
 	}
@@ -132,8 +132,18 @@ func mcpCall(ctx context.Context, routes http.Handler, req *mcp.CallToolRequest,
 	return nil, nil, errors.New("internal server error")
 }
 
-// mcpRefusal is the route's message with the arguments an invalid request names.
-func mcpRefusal(res *routeResponse) error {
+// mcpRefusal is the route's message with the arguments an invalid request names. The messages of 412 and 428 tell
+// HTTP clients which header to send; the model only has the version argument, so they speak of that instead.
+func mcpRefusal(res *routeResponse, header http.Header) error {
+	switch {
+	case res.status == http.StatusPreconditionRequired:
+		return errors.New("status 428: pass the version of the record; read it first to get it")
+	case res.status == http.StatusPreconditionFailed && header.Get("If-Match") == "":
+		return errors.New("status 412: the record exists already; read it and pass its version to change it")
+	case res.status == http.StatusPreconditionFailed:
+		return errors.New("status 412: the record changed or does not exist; read it again and pass its current " +
+			"version, or call without version if the tool can create the record")
+	}
 	var problem struct {
 		Errors []struct{ Message, Location string } `json:"errors"`
 	}
