@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import { Fragment, useEffect, useId, useRef, useState, type ReactNode } from 'react'
-import { ArrowDown, ArrowUp, X } from 'lucide-react'
+import { ArrowDown, ArrowUp, Plus, X } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import {
   AlertDialog,
@@ -41,11 +41,14 @@ interface RelationSectionProps {
   elementLabel: string
   rows: RelationEntry[]
   /** Existing elements that can still be linked. */
-  candidates: RelationEntry[]
+  candidates?: RelationEntry[]
   candidatesLoading?: boolean
   candidatesError?: string
-  onAdd: (id: string) => void
-  onRemove: (id: string) => void
+  /** When omitted, the header opens the create dialog directly. */
+  onAdd?: (id: string) => void
+  /** Optional for sections whose elements are owned by the current element. */
+  onRemove?: (id: string) => void
+  emptyText?: string
   /** What removing a link does besides that, shown in the confirmation; defaults to only the link. */
   removeEffect?: string
   /** Dialog for creating a new element and linking it; without it creating is not available yet. */
@@ -60,7 +63,7 @@ interface RelationSectionProps {
  * "+ Add …" and remove. Knows nothing about the element it belongs to, so every Relations tab can use it.
  * In a read-only project it only lists the links.
  */
-export function RelationSection({ projectId, type, direction, title, pluralLabel, elementLabel, rows, candidates, candidatesLoading, candidatesError, onAdd, onRemove, removeEffect, renderCreateDialog, pending = false, error }: RelationSectionProps) {
+export function RelationSection({ projectId, type, direction, title, pluralLabel, elementLabel, rows, candidates = [], candidatesLoading, candidatesError, onAdd, onRemove, emptyText, removeEffect, renderCreateDialog, pending = false, error }: RelationSectionProps) {
   const { t } = useTranslation()
   const headingId = useId()
   const { canEdit } = useProjectAccess(projectId)
@@ -81,6 +84,10 @@ export function RelationSection({ projectId, type, direction, title, pluralLabel
   // A new key per opening, so the dialog starts from the typed name.
   const [creating, setCreating] = useState({ open: false, name: '', key: 0 })
 
+  function openCreateDialog(name = '') {
+    setCreating(({ key }) => ({ open: true, name, key: key + 1 }))
+  }
+
   return (
     <section aria-labelledby={headingId} className="overflow-hidden rounded-lg border">
       <div className="flex items-center gap-2 border-b bg-muted/50 px-4 py-2">
@@ -91,10 +98,28 @@ export function RelationSection({ projectId, type, direction, title, pluralLabel
         <h2 id={headingId} className="flex-1 text-sm font-medium">
           {title}
         </h2>
-        {canEdit && <AddRelationDialog elementLabel={elementLabel} pluralLabel={pluralLabel} options={candidates} loading={candidatesLoading} loadError={candidatesError} pending={pending} triggerRef={setAddButton} onAdd={onAdd} onCreate={renderCreateDialog && ((name) => setCreating(({ key }) => ({ open: true, name, key: key + 1 })))} />}
+        {canEdit && onAdd && (
+          <AddRelationDialog
+            elementLabel={elementLabel}
+            pluralLabel={pluralLabel}
+            options={candidates}
+            loading={candidatesLoading}
+            loadError={candidatesError}
+            pending={pending}
+            triggerRef={setAddButton}
+            onAdd={onAdd}
+            onCreate={renderCreateDialog && openCreateDialog}
+          />
+        )}
+        {canEdit && !onAdd && renderCreateDialog && (
+          <Button ref={setAddButton} type="button" variant="outline" size="sm" disabled={pending} onClick={() => openCreateDialog()}>
+            <Plus aria-hidden="true" />
+            {t('ui:addRelation', { element: elementLabel })}
+          </Button>
+        )}
       </div>
       {rows.length === 0 ? (
-        <p className="px-4 py-3 text-sm text-muted-foreground">{t('ui:noLinkedElements', { elements: pluralLabel })}</p>
+        <p className="px-4 py-3 text-sm text-muted-foreground">{emptyText ?? t('ui:noLinkedElements', { elements: pluralLabel })}</p>
       ) : (
         <ul className="divide-y">
           {rows.map((row) => (
@@ -107,7 +132,7 @@ export function RelationSection({ projectId, type, direction, title, pluralLabel
                   </Link>
                 </div>
                 {row.details}
-                {canEdit && (
+                {canEdit && onRemove && (
                   <RemoveRelationButton
                     row={row}
                     effect={removeEffect ?? t('ui:onlyLinkRemoved')}
