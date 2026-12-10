@@ -314,8 +314,8 @@ describe('item page', () => {
 
     const tabs = await screen.findByRole('navigation', { name: 'Item tabs' })
     expect(await within(tabs).findByRole('link', { name: 'Assets (4)' })).toHaveAttribute('aria-current', 'page')
-    const table = await screen.findByRole('table')
-    const row = (await within(table).findByRole('link', { name: 'Headlamp on/off command' })).closest('tr')!
+    const section = await screen.findByRole('region', { name: 'Assets' })
+    const row = (await within(section).findByRole('link', { name: 'Headlamp on/off command' })).closest('li')!
     expect(within(row).getByText('AS-1')).toBeInTheDocument()
     expect(within(row).getByText('4')).toBeInTheDocument()
 
@@ -498,15 +498,19 @@ describe('project from the backend', () => {
     await waitFor(async () => expect(await api.items.list('battery-security')).toEqual([]))
   })
 
-  it('shows the assets of the item without the columns that need the scenarios, and Risks as a placeholder', async () => {
+  it('shows the assets of the item without the details that need the scenarios, and Risks as a placeholder', async () => {
     const api = createMockItemApi()
     const item = await api.items.create('battery-security', { name: 'Battery ECU', scope_type: 'ITEM' })
     await api.content.addAsset('battery-security', item.id, { name: 'Cell voltages', properties: ['I'] })
     const { user } = renderApp(`${battery}/items/${item.id}/assets`, api)
 
-    const table = await screen.findByRole('table')
-    expect(await within(table).findByRole('link', { name: 'Cell voltages' })).toBeInTheDocument()
-    expect(within(table).getAllByRole('columnheader').map((cell) => cell.textContent)).toEqual(['ID', 'Asset', 'Properties'])
+    const section = within(await screen.findByRole('region', { name: 'Assets' }))
+    expect(await section.findByRole('link', { name: 'Cell voltages' })).toBeInTheDocument()
+    expect(section.getByLabelText('Properties I')).toBeInTheDocument()
+    expect(section.queryByText('Component / interface')).not.toBeInTheDocument()
+    expect(section.queryByText('Damage Scenarios')).not.toBeInTheDocument()
+    expect(section.queryByText('Threat Scenarios')).not.toBeInTheDocument()
+    expect(section.queryByText('Highest Risk')).not.toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Assets (1)' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Add Asset' })).toBeInTheDocument()
     await user.click(screen.getByRole('link', { name: 'Risks' }))

@@ -46,7 +46,7 @@ verify that the entity's owning item belongs to the requested project; the curre
 | `/projects/:projectId/settings/members` | Backend project settings, Members | Project Settings (2) | owners manage assignments; leaving returns to the project list if access ends |
 | `/projects/:projectId` | Project workspace (header, element tree, empty content) | Add Items / Layout | read |
 | `/projects/:projectId/items/:itemId` | Item: Definition (form, supporting files, React Flow diagram) | Items / Item Definition | read, edit needs write |
-| `…/items/:itemId/assets` | Item: Assets table | Items / Item Assets | read |
+| `…/items/:itemId/assets` | Item: Assets relations list | Items / Item Assets | read |
 | `…/items/:itemId/risks` | Item: Risks | Summary / Item Summary | read |
 | `…/items/:itemId/review` | Item: Review | | read |
 | `/projects/:projectId/assets/:assetId` | Asset: Definition (incl. C / I / A) | Assets / Asset Definition | read |
@@ -110,6 +110,9 @@ scenario's Risks tab) and the Relations tab (damage scenarios with their propert
 only via damage, both read-only); in the example project all on the mock API. The fields follow the data model: the wireframe's
 "Group" is not in the data model, so it is left out. A property that leads to a damage scenario can only be removed after its links are
 removed. The Risks tab has no treatment column yet, as treatment decisions are still a placeholder.
+
+The item's Assets tab uses the shared Relations layout (#497). Each entry links to the asset and shows its C / I / A properties.
+Component / interface, linked scenario counts and the highest related risk appear where the project has those details.
 
 Assets are created in the "New Asset" dialog ("+ New → Asset", or "Add Asset" on the item's Assets tab with the item fixed): only the name
 is required; item and C / I / A properties are optional (the wireframe's "Component / Interface" is not in the data model either), and a
