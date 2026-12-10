@@ -28,6 +28,11 @@ export interface RelationCreateDialogProps {
   returnFocusTo: HTMLButtonElement | null
 }
 
+interface RelationSectionRow extends RelationEntry {
+  /** Secondary information displayed below the element name. */
+  summary?: ReactNode
+}
+
 interface RelationSectionProps {
   projectId: string
   /** Type of the linked elements. */
@@ -39,7 +44,7 @@ interface RelationSectionProps {
   pluralLabel: string
   /** Singular name of the linked elements, e.g. "Asset". */
   elementLabel: string
-  rows: RelationEntry[]
+  rows: RelationSectionRow[]
   /** Existing elements that can still be linked. */
   candidates?: RelationEntry[]
   candidatesLoading?: boolean
@@ -126,10 +131,11 @@ export function RelationSection({ projectId, type, direction, title, pluralLabel
             <li key={row.id} className="px-4 py-2">
               <div className="flex items-center gap-3">
                 <span className="w-14 shrink-0 font-mono text-xs text-muted-foreground">{formatEntityId(row.code)}</span>
-                <div className="min-w-0 flex-1 truncate text-sm">
-                  <Link to={entityPath(projectId, type, row.id)} title={row.name} className="hover:underline">
+                <div className="min-w-0 flex-1 text-sm">
+                  <Link to={entityPath(projectId, type, row.id)} title={row.name} className="block w-fit max-w-full truncate hover:underline">
                     {row.name}
                   </Link>
+                  {row.summary}
                 </div>
                 {row.details}
                 {canEdit && onRemove && (
