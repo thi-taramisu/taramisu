@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/danielgtaylor/huma/v2/humatest"
 	"github.com/jackc/pgx/v5"
@@ -471,6 +472,31 @@ func TestAssistantStopsWhenRouteRejectsToken(t *testing.T) {
 	}
 }
 
+// The model API's wait goes on as Retry-After, so a client knows whether to ask again in seconds or in an hour.
+func TestAssistantPassesRateLimitWaitOn(t *testing.T) {
+	tests := []struct {
+		name       string
+		err        error
+		retryAfter string
+		detail     string
+	}{
+		{"limit per 10 seconds", &llm.RateLimitError{RetryAfter: 2500 * time.Millisecond}, "3", "try again in a few seconds"},
+		{"hourly limit", &llm.RateLimitError{RetryAfter: 293 * time.Second}, "293", "try again in 5 minutes"},
+		{"no wait named", llm.ErrRateLimited, "", "try again in a few seconds"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			handler, token, _ := assistantAPI(t, &fakeModel{err: tt.err})
+
+			w := request(handler, http.MethodPost, assistantPath, askQuestion, token)
+
+			if w.Code != http.StatusTooManyRequests || w.Header().Get("Retry-After") != tt.retryAfter || !strings.Contains(w.Body.String(), tt.detail) {
+				t.Errorf("status = %d, Retry-After = %q, body = %s; want 429, %q and %q", w.Code, w.Header().Get("Retry-After"), w.Body, tt.retryAfter, tt.detail)
+			}
+		})
+	}
+}
+
 // The question belongs to no project, so a signed-in user without any project role can ask too.
 func TestAssistantAnswersWithoutProjectRole(t *testing.T) {
 	model := &fakeModel{replies: []llm.Message{{Role: "assistant", Content: "Hi"}}}
@@ -548,6 +574,45 @@ func TestAssistantToolParameters(t *testing.T) {
 	// Sorted, so every question sends the same tool list.
 	if !slices.Equal(names, slices.Sorted(maps.Keys(want))) {
 		t.Errorf("tools = %v", names)
+	}
+	// Every ID argument names the tool that returns the ID (#432), and that tool exists.
+	for _, tool := range model.requests[0].Tools {
+		props, _ := tool.Function.Parameters["properties"].(map[string]any)
+		for name, prop := range props {
+			description, _ := prop.(map[string]any)["description"].(string)
+			_, source, found := strings.Cut(description, ", from ")
+			if _, exists := want[source]; !found || !exists {
+				t.Errorf("tool %s, argument %s: description %q names no tool that returns the ID", tool.Function.Name, name, description)
+			}
+		}
+	}
+}
+
+// Every model call of a question starts with the one system prompt and its rules (#432), also after tool rounds.
+func TestAssistantSendsSystemPromptWithEveryCall(t *testing.T) {
+	model := &fakeModel{replies: []llm.Message{
+		toolCall("call_1", "list_projects", "{}"),
+		{Role: "assistant", Content: "You have two projects."},
+	}}
+	handler, token, _ := assistantAPI(t, model)
+
+	if w := request(handler, http.MethodPost, assistantPath, askQuestion, token); w.Code != http.StatusOK {
+		t.Fatalf("status = %d, body = %s", w.Code, w.Body)
+	}
+	if len(model.requests) != 2 {
+		t.Fatalf("model calls = %d, want 2", len(model.requests))
+	}
+	for i, req := range model.requests {
+		system := req.Messages[0]
+		if system.Role != "system" || system.Content != handlers.AssistantSystemPrompt {
+			t.Errorf("call %d starts with %+v, want the system prompt", i, system)
+		}
+		if n := slices.IndexFunc(req.Messages[1:], func(m llm.Message) bool { return m.Role == "system" }); n >= 0 {
+			t.Errorf("call %d has a second system message at %d", i, n+1)
+		}
+	}
+	if !strings.Contains(handlers.AssistantSystemPrompt, "Rules:") {
+		t.Error("system prompt has no rules")
 	}
 }
 

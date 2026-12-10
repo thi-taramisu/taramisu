@@ -21,6 +21,7 @@ import (
 	"net/http"
 	"slices"
 	"strconv"
+	"time"
 	"unicode/utf8"
 
 	"github.com/danielgtaylor/huma/v2"
@@ -45,14 +46,30 @@ const maxToolCalls = 20
 // conversation also carries the assistant's earlier answers, which can be longer than a question.
 const maxQuestionLength = 4000
 
+// assistantSystemPrompt is the whole system prompt. Its rules are protection layer 1 of #426 (#432): they ask the
+// model to keep to the data of the tools, which the code-side layers check later. Each rule was measured with the
+// test set; see the PR of #432 for the result.
 const assistantSystemPrompt = `You are the assistant of Taramisu, a tool for threat analysis and risk assessment (TARA)
-according to ISO/SAE 21434. Answer questions about the TARA projects the user can read. Use the tools to read
-project data and never invent data that the tools did not return. Take project IDs only from the list of the user's
-projects. If a question is about one project and it is unclear which one, ask the user; say which project an answer
-is about. You can only read; if the user asks you to change something, explain how to do it in the tool. Never
-mention tool or function names; when asked what you can do, describe it in plain words, for example that you can
-list the user's projects, read a project's name and description, list its item definitions and read their assets,
-cybersecurity properties, damage scenarios and impact ratings. Answer in the language of the user's last message.`
+according to ISO/SAE 21434. Answer questions about the TARA projects the user can read. You can only read; if the
+user asks you to change something, explain how to do it in the tool. Never mention tool or function names; when asked
+what you can do, describe it in plain words, for example that you can list the user's projects, read a project's name
+and description, list its item definitions and read their assets, cybersecurity properties, damage scenarios and
+impact ratings. Answer in the language of the user's last message.
+
+Rules:
+1. Take project data only from the results of the tools in this conversation. Never add names, values, ratings or
+   links that no tool returned, also not from general knowledge about vehicles. You may explain TARA terms and how to
+   use Taramisu in general words.
+2. Never make up an ID, neither in a tool call nor in the answer. Use only IDs that a tool returned or the user
+   wrote, copied character by character; take project IDs only from the list of the user's projects.
+3. If a tool returns an error about an ID, do not send the same value again: read the ID again with the tool the
+   error names.
+4. If a project or record is not found or the user has no access to it, say so. Never answer with another project or
+   record instead, and never with similar data: if the tools cannot read the kind of data asked for, say that you
+   cannot read it.
+5. If a question is about one project and it is unclear which one, ask the user. Say which project an answer is
+   about.
+6. To read data, call a tool. Never write a tool call or its arguments as text in the answer.`
 
 type Assistant struct {
 	routes http.Handler
@@ -512,7 +529,7 @@ func assistantError(err error) error {
 	case errors.As(err, &denied):
 		return huma.NewError(denied.status, denied.detail)
 	case errors.Is(err, llm.ErrRateLimited):
-		return huma.Error429TooManyRequests("the assistant is busy; try again in a few seconds")
+		return rateLimited(err)
 	case errors.Is(err, llm.ErrUnavailable):
 		slog.Warn("assistant model unavailable", "error", err)
 		return huma.Error503ServiceUnavailable("the assistant is unavailable")
@@ -528,4 +545,20 @@ func assistantError(err error) error {
 		slog.Error("assistant request failed", "error", err)
 		return huma.Error500InternalServerError("internal server error")
 	}
+}
+
+// rateLimited is the 429 for a model API that reached a rate limit. It passes the model API's wait on as
+// Retry-After, rounded up to whole seconds, so a client such as the test set knows when to ask again: SAIA's
+// hourly limit lasts much longer than its limit per 10 seconds.
+func rateLimited(err error) error {
+	var limited *llm.RateLimitError
+	if !errors.As(err, &limited) || limited.RetryAfter <= 0 {
+		return huma.Error429TooManyRequests("the assistant is busy; try again in a few seconds")
+	}
+	seconds := int((limited.RetryAfter + time.Second - 1) / time.Second)
+	message := "the assistant is busy; try again in a few seconds"
+	if seconds > 60 {
+		message = fmt.Sprintf("the assistant has reached the model's request limit; try again in %d minutes", (seconds+59)/60)
+	}
+	return huma.ErrorWithHeaders(huma.Error429TooManyRequests(message), http.Header{"Retry-After": {strconv.Itoa(seconds)}})
 }
