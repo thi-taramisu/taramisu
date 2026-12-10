@@ -1,8 +1,10 @@
-import { screen, within } from '@testing-library/react'
+import { act, screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
+import { createMockItemApi } from '../../api/mocks/mockItemApi'
+import { deferred } from '../../test/deferred'
 import { renderApp } from '../../test/renderApp'
 
-const renderAssets = () => renderApp('/projects/headlamp/items/i-01/assets')
+const renderAssets = (api = createMockItemApi()) => renderApp('/projects/headlamp/items/i-01/assets', api)
 
 describe('ItemAssetsTab', () => {
   it('shows the asset links and preserves the component, properties, scenario counts and risk', async () => {
@@ -44,5 +46,42 @@ describe('ItemAssetsTab', () => {
     expect(screen.getByRole('link', { name: 'Assets (5)' })).toBeInTheDocument()
     expect(within(screen.getByRole('navigation', { name: 'Project elements' })).getByRole('link', { name: 'AS-5 LED driver config' })).toBeInTheDocument()
     expect(await api.content.assets('headlamp', 'i-01')).toHaveLength(5)
+  })
+  it('only shows the empty state when the asset list finishes loading', async () => {
+    const api = createMockItemApi()
+    const load = deferred()
+    api.content.assets = async () => {
+      await load.promise
+      return []
+    }
+    renderAssets(api)
+
+    expect(await screen.findByText('Loading relations…')).toBeInTheDocument()
+    expect(screen.queryByText('No assets yet.')).not.toBeInTheDocument()
+    await act(async () => load.release())
+    expect(await screen.findByText('No assets yet.')).toBeInTheDocument()
+  })
+
+  it('shows a load error instead of an empty asset list', async () => {
+    const api = createMockItemApi()
+    api.content.assets = async () => { throw new Error('offline') }
+    renderAssets(api)
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('The relations could not be loaded.')
+    expect(screen.queryByText('No assets yet.')).not.toBeInTheDocument()
+  })
+
+  it('keeps the previous assets visible when a background refresh fails', async () => {
+    const api = createMockItemApi()
+    const { queryClient } = renderAssets(api)
+    const assets = within(await screen.findByRole('region', { name: 'Assets' }))
+
+    api.content.assets = async () => { throw new Error('offline') }
+    await act(async () => {
+      await queryClient.invalidateQueries({ queryKey: ['projects', 'headlamp', 'items', 'i-01', 'assets'] })
+    })
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('The relations could not be refreshed.')
+    expect(assets.getByRole('link', { name: 'Headlamp on/off command' })).toBeVisible()
   })
 })

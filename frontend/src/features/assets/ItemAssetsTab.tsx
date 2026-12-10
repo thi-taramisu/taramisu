@@ -6,18 +6,22 @@ import { useItemAssets } from '../../api/queries/items'
 import { useProject } from '../../api/queries/projects'
 import { CiaProperties, RiskBadge } from '../items/RiskBadge'
 import { RelationSection } from '../relations/RelationSection'
+import { RelationsQueryStatus } from '../relations/RelationsQueryStatus'
 import { CreateAssetDialog } from './CreateAssetDialog'
 
 /** Lists the assets owned by the current item in the shared relations layout. */
 export function ItemAssetsTab() {
   const { t } = useTranslation()
   const { projectId = '', entityId = '' } = useParams()
-  const { data: assets, isError } = useItemAssets(projectId, entityId)
+  const assets = useItemAssets(projectId, entityId)
   const { data: project } = useProject(projectId)
   const withScenarios = hasScenarios(projectId)
 
+  if (!assets.data) return <RelationsQueryStatus query={assets} />
+
   return (
     <div className="space-y-4">
+      <RelationsQueryStatus query={assets} />
       <p className="text-sm text-muted-foreground">{t('ui:assetsDescription')}</p>
       <RelationSection
         key={entityId}
@@ -28,8 +32,7 @@ export function ItemAssetsTab() {
         pluralLabel={t('ui:relationAssetsPlural')}
         elementLabel={t('entities.assets')}
         emptyText={t('ui:noAssets')}
-        error={isError ? t('ui:loadAssetsError') : undefined}
-        rows={(assets ?? []).map((asset) => ({
+        rows={assets.data.map((asset) => ({
           ...asset,
           details: <CiaProperties properties={asset.properties} />,
           summary: withScenarios ? <AssetSummary asset={asset} /> : undefined,
