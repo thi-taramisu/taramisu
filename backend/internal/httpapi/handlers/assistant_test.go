@@ -549,6 +549,45 @@ func TestAssistantToolParameters(t *testing.T) {
 	if !slices.Equal(names, slices.Sorted(maps.Keys(want))) {
 		t.Errorf("tools = %v", names)
 	}
+	// Every ID argument names the tool that returns the ID (#432), and that tool exists.
+	for _, tool := range model.requests[0].Tools {
+		props, _ := tool.Function.Parameters["properties"].(map[string]any)
+		for name, prop := range props {
+			description, _ := prop.(map[string]any)["description"].(string)
+			_, source, found := strings.Cut(description, ", from ")
+			if _, exists := want[source]; !found || !exists {
+				t.Errorf("tool %s, argument %s: description %q names no tool that returns the ID", tool.Function.Name, name, description)
+			}
+		}
+	}
+}
+
+// Every model call of a question starts with the one system prompt and its rules (#432), also after tool rounds.
+func TestAssistantSendsSystemPromptWithEveryCall(t *testing.T) {
+	model := &fakeModel{replies: []llm.Message{
+		toolCall("call_1", "list_projects", "{}"),
+		{Role: "assistant", Content: "You have two projects."},
+	}}
+	handler, token, _ := assistantAPI(t, model)
+
+	if w := request(handler, http.MethodPost, assistantPath, askQuestion, token); w.Code != http.StatusOK {
+		t.Fatalf("status = %d, body = %s", w.Code, w.Body)
+	}
+	if len(model.requests) != 2 {
+		t.Fatalf("model calls = %d, want 2", len(model.requests))
+	}
+	for i, req := range model.requests {
+		system := req.Messages[0]
+		if system.Role != "system" || system.Content != handlers.AssistantSystemPrompt {
+			t.Errorf("call %d starts with %+v, want the system prompt", i, system)
+		}
+		if n := slices.IndexFunc(req.Messages[1:], func(m llm.Message) bool { return m.Role == "system" }); n >= 0 {
+			t.Errorf("call %d has a second system message at %d", i, n+1)
+		}
+	}
+	if !strings.Contains(handlers.AssistantSystemPrompt, "Rules:") {
+		t.Error("system prompt has no rules")
+	}
 }
 
 func TestAssistantReportsUnknownToolToModel(t *testing.T) {
