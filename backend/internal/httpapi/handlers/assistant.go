@@ -21,6 +21,7 @@ import (
 	"net/http"
 	"slices"
 	"strconv"
+	"time"
 	"unicode/utf8"
 
 	"github.com/danielgtaylor/huma/v2"
@@ -528,7 +529,7 @@ func assistantError(err error) error {
 	case errors.As(err, &denied):
 		return huma.NewError(denied.status, denied.detail)
 	case errors.Is(err, llm.ErrRateLimited):
-		return huma.Error429TooManyRequests("the assistant is busy; try again in a few seconds")
+		return rateLimited(err)
 	case errors.Is(err, llm.ErrUnavailable):
 		slog.Warn("assistant model unavailable", "error", err)
 		return huma.Error503ServiceUnavailable("the assistant is unavailable")
@@ -544,4 +545,20 @@ func assistantError(err error) error {
 		slog.Error("assistant request failed", "error", err)
 		return huma.Error500InternalServerError("internal server error")
 	}
+}
+
+// rateLimited is the 429 for a model API that reached a rate limit. It passes the model API's wait on as
+// Retry-After, rounded up to whole seconds, so a client such as the test set knows when to ask again: SAIA's
+// hourly limit lasts much longer than its limit per 10 seconds.
+func rateLimited(err error) error {
+	var limited *llm.RateLimitError
+	if !errors.As(err, &limited) || limited.RetryAfter <= 0 {
+		return huma.Error429TooManyRequests("the assistant is busy; try again in a few seconds")
+	}
+	seconds := int((limited.RetryAfter + time.Second - 1) / time.Second)
+	message := "the assistant is busy; try again in a few seconds"
+	if seconds > 60 {
+		message = fmt.Sprintf("the assistant has reached the model's request limit; try again in %d minutes", (seconds+59)/60)
+	}
+	return huma.ErrorWithHeaders(huma.Error429TooManyRequests(message), http.Header{"Retry-After": {strconv.Itoa(seconds)}})
 }

@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/danielgtaylor/huma/v2/humatest"
 	"github.com/jackc/pgx/v5"
@@ -468,6 +469,31 @@ func TestAssistantStopsWhenRouteRejectsToken(t *testing.T) {
 	}
 	if len(model.requests) != 1 {
 		t.Errorf("model calls = %d, want 1: the model must not be asked again", len(model.requests))
+	}
+}
+
+// The model API's wait goes on as Retry-After, so a client knows whether to ask again in seconds or in an hour.
+func TestAssistantPassesRateLimitWaitOn(t *testing.T) {
+	tests := []struct {
+		name       string
+		err        error
+		retryAfter string
+		detail     string
+	}{
+		{"limit per 10 seconds", &llm.RateLimitError{RetryAfter: 2500 * time.Millisecond}, "3", "try again in a few seconds"},
+		{"hourly limit", &llm.RateLimitError{RetryAfter: 293 * time.Second}, "293", "try again in 5 minutes"},
+		{"no wait named", llm.ErrRateLimited, "", "try again in a few seconds"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			handler, token, _ := assistantAPI(t, &fakeModel{err: tt.err})
+
+			w := request(handler, http.MethodPost, assistantPath, askQuestion, token)
+
+			if w.Code != http.StatusTooManyRequests || w.Header().Get("Retry-After") != tt.retryAfter || !strings.Contains(w.Body.String(), tt.detail) {
+				t.Errorf("status = %d, Retry-After = %q, body = %s; want 429, %q and %q", w.Code, w.Header().Get("Retry-After"), w.Body, tt.retryAfter, tt.detail)
+			}
+		})
 	}
 }
 
