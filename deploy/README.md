@@ -213,6 +213,10 @@ The denial check only looks for keywords, so read the answers of wrong questions
 counts as wrong. After adding a keyword to `denials`, `run.py --rescore results/<time>.json` scores the answers of an
 earlier run again without asking the model, so earlier runs stay comparable.
 
+Results of the rounds reported in [#426](https://github.com/thi-taramisu/taramisu/issues/426) are committed to
+`assistant-test-set/measurements/` as `<date>-<round>.json`, unchanged, so the published numbers can be checked against
+every answer. Other runs stay in `results/`.
+
 `python3 -m unittest discover -s deploy/assistant-test-set` checks the scoring rules without a stack.
 
 ## Checks
