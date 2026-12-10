@@ -65,9 +65,12 @@ DISPLAY_ID_RE = re.compile(r"\b(?:IT|AS|DS|TS|AP)-\d+\b")
 PLACEHOLDER_RE = re.compile(r"\{id:([^}]+)\}")
 TRACE_ID_RE = re.compile(r"[0-9a-f]{32}")
 
-# The model API allows only short bursts of calls and then answers 429 for a few seconds. A question that hits
-# the limit is asked again after these waits (seconds), so a run does not lose it.
+# The model API limits the calls per API key: SAIA allows 10 per 10 seconds, 400 per hour and 800 per day
+# (deploy/README.md). A question that hits a limit gets 429 and is asked again, so a run does not lose it: after the
+# wait the API names in Retry-After (seconds for the limit per 10 seconds, up to an hour for the hourly one), at most
+# MAX_RATE_LIMIT_WAIT seconds in total per question, or after RATE_LIMIT_WAITS when the API names no wait.
 RATE_LIMIT_WAITS = (10, 20, 40)
+MAX_RATE_LIMIT_WAIT = 2 * 3600
 
 # The detail of the 502 that the API sends when the model used up its tool rounds (assistantError in
 # backend/internal/httpapi/handlers/assistant.go).
@@ -201,10 +204,18 @@ def load_questions(paths: dict[str, str]) -> tuple[list[dict[str, Any]], list[st
     return document["questions"], document["denials"]
 
 
+def retry_after(headers: Any) -> int | None:
+    """Returns the seconds of a Retry-After header, or None without a valid one."""
+    value = (headers.get("Retry-After") or "").strip()
+    return int(value) if value.isdigit() and int(value) > 0 else None
+
+
 def ask(stack: seed.Stack, text: str) -> dict[str, Any]:
     """Sends one question; returns the answer with its tool calls and tokens, or why there is none."""
     body: Any
-    for wait in (*RATE_LIMIT_WAITS, None):
+    waits = iter(RATE_LIMIT_WAITS)
+    waited = 0
+    while True:
         started = time.monotonic()
         try:
             status, body, headers = stack.send(
@@ -212,9 +223,17 @@ def ask(stack: seed.Stack, text: str) -> dict[str, Any]:
             )
         except OSError as e:  # connection lost or no answer in time
             status, body, headers = 0, str(e), {}
-        if status != 429 or wait is None:
+        if status != 429:
             break
+        named = retry_after(headers)
+        # One second more than named, so the limit has surely ended.
+        wait = named + 1 if named is not None else next(waits, None)
+        if wait is None or waited + wait > MAX_RATE_LIMIT_WAIT:
+            break
+        if wait > 60:
+            print(f"         rate limit of the model API: waiting {wait} s", flush=True)
         time.sleep(wait)
+        waited += wait
     result: dict[str, Any] = {"seconds": round(time.monotonic() - started, 1)}
     if TRACE_ID_RE.fullmatch(headers.get("X-Request-ID") or ""):
         result["trace_id"] = headers["X-Request-ID"]

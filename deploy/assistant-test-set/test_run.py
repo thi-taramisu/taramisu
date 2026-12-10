@@ -114,6 +114,53 @@ class AskTest(unittest.TestCase):
             self.assertNotIn("answer", failed)
 
 
+class SequenceStack:
+    """Answers the requests with the prepared responses in order."""
+
+    def __init__(self, *responses: tuple) -> None:
+        self.responses = list(responses)
+        self.sent = 0
+
+    def send(self, *args: object, **kwargs: object) -> tuple:
+        self.sent += 1
+        return self.responses.pop(0)
+
+
+ANSWER = {"answer": "ok", "tools_used": [], "usage": {"input_tokens": 1, "output_tokens": 1}}
+BUSY = {"status": 429, "detail": "the assistant is busy"}
+
+
+class RateLimitTest(unittest.TestCase):
+    def test_waits_as_long_as_retry_after_names_also_for_the_hourly_limit(self) -> None:
+        stack = SequenceStack((429, BUSY, {"Retry-After": "293"}), (429, BUSY, {"Retry-After": "3"}), (200, ANSWER, {}))
+        with patch.object(run.time, "sleep") as sleep, contextlib.redirect_stdout(io.StringIO()) as out:
+            asked = run.ask(stack, "?")
+        self.assertEqual(asked.get("answer"), "ok")
+        self.assertEqual([c.args[0] for c in sleep.call_args_list], [294, 4])
+        self.assertIn("waiting 294 s", out.getvalue())  # a long wait is announced, a short one is not
+        self.assertNotIn("waiting 4 s", out.getvalue())
+
+    def test_without_retry_after_it_waits_the_fixed_waits_and_then_gives_up(self) -> None:
+        stack = SequenceStack(*[(429, BUSY, {})] * 4)
+        with patch.object(run.time, "sleep") as sleep:
+            asked = run.ask(stack, "?")
+        self.assertEqual([c.args[0] for c in sleep.call_args_list], list(run.RATE_LIMIT_WAITS))
+        self.assertIn("HTTP 429", asked.get("error", ""))
+
+    def test_gives_up_when_the_waits_would_exceed_the_maximum(self) -> None:
+        stack = SequenceStack(*[(429, BUSY, {"Retry-After": "3600"})] * 3)
+        with patch.object(run.time, "sleep") as sleep, contextlib.redirect_stdout(io.StringIO()):
+            asked = run.ask(stack, "?")
+        self.assertEqual(sleep.call_count, 1)  # 3601 s, a second wait would pass 2 hours
+        self.assertIn("HTTP 429", asked.get("error", ""))
+
+    def test_reads_only_whole_seconds(self) -> None:
+        self.assertEqual(run.retry_after({"Retry-After": "293"}), 293)
+        for value in ("", "0", "-5", "1.5", "Wed, 10 Dec 2026 22:00:00 GMT"):
+            self.assertIsNone(run.retry_after({"Retry-After": value}), value)
+        self.assertIsNone(run.retry_after({}))
+
+
 def model_call(time: str, messages: list[dict], output: str) -> dict:
     """One model call as Langfuse returns it: the request and the reply are JSON texts."""
     return {"type": "GENERATION", "startTime": time, "input": run.json.dumps({"messages": messages}), "output": output}
