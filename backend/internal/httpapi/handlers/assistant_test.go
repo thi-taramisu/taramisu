@@ -1013,8 +1013,9 @@ func TestAssistantReadsBelowItemDefinition(t *testing.T) {
 	if !slices.Equal(store.treeReads, queries) {
 		t.Errorf("list queries = %q, want %q", store.treeReads, queries)
 	}
-	if store.roleChecks != routes {
-		t.Errorf("access checks = %d, want one for each of the %d routes", store.roleChecks, routes)
+	// The item definition is checked once for all tools, the other routes once each.
+	if want := routes - (len(tools) - 1); store.roleChecks != want {
+		t.Errorf("access checks = %d, want %d", store.roleChecks, want)
 	}
 	if want := `"tools_used":[` + strings.Join(names, ",") + `]`; !strings.Contains(w.Body.String(), want) {
 		t.Errorf("body = %s, want %s", w.Body, want)
@@ -1220,6 +1221,49 @@ func TestAssistantReachesLinkedPropertyWithinLimits(t *testing.T) {
 				t.Errorf("last tool result = %+v, want the cybersecurity property", result)
 			}
 		})
+	}
+}
+
+// A question checks the item definition and a parent once, however often its tools name them; every list route
+// still checks access itself.
+func TestAssistantChecksEachParentOncePerQuestion(t *testing.T) {
+	ids := `{"project_id":"` + itemProjectID + `","item_definition_id":"` + itemDefinitionID + `"`
+	properties := ids + `,"asset_id":"` + assistantAssetID + `"}`
+	model := &fakeModel{replies: []llm.Message{
+		{Role: "assistant", ToolCalls: []llm.ToolCall{call("call_1", "list_assets", ids+"}"), call("call_2", "list_cybersecurity_properties", properties)}},
+		{Role: "assistant", ToolCalls: []llm.ToolCall{call("call_3", "list_assets", ids+"}"), call("call_4", "list_cybersecurity_properties", properties)}},
+		{Role: "assistant", Content: "Done."},
+	}}
+	handler, token, store := assistantAPI(t, model)
+
+	if w := request(handler, http.MethodPost, assistantPath, askQuestion, token); w.Code != http.StatusOK {
+		t.Fatalf("status = %d, body = %s", w.Code, w.Body)
+	}
+	// One check of the item definition, one of the asset and the four list routes.
+	if store.roleChecks != 6 {
+		t.Errorf("access checks = %d, want 6", store.roleChecks)
+	}
+	if len(store.treeReads) != 4 {
+		t.Errorf("list queries = %q, want all four", store.treeReads)
+	}
+}
+
+// A failed check is not kept: the next call with the same IDs checks again.
+func TestAssistantChecksAgainAfterFailedCheck(t *testing.T) {
+	calls := []llm.ToolCall{
+		call("", "list_assets", `{"project_id":"`+itemProjectID+`","item_definition_id":"`+itemDefinitionID+`"}`),
+		call("", "list_assets", `{"project_id":"`+itemProjectID+`","item_definition_id":"`+itemDefinitionID+`"}`),
+	}
+
+	_, results, store := askWithToolCalls(t, itemProjectID, calls...)
+
+	for i, result := range results {
+		if !strings.Contains(result, `"error"`) {
+			t.Errorf("call %d: result = %s, want the refused project", i, result)
+		}
+	}
+	if store.roleChecks != 2 {
+		t.Errorf("access checks = %d, want one for each call", store.roleChecks)
 	}
 }
 

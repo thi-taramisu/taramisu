@@ -272,6 +272,9 @@ var (
 
 // tools returns the tools of a question. Each one reads routes of this API as the caller.
 func (h *Assistant) tools(authorization string) map[string]assistantTool {
+	// The routes whose check passed in this question, so a second call with the same IDs does not check again.
+	// Each tool's list route still runs its own access check.
+	checked := map[string]bool{}
 	return map[string]assistantTool{
 		"list_projects": {
 			description: "Lists the TARA projects the user can read: ID, name, description, the user's role and " +
@@ -307,21 +310,21 @@ func (h *Assistant) tools(authorization string) map[string]assistantTool {
 				return h.list(ctx, authorization, "/api/v1/projects/"+ids[0]+"/item-definitions", offset)
 			},
 		},
-		"list_assets": h.itemTool(authorization, nil, "/assets",
+		"list_assets": h.itemTool(authorization, checked, nil, "/assets",
 			"Lists the assets of one item definition: ID, display ID (AS-...), name, description and "+
 				"identification source. list_cybersecurity_properties needs an asset ID from this list."),
-		"list_cybersecurity_properties": h.itemTool(authorization, belowAsset, "/cybersecurity-properties",
+		"list_cybersecurity_properties": h.itemTool(authorization, checked, belowAsset, "/cybersecurity-properties",
 			"Lists the cybersecurity properties of one asset: ID, property type (CONFIDENTIALITY, INTEGRITY or "+
 				"AVAILABILITY) and description."),
-		"list_damage_scenarios": h.itemTool(authorization, nil, "/damage-scenarios",
+		"list_damage_scenarios": h.itemTool(authorization, checked, nil, "/damage-scenarios",
 			"Lists the damage scenarios of one item definition: ID, display ID (DS-...), title, the adverse "+
 				"effect on the functionality and the harm to road users. list_impact_ratings needs a damage "+
 				"scenario ID from this list."),
-		"list_impact_ratings": h.itemTool(authorization, belowDamageScenario, "/impact-ratings",
+		"list_impact_ratings": h.itemTool(authorization, checked, belowDamageScenario, "/impact-ratings",
 			"Lists the impact ratings of one damage scenario: impact category (SAFETY, FINANCIAL, OPERATIONAL "+
 				"or PRIVACY), rating value (SEVERE, MAJOR, MODERATE, NEGLIGIBLE or OMITTED), the rationale and "+
 				"whether the rating is reused from functional safety."),
-		"list_damage_scenario_property_links": h.itemTool(authorization, nil, "/damage-scenario-asset-properties",
+		"list_damage_scenario_property_links": h.itemTool(authorization, checked, nil, "/damage-scenario-asset-properties",
 			"Lists which damage scenario compromises which cybersecurity property in one item definition: "+
 				"damage_scenario_id (from list_damage_scenarios), asset_cybersecurity_property_id (from "+
 				"list_cybersecurity_properties) and a note on how the property is compromised."),
@@ -363,8 +366,8 @@ func (h *Assistant) projectRoute(authorization string) func(context.Context, str
 // the list below an asset or a damage scenario is empty when that parent is not there. So the tool first reads
 // the item definition in the project the call names, and then the parent in that item definition. Their 404 goes
 // back to the model, which therefore cannot report the records of one project under the name of another, or a
-// parent that does not exist as one without records.
-func (h *Assistant) itemTool(authorization string, parent *itemParent, list, description string) assistantTool {
+// parent that does not exist as one without records. Each of these checks runs once per question.
+func (h *Assistant) itemTool(authorization string, checked map[string]bool, parent *itemParent, list, description string) assistantTool {
 	ids := []idArg{projectIDArg, itemDefinitionIDArg}
 	if parent != nil {
 		ids = append(ids, parent.id)
@@ -381,19 +384,32 @@ func (h *Assistant) itemTool(authorization string, parent *itemParent, list, des
 			if err != nil {
 				return nil, err
 			}
-			if _, err := h.get(ctx, authorization, "/api/v1/projects/"+values[0]+"/item-definitions/"+values[1]); err != nil {
+			if err := h.check(ctx, authorization, checked, "/api/v1/projects/"+values[0]+"/item-definitions/"+values[1]); err != nil {
 				return nil, err
 			}
 			path := "/api/v1/item-definitions/" + values[1]
 			if parent != nil {
 				path += parent.collection + "/" + values[2]
-				if _, err := h.get(ctx, authorization, path); err != nil {
+				if err := h.check(ctx, authorization, checked, path); err != nil {
 					return nil, err
 				}
 			}
 			return h.list(ctx, authorization, path+list, offset)
 		},
 	}
+}
+
+// check reads a route only to see that the caller may read it, once per question: checked holds the routes that
+// passed. A failed check is not kept, so the model can try again.
+func (h *Assistant) check(ctx context.Context, authorization string, checked map[string]bool, path string) error {
+	if checked[path] {
+		return nil
+	}
+	if _, err := h.get(ctx, authorization, path); err != nil {
+		return err
+	}
+	checked[path] = true
+	return nil
 }
 
 // pagedDescription ends the description of a list tool, in the words of the MCP read tools.
