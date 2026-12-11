@@ -32,9 +32,13 @@ import (
 	"github.com/thi-taramisu/taramisu/backend/internal/logging"
 )
 
-// maxToolRounds bounds the model calls per question, so a model that keeps asking for tools stops. The deepest
-// path, from the project list to the cybersecurity property that a damage scenario compromises, takes nine calls
-// when the model reads one list per call; the tenth is left for a call that fails.
+// maxToolRounds bounds the model calls per question, so a model that keeps asking for tools stops. The longest path,
+// from the project list to the asset whose cybersecurity property a damage scenario compromises, is not fixed: a link
+// names only the property, so the model reads list_projects, list_item_definitions, list_damage_scenarios,
+// list_damage_scenario_property_links and list_assets, then list_cybersecurity_properties for each asset until it
+// finds the property, then answers. Reading one asset per round, that fits four assets; reading all assets in one
+// round, it fits as many as maxToolCalls leaves (15). Every further page of a list takes one call more.
+// TestAssistantReachesLinkedPropertyWithinLimits runs both cases.
 const maxToolRounds = 10
 
 // questionTimeout bounds one question with all its model and tool calls. It stays below NGINX's proxy_read_timeout

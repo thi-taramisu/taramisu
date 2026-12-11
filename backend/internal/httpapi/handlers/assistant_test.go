@@ -1180,6 +1180,49 @@ func TestAssistantReportsInvalidOffsetToModel(t *testing.T) {
 	}
 }
 
+// The longest path of the comment on maxToolRounds: from the project list through the links to the properties of
+// each asset. The model reads the properties either one asset per round or all assets in one round.
+func TestAssistantReachesLinkedPropertyWithinLimits(t *testing.T) {
+	ids := `{"project_id":"` + itemProjectID + `","item_definition_id":"` + itemDefinitionID + `"`
+	properties := func(n int) llm.Message {
+		reply := llm.Message{Role: "assistant"}
+		for i := range n {
+			reply.ToolCalls = append(reply.ToolCalls, call(fmt.Sprintf("properties_%d", i), "list_cybersecurity_properties", ids+`,"asset_id":"`+assistantAssetID+`"}`))
+		}
+		return reply
+	}
+	for name, propertyRounds := range map[string][]llm.Message{
+		"one asset per round, four assets": {properties(1), properties(1), properties(1), properties(1)},
+		"all assets in one round, 15":      {properties(15)},
+	} {
+		t.Run(name, func(t *testing.T) {
+			path := []llm.Message{
+				toolCall("call_1", "list_projects", "{}"),
+				toolCall("call_2", "list_item_definitions", projectArg(itemProjectID)),
+				toolCall("call_3", "list_damage_scenarios", ids+"}"),
+				toolCall("call_4", "list_damage_scenario_property_links", ids+"}"),
+				toolCall("call_5", "list_assets", ids+"}"),
+			}
+			replies := slices.Concat(path, propertyRounds)
+			replies = append(replies, llm.Message{Role: "assistant", Content: "DS-1 compromises the integrity of AS-1."})
+			model := &fakeModel{replies: replies}
+			handler, token, _ := assistantAPI(t, model)
+
+			w := request(handler, http.MethodPost, assistantPath, askQuestion, token)
+
+			if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), "DS-1 compromises the integrity of AS-1.") {
+				t.Fatalf("status = %d, body = %s; want the model's answer", w.Code, w.Body)
+			}
+			if len(model.requests) != len(replies) {
+				t.Errorf("model calls = %d, want %d", len(model.requests), len(replies))
+			}
+			if result := lastToolResult(model, len(replies)-1); !strings.Contains(result.Content, `"property_type":"INTEGRITY"`) {
+				t.Errorf("last tool result = %+v, want the cybersecurity property", result)
+			}
+		})
+	}
+}
+
 func TestAssistantReachesImpactRatingsWithinToolRounds(t *testing.T) {
 	calls := map[string]llm.ToolCall{}
 	for _, tool := range treeTools() {
