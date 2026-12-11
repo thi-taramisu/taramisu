@@ -169,12 +169,11 @@ describe('createProjectApi', () => {
     )
     const api = createApi()
 
-    await api.setFavorite(battery.id, true)
-    expect(await api.archive(battery.id)).toMatchObject({ favorite: true, archived: true })
+    expect(await api.archive(battery.id)).toMatchObject({ archived: true })
     expect(await createApi().get(battery.id)).toMatchObject({ archived: true })
-    expect((await api.list())[0]).toMatchObject({ favorite: true, archived: true })
+    expect((await api.list())[0]).toMatchObject({ archived: true })
     expect(await api.restore(battery.id)).toMatchObject({ archived: false })
-    expect((await api.list())[0]).toMatchObject({ favorite: true, archived: false })
+    expect((await api.list())[0]).toMatchObject({ archived: false })
   })
 
   it('preserves lifecycle errors returned by the backend', async () => {
@@ -202,14 +201,12 @@ describe('createProjectApi', () => {
     )
     const api = createApi()
     await api.create({ name: 'Battery Security', image: new File(['image'], 'battery.png', { type: 'image/png' }) })
-    await api.setFavorite(battery.id, true)
 
     await api.delete(battery.id)
 
     expect(revokeObjectURL).toHaveBeenCalledWith('blob:image')
     // A project with the same ID would start without the old extras.
     const project = await api.get(battery.id)
-    expect(project.favorite).toBe(false)
     expect(project.image).toBeUndefined()
   })
 
@@ -219,11 +216,47 @@ describe('createProjectApi', () => {
       http.delete(`${projects}/:id`, () =>
         HttpResponse.json({ detail: 'only owners can delete' }, { status: 403 })),
     )
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:image')
+    server.use(http.post(projects, () => HttpResponse.json(battery, { status: 201 })))
     const api = createApi()
-    await api.setFavorite(battery.id, true)
+    await api.create({ name: 'Battery Security', image: new File(['image'], 'battery.png', { type: 'image/png' }) })
 
     expect((await rejection(api.delete(battery.id))).status).toBe(403)
+    expect(await api.get(battery.id)).toMatchObject({ image: 'blob:image' })
+  })
+
+  it('marks and unmarks a favorite in the backend and reads it from the project', async () => {
+    let favorite = false
+    const calls: string[] = []
+    server.use(
+      http.get(`${projects}/${battery.id}`, () => HttpResponse.json({ ...battery, is_favorite: favorite })),
+      http.put(`${projects}/${battery.id}/favorite`, () => {
+        calls.push('PUT')
+        favorite = true
+        return new HttpResponse(null, { status: 204 })
+      }),
+      http.delete(`${projects}/${battery.id}/favorite`, () => {
+        calls.push('DELETE')
+        favorite = false
+        return new HttpResponse(null, { status: 204 })
+      }),
+    )
+    const api = createApi()
+
+    await api.setFavorite(battery.id, true)
     expect(await api.get(battery.id)).toMatchObject({ favorite: true })
+    await api.setFavorite(battery.id, false)
+    expect(await api.get(battery.id)).toMatchObject({ favorite: false })
+    expect(calls).toEqual(['PUT', 'DELETE'])
+  })
+
+  it('rejects a favorite the backend refuses', async () => {
+    server.use(
+      http.put(`${projects}/${battery.id}/favorite`, () =>
+        HttpResponse.json({ detail: 'project is archived' }, { status: 409 })),
+    )
+
+    expect((await rejection(createApi().setFavorite(battery.id, true))).status).toBe(409)
   })
 
   it('serves the example project from memory without calling the backend', async () => {
