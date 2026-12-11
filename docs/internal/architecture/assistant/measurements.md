@@ -2,7 +2,8 @@
 
 Results of the [test set](test-set.md), one section per round of the roadmap in
 [#426](https://github.com/thi-taramisu/taramisu/issues/426). Every round is measured before the next one starts and compared
-with the baseline. All rounds use the model `qwen3.6-35b-a3b` on SAIA.
+with the baseline. The base model is Gemma 4 26B ([#489](https://github.com/thi-taramisu/taramisu/issues/489)). The rounds
+below were measured with `qwen3.6-35b-a3b` and are repeated with Gemma as a new baseline.
 
 ## Reading the numbers
 
@@ -21,6 +22,7 @@ State of [#411](https://github.com/thi-taramisu/taramisu/issues/411), measured o
 
 | | |
 | --- | --- |
+| Model | `qwen3.6-35b-a3b` on SAIA |
 | Correct | 91 of 98 (17 to 19 of 20 per run) |
 | Wrong | 7, all without an answer (HTTP 502) |
 | Not scored | 2 (HTTP 504 from the proxy after 60 s) |
@@ -56,6 +58,7 @@ After reading: 91 of 105, and 55 of 60 for the baseline questions.
 
 | | |
 | --- | --- |
+| Model | `qwen3.6-35b-a3b` on SAIA |
 | Wrong | 16, of these 8 without an answer (HTTP 502) |
 | Invented IDs | 0 |
 | Model calls per question | 2 to 10, mean 4.2 |

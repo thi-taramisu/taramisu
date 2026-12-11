@@ -70,6 +70,8 @@ The runner prints the totals and writes them with every answer to `results/<time
 - **correct** and **wrong**, in total, per category and per run (minimum, mean, maximum: the spread between the runs).
   A question the assistant gives up on (HTTP 502 "the assistant did not finish its answer") is wrong; other
   failures, also every other 502, are errors and are not scored.
+- **model**: the model that answered, read from `LLM_MODEL` in `iam/.env`; empty when the Compose default is used
+  ([#489](https://github.com/thi-taramisu/taramisu/issues/489)). Only runs with the same model are comparable.
 - **invented IDs**, tokens and seconds per answer.
 - **tool rounds** (model calls per question) and **failed tool calls**, read from Langfuse if `iam/.env` names one
   (see [Langfuse](../../../../deploy/README.md#assistant-tracing-with-langfuse-optional)); without Langfuse they are left out.
