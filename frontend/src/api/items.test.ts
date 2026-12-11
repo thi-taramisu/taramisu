@@ -168,12 +168,13 @@ describe('createItemApi', () => {
     expect((await rejection(api.items.delete(projectId, ecu.id))).status).toBe(409)
   })
 
-  it('loads real assets and scenarios while other item data is still unavailable', async () => {
+  it('loads damage scenarios and attack paths while threats and risks stay unavailable', async () => {
     server.use(
       http.get(`${items}/:itemId`, () => HttpResponse.json(ecu)),
       http.get(`${baseUrl}/api/v1/item-definitions/${ecu.id}/damage-scenarios`, () => HttpResponse.json([])),
       http.get(`${baseUrl}/api/v1/item-definitions/${ecu.id}/damage-scenario-asset-properties`, () => HttpResponse.json([])),
       http.get(`${baseUrl}/api/v1/item-definitions/${ecu.id}/assets`, () => HttpResponse.json([])),
+      http.get(`${baseUrl}/api/v1/item-definitions/${ecu.id}/attack-paths`, () => HttpResponse.json([])),
     )
     const api = createApi()
 
@@ -190,6 +191,7 @@ describe('createItemApi', () => {
       http.get(`${items}/:itemId`, () => HttpResponse.json(ecu)),
       http.get(`${baseUrl}/api/v1/item-definitions/${ecu.id}/damage-scenarios`, () => HttpResponse.json([])),
       http.get(`${baseUrl}/api/v1/item-definitions/${ecu.id}/damage-scenario-asset-properties`, () => HttpResponse.json([])),
+      http.get(`${baseUrl}/api/v1/item-definitions/${ecu.id}/attack-paths`, () => HttpResponse.json([])),
       http.get(assets, () => HttpResponse.json([firmware])),
       http.get(`${assets}/${firmware.id}/cybersecurity-properties`, () =>
         HttpResponse.json([{ id: 'p-1', asset_id: firmware.id, property_type: 'INTEGRITY' }]),

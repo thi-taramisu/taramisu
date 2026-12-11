@@ -13,10 +13,15 @@ import { AppHeader } from '@/components/layout/AppHeader'
 import { AppSidebar } from '@/components/layout/AppSidebar'
 import { ProjectImage } from '@/features/projects/ProjectImage'
 import { ProjectCard } from '@/features/projects/ProjectCard'
+import { ImportProjectDialog } from '@/features/projects/ImportProjectDialog'
 import { CreateProjectDialog } from '@/features/projects/CreateProjectDialog'
 import { ArchiveProjectDialog } from '@/features/projects/ArchiveProjectDialog'
 import { DeleteProjectDialog } from '@/features/projects/DeleteProjectDialog'
 import { isExampleProject } from '@/api/mocks/data/headlamp'
+import { AssistantPanel } from '@/features/assistant/AssistantPanel'
+import { AssistantToggle } from '@/features/assistant/AssistantToggle'
+import { useAssistantOpen } from '@/features/assistant/useAssistantOpen'
+import { useAssistantEnabled } from '@/api/queries/assistant'
 import { isUnauthorized } from '@/api/errors'
 import { isVersionConflict } from '@/api/versions'
 import { SignInPrompt } from '@/auth/SignInPrompt'
@@ -37,7 +42,7 @@ type MainView = 'projects' | 'archive'
 /** Start page: project overview, favorites, and archived projects. */
 export function ProjectListPage() {
   const { t } = useTranslation()
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(() => window.matchMedia?.('(max-width: 639px)').matches ?? false)
   const [activeView, setActiveView] = useState<MainView>('projects')
   const [createDialogOpen, setCreateDialogOpen] = useState(false)
   const [createDialogOpener, setCreateDialogOpener] =
@@ -55,6 +60,8 @@ export function ProjectListPage() {
   const [archiveDialogOpener, setArchiveDialogOpener] =
     useState<HTMLButtonElement | null>(null)
   const [projectToArchive, setProjectToArchive] = useState<Project | null>(null)
+  const [assistantOpen, setAssistantOpen] = useAssistantOpen()
+  const assistantEnabled = useAssistantEnabled()
 
   const mutations = [createProject, setFavorite, archiveProject, restoreProject, deleteProject]
 
@@ -86,13 +93,18 @@ export function ProjectListPage() {
   const actionFailed = failedMutation !== undefined
 
   return (
-    <>
+    // Fixed height like the workspace: the list scrolls in `main`, so the assistant panel keeps its input in view.
+    <div className="flex h-screen flex-col">
       <AppHeader
         collapsed={sidebarCollapsed}
         onToggleSidebar={() => setSidebarCollapsed((previous) => !previous)}
-      />
+      >
+        {assistantEnabled && (
+          <AssistantToggle open={assistantOpen} onToggle={() => setAssistantOpen(!assistantOpen)} />
+        )}
+      </AppHeader>
 
-      <div className="flex min-h-[calc(100vh-4rem)]">
+      <div className="flex min-h-0 flex-1">
         <AppSidebar
           collapsed={sidebarCollapsed}
           activeView={activeView}
@@ -104,7 +116,7 @@ export function ProjectListPage() {
         }}
         />
 
-        <main className="min-w-0 flex-1 p-6">
+        <main className="min-w-0 flex-1 overflow-y-auto p-6">
           <div className="mx-auto max-w-4xl space-y-8">
             {projectsQuery.isPending && (
               <p className="text-sm text-muted-foreground">{t('ui:loadingProjects')}</p>
@@ -125,7 +137,10 @@ export function ProjectListPage() {
             )}
             {activeView === 'projects' ? (
               <>
-                <h1 className="text-2xl font-semibold">{t('navigation.projects')}</h1>
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <h1 className="text-2xl font-semibold">{t('navigation.projects')}</h1>
+                  {!isUnauthorized(projectsQuery.error) && <ImportProjectDialog />}
+                </div>
                 <section className="space-y-4">
                   <div className="flex justify-end">
                     <Link
@@ -293,6 +308,7 @@ export function ProjectListPage() {
             )}
           </div>
         </main>
+        {assistantEnabled && <AssistantPanel open={assistantOpen} onClose={() => setAssistantOpen(false)} />}
       </div>
 
       <CreateProjectDialog
@@ -327,6 +343,6 @@ export function ProjectListPage() {
         onConfirm={handleDeleteProject}
         returnFocusTo={deleteDialogOpener}
       />
-    </>
+    </div>
   )
 }

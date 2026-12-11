@@ -14,6 +14,8 @@ Validates:
    when they are applied after ours.
 10. deploy/roll.sh, which deployments run, replacing the LLM service, API, frontend and docs containers under load
     without a failed request, also without traffic and after an interrupted update left a broken version running next to the working one.
+11. The MCP login through NGINX: the 401 names the metadata, the metadata names Authentik, and a login with the
+    local callback of MCP clients gives a token for the read tools.
 
 Timing assumptions (resolver valid=, fail_timeout=) are read from proxy/nginx.conf.
 Usage: stack_test.py [--self-check | TEST ...]
@@ -825,6 +827,47 @@ class ProvisioningTest(unittest.TestCase):
         self.assertEqual(shown_login_title(STACK.base_url), read_login_title())
 
 
+def mcp_request(base_url: str, method: str, token: str | None = None) -> tuple[int, Any, dict | str]:
+    """Sends a JSON-RPC request to the MCP endpoint through NGINX; returns status, headers and body."""
+    body = json.dumps({"jsonrpc": "2.0", "id": 1, "method": method}).encode("utf-8")
+    req = urllib.request.Request(f"{base_url}/api/v1/mcp", data=body, method="POST", headers={
+        "Content-Type": "application/json", "Accept": "application/json, text/event-stream",
+    })
+    if token is not None:
+        req.add_header("Authorization", f"Bearer {token}")
+    try:
+        with HTTP_OPENER.open(req, timeout=10) as resp:
+            return resp.status, resp.headers, decode_body(resp.read().decode("utf-8"))
+    except urllib.error.HTTPError as e:
+        return e.code, e.headers, decode_body(e.read().decode("utf-8", errors="replace"))
+
+
+class MCPTest(unittest.TestCase):
+    def test_login_discovery(self) -> None:
+        """Verifies that an MCP client without a token finds the Authentik login through NGINX (#448)."""
+        status, headers, _ = mcp_request(STACK.base_url, "tools/list")
+        self.assertEqual(status, 401)
+        metadata_url = f"{STACK.base_url}/.well-known/oauth-protected-resource/api/v1/mcp"
+        self.assertIn(f'resource_metadata="{metadata_url}"', headers.get("WWW-Authenticate", ""))
+
+        with HTTP_OPENER.open(metadata_url, timeout=10) as resp:
+            metadata = json.loads(resp.read().decode("utf-8"))
+        self.assertEqual(metadata["resource"], f"{STACK.base_url}/api/v1/mcp")
+        self.assertEqual(metadata["authorization_servers"], [STACK.payload["iss"]])
+        # Without the 404, the frontend's index page would look like metadata to MCP clients.
+        status, _ = query_proxy(STACK.base_url, path="/.well-known/oauth-authorization-server/auth/application/o/taramisu")
+        self.assertEqual(status, 404)
+
+    def test_login_with_local_callback(self) -> None:
+        """Verifies that Authentik accepts the local callback of MCP clients and that the token reads the tools."""
+        token = oidc_pkce_login(STACK.base_url, STACK.client_id, "dev", STACK.dev_password, "http://localhost:33418/callback")
+        status, _, body = mcp_request(STACK.base_url, "tools/list", token)
+        self.assertEqual(status, 200, body)
+        tools = body["result"]["tools"]
+        self.assertIn("list_projects", [t["name"] for t in tools])
+        self.assertTrue(all(t["annotations"]["readOnlyHint"] for t in tools), "every MCP tool must be read-only")
+
+
 class MultiReplicaFailoverTest(unittest.TestCase):
     replicas: list[dict[str, str]] = []
 
@@ -1087,6 +1130,7 @@ def build_suite(names: list[str]) -> unittest.TestSuite | None:
             loader.loadTestsFromTestCase(TokenClaimsTest),
             loader.loadTestsFromTestCase(ProvisioningTest),
             loader.loadTestsFromTestCase(RefreshTokenReuseTest),
+            loader.loadTestsFromTestCase(MCPTest),
             loader.loadTestsFromTestCase(MultiReplicaFailoverTest),
             loader.loadTestsFromTestCase(RollingDeployTest),
         ])

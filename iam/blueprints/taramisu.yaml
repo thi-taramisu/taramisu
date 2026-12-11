@@ -49,6 +49,9 @@ entries:
           url: !Env OIDC_REDIRECT_URI
         - matching_mode: strict
           url: http://localhost:5173/auth/callback
+        # Local callback of MCP clients (claude mcp add --callback-port 33418).
+        - matching_mode: strict
+          url: http://localhost:33418/callback
         - matching_mode: strict
           url: !Env OIDC_POST_LOGOUT_REDIRECT_URI
           redirect_uri_type: logout

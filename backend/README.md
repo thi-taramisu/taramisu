@@ -100,6 +100,34 @@ The Compose stack sets both (see [IAM README](../iam/README.md#project-roles-gro
 host, copy the token from `iam/.env` into `backend/.env` (see `.env.example`). Without them the API starts,
 omits member names, and returns 503 for adding members and for `GET /api/v1/groups`.
 
+## MCP endpoint
+
+`/api/v1/mcp` lets MCP clients such as Claude Code read projects as the logged-in user (#448). It is stateless and
+answers with plain JSON. Every `GET` operation with project data is a read-only tool (`mcpReadTools` in
+`internal/httpapi/handlers/mcp.go`); arguments and descriptions come from the OpenAPI spec. The tools read the routes with
+the caller's token, like the assistant's tools, so the same access checks apply. The model runs in the client
+([ADR 0007](../docs/internal/adr/0007-assistant-and-mcp-tools.md)).
+
+Clients log in through Authentik: a request without a valid token gets a 401 whose `WWW-Authenticate` names
+`/.well-known/oauth-protected-resource/api/v1/mcp` (RFC 9728), and that metadata names Authentik as the authorization server.
+Authentik has no dynamic client registration, so the client uses the public client `taramisu` with the local callback
+`http://localhost:33418/callback` from the blueprint:
+
+```sh
+claude mcp add --transport http --client-id taramisu --callback-port 33418 taramisu http://localhost/api/v1/mcp
+```
+
+`--client-id` is the value of `OIDC_CLIENT_ID` (default: `taramisu`).
+
+Then run `/mcp` in Claude Code, select `taramisu` and log in in the browser.
+
+With `MCP_WRITE_ENABLED=true` (in `iam/.env` for the stack), MCP also offers experimental tools that create and change
+analysis content (`mcpWriteTools`). A change of an existing record takes its `version` and sends it as `If-Match`. The client
+asks before each call; the audit history records the user as the actor. Deleting, members, and project operations are not
+offered.
+
+The login metadata builds its URLs from the `Host` and `X-Forwarded-Proto` headers, so reach the API only through the proxy.
+
 ## Archived projects
 
 Owners can `POST /api/v1/projects/{id}/archive` and `POST /api/v1/projects/{id}/unarchive`.
@@ -115,8 +143,8 @@ are checked before archive state. Archive state is checked against the database 
 without caching. Requests already authorized before archiving may still complete.
 
 New project operations inherit archive protection through `InProject`. Only explicit exceptions use
-`.AllowArchived()`: maintenance operations, and the assistant, which is a `POST` but only reads. A read
-permission on a write operation does not bypass protection.
+`.AllowArchived()`: maintenance operations. A read permission on a write operation does not bypass protection.
+The assistant (`POST /api/v1/assistant`) belongs to no project; its tools read projects through `GET` routes.
 Run the backend integration tests with a migrated `TEST_DATABASE_URL` to verify the archive lifecycle,
 filters, maintenance exceptions, and rejection of every registered project-content write.
 

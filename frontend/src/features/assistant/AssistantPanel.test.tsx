@@ -1,89 +1,108 @@
+import type { ReactNode } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { setupServer } from 'msw/node'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { ApiProvider } from '../../api/ApiProvider'
 import { createApiClient } from '../../api/client'
 import { createMockItemApi } from '../../api/mocks/mockItemApi'
 import { AuthContext, defaultAuthContext, type AuthContextValue } from '../../auth/useAuth'
+import { ProjectListPage } from '../../pages/ProjectListPage'
+import { WorkspaceLayout } from '../workspace/WorkspaceLayout'
 import { AssistantPanel } from './AssistantPanel'
+import { AssistantProvider } from './AssistantProvider'
 
 const baseUrl = 'http://api.test'
-const projectA = { id: '11111111-1111-4111-8111-111111111111', name: 'Demo ECU', role: 'OWNER', created_at: '2026-11-11T00:00:00Z' }
-const projectB = { id: '22222222-2222-4222-8222-222222222222', name: 'Gateway', role: 'VIEWER', created_at: '2026-11-11T00:00:00Z' }
+const assistantUrl = `${baseUrl}/api/v1/assistant`
+// Unhandled requests fail the test, so the panel cannot load a project list of its own.
 const server = setupServer()
 
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
-beforeEach(() => {
-  server.use(http.get(`${baseUrl}/api/v1/projects`, () => HttpResponse.json([projectA, projectB])))
-})
 afterEach(() => server.resetHandlers())
 afterAll(() => server.close())
 
 const signedIn: AuthContextValue = { ...defaultAuthContext, status: 'authenticated', accessToken: 'token' }
-const account = (sub: string): AuthContextValue => ({ ...signedIn, user: { sub, name: sub, email: `${sub}@example.test` } })
 
-function panel(queryClient: QueryClient, auth: AuthContextValue, onClose = () => {}) {
-  return (
+/** The app's providers around ui. Rendering the result again with another auth changes the session. */
+function providers(path: string, ui: ReactNode) {
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  const api = { client: createApiClient({ baseUrl }), ...createMockItemApi() }
+  return (auth: AuthContextValue) => (
     <QueryClientProvider client={queryClient}>
       <AuthContext.Provider value={auth}>
-        <ApiProvider api={{ client: createApiClient({ baseUrl }), ...createMockItemApi() }}>
-          <MemoryRouter initialEntries={['/projects/headlamp']}>
-            <AssistantPanel open onClose={onClose} />
-          </MemoryRouter>
+        <ApiProvider api={api}>
+          <AssistantProvider>
+            <MemoryRouter initialEntries={[path]}>{ui}</MemoryRouter>
+          </AssistantProvider>
         </ApiProvider>
       </AuthContext.Provider>
     </QueryClientProvider>
   )
 }
 
-function renderPanel(onClose = () => {}, auth = signedIn) {
-  render(panel(new QueryClient({ defaultOptions: { queries: { retry: false } } }), auth, onClose))
+function renderAt(path: string, ui: ReactNode, auth: AuthContextValue) {
+  render(providers(path, ui)(auth))
   return userEvent.setup()
 }
 
-/** The panel is ready once the projects are loaded and a project is active. */
-async function waitUntilReady() {
-  await waitFor(() => expect(screen.getByRole('textbox', { name: 'Message to the assistant' })).toBeEnabled())
+function renderPanel(onClose = () => {}, auth = signedIn) {
+  return renderAt('/projects/headlamp', <AssistantPanel open onClose={onClose} />, auth)
+}
+
+const noUsage = { input_tokens: 0, output_tokens: 0 }
+
+/** Answers the questions with "Answer 1", "Answer 2" and so on and holds the second answer back until release() is called. */
+function holdSecondAnswer() {
+  let release: (() => void) | undefined
+  const held = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  const bodies: unknown[] = []
+  server.use(
+    http.post(assistantUrl, async ({ request }) => {
+      bodies.push(await request.json())
+      const number = bodies.length
+      if (number === 2) await held
+      return HttpResponse.json({ answer: `Answer ${number}`, tools_used: [], usage: noUsage })
+    }),
+  )
+  return { bodies, release: () => release?.() }
 }
 
 describe('AssistantPanel', () => {
-  it('asks the assistant about the first project and shows the answer with the tools used', async () => {
-    const requests: { projectId: string; body: unknown }[] = []
+  it('asks the assistant without choosing a project and shows the answer with the tools used', async () => {
+    const bodies: unknown[] = []
     server.use(
-      http.post(`${baseUrl}/api/v1/projects/:projectId/assistant`, async ({ params, request }) => {
-        requests.push({ projectId: String(params.projectId), body: await request.json() })
+      http.post(assistantUrl, async ({ request }) => {
+        bodies.push(await request.json())
         return HttpResponse.json({
           answer: 'Demo ECU has one item.',
-          tools_used: ['get_project', 'list_item_definitions', 'list_item_definitions'],
+          tools_used: ['list_projects', 'get_project', 'list_item_definitions', 'list_item_definitions'],
           usage: { input_tokens: 1240, output_tokens: 180 },
         })
       }),
     )
     const user = renderPanel()
 
-    await waitUntilReady()
     await user.type(screen.getByRole('textbox', { name: 'Message to the assistant' }), 'Which items?{Enter}')
 
     expect(await screen.findByText('Demo ECU has one item.')).toBeInTheDocument()
-    expect(screen.getByText('Demo ECU')).toBeInTheDocument()
     // Plain names instead of tool names, each once, and the tokens of the question.
-    expect(screen.getByText('Read: project, item definitions · 1,240 tokens in / 180 out')).toBeInTheDocument()
+    expect(screen.getByText('Read: project list, project, item definitions · 1,240 tokens in / 180 out')).toBeInTheDocument()
     expect(screen.getByText('Which items?')).toBeInTheDocument()
-    expect(requests).toEqual([{ projectId: projectA.id, body: { messages: [{ role: 'user', content: 'Which items?' }] } }])
+    expect(bodies).toEqual([{ messages: [{ role: 'user', content: 'Which items?' }] }])
   })
 
   it('shows a tool without a plain name as project data, not by its function name', async () => {
     server.use(
-      http.post(`${baseUrl}/api/v1/projects/:projectId/assistant`, () =>
+      http.post(assistantUrl, () =>
         HttpResponse.json({ answer: 'ok', tools_used: ['get_project', 'list_risks'], usage: { input_tokens: 0, output_tokens: 0 } }),
       ),
     )
     const user = renderPanel()
-    await waitUntilReady()
 
     await user.type(screen.getByRole('textbox', { name: 'Message to the assistant' }), 'Hi{Enter}')
 
@@ -94,14 +113,13 @@ describe('AssistantPanel', () => {
   it('sends the conversation so far with a follow-up question', async () => {
     const bodies: unknown[] = []
     server.use(
-      http.post(`${baseUrl}/api/v1/projects/:projectId/assistant`, async ({ request }) => {
+      http.post(assistantUrl, async ({ request }) => {
         bodies.push(await request.json())
         return HttpResponse.json({ answer: `Answer ${bodies.length}`, tools_used: [], usage: { input_tokens: 0, output_tokens: 0 } })
       }),
     )
     const user = renderPanel()
-    const input = await screen.findByRole('textbox', { name: 'Message to the assistant' })
-    await waitUntilReady()
+    const input = screen.getByRole('textbox', { name: 'Message to the assistant' })
 
     await user.type(input, 'First{Enter}')
     await screen.findByText('Answer 1')
@@ -122,12 +140,11 @@ describe('AssistantPanel', () => {
     [429, 'The assistant is busy. Try again in a few seconds.'],
   ])('explains a %i response', async (status, text) => {
     server.use(
-      http.post(`${baseUrl}/api/v1/projects/:projectId/assistant`, () =>
+      http.post(assistantUrl, () =>
         HttpResponse.json({ title: 'Error', status, detail: 'from server' }, { status }),
       ),
     )
     const user = renderPanel()
-    await waitUntilReady()
 
     await user.type(screen.getByRole('textbox', { name: 'Message to the assistant' }), 'Hi{Enter}')
 
@@ -137,14 +154,13 @@ describe('AssistantPanel', () => {
   it('puts a question that failed back into the input and does not send it twice', async () => {
     const bodies: unknown[] = []
     server.use(
-      http.post(`${baseUrl}/api/v1/projects/:projectId/assistant`, async ({ request }) => {
+      http.post(assistantUrl, async ({ request }) => {
         bodies.push(await request.json())
         if (bodies.length === 1) return HttpResponse.json({ title: 'Error', status: 503, detail: 'from server' }, { status: 503 })
         return HttpResponse.json({ answer: 'ok', tools_used: [], usage: { input_tokens: 0, output_tokens: 0 } })
       }),
     )
     const user = renderPanel()
-    await waitUntilReady()
     const input = screen.getByRole('textbox', { name: 'Message to the assistant' })
 
     await user.type(input, 'Which items?{Enter}')
@@ -160,13 +176,12 @@ describe('AssistantPanel', () => {
   it('does not send while an IME composition is open', async () => {
     let requests = 0
     server.use(
-      http.post(`${baseUrl}/api/v1/projects/:projectId/assistant`, () => {
+      http.post(assistantUrl, () => {
         requests++
         return HttpResponse.json({ answer: 'ok', tools_used: [], usage: { input_tokens: 0, output_tokens: 0 } })
       }),
     )
     const user = renderPanel()
-    await waitUntilReady()
     const input = screen.getByRole('textbox', { name: 'Message to the assistant' })
     await user.type(input, 'こんにちは')
 
@@ -179,40 +194,7 @@ describe('AssistantPanel', () => {
     expect(requests).toBe(1)
   })
 
-  it('loads the projects again for another user instead of using the cached list', async () => {
-    const projectIds: string[] = []
-    server.use(
-      http.get(`${baseUrl}/api/v1/projects`, () => HttpResponse.json([projectA])),
-      http.post(`${baseUrl}/api/v1/projects/:projectId/assistant`, ({ params }) => {
-        projectIds.push(String(params.projectId))
-        return HttpResponse.json({ answer: 'ok', tools_used: [], usage: { input_tokens: 0, output_tokens: 0 } })
-      }),
-    )
-    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-    const { rerender } = render(panel(queryClient, account('alice')))
-    await waitUntilReady()
-
-    server.use(http.get(`${baseUrl}/api/v1/projects`, () => HttpResponse.json([projectB])))
-    rerender(panel(queryClient, account('bob')))
-    await waitUntilReady()
-    await userEvent.setup().type(screen.getByRole('textbox', { name: 'Message to the assistant' }), 'Hi{Enter}')
-
-    await screen.findByText('ok')
-    expect(projectIds).toEqual([projectB.id])
-  })
-
-  it('cannot send without a project', async () => {
-    server.use(http.get(`${baseUrl}/api/v1/projects`, () => HttpResponse.json([])))
-    renderPanel()
-
-    expect(await screen.findByText('You have no projects in the database yet.')).toBeInTheDocument()
-    expect(screen.getByRole('textbox', { name: 'Message to the assistant' })).toBeDisabled()
-    expect(screen.getByRole('button', { name: 'Send' })).toBeDisabled()
-  })
-
-  it('asks to sign in instead of loading projects when signed out', async () => {
-    let projectRequests = 0
-    server.use(http.get(`${baseUrl}/api/v1/projects`, () => { projectRequests++; return HttpResponse.json([]) }))
+  it('asks to sign in and cannot send when signed out', async () => {
     const signIn = vi.fn<AuthContextValue['signIn']>(async () => {})
     const user = renderPanel(() => {}, { ...defaultAuthContext, signIn })
 
@@ -220,7 +202,7 @@ describe('AssistantPanel', () => {
 
     expect(signIn).toHaveBeenCalledWith('/projects/headlamp')
     expect(screen.getByRole('textbox', { name: 'Message to the assistant' })).toBeDisabled()
-    expect(projectRequests).toBe(0)
+    expect(screen.getByRole('button', { name: 'Send' })).toBeDisabled()
   })
 
   it('closes', async () => {
@@ -230,5 +212,125 @@ describe('AssistantPanel', () => {
     await user.click(screen.getByRole('button', { name: 'Close assistant' }))
 
     expect(onClose).toHaveBeenCalledOnce()
+  })
+
+  it('forgets the conversation and an answer that is on its way when the user signs out', async () => {
+    // The conversation lives above the pages, so it does not end with them. Whoever signs in next in this browser
+    // must not see it, and must not get the answer to a question of the user before.
+    const { bodies, release } = holdSecondAnswer()
+    const tree = providers('/projects/headlamp', <AssistantPanel open onClose={() => {}} />)
+    const { rerender } = render(tree(signedIn))
+    const user = userEvent.setup()
+    const input = screen.getByRole('textbox', { name: 'Message to the assistant' })
+    await user.type(input, 'First{Enter}')
+    await screen.findByText('Answer 1')
+    await user.type(input, 'Second{Enter}')
+    await screen.findByText('Thinking…')
+
+    rerender(tree(defaultAuthContext))
+
+    await waitFor(() => expect(screen.queryByText('Answer 1')).not.toBeInTheDocument())
+    expect(screen.queryByText('First')).not.toBeInTheDocument()
+    expect(screen.queryByText('Second')).not.toBeInTheDocument()
+
+    rerender(tree(signedIn))
+    // The next session does not wait for the answer of the last one either.
+    expect(screen.queryByText('Thinking…')).not.toBeInTheDocument()
+    release()
+    await user.type(input, 'Third{Enter}')
+    await screen.findByText('Answer 3')
+
+    expect(screen.queryByText('Answer 2')).not.toBeInTheDocument()
+    expect(bodies[2]).toEqual({ messages: [{ role: 'user', content: 'Third' }] })
+  })
+})
+
+// The list page and the workspace share the panel and its open state; both show it only when enabled (#393).
+describe('AssistantPanel on the project list', () => {
+  const pages = (
+    <Routes>
+      <Route path="/projects" element={<ProjectListPage />} />
+      <Route path="/projects/:projectId" element={<WorkspaceLayout />} />
+    </Routes>
+  )
+
+  beforeEach(() => server.use(http.get(assistantUrl, () => HttpResponse.json({ enabled: true }))))
+  afterEach(() => localStorage.clear())
+
+  it('opens from the header and answers a question', async () => {
+    const bodies: unknown[] = []
+    server.use(
+      http.post(assistantUrl, async ({ request }) => {
+        bodies.push(await request.json())
+        return HttpResponse.json({ answer: 'You have two projects.', tools_used: ['list_projects'], usage: { input_tokens: 0, output_tokens: 0 } })
+      }),
+    )
+    const user = renderAt('/projects', pages, signedIn)
+
+    await user.click(await screen.findByRole('button', { name: 'Assistant' }))
+    const panel = screen.getByRole('complementary', { name: 'Assistant' })
+    await user.type(within(panel).getByRole('textbox', { name: 'Message to the assistant' }), 'Which projects do I have?{Enter}')
+
+    expect(await within(panel).findByText('You have two projects.')).toBeInTheDocument()
+    expect(within(panel).getByText('Read: project list')).toBeInTheDocument()
+    expect(bodies).toEqual([{ messages: [{ role: 'user', content: 'Which projects do I have?' }] }])
+  })
+
+  it('stays open when a project is opened', async () => {
+    const user = renderAt('/projects', pages, signedIn)
+
+    await user.click(await screen.findByRole('button', { name: 'Assistant' }))
+    expect(screen.getByRole('complementary', { name: 'Assistant' })).toBeInTheDocument()
+
+    const allProjects = (await screen.findByRole('heading', { name: 'All Projects' })).closest('section')
+    await user.click(await within(allProjects!).findByRole('link', { name: 'Battery Security' }))
+
+    expect(await screen.findByRole('navigation', { name: 'Project elements' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Assistant' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('complementary', { name: 'Assistant' })).toBeInTheDocument()
+  })
+
+  it('keeps the conversation and an answer that is on its way when a project is opened', async () => {
+    const { bodies, release } = holdSecondAnswer()
+    const user = renderAt('/projects', pages, signedIn)
+    await user.click(await screen.findByRole('button', { name: 'Assistant' }))
+    const input = screen.getByRole('textbox', { name: 'Message to the assistant' })
+    await user.type(input, 'First{Enter}')
+    await screen.findByText('Answer 1')
+    await user.type(input, 'Second{Enter}')
+
+    const allProjects = (await screen.findByRole('heading', { name: 'All Projects' })).closest('section')
+    await user.click(await within(allProjects!).findByRole('link', { name: 'Battery Security' }))
+    await screen.findByRole('navigation', { name: 'Project elements' })
+
+    // The workspace has a panel of its own. It shows what was asked on the project list.
+    const panel = screen.getByRole('complementary', { name: 'Assistant' })
+    expect(input).not.toBeInTheDocument()
+    expect(within(panel).getByText('First')).toBeInTheDocument()
+    expect(within(panel).getByText('Answer 1')).toBeInTheDocument()
+    expect(within(panel).getByText('Second')).toBeInTheDocument()
+    expect(within(panel).getByText('Thinking…')).toBeInTheDocument()
+
+    release()
+
+    expect(await within(panel).findByText('Answer 2')).toBeInTheDocument()
+    expect(bodies).toHaveLength(2)
+  })
+
+  it('hides the assistant when the API reports it as disabled, even if the panel was left open', async () => {
+    localStorage.setItem('taramisu.assistant.open', '1')
+    let statusRead = false
+    server.use(
+      http.get(assistantUrl, () => {
+        statusRead = true
+        return HttpResponse.json({ enabled: false })
+      }),
+    )
+    renderAt('/projects', pages, signedIn)
+
+    expect(await screen.findByRole('heading', { name: 'All Projects' })).toBeInTheDocument()
+    await waitFor(() => expect(statusRead).toBe(true))
+    expect(screen.queryByRole('button', { name: 'Assistant' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('complementary', { name: 'Assistant' })).not.toBeInTheDocument()
   })
 })

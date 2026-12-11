@@ -44,6 +44,18 @@ export function createMockAttackPathService(db: Map<string, StoredItem>): Attack
   }
 
   return {
+    list: (projectId, itemId) => run(() => findItem(db, projectId, itemId).attackPaths),
+    delete: (projectId, attackPathId) => run(() => {
+      const { entry } = findAttackPath(projectId, attackPathId)
+      entry.attackPaths = entry.attackPaths.filter((path) => path.id !== attackPathId)
+      entry.attackFeasibilityRatings = entry.attackFeasibilityRatings.filter((rating) => rating.attack_path_id !== attackPathId)
+      entry.threatAttackPathLinks = entry.threatAttackPathLinks.filter((link) => link.attack_path_id !== attackPathId)
+      syncLinks(entry)
+    }),
+    deleteRating: (projectId, attackPathId) => run(() => {
+      const { entry } = findAttackPath(projectId, attackPathId)
+      entry.attackFeasibilityRatings = entry.attackFeasibilityRatings.filter((rating) => rating.attack_path_id !== attackPathId)
+    }),
     create: (projectId, body) =>
       run(() => {
         const entry = findItem(db, projectId, body.item_definition_id)

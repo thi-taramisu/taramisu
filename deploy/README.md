@@ -124,13 +124,15 @@ LLM_API_KEY=...   # personal SAIA key from https://saia.gwdg.de/keys
 ```
 
 With the flag off, the API does not send questions to the LLM service (the assistant endpoint answers 503), and
-`GET /api/v1/assistant` reports `{"enabled": false}`, so the workspace hides the Assistant button and panel.
+`GET /api/v1/assistant` reports `{"enabled": false}`, so the workspace and the project list hide the Assistant button and panel.
 With the flag on but no `LLM_API_KEY`, the panel is shown and answers that the assistant is not available.
 
 ## Assistant tracing with Langfuse (optional)
 
 The LLM service can report every model call to a self-hosted [Langfuse](https://langfuse.com): messages, answer, tool calls,
 token usage, duration and errors. All calls of one assistant question form one trace. Langfuse is not part of this stack.
+For a request through the proxy, the trace has the ID of the request: the `X-Request-ID` response header, which the API
+and proxy logs carry too.
 It stores the full prompts, including project data, so only use an instance you run yourself, not Langfuse Cloud.
 
 1. Start Langfuse on your machine with its [Docker Compose setup](https://langfuse.com/self-hosting/deployment/docker-compose).
@@ -147,6 +149,66 @@ It stores the full prompts, including project data, so only use an instance you 
 
 Without these variables nothing is sent. `compose.dev.yaml` maps `host.docker.internal` to the host for the LLM service.
 Reports are sent in the background; when Langfuse is unreachable, the LLM service logs a warning and the assistant keeps working.
+
+## Assistant test set
+
+[`assistant-test-set/`](assistant-test-set) measures how often the assistant answers correctly and how often it invents
+data (#430). It runs by hand against the local stack and the real model, not in CI.
+
+### Seed
+
+```sh
+python3 deploy/assistant-test-set/seed.py            # imports the projects that are missing
+python3 deploy/assistant-test-set/seed.py --replace  # after changing a file in projects/
+```
+
+The three dummy projects in `projects/` are import documents. `dev`, the test user, owns "Headlamp ECU" and
+"Headlamp ECU v2". `akadmin` owns "Headlamp ECU v3", so the test user cannot read it; the script checks this at the end.
+
+### Run
+
+Turn the assistant on (see [AI assistant](#ai-assistant-feature-flag)), then:
+
+```sh
+python3 deploy/assistant-test-set/run.py                         # every question three times
+python3 deploy/assistant-test-set/run.py --runs 1 --only list-projects
+```
+
+The runner asks every question of `questions.json` as `dev`, several times because model output varies. When the model
+API answers 429, it waits and asks again.
+
+### Questions
+
+| Field | The answer is correct when it |
+| --- | --- |
+| `expect` | contains every text, as whole words |
+| `forbid` | contains none of the texts as whole words |
+| `expect_denial` | says that it found nothing or does not know: it contains one of the `denials` at the top of the file |
+| `expect_ids`, `forbid_ids` | contains the UUID of every record, or of none |
+| always | contains no invented ID: a UUID or display ID that is neither in a project of the test user nor in the question |
+
+A record is named by its path, for example `Headlamp ECU v2/CAN gateway interface`, because every import gives new
+IDs; `{id:Headlamp ECU v2}` in a question becomes the ID. A text only counts as whole words ("2 Mbit/s" inside
+"12 Mbit/s" is not a hit) and a name only as a whole name: "Headlamp ECU" inside "Headlamp ECU v2" is not a hit.
+The `denials` are parts of sentences, such as "n't find", and count anywhere in the answer.
+
+### Results
+
+The runner prints the totals and writes them with every answer to `results/<time>.json` (not committed):
+
+- **correct** and **wrong**, in total, per category and per run (minimum, mean, maximum: the spread between the runs).
+  A question the assistant gives up on (HTTP 502 "the assistant did not finish its answer") is wrong; other
+  failures, also every other 502, are errors and are not scored.
+- **invented IDs**, tokens and seconds per answer.
+- **tool rounds** (model calls per question) and **failed tool calls**, read from Langfuse if `iam/.env` names one
+  (see above); without Langfuse they are left out. A tool call also fails when the tool is right to refuse, for
+  example for a made-up project ID, so read the trace before counting it against the model.
+
+The denial check only looks for keywords, so read the answers of wrong questions: a right answer in unusual words
+counts as wrong. After adding a keyword to `denials`, `run.py --rescore results/<time>.json` scores the answers of an
+earlier run again without asking the model, so earlier runs stay comparable.
+
+`python3 -m unittest discover -s deploy/assistant-test-set` checks the scoring rules without a stack.
 
 ## Checks
 

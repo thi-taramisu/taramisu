@@ -4,7 +4,6 @@ import { useApi } from '../ApiProvider'
 import { useSessionMutation } from './session'
 import { isNotFound } from '../errors'
 import type { Asset, CiaProperty, NewAsset, PatchAssetBody } from '../models/asset'
-import type { AttackFeasibilityRatingBody, AttackPathBody, PatchAttackPathBody } from '../models/attackPath'
 import type { DamageScenarioBody, ImpactRatingBody, PatchDamageScenarioBody } from '../models/damageScenario'
 import type { ItemDefinitionBody, PatchItemDefinitionBody } from '../models/item'
 import type { PatchThreatScenarioBody, ThreatScenarioBody, ThreatTarget } from '../models/threatScenario'
@@ -31,9 +30,6 @@ const keys = {
   threatScenario: (projectId: string, id: string) => ['projects', projectId, 'threat-scenarios', id] as const,
   threatScenarioRelations: (projectId: string, id: string) => ['projects', projectId, 'threat-scenarios', id, 'relations'] as const,
   threatScenarioRisks: (projectId: string, id: string) => ['projects', projectId, 'threat-scenarios', id, 'risks'] as const,
-  attackPath: (projectId: string, id: string) => ['projects', projectId, 'attack-paths', id] as const,
-  attackPathRating: (projectId: string, id: string) => ['projects', projectId, 'attack-paths', id, 'rating'] as const,
-  attackPathRelations: (projectId: string, id: string) => ['projects', projectId, 'attack-paths', id, 'relations'] as const,
 }
 
 /** Sidebar tree: the items of the project with the elements below them and their unassigned elements. */
@@ -82,14 +78,23 @@ export function useItemUnassigned(projectId: string, itemId: string, { enabled =
   })
 }
 
-export function useItem(projectId: string, itemId: string) {
+export function useItem(projectId: string, itemId: string, { enabled = true } = {}) {
   const api = useApi()
-  return useQuery({ queryKey: keys.item(projectId, itemId), queryFn: () => api.items.get(projectId, itemId) })
+  return useQuery({ enabled, queryKey: keys.item(projectId, itemId), queryFn: () => api.items.get(projectId, itemId) })
 }
 
 export function useItemAssets(projectId: string, itemId: string, { enabled = true } = {}) {
   const api = useApi()
   return useQuery({ enabled, queryKey: keys.assets(projectId, itemId), queryFn: () => api.content.assets(projectId, itemId) })
+}
+
+/** Ids of the assets without C / I / A properties in the given items; no damage scenario can be linked to them. */
+export function useAssetsWithoutProperties(projectId: string, itemIds: readonly string[], { enabled = true } = {}) {
+  const api = useApi()
+  return useQueries({
+    queries: itemIds.map((itemId) => ({ queryKey: keys.assets(projectId, itemId), queryFn: () => api.content.assets(projectId, itemId), enabled })),
+    combine: (results) => new Set(results.flatMap((result) => result.data ?? []).filter((asset) => asset.properties.length === 0).map((asset) => asset.id)),
+  })
 }
 
 export function useItemRisks(projectId: string, itemId: string) {
@@ -439,48 +444,86 @@ export function useSetThreatAttackPathLink(projectId: string, threatScenarioId: 
   )
 }
 
-export function useAttackPath(projectId: string, attackPathId: string) {
-  const api = useApi()
-  return useQuery({ queryKey: keys.attackPath(projectId, attackPathId), queryFn: () => api.attackPaths.get(projectId, attackPathId) })
+export { useAttackPath, useCreateAttackPath, useUpdateAttackPath, useAttackPathRating, useUpdateAttackPathRating, useAttackPathRelations, useSetAttackPathThreatLink } from './attackPaths'
+
+/** A link made by dropping an element in the tree (#349). */
+export interface TreeLink {
+  type: 'damage-scenarios' | 'threat-scenarios' | 'attack-paths'
+  id: string
+  /** The item of the element, whose assets give the properties of an asset link. */
+  itemId: string
+  to: string
 }
 
-export function useCreateAttackPath(projectId: string) {
-  const api = useApi()
-  const invalidate = useInvalidateProject(projectId)
-  return useSessionMutation({ mutationFn: (body: AttackPathBody) => api.attackPaths.create(projectId, body), onSuccess: invalidate })
-}
+/** A damage scenario cannot be linked to an asset without C / I / A properties [RQ-15-02]. */
+export class AssetWithoutPropertiesError extends Error {}
 
-export function useUpdateAttackPath(projectId: string, attackPathId: string) {
-  const api = useApi()
-  const invalidate = useInvalidateProject(projectId)
-  return useSessionMutation({ mutationFn: (body: PatchAttackPathBody) => api.attackPaths.update(projectId, attackPathId, body), onSuccess: invalidate })
-}
-
-export function useAttackPathRating(projectId: string, attackPathId: string) {
-  const api = useApi()
-  return useQuery({ queryKey: keys.attackPathRating(projectId, attackPathId), queryFn: () => api.attackPaths.rating(projectId, attackPathId) })
-}
-
-export function useUpdateAttackPathRating(projectId: string, attackPathId: string) {
+/**
+ * Links an element to a new parent; existing links stay, as elements can have several parents. A damage scenario
+ * gets all properties of the asset, as new links on the Relations tab; they are refined there. Resolves with the
+ * properties and the step that removes the link again, for the undo of the toast.
+ */
+export function useLinkInTree(projectId: string) {
   const api = useApi()
   const invalidate = useInvalidateProject(projectId)
   return useSessionMutation({
-    mutationFn: (body: AttackFeasibilityRatingBody) => api.attackPaths.updateRating(projectId, attackPathId, body),
-    onSuccess: invalidate,
+    mutationFn: async ({ type, id, itemId, to }: TreeLink) => {
+      switch (type) {
+        case 'damage-scenarios': {
+          const properties = (await api.content.assets(projectId, itemId)).find((asset) => asset.id === to)?.properties ?? []
+          if (properties.length === 0) throw new AssetWithoutPropertiesError()
+          await api.damageScenarios.linkAsset(projectId, id, to, properties)
+          return { properties, undo: async () => { await api.damageScenarios.unlinkAsset(projectId, id, to) } }
+        }
+        case 'threat-scenarios':
+          await api.threatScenarios.linkDamageScenario(projectId, id, to)
+          return { undo: async () => { await api.threatScenarios.unlinkDamageScenario(projectId, id, to) } }
+        case 'attack-paths':
+          await api.attackPaths.linkThreatScenario(projectId, id, to)
+          return { undo: async () => { await api.attackPaths.unlinkThreatScenario(projectId, id, to) } }
+      }
+    },
+    // Also after a failure, so the tree shows the links as they are stored.
+    onSettled: invalidate,
   })
 }
 
-export function useAttackPathRelations(projectId: string, attackPathId: string) {
-  const api = useApi()
-  return useQuery({ queryKey: keys.attackPathRelations(projectId, attackPathId), queryFn: () => api.attackPaths.relations(projectId, attackPathId) })
+/** The link to the parent a dropped element was dragged from (#349). */
+export interface TreeUnlink {
+  type: TreeLink['type']
+  id: string
+  from: string
 }
 
-export function useSetAttackPathThreatLink(projectId: string, attackPathId: string) {
+/**
+ * Removes the link to the parent an element was dragged from, which turns a link made in the tree into a move. Resolves
+ * with the step that restores the link; a damage scenario gets back the properties it was linked with.
+ */
+export function useUnlinkInTree(projectId: string) {
   const api = useApi()
-  return useLinkMutation(
-    projectId,
-    keys.attackPathRelations(projectId, attackPathId),
-    (id) => api.attackPaths.linkThreatScenario(projectId, attackPathId, id),
-    (id) => api.attackPaths.unlinkThreatScenario(projectId, attackPathId, id),
-  )
+  const invalidate = useInvalidateProject(projectId)
+  return useSessionMutation({
+    mutationFn: async ({ type, id, from }: TreeUnlink) => {
+      switch (type) {
+        case 'damage-scenarios': {
+          const properties = (await api.damageScenarios.relations(projectId, id)).assets.find((asset) => asset.id === from)?.linkedProperties ?? []
+          await api.damageScenarios.unlinkAsset(projectId, id, from)
+          return { undo: async () => { await api.damageScenarios.linkAsset(projectId, id, from, properties) } }
+        }
+        case 'threat-scenarios':
+          await api.threatScenarios.unlinkDamageScenario(projectId, id, from)
+          return { undo: async () => { await api.threatScenarios.linkDamageScenario(projectId, id, from) } }
+        case 'attack-paths':
+          await api.attackPaths.unlinkThreatScenario(projectId, id, from)
+          return { undo: async () => { await api.attackPaths.linkThreatScenario(projectId, id, from) } }
+      }
+    },
+    onSettled: invalidate,
+  })
+}
+
+/** Runs the undo step of a link made in the tree and reloads what it changed. */
+export function useUndoTreeLink(projectId: string) {
+  const invalidate = useInvalidateProject(projectId)
+  return useSessionMutation({ mutationFn: (undo: () => Promise<void>) => undo(), onSettled: invalidate })
 }

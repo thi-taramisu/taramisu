@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import { useParams } from 'react-router-dom'
-import { exampleProject } from '../../api/mocks/data/headlamp'
+import { exampleProject, isExampleProject } from '../../api/mocks/data/headlamp'
 import type { AttackPath } from '../../api/models/attackPath'
 import { useAttackPath, useAttackPathRelations, useItemThreatScenarios, useSetAttackPathThreatLink } from '../../api/queries/items'
 import { RelationSection } from '../relations/RelationSection'
@@ -10,6 +10,13 @@ import { formatEntityId } from '../workspace/entities'
 
 /** Relations tab of an attack path ("AP Relations" wireframe): the threat scenarios it realizes. */
 export function AttackPathRelationsTab() {
+  const { t } = useTranslation()
+  const { projectId = '' } = useParams()
+  if (!isExampleProject(projectId)) return <p className="text-sm text-muted-foreground">{t('ui:attackPathApi.relationsPending')}</p>
+  return <ExampleRelationsTab />
+}
+
+function ExampleRelationsTab() {
   const { projectId = '', entityId = '' } = useParams()
   const { data: path } = useAttackPath(projectId, entityId)
   if (!path) return null
