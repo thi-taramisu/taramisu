@@ -181,6 +181,11 @@
             "maxItems": 20,
             "minItems": 1,
             "type": "array"
+          },
+          "project_id": {
+            "description": "The project open in the workspace, if any. It is ignored if the caller cannot read it.",
+            "format": "uuid",
+            "type": "string"
           }
         },
         "required": [
@@ -3834,7 +3839,7 @@
         ]
       },
       "post": {
-        "description": "Read-only. The assistant reads the projects the caller can read through tools and answers; nothing is stored.",
+        "description": "Read-only. The assistant reads the projects the caller can read through tools and answers; nothing is stored. With project_id, \"this project\" means the open project.",
         "operationId": "ask-assistant",
         "requestBody": {
           "content": {

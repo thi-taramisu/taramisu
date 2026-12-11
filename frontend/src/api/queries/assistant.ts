@@ -37,15 +37,25 @@ export class AssistantError extends Error {
   }
 }
 
+// Only projects of the backend have a UUID; the example project lives in the frontend, so the assistant cannot read it.
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+/** A question with the conversation so far and the project open in the workspace, if any. */
+export interface AssistantQuestion {
+  messages: AssistantMessage[]
+  projectId?: string
+}
+
 /**
  * Asks the assistant about the signed-in user's projects, `POST /api/v1/assistant`. The assistant finds the project
- * itself; nothing is stored on the server.
+ * itself; in a workspace it is told which project is open (#485). Nothing is stored on the server.
  */
 export function useAskAssistant() {
   const { client } = useApi()
   return useMutation({
-    mutationFn: async (messages: AssistantMessage[]) => {
-      const { data, error, response } = await client.POST('/api/v1/assistant', { body: { messages } })
+    mutationFn: async ({ messages, projectId }: AssistantQuestion) => {
+      const body = projectId && UUID.test(projectId) ? { messages, project_id: projectId } : { messages }
+      const { data, error, response } = await client.POST('/api/v1/assistant', { body })
       if (error || !data) throw new AssistantError(response.status, error?.detail ?? 'The assistant did not answer.')
       return data
     },

@@ -39,7 +39,7 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
   }, [reset])
 
   const ask = useCallback(
-    (text: string) => {
+    (text: string, projectId?: string) => {
       const content = text.trim()
       if (!content || !signedIn || pending) return
       const question: ChatEntry = { role: 'user', content }
@@ -48,8 +48,9 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
       // The answer and the error only count while the question is still in the conversation: after a new
       // conversation or a sign-out they belong nowhere.
       const whileAsked = (next: (current: Chat) => Chat) => setChat((current) => (current.messages.includes(question) ? next(current) : current))
+      // The open project goes with every question, so after a switch "this project" means the one open now.
       mutate(
-        history.slice(-MAX_HISTORY).map((m) => ({ role: m.role, content: m.content })),
+        { messages: history.slice(-MAX_HISTORY).map((m) => ({ role: m.role, content: m.content })), projectId },
         {
           onSuccess: (answer) =>
             whileAsked((current) => ({

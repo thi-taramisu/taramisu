@@ -13,6 +13,9 @@ import { AssistantError } from '../../api/queries/assistant'
 // calls per question when the user has many projects.
 const SUGGESTIONS = ['Which projects do I have?', 'What is my role in each of my projects?']
 
+// In a workspace the assistant knows the open project, so it needs no project list for these.
+const PROJECT_SUGGESTIONS = ['What is this project about?', 'Which item definitions does this project have?']
+
 // Plain names for the backend's tools, so the panel does not show function names. A tool without a name here
 // is shown as UNKNOWN_TOOL_LABEL.
 const TOOL_LABELS: Record<string, string> = {
@@ -46,10 +49,11 @@ function errorText(error: Error): string {
 
 /**
  * Collapsible chat with the AI assistant (prototype, #229). The assistant answers about all projects the user can
- * read and finds the project itself (#411), so the panel does not choose one. The conversation comes from the
+ * read and finds the project itself (#411), so the panel does not choose one. In a workspace it names the open
+ * project with every question (#485); on the project list it names none. The conversation comes from the
  * AssistantProvider, so every page that shows the panel shows the same one.
  */
-export function AssistantPanel({ open, onClose }: { open: boolean; onClose: () => void }) {
+export function AssistantPanel({ open, onClose, projectId }: { open: boolean; onClose: () => void; projectId?: string }) {
   const { status, signIn } = useAuth()
   const { pathname } = useLocation()
   const signedIn = status === 'authenticated'
@@ -66,7 +70,7 @@ export function AssistantPanel({ open, onClose }: { open: boolean; onClose: () =
     if (e.nativeEvent.isComposing) return
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault()
-      ask(draft)
+      ask(draft, projectId)
     }
   }
 
@@ -97,8 +101,8 @@ export function AssistantPanel({ open, onClose }: { open: boolean; onClose: () =
           <div className="space-y-2 text-muted-foreground">
             <p>Ask me about your projects. I can only read; I do not change anything.</p>
             <div className="flex flex-wrap gap-1.5">
-              {SUGGESTIONS.map((s) => (
-                <Button key={s} size="xs" variant="outline" onClick={() => ask(s)}>{s}</Button>
+              {(projectId ? PROJECT_SUGGESTIONS : SUGGESTIONS).map((s) => (
+                <Button key={s} size="xs" variant="outline" onClick={() => ask(s, projectId)}>{s}</Button>
               ))}
             </div>
           </div>
@@ -111,7 +115,7 @@ export function AssistantPanel({ open, onClose }: { open: boolean; onClose: () =
         <div ref={bottomRef} />
       </div>
 
-      <form className="flex items-end gap-2 border-t p-3" onSubmit={(e: FormEvent) => { e.preventDefault(); ask(draft) }}>
+      <form className="flex items-end gap-2 border-t p-3" onSubmit={(e: FormEvent) => { e.preventDefault(); ask(draft, projectId) }}>
         <Textarea rows={2} className="min-h-0 flex-1 resize-none" value={draft} onChange={(e) => setDraft(e.target.value)}
           onKeyDown={onKeyDown} maxLength={4000} disabled={!signedIn} aria-label="Message to the assistant"
           placeholder={signedIn ? 'Message… (Enter sends, Shift+Enter new line)' : 'Sign in first'} />
