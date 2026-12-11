@@ -16,6 +16,8 @@ Related pages: [protection layers](protection-layers.md), [test set](test-set.md
 5. Steps 3 and 4 repeat for at most 10 model calls (`maxToolRounds`). When the model still asks for tools in the last call, the
    question fails with HTTP 502. A question runs at most 20 tool calls (`maxToolCalls`), counted over all model calls; a call
    over the limit does not run and gets a tool error, so the model can still answer.
+6. A question has 55 seconds for all its model and tool calls (`questionTimeout`), below the proxy's timeout of 60 seconds.
+   When it runs out, the API answers HTTP 504.
 
 The response carries the answer, the names of the tools that returned data, and the token usage. The assistant is behind a
 [feature flag](../../../../deploy/README.md#ai-assistant-feature-flag).
@@ -45,8 +47,12 @@ list_projects
    └─ list_damage_scenario_property_links
 ```
 
-The deepest path, from the project list to the cybersecurity property that a damage scenario compromises, takes nine model calls
-when the model reads one list per call. The tenth call is left for a tool call that fails.
+The longest path does not have a fixed length. A link names only the cybersecurity property, not its asset, so to name the
+asset of a property that a damage scenario compromises, the model reads `list_projects`, `list_item_definitions`,
+`list_damage_scenarios`, `list_damage_scenario_property_links` and `list_assets`, then `list_cybersecurity_properties` for each
+asset until it finds the property. Reading one asset per model call, that fits four assets within 10 model calls; reading all
+assets in one call, it fits 15 within 20 tool calls. Every further page of a list takes one call more.
+[#522](https://github.com/thi-taramisu/taramisu/issues/522) adds the asset to the links.
 
 There is no tool yet for threat scenarios, attack paths, or risk values, and no tool that writes.
 
@@ -54,7 +60,8 @@ There is no tool yet for threat scenarios, attack paths, or risk values, and no 
 
 A tool sends a `GET` request to the API's own router with the caller's `Authorization` header. The route authenticates and
 authorizes it like a request from the browser, so the assistant never reads data the user cannot read, and no tool has database
-code. A list tool returns at most 100 records (`maxToolItems`).
+code. A list tool reads one page of at most 100 records (`maxToolItems`) and takes an optional `offset` for the next page.
+The routes return a bare list, so a full page comes with a note that names the next offset.
 
 ## Checks before a route is called
 
@@ -65,17 +72,24 @@ code. A list tool returns at most 100 records (`maxToolItems`).
   for cybersecurity properties and impact ratings then read the asset or damage scenario in that item definition. The routes
   below an item definition never see `project_id`, and the list below a missing asset or damage scenario is empty. With the
   check, the model cannot report the records of one project under the name of another, or a parent that does not exist as one
-  without records.
+  without records. Each check runs once per question: a second call with the same IDs skips it, and a failed check is
+  not kept.
 
 ## Errors
 
 | Case | Result |
 | --- | --- |
-| Unknown tool, missing or malformed ID | Tool error to the model, which can try again |
+| Unknown tool, missing or malformed ID or offset | Tool error to the model, which can try again |
 | Route answers 403 or 404 | Tool error to the model, which can tell the user or try another ID |
-| Route answers 401 or any other status | The question fails |
-| No answer after 10 model calls | HTTP 502 |
+| Route answers 401 | HTTP 401 |
+| Route answers any other error status | HTTP 500 |
+| No answer after 10 model calls | HTTP 502 "the assistant did not finish its answer" |
+| Model API rejects the request | HTTP 502 "the assistant could not process the request" |
+| Model's answer is too large | HTTP 502 "the assistant's answer was too large" |
 | Model API limits calls | HTTP 429 |
 | Model API unavailable | HTTP 503 |
+| No answer within 55 seconds | HTTP 504 "the assistant took too long" |
+
+Only the first 502 is the call limit, and only that one counts as a wrong answer in the [test set](test-set.md).
 
 A tool call that fails is not listed in the response's tools.
