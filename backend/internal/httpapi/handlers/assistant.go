@@ -19,6 +19,7 @@ import (
 	"fmt"
 	"log/slog"
 	"maps"
+	"math"
 	"net/http"
 	"slices"
 	"strconv"
@@ -41,7 +42,7 @@ const maxToolRounds = 10
 // not cut a question off. A variable, so a test can shorten it.
 var questionTimeout = 55 * time.Second
 
-// maxToolItems bounds how many records a list tool sends to the model.
+// maxToolItems bounds how many records a list tool sends to the model. It is the largest page the list routes give.
 const maxToolItems = 100
 
 // maxToolCalls bounds the tool calls of one question. A model can ask for many tools in one round, for example one
@@ -283,14 +284,24 @@ func (h *Assistant) tools(authorization string) map[string]assistantTool {
 		"get_project": {
 			description: "Returns one TARA project: name, description and the user's role in it.",
 			parameters:  idParameters(projectIDArg),
-			run:         h.projectRoute(authorization, ""),
+			run:         h.projectRoute(authorization),
 		},
 		"list_item_definitions": {
 			description: "Lists the item definitions of one project (items and components with boundary, " +
 				"functions, operational environment and lifecycle phase). The tools for assets and damage " +
-				"scenarios need an item definition ID from this list.",
-			parameters: idParameters(projectIDArg),
-			run:        h.projectRoute(authorization, "/item-definitions?limit="+strconv.Itoa(maxToolItems)),
+				"scenarios need an item definition ID from this list." + pagedDescription,
+			parameters: listParameters(projectIDArg),
+			run: func(ctx context.Context, arguments string) (any, error) {
+				ids, err := idArguments(arguments, projectIDArg)
+				if err != nil {
+					return nil, err
+				}
+				offset, err := offsetArgument(arguments)
+				if err != nil {
+					return nil, err
+				}
+				return h.list(ctx, authorization, "/api/v1/projects/"+ids[0]+"/item-definitions", offset)
+			},
 		},
 		"list_assets": h.itemTool(authorization, nil, "/assets",
 			"Lists the assets of one item definition: ID, display ID (AS-...), name, description and "+
@@ -330,14 +341,14 @@ func firstProjects(list any) (any, error) {
 	}, nil
 }
 
-// projectRoute returns a tool that reads the route below the project the call names in project_id.
-func (h *Assistant) projectRoute(authorization, suffix string) func(context.Context, string) (any, error) {
+// projectRoute returns a tool that reads the project the call names in project_id.
+func (h *Assistant) projectRoute(authorization string) func(context.Context, string) (any, error) {
 	return func(ctx context.Context, arguments string) (any, error) {
 		ids, err := idArguments(arguments, projectIDArg)
 		if err != nil {
 			return nil, err
 		}
-		return h.get(ctx, authorization, "/api/v1/projects/"+ids[0]+suffix)
+		return h.get(ctx, authorization, "/api/v1/projects/"+ids[0])
 	}
 }
 
@@ -355,10 +366,14 @@ func (h *Assistant) itemTool(authorization string, parent *itemParent, list, des
 		ids = append(ids, parent.id)
 	}
 	return assistantTool{
-		description: description,
-		parameters:  idParameters(ids...),
+		description: description + pagedDescription,
+		parameters:  listParameters(ids...),
 		run: func(ctx context.Context, arguments string) (any, error) {
 			values, err := idArguments(arguments, ids...)
+			if err != nil {
+				return nil, err
+			}
+			offset, err := offsetArgument(arguments)
 			if err != nil {
 				return nil, err
 			}
@@ -372,9 +387,57 @@ func (h *Assistant) itemTool(authorization string, parent *itemParent, list, des
 					return nil, err
 				}
 			}
-			return h.get(ctx, authorization, path+list+"?limit="+strconv.Itoa(maxToolItems))
+			return h.list(ctx, authorization, path+list, offset)
 		},
 	}
+}
+
+// pagedDescription ends the description of a list tool, in the words of the MCP read tools.
+const pagedDescription = " Pass offset for the next records."
+
+// listParameters are the IDs a list tool needs and the optional offset of its page.
+func listParameters(ids ...idArg) map[string]any {
+	parameters := idParameters(ids...)
+	parameters["properties"].(map[string]any)["offset"] = map[string]any{
+		"type": "integer", "minimum": 0, "description": "Records to skip, from the note of a full page",
+	}
+	return parameters
+}
+
+// offsetArgument returns the offset of a list tool call, 0 when the call names none.
+func offsetArgument(arguments string) (int, error) {
+	var args map[string]any
+	_ = json.Unmarshal([]byte(arguments), &args) // invalid arguments were reported as a missing ID before
+	value, ok := args["offset"]
+	if !ok || value == nil {
+		return 0, nil
+	}
+	number, ok := value.(float64)
+	if !ok || number < 0 || number > math.MaxInt32 || number != math.Trunc(number) {
+		return 0, &toolError{message: "offset must be a whole number of 0 or more"}
+	}
+	return int(number), nil
+}
+
+// list reads one page of a list route. The routes give a bare array, so a full page gets a note with the offset of
+// the next one; otherwise the model could take the first page for the whole list.
+func (h *Assistant) list(ctx context.Context, authorization, path string, offset int) (any, error) {
+	page, err := h.get(ctx, authorization, path+"?limit="+strconv.Itoa(maxToolItems)+"&offset="+strconv.Itoa(offset))
+	if err != nil {
+		return nil, err
+	}
+	raw, _ := page.(json.RawMessage)
+	var records []json.RawMessage
+	if err := json.Unmarshal(raw, &records); err != nil {
+		return nil, fmt.Errorf("decode the list %s: %w", path, err)
+	}
+	if len(records) < maxToolItems {
+		return page, nil
+	}
+	return map[string]any{
+		"records": records,
+		"note":    fmt.Sprintf("This page is full; more records may follow. Call again with offset %d.", offset+maxToolItems),
+	}, nil
 }
 
 // idArguments reads the IDs a tool needs from a call's arguments and returns them in the order of ids. A missing
