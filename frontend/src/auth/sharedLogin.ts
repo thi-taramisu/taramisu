@@ -10,7 +10,9 @@ import type { TokenSet } from './oidc'
  *
  * Like Authentik's own session cookie, the login ends with the browser. A cookie without an expiry date holds a key
  * for the running browser session, and the stored refresh token is encrypted with it: once the browser has dropped the
- * cookie, a refresh token left in localStorage is useless, and the app drops the stored login.
+ * cookie, a refresh token left in localStorage is useless, and the app drops the stored login. This protects a login
+ * left on disk, not one read by a script running on the page: such a script can read the cookie as well, and the
+ * short-lived access token is stored as it is.
  */
 
 export interface StoredLogin {

@@ -20,7 +20,8 @@ export function AuthCallbackPage() {
       .then((returnTo) => {
         navigate(returnTo, { replace: true })
       })
-      // A code already used (a duplicated or restored callback tab): if the browser is signed in, carry on.
+      // A code already used (a duplicated or restored callback tab): if the browser is signed in, carry on. On purpose
+      // for any failure, as the login in place works; the page this sign-in was to return to is not kept then.
       .catch(() => (status === 'authenticated' ? navigate('/projects', { replace: true }) : setFailed(true)))
   }, [completeCallback, navigate, searchParams, status])
 

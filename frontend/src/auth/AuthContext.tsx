@@ -207,6 +207,9 @@ export function AuthProvider({
         try {
           next = await refreshAccessToken(refreshToken, oidcConfig, fetchImpl)
         } catch (error) {
+          // Authentik unreachable or answering with an error page: tried again every RETRY_DELAY_MS for as long as that
+          // lasts. Signing out would not help before Authentik answers again, and the login simply continues once it
+          // does; only Authentik decides that it has ended.
           if (!isLoginRejected(error)) return { kind: 'retry' }
           if (readLogin()?.tokens.refreshToken === stored.tokens.refreshToken) clearLogin()
           return { kind: 'signed-out' }
@@ -396,12 +399,25 @@ export function AuthProvider({
         renewedAt: Date.now(),
       }
       // Replaces a login another tab may have signed in with meantime; that one is revoked, the tabs take this one.
-      const replaced = await withLoginLock(locks, async () => {
-        const previous = readLogin()
-        writeLogin(login)
-        return previous
-      })
-      if (replaced?.tokens.refreshToken) void revokeQuietly(replaced.tokens.refreshToken)
+      let saved: { replaced: StoredLogin | null } | null
+      try {
+        saved = await withLoginLock(locks, async () => {
+          // Checked again under the lock: a sign-out while this waited for it must not be undone by storing this login.
+          if (generationRef.current !== generation) return null
+          const replaced = readLogin()
+          writeLogin(login)
+          return { replaced }
+        })
+      } catch (error) {
+        // The lock stayed taken (a frozen tab, say). Not stored, this login must not stay valid unused either.
+        if (exchanged.refreshToken) void revokeQuietly(exchanged.refreshToken)
+        throw error
+      }
+      if (!saved) {
+        if (exchanged.refreshToken) void revokeQuietly(exchanged.refreshToken)
+        return returnTo
+      }
+      if (saved.replaced?.tokens.refreshToken) void revokeQuietly(saved.replaced.tokens.refreshToken)
       if (generationRef.current !== generation) {
         return returnTo
       }

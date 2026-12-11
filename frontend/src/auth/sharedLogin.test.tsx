@@ -60,6 +60,11 @@ class FakeLocks {
     })
   }
 
+  /** How many requests wait for the lock. */
+  queued(name: string): number {
+    return this.queues.get(name)?.length ?? 0
+  }
+
   asLockManager(): Pick<LockManager, 'request'> {
     return this as unknown as Pick<LockManager, 'request'>
   }
@@ -288,6 +293,54 @@ describe('one login shared by all tabs', () => {
     await waitFor(async () => expect(await storedRefreshToken()).toBe('rt-1'))
     await waitFor(() => expect(other.result.current.accessToken).toBe(readLogin()?.tokens.accessToken))
     await waitFor(() => expect(requests).toEqual(['code:c-1', 'revoke:rt-earlier']))
+  })
+
+  it('a sign-in waiting for another tab is not stored if the tab signs out meanwhile, and its login is revoked', async () => {
+    authentik()
+    signInBrowser(freshTokens())
+    const locks = new FakeLocks()
+    const tab = openTab(locks)
+    const state = new URL(await buildAuthorizationUrl('/projects', config)).searchParams.get('state')!
+    let release!: () => void
+    // Another tab's renewal holds the lock while the new login waits to be stored.
+    void locks.request(LOCK_NAME, () => new Promise<void>((done) => { release = done }))
+    await waitFor(() => expect(release).toBeTypeOf('function'))
+
+    let signedIn!: Promise<string>
+    act(() => {
+      signedIn = tab.result.current.completeCallback(new URLSearchParams({ code: 'c-1', state }))
+    })
+    await waitFor(() => expect(locks.queued(LOCK_NAME)).toBe(1))
+    let signedOut!: Promise<void>
+    act(() => {
+      signedOut = tab.result.current.signOut({ localOnly: true })
+    })
+    release()
+    await act(async () => {
+      await signedIn
+      await signedOut
+    })
+
+    expect(readLogin()).toBeNull()
+    expect(tab.result.current.status).toBe('unauthenticated')
+    await waitFor(() => expect(requests.toSorted()).toEqual(['code:c-1', 'revoke:rt-0', 'revoke:rt-1']))
+  })
+
+  it('a sign-in that cannot get the lock fails and revokes its login', async () => {
+    authentik()
+    markBrowserSession()
+    const locks = new FakeLocks()
+    const tab = openTab(locks)
+    const state = new URL(await buildAuthorizationUrl('/projects', config)).searchParams.get('state')!
+    locks.failNext = 1
+
+    await act(async () => {
+      await expect(tab.result.current.completeCallback(new URLSearchParams({ code: 'c-1', state }))).rejects.toThrow('The lock request failed.')
+    })
+
+    expect(readLogin()).toBeNull()
+    expect(tab.result.current.status).toBe('unauthenticated')
+    await waitFor(() => expect(requests).toEqual(['code:c-1', 'revoke:rt-1']))
   })
 
   it('a 401 from /api/v1/me right after signing in keeps the login', async () => {
