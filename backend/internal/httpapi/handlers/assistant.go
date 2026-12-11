@@ -22,6 +22,7 @@ import (
 	"net/http"
 	"slices"
 	"strconv"
+	"time"
 	"unicode/utf8"
 
 	"github.com/danielgtaylor/huma/v2"
@@ -34,6 +35,11 @@ import (
 // path, from the project list to the cybersecurity property that a damage scenario compromises, takes nine calls
 // when the model reads one list per call; the tenth is left for a call that fails.
 const maxToolRounds = 10
+
+// questionTimeout bounds one question with all its model and tool calls. It stays below NGINX's proxy_read_timeout
+// and the drain time of deploy/roll.sh (both 60s), so the API answers before the proxy gives up and a deploy does
+// not cut a question off. A variable, so a test can shorten it.
+var questionTimeout = 55 * time.Second
 
 // maxToolItems bounds how many records a list tool sends to the model.
 const maxToolItems = 100
@@ -158,6 +164,8 @@ func (h *Assistant) Ask(ctx context.Context, in *AssistantInput) (*AssistantOutp
 		messages = append(messages, llm.Message{Role: m.Role, Content: m.Content})
 	}
 	tools := h.tools(in.Authorization)
+	ctx, cancel := context.WithTimeout(ctx, questionTimeout)
+	defer cancel()
 	result, err := runToolLoop(ctx, h.client, h.model, messages, tools)
 	if err != nil {
 		return nil, assistantError(err)
@@ -492,6 +500,8 @@ func (e *toolError) Error() string { return e.message }
 
 var errToolRoundsExceeded = errors.New("assistant did not answer within the tool round limit")
 
+var errQuestionTimeout = errors.New("assistant did not answer within the question timeout")
+
 // toolLoopResult is the model's answer, the names of the tools it used and the tokens of all model calls.
 type toolLoopResult struct {
 	answer    string
@@ -515,7 +525,7 @@ func runToolLoop(ctx context.Context, client llm.Client, model string, messages 
 	for round := range maxToolRounds {
 		completion, err := client.Complete(ctx, llm.Request{Model: model, Messages: messages, Tools: definitions, TraceID: traceID})
 		if err != nil {
-			return toolLoopResult{}, err
+			return toolLoopResult{}, timedOut(ctx, err)
 		}
 		result.usage = result.usage.Add(completion.Usage)
 		reply := completion.Message
@@ -544,7 +554,7 @@ func runToolLoop(ctx context.Context, client llm.Client, model string, messages 
 				slog.InfoContext(ctx, "assistant tool call failed", "tool", call.Function.Name, "error", failed.message)
 				output = toolErrorResult(failed.message)
 			case err != nil:
-				return toolLoopResult{}, err
+				return toolLoopResult{}, timedOut(ctx, err)
 			default:
 				result.toolsUsed = append(result.toolsUsed, call.Function.Name)
 			}
@@ -552,6 +562,15 @@ func runToolLoop(ctx context.Context, client llm.Client, model string, messages 
 		}
 	}
 	return toolLoopResult{}, errToolRoundsExceeded
+}
+
+// timedOut returns errQuestionTimeout when the question ran out of time, because the model or tool call then fails
+// with an error that only says the call was cut off.
+func timedOut(ctx context.Context, err error) error {
+	if errors.Is(ctx.Err(), context.DeadlineExceeded) {
+		return fmt.Errorf("%w: %w", errQuestionTimeout, err)
+	}
+	return err
 }
 
 // questionTraceID returns the trace ID for the model calls of a question. It is the request ID when that has the
@@ -592,6 +611,10 @@ func toolErrorResult(message string) string {
 func assistantError(err error) error {
 	var denied *routeDeniedError
 	switch {
+	// First, because the cut-off call wraps its own error, for example llm.ErrUnavailable.
+	case errors.Is(err, errQuestionTimeout):
+		slog.Warn("assistant question timed out", "error", err)
+		return huma.Error504GatewayTimeout("the assistant took too long; try a narrower question")
 	case errors.As(err, &denied):
 		return huma.NewError(denied.status, denied.detail)
 	case errors.Is(err, llm.ErrRateLimited):

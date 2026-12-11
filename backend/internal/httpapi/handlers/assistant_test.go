@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/danielgtaylor/huma/v2/humatest"
 	"github.com/jackc/pgx/v5"
@@ -800,6 +801,29 @@ func TestAssistantErrors(t *testing.T) {
 				t.Errorf("model was called %d times, want 0", len(fake.requests))
 			}
 		})
+	}
+}
+
+// slowModel answers only when the question has run out of time, with the error of a cut-off HTTP call.
+type slowModel struct{}
+
+func (slowModel) Complete(ctx context.Context, _ llm.Request) (llm.Completion, error) {
+	<-ctx.Done()
+	return llm.Completion{}, fmt.Errorf("%w: %w", llm.ErrUnavailable, ctx.Err())
+}
+
+// A question that runs out of time gets its own 504 before the proxy gives up, not the 503 of an unavailable model.
+func TestAssistantStopsWhenQuestionTimesOut(t *testing.T) {
+	handlers.SetQuestionTimeout(t, 10*time.Millisecond)
+	handler, token, _ := assistantAPI(t, slowModel{})
+
+	w := request(handler, http.MethodPost, assistantPath, askQuestion, token)
+
+	if w.Code != http.StatusGatewayTimeout {
+		t.Fatalf("status = %d, want 504; body = %s", w.Code, w.Body)
+	}
+	if !strings.Contains(w.Body.String(), "the assistant took too long") {
+		t.Errorf("body = %s, want the timeout message", w.Body)
 	}
 }
 
