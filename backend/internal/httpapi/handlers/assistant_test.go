@@ -5,11 +5,13 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/danielgtaylor/huma/v2/humatest"
 	"github.com/jackc/pgx/v5"
@@ -46,7 +48,21 @@ type assistantStore struct {
 	extraProjects int
 	// description replaces the projects' description when set.
 	description string
+	// treeReads are the list queries below the item definition that ran, each with the IDs and the page it got.
+	treeReads []string
+	// links is how many property links the item definition has; 0 means the one link of the fake.
+	links int
 }
+
+// The item definition of the fake has one asset with one cybersecurity property and one damage scenario with one
+// impact rating; a link joins the damage scenario and the property.
+const (
+	assistantAssetID          = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+	assistantPropertyID       = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+	assistantDamageScenarioID = "cccccccc-cccc-4ccc-8ccc-cccccccccccc"
+	assistantRatingID         = "dddddddd-dddd-4ddd-8ddd-dddddddddddd"
+	assistantLinkID           = "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee"
+)
 
 func (s *assistantStore) GetProjectRole(ctx context.Context, p db.GetProjectRoleParams) (db.ProjectRole, error) {
 	s.roleChecks++
@@ -98,6 +114,76 @@ func (s *assistantStore) ListItemDefinitions(_ context.Context, p db.ListItemDef
 	row := s.row
 	row.TaraProjectID = p.ProjectID
 	return []db.ItemDefinition{row}, nil
+}
+
+// treeRead records a list query below the item definition with the IDs and the page it got. The offset is only
+// recorded when it is not 0.
+func (s *assistantStore) treeRead(query string, limit, offset int32, ids ...pgtype.UUID) {
+	parts := make([]string, 0, len(ids)+1)
+	parts = append(parts, query)
+	for _, id := range ids {
+		parts = append(parts, id.String())
+	}
+	read := fmt.Sprintf("%s, limit %d", strings.Join(parts, " "), limit)
+	if offset != 0 {
+		read += fmt.Sprintf(", offset %d", offset)
+	}
+	s.treeReads = append(s.treeReads, read)
+}
+
+func (s *assistantStore) ProjectIDForItemDefinition(_ context.Context, id pgtype.UUID) (pgtype.UUID, error) {
+	if id != s.row.ID {
+		return pgtype.UUID{}, pgx.ErrNoRows
+	}
+	return s.row.TaraProjectID, nil
+}
+
+func (s *assistantStore) GetAsset(_ context.Context, p db.GetAssetParams) (db.Asset, error) {
+	if p.ID != mustUUID(assistantAssetID) || p.ItemDefinitionID != s.row.ID {
+		return db.Asset{}, pgx.ErrNoRows
+	}
+	return db.Asset{ID: p.ID, ItemDefinitionID: p.ItemDefinitionID, DisplayNumber: 1, Name: "Camera image stream"}, nil
+}
+
+func (s *assistantStore) ListAssets(_ context.Context, p db.ListAssetsParams) ([]db.Asset, error) {
+	s.treeRead("assets", p.PageLimit, p.PageOffset, p.ItemDefinitionID)
+	return []db.Asset{{ID: mustUUID(assistantAssetID), ItemDefinitionID: p.ItemDefinitionID, DisplayNumber: 1, Name: "Camera image stream"}}, nil
+}
+
+func (s *assistantStore) ListAssetCybersecurityProperties(_ context.Context, p db.ListAssetCybersecurityPropertiesParams) ([]db.AssetCybersecurityProperty, error) {
+	s.treeRead("cybersecurity properties", p.PageLimit, p.PageOffset, p.ItemDefinitionID, p.AssetID)
+	return []db.AssetCybersecurityProperty{{ID: mustUUID(assistantPropertyID), AssetID: p.AssetID, PropertyType: db.CybersecurityPropertyTypeINTEGRITY}}, nil
+}
+
+func (s *assistantStore) GetDamageScenario(_ context.Context, p db.GetDamageScenarioParams) (db.DamageScenario, error) {
+	if p.ID != mustUUID(assistantDamageScenarioID) || p.ItemDefinitionID != s.row.ID {
+		return db.DamageScenario{}, pgx.ErrNoRows
+	}
+	return db.DamageScenario{ID: p.ID, ItemDefinitionID: p.ItemDefinitionID, DisplayNumber: 1, Title: "Headlamp glares oncoming traffic"}, nil
+}
+
+func (s *assistantStore) ListDamageScenarios(_ context.Context, p db.ListDamageScenariosParams) ([]db.DamageScenario, error) {
+	s.treeRead("damage scenarios", p.PageLimit, p.PageOffset, p.ItemDefinitionID)
+	return []db.DamageScenario{{ID: mustUUID(assistantDamageScenarioID), ItemDefinitionID: p.ItemDefinitionID, DisplayNumber: 1, Title: "Headlamp glares oncoming traffic"}}, nil
+}
+
+func (s *assistantStore) ListImpactRatings(_ context.Context, p db.ListImpactRatingsParams) ([]db.ImpactRating, error) {
+	s.treeRead("impact ratings", p.PageLimit, p.PageOffset, p.ItemDefinitionID, p.DamageScenarioID)
+	severe := db.ImpactRatingValueSEVERE
+	return []db.ImpactRating{{ID: mustUUID(assistantRatingID), DamageScenarioID: p.DamageScenarioID, ImpactCategory: db.ImpactCategorySAFETY, RatingValue: &severe}}, nil
+}
+
+func (s *assistantStore) ListDamageScenarioAssetProperties(_ context.Context, p db.ListDamageScenarioAssetPropertiesParams) ([]db.DamageScenarioAssetProperty, error) {
+	s.treeRead("property links", p.PageLimit, p.PageOffset, p.ItemDefinitionID)
+	if s.links > 0 {
+		var links []db.DamageScenarioAssetProperty
+		for n := int(p.PageOffset); n < min(s.links, int(p.PageOffset+p.PageLimit)); n++ {
+			id := mustUUID(fmt.Sprintf("eeeeeeee-eeee-4eee-8eee-%012d", n))
+			links = append(links, db.DamageScenarioAssetProperty{ID: id, DamageScenarioID: mustUUID(assistantDamageScenarioID), AssetCybersecurityPropertyID: mustUUID(assistantPropertyID)})
+		}
+		return links, nil
+	}
+	return []db.DamageScenarioAssetProperty{{ID: mustUUID(assistantLinkID), DamageScenarioID: mustUUID(assistantDamageScenarioID), AssetCybersecurityPropertyID: mustUUID(assistantPropertyID)}}, nil
 }
 
 // fakeModel answers with the scripted replies in order, reports usage for every call and records every request.
@@ -584,24 +670,37 @@ func TestAssistantToolParameters(t *testing.T) {
 	if w := request(handler, http.MethodPost, assistantPath, askQuestion, token); w.Code != http.StatusOK {
 		t.Fatalf("status = %d, body = %s", w.Code, w.Body)
 	}
-	tools := model.requests[0].Tools
-	var names []string
-	for _, tool := range tools {
-		names = append(names, tool.Function.Name)
+	// The IDs are required: the project and each parent down to the records the tool lists. A list tool also takes
+	// an optional offset.
+	want := map[string][]string{
+		"get_project":                         {"project_id"},
+		"list_assets":                         {"project_id", "item_definition_id"},
+		"list_cybersecurity_properties":       {"project_id", "item_definition_id", "asset_id"},
+		"list_damage_scenario_property_links": {"project_id", "item_definition_id"},
+		"list_damage_scenarios":               {"project_id", "item_definition_id"},
+		"list_impact_ratings":                 {"project_id", "item_definition_id", "damage_scenario_id"},
+		"list_item_definitions":               {"project_id"},
+		"list_projects":                       {},
+	}
+	names := make([]string, 0, len(want))
+	for _, tool := range model.requests[0].Tools {
+		name := tool.Function.Name
+		names = append(names, name)
 		props, _ := tool.Function.Parameters["properties"].(map[string]any)
 		required, _ := tool.Function.Parameters["required"].([]string)
-		if tool.Function.Name == "list_projects" {
-			if len(props) != 0 {
-				t.Errorf("list_projects has parameters %v, want none", props)
+		wantProps := slices.Clone(want[name])
+		if paged := strings.HasPrefix(name, "list_") && name != "list_projects"; paged {
+			wantProps = append(wantProps, "offset")
+			if !strings.HasSuffix(tool.Function.Description, "Pass offset for the next records.") {
+				t.Errorf("tool %s description = %q, want the offset sentence at the end", name, tool.Function.Description)
 			}
-			continue
 		}
-		if _, ok := props["project_id"]; !ok || len(props) != 1 || !slices.Equal(required, []string{"project_id"}) {
-			t.Errorf("tool %s has parameters %v, required %v; want only the required project_id", tool.Function.Name, props, required)
+		if !slices.Equal(required, want[name]) || !slices.Equal(slices.Sorted(maps.Keys(props)), slices.Sorted(slices.Values(wantProps))) {
+			t.Errorf("tool %s has parameters %v, required %v; want %v, required %v", name, props, required, wantProps, want[name])
 		}
 	}
 	// Sorted, so every question sends the same tool list.
-	if strings.Join(names, ",") != "get_project,list_item_definitions,list_projects" {
+	if !slices.Equal(names, slices.Sorted(maps.Keys(want))) {
 		t.Errorf("tools = %v", names)
 	}
 }
@@ -636,12 +735,12 @@ func TestAssistantStopsAfterMaxToolRounds(t *testing.T) {
 	if w.Code != http.StatusBadGateway {
 		t.Errorf("status = %d, want 502", w.Code)
 	}
-	if len(model.requests) != 5 {
-		t.Errorf("model calls = %d, want 5", len(model.requests))
+	if len(model.requests) != 10 {
+		t.Errorf("model calls = %d, want 10", len(model.requests))
 	}
 	// The tools of the last round do not run, because no model call is left to read their results.
-	if len(store.projectReads) != 4 {
-		t.Errorf("project reads = %d, want 4", len(store.projectReads))
+	if len(store.projectReads) != 9 {
+		t.Errorf("project reads = %d, want 9", len(store.projectReads))
 	}
 }
 
@@ -728,6 +827,29 @@ func TestAssistantErrors(t *testing.T) {
 	}
 }
 
+// slowModel answers only when the question has run out of time, with the error of a cut-off HTTP call.
+type slowModel struct{}
+
+func (slowModel) Complete(ctx context.Context, _ llm.Request) (llm.Completion, error) {
+	<-ctx.Done()
+	return llm.Completion{}, fmt.Errorf("%w: %w", llm.ErrUnavailable, ctx.Err())
+}
+
+// A question that runs out of time gets its own 504 before the proxy gives up, not the 503 of an unavailable model.
+func TestAssistantStopsWhenQuestionTimesOut(t *testing.T) {
+	handlers.SetQuestionTimeout(t, 10*time.Millisecond)
+	handler, token, _ := assistantAPI(t, slowModel{})
+
+	w := request(handler, http.MethodPost, assistantPath, askQuestion, token)
+
+	if w.Code != http.StatusGatewayTimeout {
+		t.Fatalf("status = %d, want 504; body = %s", w.Code, w.Body)
+	}
+	if !strings.Contains(w.Body.String(), "the assistant took too long") {
+		t.Errorf("body = %s, want the timeout message", w.Body)
+	}
+}
+
 func TestAssistantRequiresLogin(t *testing.T) {
 	handler, _, _ := assistantAPI(t, &fakeModel{})
 
@@ -772,5 +894,402 @@ func TestAssistantStatusRequiresLogin(t *testing.T) {
 
 	if w := request(handler, http.MethodGet, assistantPath, "", nil); w.Code != http.StatusUnauthorized {
 		t.Errorf("status = %d, want 401", w.Code)
+	}
+}
+
+// treeTool is a tool below an item definition, called with the IDs of the fake's records in Demo ECU.
+type treeTool struct {
+	name string
+	ids  map[string]string
+	// parent is the argument that names the record whose list the tool reads, if it is not the item definition,
+	// and parentMissing is that record's route saying that it is not there.
+	parent, parentMissing string
+	// query is the list query the tool runs, as the store records it, and routes is how many routes it reads.
+	query  string
+	routes int
+	// want is part of the list the tool returns.
+	want string
+}
+
+func treeTools() []treeTool {
+	below := func(argument, id string) map[string]string {
+		ids := map[string]string{"project_id": itemProjectID, "item_definition_id": itemDefinitionID}
+		if argument != "" {
+			ids[argument] = id
+		}
+		return ids
+	}
+	return []treeTool{
+		{name: "list_assets", ids: below("", ""), routes: 2,
+			query: "assets " + itemDefinitionID + ", limit 100", want: `"name":"Camera image stream"`},
+		{name: "list_cybersecurity_properties", ids: below("asset_id", assistantAssetID), routes: 3,
+			parent: "asset_id", parentMissing: "asset not found",
+			query: "cybersecurity properties " + itemDefinitionID + " " + assistantAssetID + ", limit 100", want: `"property_type":"INTEGRITY"`},
+		{name: "list_damage_scenarios", ids: below("", ""), routes: 2,
+			query: "damage scenarios " + itemDefinitionID + ", limit 100", want: `"title":"Headlamp glares oncoming traffic"`},
+		{name: "list_impact_ratings", ids: below("damage_scenario_id", assistantDamageScenarioID), routes: 3,
+			parent: "damage_scenario_id", parentMissing: "damage scenario not found",
+			query: "impact ratings " + itemDefinitionID + " " + assistantDamageScenarioID + ", limit 100", want: `"rating_value":"SEVERE"`},
+		{name: "list_damage_scenario_property_links", ids: below("", ""), routes: 2,
+			query: "property links " + itemDefinitionID + ", limit 100", want: `"asset_cybersecurity_property_id":"` + assistantPropertyID + `"`},
+	}
+}
+
+// call returns a call of the tool, with the IDs of replace instead of the tool's own.
+func (tool treeTool) call(replace map[string]string) llm.ToolCall {
+	ids := maps.Clone(tool.ids)
+	maps.Copy(ids, replace)
+	encoded, _ := json.Marshal(ids) // a map of strings always encodes
+	return call("", tool.name, string(encoded))
+}
+
+// treeCalls returns a call of each tool, with the IDs of replace instead of the tools' own.
+func treeCalls(tools []treeTool, replace map[string]string) []llm.ToolCall {
+	calls := make([]llm.ToolCall, 0, len(tools))
+	for _, tool := range tools {
+		calls = append(calls, tool.call(replace))
+	}
+	return calls
+}
+
+// askWithToolCalls asks a question that the model answers after one round with the given tool calls. It returns the
+// response, each tool's result as the model got it, in the order of the calls, and the store.
+func askWithToolCalls(t *testing.T, noRoleIn string, calls ...llm.ToolCall) (*httptest.ResponseRecorder, []string, *assistantStore) {
+	t.Helper()
+	for i := range calls {
+		calls[i].ID = fmt.Sprintf("call_%d", i)
+	}
+	model := &fakeModel{replies: []llm.Message{{Role: "assistant", ToolCalls: calls}, {Role: "assistant", Content: "Done."}}}
+	handler, token, store := assistantAPI(t, model)
+	store.noRoleIn = noRoleIn
+
+	w := request(handler, http.MethodPost, assistantPath, askQuestion, token)
+
+	if w.Code != http.StatusOK || len(model.requests) != 2 {
+		t.Fatalf("status = %d, model calls = %d, body = %s", w.Code, len(model.requests), w.Body)
+	}
+	messages := model.requests[1].Messages
+	results := make([]string, 0, len(calls))
+	for i, message := range messages[len(messages)-len(calls):] {
+		if message.Role != "tool" || message.ToolCallID != calls[i].ID {
+			t.Fatalf("message %d = %+v, want the result of %s", i, message, calls[i].ID)
+		}
+		results = append(results, message.Content)
+	}
+	return w, results, store
+}
+
+// wantNothingRead checks that no list below the item definition was read and that the answer names no tool as used.
+func wantNothingRead(t *testing.T, w *httptest.ResponseRecorder, store *assistantStore) {
+	t.Helper()
+	if len(store.treeReads) != 0 {
+		t.Errorf("list queries = %v, want none", store.treeReads)
+	}
+	if !strings.Contains(w.Body.String(), `"tools_used":[]`) {
+		t.Errorf("body = %s, want an empty tools_used", w.Body)
+	}
+}
+
+func toolError(message string) string { return `{"error":"` + message + `"}` }
+
+// A tool below an item definition reads its parents and then its list, each through its route as the caller.
+func TestAssistantReadsBelowItemDefinition(t *testing.T) {
+	tools := treeTools()
+	names, queries := make([]string, 0, len(tools)), make([]string, 0, len(tools))
+	routes := 0
+	for _, tool := range tools {
+		names = append(names, `"`+tool.name+`"`)
+		queries = append(queries, tool.query)
+		routes += tool.routes
+	}
+
+	w, results, store := askWithToolCalls(t, "", treeCalls(tools, nil)...)
+
+	for i, tool := range tools {
+		if !strings.Contains(results[i], tool.want) {
+			t.Errorf("%s result = %s, want it to contain %s", tool.name, results[i], tool.want)
+		}
+	}
+	if !slices.Equal(store.treeReads, queries) {
+		t.Errorf("list queries = %q, want %q", store.treeReads, queries)
+	}
+	// The item definition is checked once for all tools, the other routes once each.
+	if want := routes - (len(tools) - 1); store.roleChecks != want {
+		t.Errorf("access checks = %d, want %d", store.roleChecks, want)
+	}
+	if want := `"tools_used":[` + strings.Join(names, ",") + `]`; !strings.Contains(w.Body.String(), want) {
+		t.Errorf("body = %s, want %s", w.Body, want)
+	}
+}
+
+// The routes below an item definition find the project themselves and never see project_id. An item definition of
+// another project goes back to the model as not found, so it cannot report the records under the wrong project.
+func TestAssistantReportsItemDefinitionOfAnotherProjectToModel(t *testing.T) {
+	tools := treeTools()
+
+	// The caller can read Gateway ECU, but the item definition belongs to Demo ECU.
+	w, results, store := askWithToolCalls(t, "", treeCalls(tools, map[string]string{"project_id": gatewayProjectID})...)
+
+	for i, tool := range tools {
+		if want := toolError("status 404: item definition not found"); results[i] != want {
+			t.Errorf("%s result = %s, want %s", tool.name, results[i], want)
+		}
+	}
+	wantNothingRead(t, w, store)
+}
+
+func TestAssistantReportsRefusedProjectBelowItemDefinitionToModel(t *testing.T) {
+	tools := treeTools()
+
+	w, results, store := askWithToolCalls(t, itemProjectID, treeCalls(tools, nil)...)
+
+	for i, tool := range tools {
+		if want := toolError("status 404: project not found"); results[i] != want {
+			t.Errorf("%s result = %s, want %s", tool.name, results[i], want)
+		}
+	}
+	wantNothingRead(t, w, store)
+}
+
+// The list below an asset or a damage scenario is empty when that parent is not in the item definition. The tool
+// reports the parent as not found, so the model cannot take a wrong ID for a record without entries.
+func TestAssistantReportsParentOutsideItemDefinitionToModel(t *testing.T) {
+	var tools []treeTool
+	var calls []llm.ToolCall
+	for _, tool := range treeTools() {
+		if tool.parent != "" {
+			tools = append(tools, tool)
+			// A real ID of the item definition, but of a record of another kind.
+			calls = append(calls, tool.call(map[string]string{tool.parent: assistantPropertyID}))
+		}
+	}
+
+	w, results, store := askWithToolCalls(t, "", calls...)
+
+	if len(tools) != 2 {
+		t.Fatalf("tools with a parent below the item definition = %d, want 2", len(tools))
+	}
+	for i, tool := range tools {
+		if want := toolError("status 404: " + tool.parentMissing); results[i] != want {
+			t.Errorf("%s result = %s, want %s", tool.name, results[i], want)
+		}
+	}
+	wantNothingRead(t, w, store)
+}
+
+// Only a UUID reaches a route's path. Any other value goes back to the model without a request, with the tool that
+// returns the right ID.
+func TestAssistantRejectsInvalidIDsBelowItemDefinition(t *testing.T) {
+	messages := map[string]string{
+		"project_id":         "project_id must be the ID of a project from list_projects",
+		"item_definition_id": "item_definition_id must be the ID of an item definition from list_item_definitions",
+		"asset_id":           "asset_id must be the ID of an asset from list_assets",
+		"damage_scenario_id": "damage_scenario_id must be the ID of a damage scenario from list_damage_scenarios",
+	}
+	// One question per tool: all cases together are more tool calls than one question may have.
+	for _, tool := range treeTools() {
+		var calls []llm.ToolCall
+		var cases, want []string
+		for argument, id := range tool.ids {
+			for name, value := range map[string]string{
+				"a display ID":  "AS-1",
+				"a name":        "Camera image stream",
+				"nothing":       "",
+				"path segments": id + "/impact-ratings",
+			} {
+				calls = append(calls, tool.call(map[string]string{argument: value}))
+				cases = append(cases, tool.name+" with "+name+" as "+argument)
+				want = append(want, toolError(messages[argument]))
+			}
+		}
+
+		w, results, store := askWithToolCalls(t, "", calls...)
+
+		for i := range cases {
+			if results[i] != want[i] {
+				t.Errorf("%s: result = %s, want %s", cases[i], results[i], want[i])
+			}
+		}
+		wantNothingRead(t, w, store)
+		if store.roleChecks != 0 {
+			t.Errorf("%s: access checks = %d, want no route call", tool.name, store.roleChecks)
+		}
+	}
+}
+
+// The deepest path of the tree, one level per model call, ends with an answer within the tool round limit.
+// A full page tells the model that more records may follow and where the next page starts, because the route
+// gives a bare array; the last page comes without a note.
+func TestAssistantPagesLongLists(t *testing.T) {
+	links := map[string]string{"project_id": itemProjectID, "item_definition_id": itemDefinitionID}
+	encoded, _ := json.Marshal(links) // a map of strings always encodes
+	nextEncoded := strings.Replace(string(encoded), "}", `,"offset":100}`, 1)
+	model := &fakeModel{replies: []llm.Message{
+		toolCall("call_1", "list_damage_scenario_property_links", string(encoded)),
+		toolCall("call_2", "list_damage_scenario_property_links", nextEncoded),
+		{Role: "assistant", Content: "Done."},
+	}}
+	handler, token, store := assistantAPI(t, model)
+	store.links = 150
+
+	if w := request(handler, http.MethodPost, assistantPath, askQuestion, token); w.Code != http.StatusOK {
+		t.Fatalf("status = %d, body = %s", w.Code, w.Body)
+	}
+
+	var first struct {
+		Records []json.RawMessage `json:"records"`
+		Note    string            `json:"note"`
+	}
+	if err := json.Unmarshal([]byte(lastToolResult(model, 1).Content), &first); err != nil {
+		t.Fatalf("first page = %s, want records with a note: %v", lastToolResult(model, 1).Content, err)
+	}
+	if len(first.Records) != 100 || first.Note != "This page is full; more records may follow. Call again with offset 100." {
+		t.Errorf("first page has %d records and note %q", len(first.Records), first.Note)
+	}
+	var last []json.RawMessage
+	if err := json.Unmarshal([]byte(lastToolResult(model, 2).Content), &last); err != nil || len(last) != 50 {
+		t.Errorf("last page = %s, want the 50 remaining links as a bare list", lastToolResult(model, 2).Content)
+	}
+	want := []string{
+		"property links " + itemDefinitionID + ", limit 100",
+		"property links " + itemDefinitionID + ", limit 100, offset 100",
+	}
+	if !slices.Equal(store.treeReads, want) {
+		t.Errorf("list queries = %q, want %q", store.treeReads, want)
+	}
+}
+
+// An offset the route cannot take goes back to the model before any route runs.
+func TestAssistantReportsInvalidOffsetToModel(t *testing.T) {
+	offsets := []string{`-1`, `1.5`, `"100"`, `true`}
+	calls := make([]llm.ToolCall, 0, len(offsets))
+	for _, offset := range offsets {
+		calls = append(calls, call("", "list_assets",
+			`{"project_id":"`+itemProjectID+`","item_definition_id":"`+itemDefinitionID+`","offset":`+offset+`}`))
+	}
+
+	w, results, store := askWithToolCalls(t, "", calls...)
+
+	for i, result := range results {
+		if result != toolError("offset must be a whole number of 0 or more") {
+			t.Errorf("call %d: result = %s, want the offset error", i, result)
+		}
+	}
+	wantNothingRead(t, w, store)
+	if store.roleChecks != 0 {
+		t.Errorf("access checks = %d, want no route call", store.roleChecks)
+	}
+}
+
+// The longest path of the comment on maxToolRounds: from the project list through the links to the properties of
+// each asset. The model reads the properties either one asset per round or all assets in one round.
+func TestAssistantReachesLinkedPropertyWithinLimits(t *testing.T) {
+	ids := `{"project_id":"` + itemProjectID + `","item_definition_id":"` + itemDefinitionID + `"`
+	properties := func(n int) llm.Message {
+		reply := llm.Message{Role: "assistant"}
+		for i := range n {
+			reply.ToolCalls = append(reply.ToolCalls, call(fmt.Sprintf("properties_%d", i), "list_cybersecurity_properties", ids+`,"asset_id":"`+assistantAssetID+`"}`))
+		}
+		return reply
+	}
+	for name, propertyRounds := range map[string][]llm.Message{
+		"one asset per round, four assets": {properties(1), properties(1), properties(1), properties(1)},
+		"all assets in one round, 15":      {properties(15)},
+	} {
+		t.Run(name, func(t *testing.T) {
+			path := []llm.Message{
+				toolCall("call_1", "list_projects", "{}"),
+				toolCall("call_2", "list_item_definitions", projectArg(itemProjectID)),
+				toolCall("call_3", "list_damage_scenarios", ids+"}"),
+				toolCall("call_4", "list_damage_scenario_property_links", ids+"}"),
+				toolCall("call_5", "list_assets", ids+"}"),
+			}
+			replies := slices.Concat(path, propertyRounds)
+			replies = append(replies, llm.Message{Role: "assistant", Content: "DS-1 compromises the integrity of AS-1."})
+			model := &fakeModel{replies: replies}
+			handler, token, _ := assistantAPI(t, model)
+
+			w := request(handler, http.MethodPost, assistantPath, askQuestion, token)
+
+			if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), "DS-1 compromises the integrity of AS-1.") {
+				t.Fatalf("status = %d, body = %s; want the model's answer", w.Code, w.Body)
+			}
+			if len(model.requests) != len(replies) {
+				t.Errorf("model calls = %d, want %d", len(model.requests), len(replies))
+			}
+			if result := lastToolResult(model, len(replies)-1); !strings.Contains(result.Content, `"property_type":"INTEGRITY"`) {
+				t.Errorf("last tool result = %+v, want the cybersecurity property", result)
+			}
+		})
+	}
+}
+
+// A question checks the item definition and a parent once, however often its tools name them; every list route
+// still checks access itself.
+func TestAssistantChecksEachParentOncePerQuestion(t *testing.T) {
+	ids := `{"project_id":"` + itemProjectID + `","item_definition_id":"` + itemDefinitionID + `"`
+	properties := ids + `,"asset_id":"` + assistantAssetID + `"}`
+	model := &fakeModel{replies: []llm.Message{
+		{Role: "assistant", ToolCalls: []llm.ToolCall{call("call_1", "list_assets", ids+"}"), call("call_2", "list_cybersecurity_properties", properties)}},
+		{Role: "assistant", ToolCalls: []llm.ToolCall{call("call_3", "list_assets", ids+"}"), call("call_4", "list_cybersecurity_properties", properties)}},
+		{Role: "assistant", Content: "Done."},
+	}}
+	handler, token, store := assistantAPI(t, model)
+
+	if w := request(handler, http.MethodPost, assistantPath, askQuestion, token); w.Code != http.StatusOK {
+		t.Fatalf("status = %d, body = %s", w.Code, w.Body)
+	}
+	// One check of the item definition, one of the asset and the four list routes.
+	if store.roleChecks != 6 {
+		t.Errorf("access checks = %d, want 6", store.roleChecks)
+	}
+	if len(store.treeReads) != 4 {
+		t.Errorf("list queries = %q, want all four", store.treeReads)
+	}
+}
+
+// A failed check is not kept: the next call with the same IDs checks again.
+func TestAssistantChecksAgainAfterFailedCheck(t *testing.T) {
+	calls := []llm.ToolCall{
+		call("", "list_assets", `{"project_id":"`+itemProjectID+`","item_definition_id":"`+itemDefinitionID+`"}`),
+		call("", "list_assets", `{"project_id":"`+itemProjectID+`","item_definition_id":"`+itemDefinitionID+`"}`),
+	}
+
+	_, results, store := askWithToolCalls(t, itemProjectID, calls...)
+
+	for i, result := range results {
+		if !strings.Contains(result, `"error"`) {
+			t.Errorf("call %d: result = %s, want the refused project", i, result)
+		}
+	}
+	if store.roleChecks != 2 {
+		t.Errorf("access checks = %d, want one for each call", store.roleChecks)
+	}
+}
+
+func TestAssistantReachesImpactRatingsWithinToolRounds(t *testing.T) {
+	calls := map[string]llm.ToolCall{}
+	for _, tool := range treeTools() {
+		calls[tool.name] = tool.call(nil)
+	}
+	model := &fakeModel{replies: []llm.Message{
+		toolCall("call_1", "list_projects", "{}"),
+		toolCall("call_2", "list_item_definitions", projectArg(itemProjectID)),
+		{Role: "assistant", ToolCalls: []llm.ToolCall{calls["list_damage_scenarios"]}},
+		{Role: "assistant", ToolCalls: []llm.ToolCall{calls["list_impact_ratings"]}},
+		{Role: "assistant", Content: "The safety impact is severe."},
+	}}
+	handler, token, _ := assistantAPI(t, model)
+
+	w := request(handler, http.MethodPost, assistantPath, askQuestion, token)
+
+	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), "The safety impact is severe.") {
+		t.Fatalf("status = %d, body = %s; want the model's answer", w.Code, w.Body)
+	}
+	if want := `"tools_used":["list_projects","list_item_definitions","list_damage_scenarios","list_impact_ratings"]`; !strings.Contains(w.Body.String(), want) {
+		t.Errorf("body = %s, want %s", w.Body, want)
+	}
+	if result := lastToolResult(model, 4); !strings.Contains(result.Content, `"rating_value":"SEVERE"`) {
+		t.Errorf("last tool result = %+v, want the impact rating", result)
 	}
 }

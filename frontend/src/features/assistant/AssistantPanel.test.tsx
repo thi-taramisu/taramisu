@@ -101,6 +101,31 @@ describe('AssistantPanel', () => {
     expect(bodies).toEqual([{ messages: [{ role: 'user', content: 'Which items?' }] }])
   })
 
+  it('names the records below an item definition that the assistant read', async () => {
+    server.use(
+      http.post(assistantUrl, () =>
+        HttpResponse.json({
+          answer: 'ok',
+          tools_used: [
+            'list_assets',
+            'list_cybersecurity_properties',
+            'list_damage_scenarios',
+            'list_impact_ratings',
+            'list_damage_scenario_property_links',
+          ],
+          usage: { input_tokens: 0, output_tokens: 0 },
+        }),
+      ),
+    )
+    const user = renderPanel()
+
+    await user.type(screen.getByRole('textbox', { name: 'Message to the assistant' }), 'Hi{Enter}')
+
+    expect(
+      await screen.findByText('Read: assets, cybersecurity properties, damage scenarios, impact ratings, damage scenario links'),
+    ).toBeInTheDocument()
+  })
+
   it('shows a tool without a plain name as project data, not by its function name', async () => {
     server.use(
       http.post(assistantUrl, () =>
