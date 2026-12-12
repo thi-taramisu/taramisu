@@ -3,10 +3,10 @@ import type { paths } from './schema'
 
 export interface ApiClientOptions {
   baseUrl?: string
-  /** Returns the current access token, or null when signed out. Wired to the IAM solution (#46) later. */
-  getToken?: () => string | null | undefined
-  /** Called on every 401 response, e.g. to redirect to login. */
-  onUnauthorized?: () => void
+  /** Returns the access token for a request, or null when signed out. */
+  getToken?: () => string | null | undefined | Promise<string | null | undefined>
+  /** Called on every 401 response with the access token the request sent, e.g. to renew it or sign out. */
+  onUnauthorized?: (rejectedToken: string | null) => void
 }
 
 // The paths in `schema.d.ts` are complete (`/api/v1/me`, `/health/live`, `/auth/login`), because the
@@ -20,13 +20,15 @@ export function createApiClient({
   const client = createClient<paths>({ baseUrl })
 
   const middleware: Middleware = {
-    onRequest({ request }) {
-      const token = getToken?.()
+    async onRequest({ request }) {
+      const token = await getToken?.()
       if (token) request.headers.set('Authorization', `Bearer ${token}`)
       return request
     },
-    onResponse({ response }) {
-      if (response.status === 401) onUnauthorized?.()
+    onResponse({ request, response }) {
+      if (response.status === 401) {
+        onUnauthorized?.(request.headers.get('Authorization')?.replace(/^Bearer /, '') ?? null)
+      }
     },
   }
   client.use(middleware)

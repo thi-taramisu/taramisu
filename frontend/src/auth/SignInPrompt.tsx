@@ -8,11 +8,11 @@ import { useAuth } from './useAuth'
 export function SignInPrompt({ children }: { children: string }) {
   const { t } = useTranslation()
   const { signIn } = useAuth()
-  const { pathname } = useLocation()
+  const { pathname, search, hash } = useLocation()
   return (
     <div className="flex items-center justify-between gap-2">
       <p className="text-sm text-muted-foreground">{children}</p>
-      <Button variant="outline" size="sm" onClick={() => void signIn(pathname)}>
+      <Button variant="outline" size="sm" onClick={() => void signIn(`${pathname}${search}${hash}`)}>
         <LogIn className="size-4" />
         {t('navigation.signIn')}
       </Button>

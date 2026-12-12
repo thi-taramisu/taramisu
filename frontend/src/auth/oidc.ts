@@ -33,58 +33,6 @@ interface PkceHandshakeState {
 }
 
 const PKCE_STORAGE_KEY = 'taramisu.oidc.pkce'
-const SESSION_STORAGE_KEY = 'taramisu.oidc.session'
-
-export interface StoredSession {
-  tokens: TokenSet
-  userId?: string
-}
-
-export function loadStoredSession(): StoredSession | null {
-  if (typeof window === 'undefined') return null
-  const raw = sessionStorage.getItem(SESSION_STORAGE_KEY)
-  if (!raw) return null
-  try {
-    const parsed = JSON.parse(raw) as Partial<StoredSession>
-    const tokens = parsed.tokens
-    if (
-      !tokens ||
-      typeof tokens.accessToken !== 'string' ||
-      !tokens.accessToken ||
-      typeof tokens.expiresAt !== 'number'
-    ) {
-      sessionStorage.removeItem(SESSION_STORAGE_KEY)
-      return null
-    }
-    if (tokens.expiresAt <= Date.now() && !tokens.refreshToken) {
-      sessionStorage.removeItem(SESSION_STORAGE_KEY)
-      return null
-    }
-    return {
-      tokens: {
-        accessToken: tokens.accessToken,
-        refreshToken: typeof tokens.refreshToken === 'string' ? tokens.refreshToken : null,
-        idToken: typeof tokens.idToken === 'string' ? tokens.idToken : null,
-        expiresAt: tokens.expiresAt,
-      },
-      userId: typeof parsed.userId === 'string' ? parsed.userId : undefined,
-    }
-  } catch {
-    sessionStorage.removeItem(SESSION_STORAGE_KEY)
-    return null
-  }
-}
-
-export function saveStoredSession(tokens: TokenSet, userId?: string): void {
-  if (typeof window === 'undefined') return
-  sessionStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify({ tokens, userId }))
-}
-
-export function clearStoredSession(): void {
-  if (typeof window === 'undefined') return
-  sessionStorage.removeItem(SESSION_STORAGE_KEY)
-}
-
 export function getOidcConfig(): OidcConfig {
   const authority = (import.meta.env.VITE_OIDC_AUTHORITY ?? '/auth/application/o/taramisu').replace(
     /\/+$/,
@@ -136,6 +84,11 @@ export async function generateCodeChallenge(codeVerifier: string): Promise<strin
   return toBase64Url(new Uint8Array(digest))
 }
 
+/** A path on this site; `//host` and `/\host` would lead browsers to another one. */
+function isLocalPath(path: string): boolean {
+  return path.startsWith('/') && !path.startsWith('//') && !path.startsWith('/\\')
+}
+
 export async function buildAuthorizationUrl(
   returnTo = '/projects',
   config: OidcConfig = getOidcConfig(),
@@ -145,7 +98,7 @@ export async function buildAuthorizationUrl(
   const codeChallenge = await generateCodeChallenge(codeVerifier)
 
   const safeReturnTo =
-    returnTo.startsWith('/') && !returnTo.startsWith('//') ? returnTo : '/projects'
+    isLocalPath(returnTo) ? returnTo : '/projects'
 
   const handshake: PkceHandshakeState = {
     state,
@@ -285,7 +238,7 @@ export async function exchangeAuthorizationCode(
   }
 
   const safeReturnTo =
-    handshake.returnTo?.startsWith('/') && !handshake.returnTo?.startsWith('//')
+    handshake.returnTo && isLocalPath(handshake.returnTo)
       ? handshake.returnTo
       : '/projects'
 
@@ -294,6 +247,34 @@ export async function exchangeAuthorizationCode(
     returnTo: safeReturnTo,
   }
 }
+
+/** Authentik answered a token request with an error status; network errors stay plain errors. */
+export class TokenRequestError extends Error {
+  readonly status: number
+  /** The OAuth error code of the answer, if it was one (a proxy's error page is not). */
+  readonly code: string | undefined
+
+  constructor(status: number, message: string, code?: string) {
+    super(message)
+    this.name = 'TokenRequestError'
+    this.status = status
+    this.code = code
+  }
+}
+
+/**
+ * True if Authentik refused the refresh token itself (ended, revoked, expired, or the user deactivated). Other errors,
+ * such as a proxy's error page or a 429, do not say anything about the login.
+ */
+export function isLoginRejected(error: unknown): boolean {
+  return error instanceof TokenRequestError && (error.code === 'invalid_grant' || error.code === 'invalid_client')
+}
+
+/**
+ * How long a renewal may take. Authentik may have renewed although its answer never arrived; the tab then retries
+ * with the replaced refresh token, which Authentik only accepts within its 30-second grace period (see AuthContext).
+ */
+export const TOKEN_REQUEST_TIMEOUT_MS = 10_000
 
 export async function refreshAccessToken(
   refreshToken: string,
@@ -310,11 +291,17 @@ export async function refreshAccessToken(
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body: body.toString(),
+    signal: AbortSignal.timeout(TOKEN_REQUEST_TIMEOUT_MS),
   })
 
-  const payload = (await response.json()) as TokenEndpointResponse
+  // An error page of a proxy in front of Authentik is not JSON.
+  const payload = (await response.json().catch(() => ({}))) as TokenEndpointResponse
   if (!response.ok) {
-    throw new Error(payload.error_description ?? payload.error ?? 'Token refresh failed')
+    throw new TokenRequestError(
+      response.status,
+      payload.error_description ?? payload.error ?? 'Token refresh failed',
+      payload.error,
+    )
   }
 
   const nextTokens = parseTokenResponse(payload)

@@ -1,6 +1,7 @@
 import { screen, within } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { renderApp } from '@/test/renderApp'
+import { storeLogin } from '@/test/login'
 import { createProjectApi } from '@/api/projects'
 import { createApiClient } from '@/api/client'
 import { createMockProjectApi } from '@/api/mocks/mockProjectApi'
@@ -13,7 +14,7 @@ const owner: Member = { id: 'owner', version: 1, user_id: 'me', email: 'alex@exa
 const group: Member = { id: 'assignment', version: 3, group_id: 'group', name: 'Team', role: 'OWNER', type: 'group', assigned_at: owner.assigned_at }
 
 function open(role: Member['role'], respond?: (req: Request) => Promise<Response>, userId: string | null = 'me') {
-  sessionStorage.setItem('taramisu.oidc.session', JSON.stringify({ tokens: { accessToken: 'test', expiresAt: Date.now() + 60000 }, userId }))
+  storeLogin({ accessToken: 'test', expiresAt: Date.now() + 60000 }, userId ?? undefined)
   vi.stubGlobal('fetch', async (req: Request) => {
     return respond ? respond(req) : Response.json([{ ...owner, role }, group])
   })
@@ -21,7 +22,7 @@ function open(role: Member['role'], respond?: (req: Request) => Promise<Response
   return renderApp(`/projects/${project}/settings/members`, undefined, projects)
 }
 
-afterEach(() => { sessionStorage.clear(); vi.unstubAllGlobals() })
+afterEach(() => { vi.unstubAllGlobals() })
 
 it('adds a directory group and reloads the server assignments while protecting the last user owner', async () => {
   let submitted: unknown
@@ -118,7 +119,7 @@ it('identifies the selected user when two assignments share an email', async () 
 })
 
 it('opens members for the project selected in the backend project list', async () => {
-  sessionStorage.setItem('taramisu.oidc.session', JSON.stringify({ tokens: { accessToken: 'test', expiresAt: Date.now() + 60000 }, userId: 'me' }))
+  storeLogin({ accessToken: 'test', expiresAt: Date.now() + 60000 }, 'me')
   const lighting = { id: project, name: 'Lighting', role: 'OWNER', created_at: owner.assigned_at }
   vi.stubGlobal('fetch', async (req: Request) => {
     const pathname = new URL(req.url).pathname
@@ -145,7 +146,7 @@ it.each([
   let retryDetails = false
   let left = false
   const projectData = { id: project, name: 'Lighting', role: 'VIEWER', created_at: owner.assigned_at }
-  sessionStorage.setItem('taramisu.oidc.session', JSON.stringify({ tokens: { accessToken: 'test', expiresAt: Date.now() + 60000 }, userId: 'me' }))
+  storeLogin({ accessToken: 'test', expiresAt: Date.now() + 60000 }, 'me')
   vi.stubGlobal('fetch', async (req: Request) => {
     if (req.method === 'DELETE') {
       left = true

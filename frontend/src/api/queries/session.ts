@@ -13,22 +13,33 @@ import { useAuth } from '@/auth/useAuth'
 const endedSessions = new WeakMap<QueryClient, number>()
 export const sessionOf = (queryClient: QueryClient) => endedSessions.get(queryClient) ?? 0
 
-/** Signed out: the cached data of the last session (projects, their content, search results) is not shown. */
+/**
+ * Signed out, or signed in as someone else: the cached data of the last session (projects, their content, search
+ * results) is not shown. All tabs share one login, so a tab that missed the sign-out in between (asleep, or in the
+ * back/forward cache) may see the next user's login straight away.
+ */
 export function useResetQueriesOnSignOut() {
-  const { status } = useAuth()
+  const { status, user } = useAuth()
   const queryClient = useQueryClient()
-  const previous = useRef(status)
+  const subject = user?.sub
+  const previous = useRef({ status, subject })
 
   useEffect(() => {
-    const ended = previous.current === 'authenticated' && status === 'unauthenticated'
-    previous.current = status
+    const before = previous.current
+    previous.current = { status, subject }
+    // Signed in, in this tab or another: what failed for want of a login loads again.
+    if (before.status === 'unauthenticated' && status === 'authenticated') {
+      void queryClient.invalidateQueries()
+      return
+    }
+    const ended = before.status === 'authenticated' && (status === 'unauthenticated' || subject !== before.subject)
     if (!ended) return
     // Counted first, so mutations of the ended session no longer write into the cache (see `useSessionMutation`).
     endedSessions.set(queryClient, sessionOf(queryClient) + 1)
     // Cancelled first, so a request of the ended session cannot fill the cache again.
     void queryClient.cancelQueries()
     void queryClient.resetQueries()
-  }, [queryClient, status])
+  }, [queryClient, status, subject])
 }
 
 /** What `useSessionMutation` keeps of a mutation: its session and what the caller's `onMutate` returned. */

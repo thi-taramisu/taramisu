@@ -29,9 +29,11 @@ describe('ApiProvider', () => {
         status: 'authenticated',
         user: { sub: 'user-1', name: 'User', email: 'user@test' },
         accessToken: currentToken,
+        getAccessToken: async () => currentToken,
         signIn: async () => {},
         signOut: async () => {},
         completeCallback: async () => '/',
+        recoverSession: async () => false,
       }
       return (
         <AuthContext.Provider value={authValue}>
