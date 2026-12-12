@@ -35,7 +35,7 @@ var auditedOperations = []string{
 var notAuditedYet = []string{
 	"upload-attachment", "delete-attachment", "upload-item-attachment", "delete-item-attachment",
 	"upload-asset-attachment", "delete-asset-attachment", "upload-damage-scenario-attachment", "delete-damage-scenario-attachment",
-	"upload-threat-scenario-attachment", "delete-threat-scenario-attachment",
+	"upload-threat-scenario-attachment", "delete-threat-scenario-attachment", "upload-attack-path-attachment", "delete-attack-path-attachment",
 }
 
 // neverAudited are mutating operations that are intentionally not recorded: personal preferences,

@@ -35,7 +35,7 @@ var versionedOperations = []string{
 // favourite is a personal flag without fields; setting and removing it is idempotent.
 var unversioned = []string{
 	"delete-threat-damage-link", "delete-threat-attack-path-link", "delete-attachment", "delete-item-attachment",
-	"delete-asset-attachment", "delete-damage-scenario-attachment", "delete-threat-scenario-attachment",
+	"delete-asset-attachment", "delete-damage-scenario-attachment", "delete-threat-scenario-attachment", "delete-attack-path-attachment",
 	"add-tara-project-favorite", "remove-tara-project-favorite",
 }
 
