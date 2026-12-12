@@ -33,7 +33,7 @@ var auditedOperations = []string{
 // notAuditedYet change analysis content without an audit event. Move an operation to
 // auditedOperations when its changes are recorded; new operations must go into one of the lists.
 var notAuditedYet = []string{
-	"upload-attachment", "delete-attachment",
+	"upload-attachment", "delete-attachment", "upload-item-attachment", "delete-item-attachment",
 }
 
 // neverAudited are mutating operations that are intentionally not recorded: personal preferences,

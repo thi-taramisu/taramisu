@@ -162,12 +162,15 @@ func TestItemDefinitionDeleteCascadePostgres(t *testing.T) {
 	deleted := newFullItem(t, ctx, tx, projectID, "Deleted")
 	kept := newFullItem(t, ctx, tx, projectID, "Kept")
 	// The fixture must cover every table that refers to an item definition, directly or through
-	// other tables; a table added later without a fixture row fails here.
+	// other tables; a table added later without a fixture row fails here. Item attachments are the
+	// exception: deleting the item detaches them (SET NULL) so that the attachment cleanup still
+	// removes their files, which the item flow of TestAttachmentsIntegration checks.
 	rows, err := tx.Query(ctx, `
 		WITH RECURSIVE below(t) AS (
 			SELECT 'item_definition'::regclass
 			UNION
-			SELECT c.conrelid::regclass FROM pg_constraint c JOIN below ON c.confrelid = below.t WHERE c.contype = 'f'
+			SELECT c.conrelid::regclass FROM pg_constraint c JOIN below ON c.confrelid = below.t
+			WHERE c.contype = 'f' AND c.conname <> 'attachment_item_definition_fkey'
 		)
 		SELECT t::text FROM below ORDER BY t::text COLLATE "C"`)
 	if err != nil {
