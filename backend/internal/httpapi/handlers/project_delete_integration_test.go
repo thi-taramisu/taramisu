@@ -47,7 +47,7 @@ func TestProjectDeletePostgres(t *testing.T) {
 	// would pass this test while its table is empty, but make the purge fail for every project with
 	// rows in it. Only the treatment decision's reference to a risk value is SET NULL (risk_value_id)
 	// instead: both are deleted together through the threat scenario. The attachment's references to the project
-	// and to its item are SET NULL, so that the attachment cleanup still finds the files of a purged project.
+	// and to its item or element are SET NULL, so that the attachment cleanup still finds the files of a purged project.
 	rows, err := tx.Query(ctx, `
 		WITH RECURSIVE below(t) AS (
 			SELECT 'tara_project'::regclass
@@ -55,7 +55,8 @@ func TestProjectDeletePostgres(t *testing.T) {
 			SELECT c.conrelid::regclass FROM pg_constraint c JOIN below ON c.confrelid = below.t WHERE c.contype = 'f'
 		)
 		SELECT c.conname::text FROM pg_constraint c JOIN below ON c.confrelid = below.t
-		WHERE c.contype = 'f' AND c.confdeltype <> 'c' AND c.conname NOT IN ('risk_treatment_decision_risk_threat_fk', 'attachment_project_id_fkey', 'attachment_item_definition_fkey')
+		WHERE c.contype = 'f' AND c.confdeltype <> 'c' AND c.conname NOT IN ('risk_treatment_decision_risk_threat_fk', 'attachment_project_id_fkey', 'attachment_item_definition_fkey',
+			'attachment_asset_fkey', 'attachment_damage_scenario_fkey', 'attachment_threat_scenario_fkey', 'attachment_attack_path_fkey')
 		ORDER BY 1`)
 	if err != nil {
 		t.Fatal(err)

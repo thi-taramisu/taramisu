@@ -567,6 +567,11 @@ type Attachment struct {
 	UploadedBy       pgtype.UUID
 	DeletePending    bool
 	CreatedAt        pgtype.Timestamptz
+	AssetID          pgtype.UUID
+	DamageScenarioID pgtype.UUID
+	ThreatScenarioID pgtype.UUID
+	AttackPathID     pgtype.UUID
+	ParentID         pgtype.UUID
 }
 
 type AttackFeasibilityRating struct {

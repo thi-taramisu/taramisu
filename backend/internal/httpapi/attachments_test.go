@@ -732,7 +732,7 @@ func TestRejectMalformedAttachmentUploads(t *testing.T) {
 			r := httptest.NewRequest(http.MethodPost, "/", bytes.NewReader(body))
 			r.Header.Set("Content-Type", writer.FormDataContentType())
 			w := httptest.NewRecorder()
-			(&Attachments{}).upload(w, r, pgtype.UUID{}, pgtype.UUID{}, pgtype.UUID{})
+			(&Attachments{}).upload(w, r, pgtype.UUID{}, nil, pgtype.UUID{}, pgtype.UUID{})
 			if w.Code != 400 {
 				t.Fatalf("got %d: %s", w.Code, w.Body.String())
 			}
@@ -742,7 +742,7 @@ func TestRejectMalformedAttachmentUploads(t *testing.T) {
 		r := httptest.NewRequest(http.MethodPost, "/", strings.NewReader("not multipart"))
 		r.Header.Set("Content-Type", contentType)
 		w := httptest.NewRecorder()
-		(&Attachments{}).upload(w, r, pgtype.UUID{}, pgtype.UUID{}, pgtype.UUID{})
+		(&Attachments{}).upload(w, r, pgtype.UUID{}, nil, pgtype.UUID{}, pgtype.UUID{})
 		if w.Code != 400 {
 			t.Fatalf("got %d for %s", w.Code, contentType)
 		}
@@ -774,7 +774,7 @@ func TestRejectUnsupportedDeclaredAttachmentType(t *testing.T) {
 		r := httptest.NewRequest(http.MethodPost, "/", &body)
 		r.Header.Set("Content-Type", writer.FormDataContentType())
 		w := httptest.NewRecorder()
-		(&Attachments{}).upload(w, r, pgtype.UUID{}, pgtype.UUID{}, pgtype.UUID{})
+		(&Attachments{}).upload(w, r, pgtype.UUID{}, nil, pgtype.UUID{}, pgtype.UUID{})
 		if w.Code != http.StatusUnsupportedMediaType {
 			t.Fatalf("%s: got %d", declared, w.Code)
 		}

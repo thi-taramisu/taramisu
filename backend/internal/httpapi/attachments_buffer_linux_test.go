@@ -60,7 +60,7 @@ func TestAttachmentBufferWriteFailure(t *testing.T) {
 	request := httptest.NewRequest(http.MethodPost, "/", &body)
 	request.Header.Set("Content-Type", writer.FormDataContentType())
 	response := httptest.NewRecorder()
-	(&Attachments{}).upload(response, request, pgtype.UUID{}, pgtype.UUID{}, pgtype.UUID{})
+	(&Attachments{}).upload(response, request, pgtype.UUID{}, nil, pgtype.UUID{}, pgtype.UUID{})
 	if response.Code != http.StatusInternalServerError {
 		t.Fatalf("got %d: %s", response.Code, response.Body.String())
 	}
