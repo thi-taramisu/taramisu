@@ -51,6 +51,7 @@ type attachmentMetadata struct {
 	ID          string    `json:"id" format:"uuid"`
 	ProjectID   string    `json:"project_id" format:"uuid"`
 	ItemID      string    `json:"item_definition_id,omitempty" format:"uuid"`
+	AssetID     string    `json:"asset_id,omitempty" format:"uuid"`
 	FileName    string    `json:"file_name"`
 	ContentType string    `json:"content_type"`
 	SizeBytes   int64     `json:"size_bytes"`
@@ -61,7 +62,8 @@ type attachmentMetadata struct {
 
 func metadata(a db.Attachment) attachmentMetadata {
 	return attachmentMetadata{
-		ID: a.ID.String(), ProjectID: a.ProjectID.String(), ItemID: optionalUUID(a.ItemDefinitionID), FileName: a.FileName, ContentType: a.ContentType,
+		ID: a.ID.String(), ProjectID: a.ProjectID.String(), ItemID: optionalUUID(a.ItemDefinitionID),
+		AssetID: optionalUUID(a.AssetID), FileName: a.FileName, ContentType: a.ContentType,
 		SizeBytes: a.SizeBytes, SHA256: a.Sha256, UploadedBy: a.UploadedBy.String(), CreatedAt: a.CreatedAt.Time,
 	}
 }
@@ -84,6 +86,8 @@ type attachmentParent struct {
 var attachmentParents = []attachmentParent{
 	{"item-definitions", "item_id", "item", "item definition not found", "attachment_item_definition_fkey", (*db.Queries).ProjectIDForItemDefinition,
 		func(p *db.CreateAttachmentParams, id pgtype.UUID) { p.ItemDefinitionID = id }},
+	{"assets", "asset_id", "asset", "asset not found", "attachment_asset_fkey", (*db.Queries).ProjectIDForAsset,
+		func(p *db.CreateAttachmentParams, id pgtype.UUID) { p.AssetID = id }},
 }
 
 func registerAttachments(api huma.API, h *Attachments, access handlers.ProjectAccessStore) {
