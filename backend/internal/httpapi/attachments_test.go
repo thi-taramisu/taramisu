@@ -330,6 +330,7 @@ func TestAttachmentsIntegration(t *testing.T) {
 					{"asset", "assets", "asset_id"},
 					{"damage_scenario", "damage-scenarios", "damage_scenario_id"},
 					{"threat_scenario", "threat-scenarios", "threat_scenario_id"},
+					{"attack_path", "attack-paths", "attack_path_id"},
 				}
 				var queuedKeys []string
 				var queuedIDs []string
@@ -378,7 +379,7 @@ func TestAttachmentsIntegration(t *testing.T) {
 						if location := w.Header().Get("Location"); location != attachments+"/"+meta.ID {
 							t.Fatalf("incorrect attachment location: %s", location)
 						}
-						parents := map[string]string{"asset_id": meta.AssetID, "damage_scenario_id": meta.DamageID, "threat_scenario_id": meta.ThreatID, "item_definition_id": meta.ItemID}
+						parents := map[string]string{"asset_id": meta.AssetID, "damage_scenario_id": meta.DamageID, "threat_scenario_id": meta.ThreatID, "attack_path_id": meta.AttackID, "item_definition_id": meta.ItemID}
 						for column, value := range parents {
 							want := ""
 							if column == kind.column {
