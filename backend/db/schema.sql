@@ -148,7 +148,9 @@ CREATE TABLE asset (
     version integer NOT NULL DEFAULT 1,
     CONSTRAINT asset_item_definition_fk FOREIGN KEY (item_definition_id, tara_project_id)
         REFERENCES item_definition (id, tara_project_id) ON DELETE CASCADE,
-    CONSTRAINT asset_display_number_key UNIQUE (tara_project_id, display_number)
+    CONSTRAINT asset_display_number_key UNIQUE (tara_project_id, display_number),
+    -- Target of the attachments' (asset_id, project_id) foreign key.
+    CONSTRAINT asset_id_project_key UNIQUE (id, tara_project_id)
 );
 
 CREATE INDEX asset_item_definition_id_idx ON asset (item_definition_id);
@@ -173,7 +175,9 @@ CREATE TABLE damage_scenario (
     version integer NOT NULL DEFAULT 1,
     CONSTRAINT damage_scenario_item_definition_fk FOREIGN KEY (item_definition_id, tara_project_id)
         REFERENCES item_definition (id, tara_project_id) ON DELETE CASCADE,
-    CONSTRAINT damage_scenario_display_number_key UNIQUE (tara_project_id, display_number)
+    CONSTRAINT damage_scenario_display_number_key UNIQUE (tara_project_id, display_number),
+    -- Target of the attachments' (damage_scenario_id, project_id) foreign key.
+    CONSTRAINT damage_scenario_id_project_key UNIQUE (id, tara_project_id)
 );
 
 CREATE INDEX damage_scenario_item_definition_id_idx ON damage_scenario (item_definition_id);
@@ -222,7 +226,9 @@ CREATE TABLE threat_scenario (
     version integer NOT NULL DEFAULT 1,
     CONSTRAINT threat_scenario_item_definition_fk FOREIGN KEY (item_definition_id, tara_project_id)
         REFERENCES item_definition (id, tara_project_id) ON DELETE CASCADE,
-    CONSTRAINT threat_scenario_display_number_key UNIQUE (tara_project_id, display_number)
+    CONSTRAINT threat_scenario_display_number_key UNIQUE (tara_project_id, display_number),
+    -- Target of the attachments' (threat_scenario_id, project_id) foreign key.
+    CONSTRAINT threat_scenario_id_project_key UNIQUE (id, tara_project_id)
 );
 
 CREATE INDEX threat_scenario_item_definition_id_idx ON threat_scenario (item_definition_id);
@@ -260,7 +266,9 @@ CREATE TABLE attack_path (
     version integer NOT NULL DEFAULT 1,
     CONSTRAINT attack_path_item_definition_fk FOREIGN KEY (item_definition_id, tara_project_id)
         REFERENCES item_definition (id, tara_project_id) ON DELETE CASCADE,
-    CONSTRAINT attack_path_display_number_key UNIQUE (tara_project_id, display_number)
+    CONSTRAINT attack_path_display_number_key UNIQUE (tara_project_id, display_number),
+    -- Target of the attachments' (attack_path_id, project_id) foreign key.
+    CONSTRAINT attack_path_id_project_key UNIQUE (id, tara_project_id)
 );
 
 CREATE INDEX attack_path_item_definition_id_idx ON attack_path (item_definition_id);
@@ -369,11 +377,31 @@ CREATE TABLE attachment (
     uploaded_by uuid NOT NULL REFERENCES iam_user (id),
     delete_pending boolean NOT NULL DEFAULT false,
     created_at timestamptz NOT NULL DEFAULT now(),
-    -- Keep the object key after item deletion so the cleanup worker can retry.
+    asset_id uuid,
+    damage_scenario_id uuid,
+    threat_scenario_id uuid,
+    attack_path_id uuid,
+    -- The element the attachment belongs to; NULL for a project attachment.
+    parent_id uuid GENERATED ALWAYS AS (
+        COALESCE(item_definition_id, asset_id, damage_scenario_id, threat_scenario_id, attack_path_id)
+    ) STORED,
+    CONSTRAINT attachment_one_parent CHECK (
+        num_nonnulls(item_definition_id, asset_id, damage_scenario_id, threat_scenario_id, attack_path_id) <= 1
+    ),
+    -- Deleting the element also clears project_id, which queues the file for the cleanup worker
+    -- and keeps the object key so that it can retry.
     CONSTRAINT attachment_item_definition_fkey FOREIGN KEY (item_definition_id, project_id)
-        REFERENCES item_definition (id, tara_project_id) ON DELETE SET NULL
+        REFERENCES item_definition (id, tara_project_id) ON DELETE SET NULL,
+    CONSTRAINT attachment_asset_fkey FOREIGN KEY (asset_id, project_id)
+        REFERENCES asset (id, tara_project_id) ON DELETE SET NULL,
+    CONSTRAINT attachment_damage_scenario_fkey FOREIGN KEY (damage_scenario_id, project_id)
+        REFERENCES damage_scenario (id, tara_project_id) ON DELETE SET NULL,
+    CONSTRAINT attachment_threat_scenario_fkey FOREIGN KEY (threat_scenario_id, project_id)
+        REFERENCES threat_scenario (id, tara_project_id) ON DELETE SET NULL,
+    CONSTRAINT attachment_attack_path_fkey FOREIGN KEY (attack_path_id, project_id)
+        REFERENCES attack_path (id, tara_project_id) ON DELETE SET NULL
 );
 CREATE INDEX attachment_project_id_created_at_id_idx ON attachment (project_id, created_at, id);
-CREATE INDEX attachment_item_definition_id_idx ON attachment (project_id, item_definition_id, created_at, id)
-    WHERE item_definition_id IS NOT NULL;
+CREATE INDEX attachment_parent_id_idx ON attachment (project_id, parent_id, created_at, id)
+    WHERE parent_id IS NOT NULL;
 CREATE INDEX attachment_pending_deletion_idx ON attachment (id) WHERE delete_pending OR project_id IS NULL;
