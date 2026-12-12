@@ -254,6 +254,13 @@ Tests, mocks, fixtures, stories and palette demos are excluded. For intentional 
 such as `{/* i18n-allow-next-line */}` immediately above the line reported in the warning.
 The exception applies only to hardcoded text on that line.
 
+Graph node IDs are keyboard-accessible links to their detail pages in both display modes (#390); elements without an ID link their name.
+ID links leave graph mode, preserving unrelated query parameters. Clicking elsewhere on a node still opens its inspector.
+Drag nodes using their background or icon; moving the pointer over a link does not follow it.
+
+Double-clicking a node background focuses that element within the graph, preserving display mode and other query parameters.
+Single-click inspection remains available. Double-clicking does not zoom the canvas, and dragging never follows a link.
+
 ## Damage scenario API (#252)
 
 Damage scenarios and impact ratings use the typed backend client for real projects. Headlamp remains an isolated mock example.
