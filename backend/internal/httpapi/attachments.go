@@ -52,6 +52,7 @@ type attachmentMetadata struct {
 	ProjectID   string    `json:"project_id" format:"uuid"`
 	ItemID      string    `json:"item_definition_id,omitempty" format:"uuid"`
 	AssetID     string    `json:"asset_id,omitempty" format:"uuid"`
+	DamageID    string    `json:"damage_scenario_id,omitempty" format:"uuid"`
 	FileName    string    `json:"file_name"`
 	ContentType string    `json:"content_type"`
 	SizeBytes   int64     `json:"size_bytes"`
@@ -63,7 +64,7 @@ type attachmentMetadata struct {
 func metadata(a db.Attachment) attachmentMetadata {
 	return attachmentMetadata{
 		ID: a.ID.String(), ProjectID: a.ProjectID.String(), ItemID: optionalUUID(a.ItemDefinitionID),
-		AssetID: optionalUUID(a.AssetID), FileName: a.FileName, ContentType: a.ContentType,
+		AssetID: optionalUUID(a.AssetID), DamageID: optionalUUID(a.DamageScenarioID), FileName: a.FileName, ContentType: a.ContentType,
 		SizeBytes: a.SizeBytes, SHA256: a.Sha256, UploadedBy: a.UploadedBy.String(), CreatedAt: a.CreatedAt.Time,
 	}
 }
@@ -88,6 +89,8 @@ var attachmentParents = []attachmentParent{
 		func(p *db.CreateAttachmentParams, id pgtype.UUID) { p.ItemDefinitionID = id }},
 	{"assets", "asset_id", "asset", "asset not found", "attachment_asset_fkey", (*db.Queries).ProjectIDForAsset,
 		func(p *db.CreateAttachmentParams, id pgtype.UUID) { p.AssetID = id }},
+	{"damage-scenarios", "damage_scenario_id", "damage scenario", "damage scenario not found", "attachment_damage_scenario_fkey", (*db.Queries).ProjectIDForDamageScenario,
+		func(p *db.CreateAttachmentParams, id pgtype.UUID) { p.DamageScenarioID = id }},
 }
 
 func registerAttachments(api huma.API, h *Attachments, access handlers.ProjectAccessStore) {

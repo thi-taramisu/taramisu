@@ -328,6 +328,7 @@ func TestAttachmentsIntegration(t *testing.T) {
 				}
 				elements := []struct{ table, segment, column string }{
 					{"asset", "assets", "asset_id"},
+					{"damage_scenario", "damage-scenarios", "damage_scenario_id"},
 				}
 				var queuedKeys []string
 				var queuedIDs []string
@@ -376,7 +377,7 @@ func TestAttachmentsIntegration(t *testing.T) {
 						if location := w.Header().Get("Location"); location != attachments+"/"+meta.ID {
 							t.Fatalf("incorrect attachment location: %s", location)
 						}
-						parents := map[string]string{"asset_id": meta.AssetID, "item_definition_id": meta.ItemID}
+						parents := map[string]string{"asset_id": meta.AssetID, "damage_scenario_id": meta.DamageID, "item_definition_id": meta.ItemID}
 						for column, value := range parents {
 							want := ""
 							if column == kind.column {

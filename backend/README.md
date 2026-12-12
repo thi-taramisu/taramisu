@@ -162,10 +162,10 @@ API logs: `docker compose --env-file ../iam/.env --env-file ../storage/.env -f .
 ## Item and element attachments
 
 Use `/api/v1/projects/{project_id}/{elements}/{element_id}/attachments` to list or upload
-supporting files for an item or one of its elements, where `{elements}` is `item-definitions`
-or `assets`. Upload one multipart field named `file` per request. Each file may be up to 10 MiB
-and must be PDF, PNG, JPEG, GIF, WebP, or plain text. Listing supports `limit` (1–100, default
-100) and `offset` (default 0).
+supporting files for an item or one of its elements, where `{elements}` is `item-definitions`,
+`assets`, or `damage-scenarios`. Upload one multipart field named `file` per request. Each file
+may be up to 10 MiB and must be PDF, PNG, JPEG, GIF, WebP, or plain text. Listing supports
+`limit` (1–100, default 100) and `offset` (default 0).
 
 GET and DELETE on the same path with `/{attachment_id}` download or remove that attachment.
 List and download require project read permission. Upload and delete require edit permission.
