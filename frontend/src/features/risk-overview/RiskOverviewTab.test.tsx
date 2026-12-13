@@ -34,7 +34,6 @@ describe('risk overview', () => {
     const levels = main().getAllByRole('button', { name: /^Risk \d:/ }).map((button) => button.textContent)
     // Risk value, then its number of threat scenarios.
     expect(levels).toEqual(['51', '43', '33', '21', '11'])
-    expect(main().getByText('3 not rated')).toBeInTheDocument()
   })
 
   it('narrows the list to a field or a risk value and shows everything again', async () => {

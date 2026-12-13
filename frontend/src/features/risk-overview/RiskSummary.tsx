@@ -11,7 +11,6 @@ import { isSameFilter, matchesFilter, type RatedThreat, type RiskFilter } from '
 interface RiskSummaryProps {
   /** The counted threat scenarios; only those with an open treatment while `openOnly` is set. */
   threats: RatedThreat[]
-  notRated: number
   filter: RiskFilter | null
   onFilter: (filter: RiskFilter | null) => void
   /** Number of threat scenarios whose treatment is open. */
@@ -23,7 +22,7 @@ interface RiskSummaryProps {
 const focusRing = 'outline-none focus-visible:ring-3 focus-visible:ring-ring/50'
 
 /** Where the threat scenarios sit in the risk matrix and how many have each risk value; both narrow the list below. */
-export function RiskSummary({ threats, notRated, filter, onFilter, open, openOnly, onOpenOnly }: RiskSummaryProps) {
+export function RiskSummary({ threats, filter, onFilter, open, openOnly, onOpenOnly }: RiskSummaryProps) {
   const { t } = useTranslation()
   const count = (of: RiskFilter) => threats.filter((threat) => matchesFilter(threat, of)).length
   const toggle = (next: RiskFilter) => onFilter(isSameFilter(filter, next) ? null : next)
@@ -63,7 +62,13 @@ export function RiskSummary({ threats, notRated, filter, onFilter, open, openOnl
         }}
       />
       <div className="min-w-52 flex-1 space-y-1">
-        <h2 className="px-2 text-[10px] font-medium tracking-wide text-muted-foreground uppercase">{t('ui:risk')}</h2>
+        {/* A fixed height, so nothing moves when a filter is set. */}
+        <div className="flex h-6 items-center justify-between px-2">
+          <h2 className="text-[10px] font-medium tracking-wide text-muted-foreground uppercase">{t('ui:risk')}</h2>
+          {(filter || openOnly) && (
+            <Button type="button" variant="ghost" size="xs" className="-mr-2 text-muted-foreground" onClick={() => { onFilter(null); onOpenOnly(false) }}>{t('ui:riskSummary.showAll')}</Button>
+          )}
+        </div>
         <ul>
           {levels.map((level) => {
             const selected = isSameFilter(filter, { risk: level.risk })
@@ -98,11 +103,6 @@ export function RiskSummary({ threats, notRated, filter, onFilter, open, openOnl
             <span>{t('ui:riskSummary.treatmentOpen')}</span>{' '}
             <span className="tabular-nums">{open}</span>
           </button>
-        </div>
-        {/* A fixed height, so nothing moves when a filter is set. */}
-        <div className="flex h-7 items-center justify-between px-2 text-xs text-muted-foreground">
-          {notRated > 0 && <span>{t('ui:riskSummary.notRated', { count: notRated })}</span>}
-          {(filter || openOnly) && <Button type="button" variant="ghost" size="xs" className="-mr-2 ml-auto" onClick={() => { onFilter(null); onOpenOnly(false) }}>{t('ui:riskSummary.showAll')}</Button>}
         </div>
       </div>
     </section>
