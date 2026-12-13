@@ -1,4 +1,9 @@
 {
+  "memberGroup": "Group",
+  "memberUserAccount": "User account",
+  "memberStatus": "Status",
+  "memberDeleted": "Deleted",
+  "memberDeactivated": "Deactivated",
   "chooseProjectFile": "Choose file",
   "downloadStarted": "Download started.",
   "invalidProjectField": "The project file contains an invalid value or reference at {{field}}.",

@@ -47,6 +47,21 @@ it('adds a directory group and reloads the server assignments while protecting t
   expect(screen.getByLabelText('Remove Group · Team')).toBeEnabled()
 })
 
+it('labels unavailable principals and lets the owner select them for removal', async () => {
+  open('OWNER', async () => Response.json([
+    owner,
+    { ...owner, id: 'disabled', role: 'EDITOR', email: 'lee@example.com', directory_status: 'deactivated' },
+    { ...owner, id: 'deleted', role: 'VIEWER', email: undefined, directory_status: 'deleted' },
+    { ...group, directory_status: 'deleted' },
+  ]))
+  for (const [label, status] of [['User account', 'Deleted'], ['Group', 'Deleted'], ['lee@example.com', 'Deactivated']]) {
+    const row = await screen.findByRole('row', { name: new RegExp(label) })
+    expect(within(row).getByRole('cell', { name: label })).toBeVisible()
+    expect(within(row).getByRole('cell', { name: status })).toBeVisible()
+    expect(screen.getByLabelText(`Remove ${label}`)).toBeEnabled()
+  }
+})
+
 it('allows a viewer to remove only their own assignment', async () => {
   open('VIEWER', async (req) => Response.json(new URL(req.url).pathname === '/api/v1/me'
     ? { id: 'me' } : [{ ...owner, role: 'VIEWER' }, group]), null)
