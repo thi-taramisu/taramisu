@@ -1,24 +1,39 @@
 import { useTranslation } from 'react-i18next'
-import { Check, TriangleAlert } from 'lucide-react'
+import { Check, ChevronRight, TriangleAlert } from 'lucide-react'
+import { Link } from 'react-router-dom'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
+import { RiskBadge } from '../items/RiskBadge'
 import type { Step, StepCoverage } from './coverage'
 
 /** The steps of the TARA in their order with what they cover; the selected one narrows the list below to its gaps. */
-export function CoverageSteps({ steps, selected, onSelect }: { steps: StepCoverage[]; selected: Step; onSelect: (step: Step) => void }) {
+export function CoverageSteps({ projectId, steps, risk, selected, onSelect }: { projectId: string; steps: StepCoverage[]; risk: number | null; selected: Step; onSelect: (step: Step) => void }) {
   const { t } = useTranslation()
+  const heading = 'text-[11px] font-medium tracking-wide text-muted-foreground uppercase'
   return (
-    <section aria-label={t('navigation.tabs.coverage')} className="@container rounded-lg border p-3">
-      <ol>
+    <section aria-label={t('navigation.tabs.coverage')} className="@container overflow-hidden rounded-lg border">
+      <div aria-hidden="true" className={cn('flex h-9 items-center justify-between border-b pr-13 pl-5', heading)}>
+        <span>{t('ui:coverage.stepHeading')}</span>
+        <span>{t('ui:coverage.coveredHeading')}</span>
+      </div>
+      <ol className="p-3">
         {steps.map((coverage, index) => (
           <StepRow key={coverage.step} coverage={coverage} number={index + 1} last={index === steps.length - 1} selected={coverage.step === selected} onSelect={() => onSelect(coverage.step)} />
         ))}
       </ol>
+      {risk !== null && (
+        <Link to={`/projects/${projectId}/risk-overview`} className="flex min-h-11 items-center gap-3 border-t bg-muted/30 px-5 py-2 text-sm outline-none hover:bg-muted/60 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset">
+          <RiskBadge value={risk} prefix="" />
+          <span className="flex-1 font-medium">{t('ui:coverage.highestRisk')}</span>
+          <span className="text-muted-foreground">{t('navigation.tabs.riskOverview')}</span>
+          <ChevronRight aria-hidden="true" className="size-3.5 shrink-0 text-muted-foreground" />
+        </Link>
+      )}
     </section>
   )
 }
 
-function StepRow({ coverage: { step, total, covered, hints, status }, number, last, selected, onSelect }: { coverage: StepCoverage; number: number; last: boolean; selected: boolean; onSelect: () => void }) {
+function StepRow({ coverage: { step, total, covered, elements, hints, status }, number, last, selected, onSelect }: { coverage: StepCoverage; number: number; last: boolean; selected: boolean; onSelect: () => void }) {
   const { t } = useTranslation()
   const label = t(`ui:coverage.steps.${step}.label`)
   const notStarted = status === 'NOT_STARTED'
@@ -44,8 +59,8 @@ function StepRow({ coverage: { step, total, covered, hints, status }, number, la
         >
           {status === 'DONE' ? <Check aria-hidden="true" className="size-3.5" /> : number}
         </span>
-        <span className="grid min-w-0 flex-1 @lg:grid-cols-[10rem_1fr] @lg:items-baseline @lg:gap-3">
-          <span className={cn('truncate font-medium', notStarted && 'text-muted-foreground')}>{label}</span>
+        <span className="grid min-w-0 flex-1 @lg:grid-cols-[11rem_1fr] @lg:items-baseline @lg:gap-3">
+          <span className={cn('truncate font-medium', notStarted && 'text-muted-foreground')}>{label}{elements ? <span className="ml-1.5 text-xs font-normal text-muted-foreground tabular-nums">{elements}</span> : null}</span>
           <span className="truncate text-xs text-muted-foreground">{t(`ui:coverage.steps.${step}.measure`)}</span>
         </span>
         {notStarted ? (

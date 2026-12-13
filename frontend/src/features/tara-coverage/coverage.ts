@@ -6,8 +6,15 @@ import { IMPACT_CATEGORIES } from '../damage-scenarios/impactScale'
 import { rateThreat } from '../risk-overview/riskOverview'
 
 /** The steps of a TARA in their order. Each is done for all items before the next one starts. */
-export const STEPS = ['assets', 'damageScenarios', 'impact', 'threatScenarios', 'attackPaths', 'feasibility', 'treatment'] as const
+export const STEPS = ['items', 'assets', 'damageScenarios', 'impact', 'threatScenarios', 'attackPaths', 'feasibility', 'treatment'] as const
 export type Step = (typeof STEPS)[number]
+
+/** Fields an item definition needs to be complete, marked * on its Definition tab. */
+const DEFINITION_FIELDS = [
+  { key: 'boundary', label: 'ui:boundary' },
+  { key: 'functions', label: 'ui:functions' },
+  { key: 'operational_environment', label: 'ui:operationalEnvironment' },
+] as const
 
 /** An element the step is still missing for, or that needs a look although the step counts it as covered. */
 export interface Finding {
@@ -16,7 +23,7 @@ export interface Finding {
   /** Tab of the element where the step is done. */
   tab: string
   /** What exactly is missing, if the step alone does not say it. */
-  detail?: { kind: 'UNRATED'; categories: ImpactCategory[] } | { kind: 'UNUSED_PROPERTIES'; properties: CiaProperty[] } | { kind: 'UNASSIGNED' }
+  detail?: { kind: 'INCOMPLETE'; fields: string[] } | { kind: 'UNRATED'; categories: ImpactCategory[] } | { kind: 'UNUSED_PROPERTIES'; properties: CiaProperty[] } | { kind: 'UNASSIGNED' }
 }
 
 export interface StepCoverage {
@@ -24,13 +31,15 @@ export interface StepCoverage {
   /** Elements the step needs something for, and how many of them have it. */
   total: number
   covered: number
+  /** Elements that exist of the type the step adds; undefined for ratings and decisions. */
+  elements?: number
   items: { item: EntityRef; gaps: Finding[]; hints: Finding[] }[]
   hints: number
   /** Not started: nothing is done and an earlier step is open, so its gaps are not due yet. */
   status: 'DONE' | 'OPEN' | 'NOT_STARTED'
 }
 
-type ItemStep = { total: number; gaps: Finding[]; hints?: Finding[] }
+type ItemStep = { total: number; elements?: number; gaps: Finding[]; hints?: Finding[] }
 
 const finding = (type: EntityType, tab: string) => (entity: EntityRef): Finding => ({ type, entity, tab })
 
@@ -38,15 +47,22 @@ const unassigned = (type: EntityType, elements: EntityRef[]): Finding[] =>
   elements.map((entity) => ({ type, entity, tab: 'relations', detail: { kind: 'UNASSIGNED' } }))
 
 /** A step is covered once the elements of the step before lead on: an asset to a damage scenario, a threat scenario to an attack path. */
-function stepsOf({ item, assets, damageScenarios, threatScenarios, attackPaths }: ItemAnalysis): Record<Step, ItemStep> {
+function stepsOf({ item, definition, assets, damageScenarios, threatScenarios, attackPaths }: ItemAnalysis): Record<Step, ItemStep> {
+  const missingFields = DEFINITION_FIELDS.filter(({ key }) => !definition[key]?.trim()).map(({ label }) => label)
   const propertiesWithDamage = (assetId: string) => damageScenarios.flatMap(({ causes }) => causes.filter((cause) => cause.assetId === assetId).map(({ property }) => property))
   const hasDamage = (asset: EntityRef) => propertiesWithDamage(asset.id).length > 0
   const linkedPaths = new Set(threatScenarios.flatMap(({ risks }) => risks.attackPaths.map((path) => path.id)))
   const atRisk = threatScenarios.filter((threat) => rateThreat(threat, threat.risks, threat.treatment) !== null)
   return {
-    assets: { total: 1, gaps: assets.length ? [] : [finding('items', 'assets')(item)] },
+    items: {
+      total: 1,
+      elements: 1,
+      gaps: missingFields.length ? [{ type: 'items', entity: item, tab: '', detail: { kind: 'INCOMPLETE', fields: missingFields } }] : [],
+    },
+    assets: { total: 1, elements: assets.length, gaps: assets.length ? [] : [finding('items', 'assets')(item)] },
     damageScenarios: {
       total: assets.length,
+      elements: damageScenarios.length,
       gaps: assets.filter((asset) => !hasDamage(asset)).map(finding('assets', 'relations')),
       hints: [
         ...assets.filter(hasDamage).flatMap((asset): Finding[] => {
@@ -66,11 +82,13 @@ function stepsOf({ item, assets, damageScenarios, threatScenarios, attackPaths }
     },
     threatScenarios: {
       total: damageScenarios.length,
+      elements: threatScenarios.length,
       gaps: damageScenarios.filter((damage) => damage.threatScenarios.length === 0).map(finding('damage-scenarios', 'relations')),
       hints: unassigned('threat-scenarios', threatScenarios.filter(({ risks }) => risks.damageScenarios.length === 0)),
     },
     attackPaths: {
       total: threatScenarios.length,
+      elements: attackPaths.length,
       gaps: threatScenarios.filter(({ risks }) => risks.attackPaths.length === 0).map(finding('threat-scenarios', 'relations')),
       hints: unassigned('attack-paths', attackPaths.filter((path) => !linkedPaths.has(path.id))),
     },
@@ -93,11 +111,18 @@ export function coverageOf(project: ItemAnalysis[]): StepCoverage[] {
     const done = total > 0 && covered === total
     const status = done ? 'DONE' : covered === 0 && (earlierOpen || total === 0) ? 'NOT_STARTED' : 'OPEN'
     earlierOpen ||= !done
-    return { step, total, covered, items: items.filter(({ gaps, hints }) => gaps.length + hints.length > 0), hints: sum(items.map(({ hints }) => hints.length)), status }
+    const elements = byItem.some(({ steps }) => steps[step].elements !== undefined) ? sum(byItem.map(({ steps }) => steps[step].elements ?? 0)) : undefined
+    return { step, total, covered, elements, items: items.filter(({ gaps, hints }) => gaps.length + hints.length > 0), hints: sum(items.map(({ hints }) => hints.length)), status }
   })
 }
 
 /** The step to work on: the first with gaps, then the first with hints. */
 export function currentStep(steps: StepCoverage[]): Step {
   return (steps.find(({ status }) => status === 'OPEN') ?? steps.find(({ hints }) => hints > 0) ?? steps[steps.length - 1]).step
+}
+
+/** Highest risk value of the project, null while nothing has one. */
+export function highestRisk(project: ItemAnalysis[]): number | null {
+  const risks = project.flatMap(({ threatScenarios }) => threatScenarios.flatMap((threat) => rateThreat(threat, threat.risks, threat.treatment)?.risk ?? []))
+  return risks.length ? Math.max(...risks) : null
 }

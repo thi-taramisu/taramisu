@@ -631,7 +631,19 @@
     "hintTitle_other": "{{count, number}} Hinweise",
     "unrated": "Nicht bewertet: {{categories}}",
     "unusedProperties": "Ohne Schadensszenario: {{properties}}",
+    "stepHeading": "Schritt",
+    "coveredHeading": "Abgedeckt",
+    "next": "Als Nächstes",
+    "stepNumber": "Schritt {{number}}",
+    "highestRisk": "Höchstes Risiko",
+    "incomplete": "Fehlt: {{fields}}",
     "steps": {
+      "items": {
+        "label": "Items",
+        "measure": "Vollständig definierte Items",
+        "gap": "Items mit unvollständiger Definition",
+        "question": "Was wird betrachtet, und wo liegen die Grenzen?"
+      },
       "assets": {
         "label": "Assets",
         "measure": "Items mit Assets",

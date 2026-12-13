@@ -5,6 +5,7 @@ import { createMockItemApi } from '../../api/mocks/mockItemApi'
 import { renderApp } from '../../test/renderApp'
 
 const page = '/projects/headlamp'
+const gateway = { name: 'Gateway', scope_type: 'ITEM' as const, boundary: 'Gateway ECU', functions: 'Routes messages', operational_environment: 'Passenger car' }
 const withTelematics = () => createMockItemApi(undefined, [telematicsItem()])
 const main = () => within(screen.getByRole('main'))
 const steps = () => within(main().getByRole('region', { name: 'Coverage' }))
@@ -20,6 +21,7 @@ describe('coverage', () => {
 
     const names = steps().getAllByRole('listitem').map((row) => within(row).getAllByRole('button')[0].getAttribute('aria-label'))
     expect(names).toEqual([
+      'Items: 2 of 2',
       'Assets: 2 of 2',
       'Damage Scenarios: 4 of 7',
       'Impact: 4 of 6',
@@ -63,9 +65,26 @@ describe('coverage', () => {
     expect(rows('No open points')).toEqual([expect.stringMatching(/^TS-2 .*Unassigned$/), expect.stringMatching(/^TS-3 .*Unassigned$/)])
   })
 
+  it('starts with the definition of the items', async () => {
+    const api = createMockItemApi()
+    await api.items.create('headlamp', { name: 'Gateway', scope_type: 'ITEM', boundary: 'Gateway ECU' })
+    renderApp(page, api)
+    await ready()
+
+    expect(step(/^Items: 1 of 2/)).toHaveAttribute('aria-pressed', 'true')
+    expect(rows('Items with an incomplete definition')).toEqual([expect.stringMatching(/^GatewayMissing: .*unctions, .*nvironment$/)])
+  })
+
+  it('links the highest risk to the risk overview', async () => {
+    renderApp(page, withTelematics())
+    await ready()
+
+    expect(steps().getByRole('link', { name: /^5\s*Highest risk/ })).toHaveAttribute('href', '/projects/headlamp/risk-overview')
+  })
+
   it('starts with the assets and leaves the later steps as not started', async () => {
     const api = createMockItemApi()
-    const { id } = await api.items.create('headlamp', { name: 'Gateway', scope_type: 'ITEM' })
+    const { id } = await api.items.create('headlamp', gateway)
     await api.items.delete('headlamp', 'i-01')
     renderApp(page, api)
     await ready()
@@ -77,7 +96,7 @@ describe('coverage', () => {
 
   it('keeps the damage scenarios as the next step once the assets are defined', async () => {
     const api = createMockItemApi()
-    const { id } = await api.items.create('headlamp', { name: 'Gateway', scope_type: 'ITEM' })
+    const { id } = await api.items.create('headlamp', gateway)
     await api.items.delete('headlamp', 'i-01')
     await api.content.addAsset('headlamp', id, { name: 'Routing table', properties: ['I'] })
     renderApp(page, api)
