@@ -307,7 +307,6 @@
   "membersChangeSaved": "Mitgliedschaftsänderung gespeichert.",
   "membersLoadError": "Projektmitglieder konnten nicht geladen werden.",
   "notImplemented": "{{title}}: noch nicht implementiert",
-  "selectTreeElement": "Wähle ein Element in der Baumansicht aus",
   "graphView": "Graphansicht",
   "targetedRelation": "direkt betroffen",
   "viaDamageRelation": "über Schadensszenario",

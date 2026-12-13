@@ -104,10 +104,11 @@ export function WorkspaceLayout() {
             <h2 className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">{t('navigation.projectElements')}</h2>
             <NewElementMenu projectId={projectId} disabled={!canEdit} />
           </div>
-          {tree.data ? (
+          {project.data && tree.data ? (
             <Filetree
               nodes={tree.data}
               projectId={projectId}
+              projectName={project.data.name}
               onLink={canEdit ? linkFromTree : undefined}
               onDelete={canEdit ? setDeleting : undefined}
               canLinkTo={(target) => target.type !== 'assets' || !withoutProperties.has(target.id)}

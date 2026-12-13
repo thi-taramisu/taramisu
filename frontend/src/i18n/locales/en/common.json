@@ -1,6 +1,7 @@
 {
   "language": "Language",
   "navigation": {
+    "project": "Project",
     "projects": "Projects",
     "archive": "Archive",
     "documentation": "Documentation",
@@ -42,7 +43,9 @@
       "relations": "Relations",
       "impact": "Impact",
       "treatment": "Treatment",
-      "rating": "Rating"
+      "rating": "Rating",
+      "riskOverview": "Risk Overview",
+      "coverage": "Coverage"
     },
     "unassigned": "Unassigned",
     "unassignedIn": "in {{name}},",

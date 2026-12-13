@@ -24,6 +24,8 @@ test('creates, renames and deletes a project', async ({ page }) => {
   await page.getByRole('banner').getByRole('link', { name: 'Brake controller' }).click()
   await expect(page).toHaveURL(/\/projects\/[^/]+$/)
   await page.getByRole('banner').getByRole('link', { name: 'Projects' }).click()
+  // The workspace links the project by the same name in the tree and the breadcrumbs, so wait until it is left.
+  await expect(page.getByRole('heading', { name: 'Projects', exact: true })).toBeVisible()
   const row = page.getByRole('link', { name: 'Brake controller', exact: true })
   await expect(row).toContainText('TARA of the brake controller')
 

@@ -31,7 +31,7 @@ describe('Spotlight search', () => {
     await waitForSearch(dialog)
     await user.click(await resultList(dialog).findByRole('option', { name: /Spotlight project/ }))
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-    expect(await screen.findByText('Spotlight project')).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Spotlight project' })).toBeInTheDocument()
     await user.click(screen.getByRole('link', { name: 'Projects' }))
     expect(await screen.findByRole('button', { name: 'Actions for Spotlight project' })).toBeInTheDocument()
   })
@@ -222,7 +222,7 @@ describe('Spotlight search', () => {
     await user.click(await resultList(dialog).findByRole('option', { name: /Battery Security/ }))
     expect(screen.getByTestId('location')).toHaveTextContent('/projects/battery-security')
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-    expect(await screen.findByText('Battery Security')).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Battery Security' })).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Page not found' })).not.toBeInTheDocument()
     // Every project has its settings, not only the example project.
     expect(screen.getByRole('link', { name: 'Settings' })).toHaveAttribute('href', '/projects/battery-security/settings')

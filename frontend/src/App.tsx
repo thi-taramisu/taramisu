@@ -23,6 +23,7 @@ import { ItemRisksTab } from './features/items/ItemRisksTab'
 import { GeneralSettings } from './features/project-settings/GeneralSettings'
 import { MembersSettings } from './features/project-settings/MembersSettings'
 import { AssistantProvider } from './features/assistant/AssistantProvider'
+import { ProjectPage } from './features/projects/ProjectPage'
 import { SearchProvider } from './features/search/SearchProvider'
 import { ThreatScenarioDefinitionTab } from './features/threat-scenarios/ThreatScenarioDefinitionTab'
 import { ThreatScenarioPage } from './features/threat-scenarios/ThreatScenarioPage'
@@ -93,7 +94,10 @@ export default function App(props: SessionDataOptions) {
             <Route path="members" element={<MembersSettings />} />
           </Route>
           <Route path="/projects/:projectId" element={<WorkspaceLayout />}>
-            <Route index element={<Placeholder title={t('ui:selectTreeElement')} />} />
+            <Route element={<ProjectPage />}>
+              <Route index element={<Placeholder title={t('navigation.tabs.riskOverview')} />} />
+              <Route path="coverage" element={<Placeholder title={t('navigation.tabs.coverage')} />} />
+            </Route>
             {(Object.keys(ENTITY_TYPES) as EntityType[]).map((type) => (
               <Route key={type} path={`${type}/:entityId`} element={PAGES[type] ?? <EntityPage type={type} />}>
                 {ENTITY_TYPES[type].tabs.map(({ path }) => {

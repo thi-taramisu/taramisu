@@ -307,7 +307,6 @@
   "membersChangeSaved": "Membership change saved.",
   "membersLoadError": "Could not load project members.",
   "notImplemented": "{{title}}: not implemented yet",
-  "selectTreeElement": "Select an element in the tree",
   "graphView": "Graph view",
   "targetedRelation": "targeted",
   "viaDamageRelation": "via damage",
