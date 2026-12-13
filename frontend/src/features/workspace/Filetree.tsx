@@ -1,12 +1,12 @@
-import { useId, useMemo, useRef, useState, type KeyboardEvent } from 'react'
+import { useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
-import { ChevronRight, Inbox } from 'lucide-react'
+import { ChevronRight, FolderKanban, Inbox } from 'lucide-react'
 import { matchPath, useLocation } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import type { EntityType, TreeNode } from '../../api/models/tree'
-import { ENTITY_TYPES, entityPath, entityTitle, nodesBelow, findNodePaths, selectedHierarchyPath, hierarchyPathKey, hierarchySearch, sharedNodeKeys } from './entities'
-import { FiletreeLink } from './FiletreeLink'
+import { ENTITY_TYPES, entityPath, entityTitle, nodesBelow, findNodePaths, selectedHierarchyPath, hierarchyPathKey, hierarchySearch, projectSearch, sharedNodeKeys } from './entities'
+import { FiletreeLink, FiletreeRowLink } from './FiletreeLink'
 import { FiletreeDeleteZone } from './FiletreeDeleteZone'
 import { FiletreeDragPreview } from './FiletreeDragPreview'
 import { ENTITY_ICONS } from './entityIcons'
@@ -176,8 +176,62 @@ function FiletreeUnassigned({ item, nodes, projectId, selectedPath, search, ance
   )
 }
 
+interface ProjectProps extends Pick<BranchProps, 'projectId' | 'selectedPath' | 'search' | 'activeKey' | 'onKeyDown'> {
+  name: string
+  items: readonly TreeNode[]
+  /** Rows of the items. */
+  children: ReactNode
+}
+
+/** The project at the top of the tree; it has a page but is no element, so it cannot be dragged or linked. */
+function FiletreeProject({ name, items, projectId, selectedPath, search, activeKey, onKeyDown, children }: ProjectProps) {
+  const { t } = useTranslation()
+  const [expanded, setExpanded] = useExpanded(items, projectId, selectedPath, `${selectedPath}:${activeKey}`)
+  const selected = !matchPath('/projects/:projectId/:type/:entityId/*', selectedPath)
+
+  return (
+    <Collapsible asChild open={expanded} onOpenChange={setExpanded}>
+      <li>
+        <div data-filetree-row className="flex min-w-0 items-center gap-0.5 rounded-md">
+          {items.length > 0 ? (
+            <CollapsibleTrigger asChild>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-xs"
+                className="size-6 rounded-md"
+                aria-label={t(expanded ? 'navigation.collapseElement' : 'navigation.expandElement', { name })}
+                onKeyDown={onKeyDown}
+              >
+                <BranchChevron expanded={expanded} />
+              </Button>
+            </CollapsibleTrigger>
+          ) : <span aria-hidden="true" className="w-6 shrink-0" />}
+          <FiletreeRowLink
+            to={{ pathname: `/projects/${projectId}`, search: projectSearch(search) }}
+            title={`${t('navigation.project')}: ${name}`}
+            name={name}
+            selected={selected}
+            icon={FolderKanban}
+            onKeyDown={onKeyDown}
+          />
+        </div>
+        {items.length > 0 && (
+          <CollapsibleContent asChild forceMount hidden={!expanded}>
+            <ul className="mt-[3px] ml-3 space-y-[3px] border-l border-sidebar-border pl-1">{children}</ul>
+          </CollapsibleContent>
+        )}
+      </li>
+    </Collapsible>
+  )
+}
+
 /** Disclosure navigation: native Tab/Enter/Space, with optional arrow-key navigation. */
-export function Filetree({ nodes, projectId, onLink, onDelete, canLinkTo }: { nodes: readonly TreeNode[]; projectId: string } & FiletreeDragProps) {
+export function Filetree({ nodes, projectId, projectName, onLink, onDelete, canLinkTo }: {
+  nodes: readonly TreeNode[]
+  projectId: string
+  projectName: string
+} & FiletreeDragProps) {
   const { t } = useTranslation()
   const [drag, setDrag] = useState<TreeDrag>()
   const [preview, setPreview] = useState<TreeDrag>()
@@ -236,15 +290,16 @@ export function Filetree({ nodes, projectId, onLink, onDelete, canLinkTo }: { no
     target?.focus()
   }
 
-  if (nodes.length === 0) return <p className="px-2 py-3 text-sm text-muted-foreground">{t('ui:noElements')}</p>
-
   return (
     <DragContext.Provider value={{ drag, setDrag, onLink, onDelete, canLinkTo, renderPreview, clearPreview: () => setPreview(undefined) }}>
       <ul ref={root} className="space-y-[3px]">
-        {nodes.map((node) => (
-          <FiletreeBranch key={`${node.type}/${node.id}`} node={node} ancestors={[]} shared={shared} activeKey={activeKey} projectId={projectId} selectedPath={selectedPath} search={search} onKeyDown={handleKeyDown} />
-        ))}
+        <FiletreeProject name={projectName} items={nodes} activeKey={activeKey} projectId={projectId} selectedPath={selectedPath} search={search} onKeyDown={handleKeyDown}>
+          {nodes.map((node) => (
+            <FiletreeBranch key={`${node.type}/${node.id}`} node={node} ancestors={[]} shared={shared} activeKey={activeKey} projectId={projectId} selectedPath={selectedPath} search={search} onKeyDown={handleKeyDown} />
+          ))}
+        </FiletreeProject>
       </ul>
+      {nodes.length === 0 && <p className="px-2 py-3 text-sm text-muted-foreground">{t('ui:noElements')}</p>}
       <FiletreeDeleteZone />
       <FiletreeDragPreview drag={preview} ref={previewCard} />
     </DragContext.Provider>

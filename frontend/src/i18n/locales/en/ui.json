@@ -289,7 +289,6 @@
   "membersLoadError": "Could not load project members.",
   "exampleMembersHint": "Member management is available for backend projects.",
   "notImplemented": "{{title}}: not implemented yet",
-  "selectTreeElement": "Select an element in the tree",
   "graphView": "Graph view",
   "supportingFiles": "Supporting files",
   "supportingFilesHint": "sketches, architecture, interface lists · optional, never a substitute for the written definition",

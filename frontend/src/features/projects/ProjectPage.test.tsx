@@ -1,0 +1,50 @@
+import { screen, within } from '@testing-library/react'
+import { describe, expect, it } from 'vitest'
+import { renderApp } from '../../test/renderApp'
+
+const project = '/projects/headlamp'
+const name = 'Headlamp System'
+const tree = () => within(screen.getByRole('navigation', { name: 'Project elements' }))
+const tabs = () => within(screen.getByRole('navigation', { name: 'Project tabs' }))
+const steps = () => within(screen.getByRole('navigation', { name: 'Breadcrumbs' })).getAllByRole('listitem').map((step) => step.textContent)
+
+describe('project page', () => {
+  it('is selected with its risk overview when a project is opened', async () => {
+    const { user } = renderApp('/projects')
+    await user.click(await screen.findByRole('link', { name: `${name} (example)` }))
+
+    expect(await screen.findByRole('heading', { name, level: 1 })).toBeInTheDocument()
+    expect(screen.getByTestId('location')).toHaveTextContent(/^\/projects\/headlamp$/)
+    expect(await tree().findByRole('link', { name })).toHaveAttribute('aria-current', 'page')
+    expect(tree().getByRole('link', { name: 'Headlamp system' })).not.toHaveAttribute('aria-current')
+    expect(tabs().getByRole('link', { name: 'Risk Overview' })).toHaveAttribute('aria-current', 'page')
+    expect(steps()).toEqual([name, '/Risk Overview'])
+    expect(screen.getByText('Risk Overview: not implemented yet')).toBeInTheDocument()
+  })
+
+  it('switches between its subpages and stays selected in the tree', async () => {
+    const { user } = renderApp(project)
+    await screen.findByRole('heading', { name, level: 1 })
+
+    await user.click(tabs().getByRole('link', { name: 'Coverage' }))
+    expect(screen.getByTestId('location')).toHaveTextContent(`${project}/coverage`)
+    expect(tabs().getByRole('link', { name: 'Coverage' })).toHaveAttribute('aria-current', 'page')
+    expect(tabs().getByRole('link', { name: 'Risk Overview' })).not.toHaveAttribute('aria-current')
+    expect(steps()).toEqual([name, '/Coverage'])
+    expect(screen.getByText('Coverage: not implemented yet')).toBeInTheDocument()
+    expect(await tree().findByRole('link', { name })).toHaveAttribute('aria-current', 'page')
+
+    await user.click(tabs().getByRole('link', { name: 'Risk Overview' }))
+    expect(screen.getByTestId('location')).toHaveTextContent(/^\/projects\/headlamp$/)
+    expect(steps()).toEqual([name, '/Risk Overview'])
+  })
+
+  it('is reached from an element through the breadcrumbs', async () => {
+    const { user } = renderApp(`${project}/items/i-01`)
+    await screen.findByRole('heading', { name: 'Headlamp system' })
+
+    await user.click(await within(screen.getByRole('navigation', { name: 'Breadcrumbs' })).findByRole('link', { name }))
+    expect(screen.getByRole('heading', { name, level: 1 })).toBeInTheDocument()
+    expect(tree().getByRole('link', { name })).toHaveAttribute('aria-current', 'page')
+  })
+})

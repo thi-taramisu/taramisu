@@ -41,6 +41,14 @@ export function entityPath(projectId: string, type: EntityType, id: string) {
   return `/projects/${projectId}/${type}/${id}`
 }
 
+/** Query of a link to the project page: the choice between hierarchy paths and the owning item only apply to elements. */
+export function projectSearch(search: string): string {
+  const params = new URLSearchParams(search)
+  params.delete('hierarchy')
+  params.delete('itemId')
+  return params.size ? `?${params}` : ''
+}
+
 /** Everything the tree shows below a node: its children and, for items, the "Unassigned" section. */
 export function nodesBelow(node: TreeNode): TreeNode[] {
   return [...(node.children ?? []), ...(node.unassigned ?? [])]

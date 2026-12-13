@@ -289,7 +289,6 @@
   "membersLoadError": "Projektmitglieder konnten nicht geladen werden.",
   "exampleMembersHint": "Die Mitgliederverwaltung ist für Backend-Projekte verfügbar.",
   "notImplemented": "{{title}}: noch nicht implementiert",
-  "selectTreeElement": "Wähle ein Element in der Baumansicht aus",
   "graphView": "Graphansicht",
   "supportingFiles": "Ergänzende Dateien",
   "supportingFilesHint": "Skizzen, Architektur, Schnittstellenlisten · optional, kein Ersatz für die schriftliche Definition",

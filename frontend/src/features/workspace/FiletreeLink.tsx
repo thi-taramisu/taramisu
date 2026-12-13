@@ -1,27 +1,48 @@
 import { useTranslation } from 'react-i18next'
 import { useEffect, useRef, type ComponentType, type KeyboardEventHandler } from 'react'
-import { NavLink } from 'react-router-dom'
+import { Link, type To } from 'react-router-dom'
 import type { TreeNode } from '../../api/models/tree'
 import { entityPath, formatEntityId } from './entities'
 
-interface FiletreeLinkProps {
-  itemId?: string
-  node: TreeNode
-  projectId: string
+interface RowLinkProps {
+  to: To
+  title: string
+  name: string
+  /** Display ID, only in the accessible name. */
+  code?: string
   selected: boolean
-  search: string
   icon: ComponentType<{ className?: string; 'aria-hidden'?: boolean }>
   onKeyDown: KeyboardEventHandler<HTMLAnchorElement>
   /** False in a draggable row: Safari drags a link with its own preview of the address and ignores the drag card. */
   draggable?: false
 }
 
-export function FiletreeLink({ node, projectId, search, selected, icon: Icon, onKeyDown, itemId, draggable }: FiletreeLinkProps) {
+interface FiletreeLinkProps extends Pick<RowLinkProps, 'selected' | 'icon' | 'onKeyDown' | 'draggable'> {
+  itemId?: string
+  node: TreeNode
+  projectId: string
+  search: string
+}
+
+/** Link of an element in the tree. */
+export function FiletreeLink({ node, projectId, search, itemId, ...link }: FiletreeLinkProps) {
   const { t } = useTranslation()
   const params = new URLSearchParams(search)
   if (node.type === 'damage-scenarios' && itemId) params.set('itemId', itemId)
   else params.delete('itemId')
-  const displayCode = formatEntityId(node.code)
+  return (
+    <FiletreeRowLink
+      to={{ pathname: entityPath(projectId, node.type, node.id), search: params.toString() }}
+      title={`${t(`entities.${node.type}`)}: ${node.name}`}
+      name={node.name}
+      code={formatEntityId(node.code)}
+      {...link}
+    />
+  )
+}
+
+/** Link of any tree row; a label that does not fit scrolls on hover and focus. */
+export function FiletreeRowLink({ to, title, name, code, selected, icon: Icon, onKeyDown, draggable }: RowLinkProps) {
   const label = useRef<HTMLSpanElement>(null)
   const animation = useRef<Animation | null>(null)
   const interaction = useRef({ hovered: false, focused: false })
@@ -59,28 +80,26 @@ export function FiletreeLink({ node, projectId, search, selected, icon: Icon, on
   useEffect(() => () => animation.current?.cancel(), [])
 
   return (
-    <NavLink
-      to={{ pathname: entityPath(projectId, node.type, node.id), search: params.toString() }}
-      aria-current={selected ? 'page' : false}
-      title={`${t(`entities.${node.type}`)}: ${node.name}`}
+    <Link
+      to={to}
+      aria-current={selected ? 'page' : undefined}
+      title={title}
       draggable={draggable}
       onKeyDown={onKeyDown}
       onMouseEnter={() => updateScrolling('hovered', true)}
       onMouseLeave={() => updateScrolling('hovered', false)}
       onFocus={() => updateScrolling('focused', true)}
       onBlur={() => updateScrolling('focused', false)}
-      className={({ isActive }) =>
-        `group/filetree-link flex min-w-0 flex-1 items-center gap-1.5 rounded-md px-1.5 py-[5px] text-[13px] leading-[18px] outline-none hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring ${isActive && selected ? 'bg-sidebar-accent font-medium text-sidebar-accent-foreground' : ''}`
-      }
+      className={`group/filetree-link flex min-w-0 flex-1 items-center gap-1.5 rounded-md px-1.5 py-[5px] text-[13px] leading-[18px] outline-none hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring ${selected ? 'bg-sidebar-accent font-medium text-sidebar-accent-foreground' : ''}`}
     >
       <Icon aria-hidden={true} className="size-3.5 shrink-0 text-muted-foreground" />
       {/* The space sits outside the span so the accessible name reads "AS-1 Firmware"; flex layout does not render it. */}
-      {displayCode && <><span className="sr-only">{displayCode}</span>{' '}</>}
+      {code && <><span className="sr-only">{code}</span>{' '}</>}
       <span className="min-w-0 truncate motion-safe:group-hover/filetree-link:text-clip motion-safe:group-focus/filetree-link:text-clip">
         <span ref={label} className="motion-safe:group-hover/filetree-link:inline-block motion-safe:group-focus/filetree-link:inline-block">
-          {node.name}
+          {name}
         </span>
       </span>
-    </NavLink>
+    </Link>
   )
 }

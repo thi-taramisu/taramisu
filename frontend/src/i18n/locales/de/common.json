@@ -1,6 +1,7 @@
 {
   "language": "Sprache",
   "navigation": {
+    "project": "Projekt",
     "projects": "Projekte",
     "archive": "Archiv",
     "documentation": "Dokumentation",
@@ -42,7 +43,9 @@
       "relations": "Verknüpfungen",
       "impact": "Auswirkungen",
       "treatment": "Risikobehandlung",
-      "rating": "Bewertung"
+      "rating": "Bewertung",
+      "riskOverview": "Risikoübersicht",
+      "coverage": "Abdeckung"
     },
     "unassigned": "Nicht zugeordnet",
     "unassignedIn": "in {{name}},",
