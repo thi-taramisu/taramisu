@@ -120,6 +120,7 @@ src/api/
   threatScenarios.ts       # REAL: ThreatScenarioService on .../threat-scenarios, their asset property links and risks
   attackPaths.ts           # REAL: attack paths and feasibility ratings
   owners.ts                # finds the item of an element on item-scoped routes, whose page URL has only the element ID
+  itemTree.ts              # nests the elements of an item below the parents they are linked to
   pagination.ts            # reads all pages of a list route
   unwrap.ts                # turns openapi-fetch results into data or an ApiError
   projectFeatures.ts       # which element types a project can show
@@ -138,12 +139,13 @@ attack paths. Tests pass mocks through the `api` prop. Implement newly connected
 
 Project archive status comes from `archived_at` in the API. `favorite`, `owner` and `image` come from `mocks/mockProjectExtras.ts`, kept in
 memory by project ID and reset on reload; each is marked with the issue that moves it to the backend. The example project (`headlamp`) is
-served by the mock project and item APIs until it exists in the backend; the real services hand its calls to them
-(`isExampleProject` in `mocks/data/headlamp.ts`). Real items show their assets and the elements linked upwards in the tree; damage
-scenarios without an asset, threat scenarios without a damage scenario and attack paths without a threat scenario are "Unassigned", as
-in the example project. Components ask `canShowElements(projectId, type)` (`projectFeatures.ts`) per element type, e.g. to show the tabs
-built on the scenarios (Risks, asset Relations) as placeholders and to offer in "+ New" only the types the project has; `hasScenarios`
-hides the scenario columns of the asset table. All types are connected now; a new type is added there once its routes are.
+served by the mock project and item APIs until it exists in the backend; the real services hand its calls to them (`isExampleProject` in
+`mocks/data/headlamp.ts`). The tree of real items is built from the links (`itemTree.ts`) and nested as in the example project: asset,
+damage scenario, threat scenario, attack path. Damage scenarios without an asset, threat scenarios without a damage scenario and attack
+paths without a threat scenario are "Unassigned", with the elements below them. Components ask `canShowElements(projectId, type)`
+(`projectFeatures.ts`) per element type, e.g. to show the tabs built on the scenarios (Risks, asset Relations) as placeholders and to
+offer in "+ New" only the types the project has; `hasScenarios` hides the scenario columns of the asset table. All types are connected
+now; a new type is added there once its routes are.
 The E2E tests run without a backend and stub
 `/api/v1/projects`, item, asset, threat scenario and attack path routes with `e2e/support/projectsApi.ts`, `e2e/support/itemsApi.ts`,
 `e2e/support/assetsApi.ts` and `e2e/support/threatScenariosApi.ts`. Components never import from `mocks/` except for data that has no
