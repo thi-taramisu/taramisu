@@ -19,7 +19,7 @@ describe('project page', () => {
     expect(tree().getByRole('link', { name: 'Headlamp system' })).not.toHaveAttribute('aria-current')
     expect(tabs().getByRole('link', { name: 'Coverage' })).toHaveAttribute('aria-current', 'page')
     expect(steps()).toEqual([name])
-    expect(screen.getByText('Coverage: not implemented yet')).toBeInTheDocument()
+    expect(await screen.findByRole('region', { name: 'Coverage' })).toBeInTheDocument()
   })
 
   it('switches between its subpages and stays selected in the tree', async () => {

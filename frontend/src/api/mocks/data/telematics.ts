@@ -13,7 +13,7 @@ const itemId = 'i-02'
 
 const assets: [id: string, code: string, name: string, properties: CiaProperty[]][] = [
   ['a-05', 'AS-5', 'Firmware update package', ['I', 'A']],
-  ['a-06', 'AS-6', 'Location data', ['C']],
+  ['a-06', 'AS-6', 'Location data', ['C', 'I']],
   ['a-07', 'AS-7', 'Remote unlock command', ['I', 'A']],
 ]
 

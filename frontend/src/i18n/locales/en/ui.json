@@ -608,5 +608,64 @@
     "REDUCING": "Reduce",
     "SHARING": "Share",
     "RETAINING": "Retain"
+  },
+  "coverage": {
+    "noItems": "No items yet.",
+    "notStarted": "Not started",
+    "step": "{{step}}: {{covered, number}} of {{total, number}}",
+    "noGaps": "No open points",
+    "hints_one": "{{step}}: {{count, number}} note",
+    "hints_other": "{{step}}: {{count, number}} notes",
+    "hintTitle_one": "{{count, number}} note",
+    "hintTitle_other": "{{count, number}} notes",
+    "unrated": "Not rated: {{categories}}",
+    "unusedProperties": "No damage scenario: {{properties}}",
+    "steps": {
+      "assets": {
+        "label": "Assets",
+        "measure": "Items with assets",
+        "gap": "Items without assets",
+        "question": "What in the item is worth protecting?"
+      },
+      "damageScenarios": {
+        "label": "Damage Scenarios",
+        "measure": "Assets with a damage scenario",
+        "gap": "Assets without a damage scenario",
+        "question": "What happens if an asset loses one of its cybersecurity properties?",
+        "hint": "A cybersecurity property leads to no damage scenario, or a damage scenario is not assigned to an asset."
+      },
+      "impact": {
+        "label": "Impact",
+        "measure": "Fully rated damage scenarios",
+        "gap": "Damage scenarios with open ratings",
+        "question": "How badly does the damage affect road users?"
+      },
+      "threatScenarios": {
+        "label": "Threat Scenarios",
+        "measure": "Damage scenarios with a threat scenario",
+        "gap": "Damage scenarios without a threat scenario",
+        "question": "What can cause the damage?",
+        "hint": "A threat scenario is not assigned to a damage scenario."
+      },
+      "attackPaths": {
+        "label": "Attack Paths",
+        "measure": "Threat scenarios with an attack path",
+        "gap": "Threat scenarios without an attack path",
+        "question": "How can the threat be carried out?",
+        "hint": "An attack path is not assigned to a threat scenario."
+      },
+      "feasibility": {
+        "label": "Feasibility",
+        "measure": "Rated attack paths",
+        "gap": "Attack paths without a rating",
+        "question": "How easily can the attack be carried out?"
+      },
+      "treatment": {
+        "label": "Treatment",
+        "measure": "Risks with a decision",
+        "gap": "Risks without a decision",
+        "question": "How is the risk dealt with?"
+      }
+    }
   }
 }

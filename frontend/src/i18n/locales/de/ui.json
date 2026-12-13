@@ -608,5 +608,64 @@
     "REDUCING": "Reduzieren",
     "SHARING": "Teilen",
     "RETAINING": "Beibehalten"
+  },
+  "coverage": {
+    "noItems": "Noch keine Items.",
+    "notStarted": "Noch nicht begonnen",
+    "step": "{{step}}: {{covered, number}} von {{total, number}}",
+    "noGaps": "Keine offenen Punkte",
+    "hints_one": "{{step}}: {{count, number}} Hinweis",
+    "hints_other": "{{step}}: {{count, number}} Hinweise",
+    "hintTitle_one": "{{count, number}} Hinweis",
+    "hintTitle_other": "{{count, number}} Hinweise",
+    "unrated": "Nicht bewertet: {{categories}}",
+    "unusedProperties": "Ohne Schadensszenario: {{properties}}",
+    "steps": {
+      "assets": {
+        "label": "Assets",
+        "measure": "Items mit Assets",
+        "gap": "Items ohne Assets",
+        "question": "Was am Item ist schützenswert?"
+      },
+      "damageScenarios": {
+        "label": "Schadensszenarien",
+        "measure": "Assets mit Schadensszenario",
+        "gap": "Assets ohne Schadensszenario",
+        "question": "Was passiert, wenn ein Asset eine seiner Cybersecurity-Eigenschaften verliert?",
+        "hint": "Eine Cybersecurity-Eigenschaft führt zu keinem Schadensszenario, oder ein Schadensszenario ist keinem Asset zugeordnet."
+      },
+      "impact": {
+        "label": "Auswirkungen",
+        "measure": "Vollständig bewertete Schadensszenarien",
+        "gap": "Schadensszenarien mit offener Bewertung",
+        "question": "Wie schwer trifft der Schaden die Verkehrsteilnehmer?"
+      },
+      "threatScenarios": {
+        "label": "Bedrohungsszenarien",
+        "measure": "Schadensszenarien mit Bedrohungsszenario",
+        "gap": "Schadensszenarien ohne Bedrohungsszenario",
+        "question": "Wodurch kann es zu dem Schaden kommen?",
+        "hint": "Ein Bedrohungsszenario ist keinem Schadensszenario zugeordnet."
+      },
+      "attackPaths": {
+        "label": "Angriffspfade",
+        "measure": "Bedrohungsszenarien mit Angriffspfad",
+        "gap": "Bedrohungsszenarien ohne Angriffspfad",
+        "question": "Wie lässt sich die Bedrohung umsetzen?",
+        "hint": "Ein Angriffspfad ist keinem Bedrohungsszenario zugeordnet."
+      },
+      "feasibility": {
+        "label": "Durchführbarkeit",
+        "measure": "Bewertete Angriffspfade",
+        "gap": "Angriffspfade ohne Bewertung",
+        "question": "Wie leicht ist der Angriff durchführbar?"
+      },
+      "treatment": {
+        "label": "Risikobehandlung",
+        "measure": "Risiken mit Entscheidung",
+        "gap": "Risiken ohne Entscheidung",
+        "question": "Wie wird mit dem Risiko umgegangen?"
+      }
+    }
   }
 }
