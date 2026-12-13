@@ -324,6 +324,11 @@ describe('AssistantPanel on the project list', () => {
 
     expect(await within(panel).findByText('Answer 2')).toBeInTheDocument()
     expect(bodies).toHaveLength(2)
+
+    await user.click(within(panel).getByRole('button', { name: 'New conversation' }))
+    expect(within(panel).queryByText('Answer 2')).toBeNull()
+    expect(within(panel).queryByRole('button', { name: 'New conversation' })).toBeNull()
+    expect(within(panel).getByRole('textbox', { name: 'Message to the assistant' })).toHaveFocus()
   })
 
   it('hides the assistant when the API reports it as disabled, even if the panel was left open', async () => {
