@@ -325,7 +325,7 @@ describe('threat scenario links of real attack paths', () => {
     const api = createApi()
 
     expect(await api.attackPaths.relations(projectId, path.id)).toEqual({ threatScenarios: [{ id: spoofing.id, code: 'TS-1', name: spoofing.title }] })
-    expect(await api.content.children(projectId, item.id)).toContainEqual({ type: 'attack-paths', id: path.id, code: 'AP-100', name: path.title })
+    expect(await api.content.children(projectId, item.id)).toContainEqual({ type: 'attack-paths', id: path.id, code: 'AP-100', name: path.title, linkedTo: [spoofing.id] })
     expect(await api.content.unassigned(projectId, item.id)).not.toContainEqual(expect.objectContaining({ id: path.id }))
   })
 

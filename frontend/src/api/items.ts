@@ -8,6 +8,7 @@ import { readAllPages, type PageRequest } from './pagination'
 import type { AssetService } from './services/assets'
 import type { ItemApi, ItemContentService, ItemService } from './services/items'
 import { createDamageScenarioApi } from './damageScenarios'
+import { withParents, type TreeNode } from './models/tree'
 import type { ThreatScenarioService } from './services/threatScenarios'
 import { createThreatLinks } from './threatLinks'
 import { createThreatScenarioApi } from './threatScenarios'
@@ -112,14 +113,13 @@ export function createItemApi(client: ApiClient, example: ItemApi, queryClient =
       links.damageScenarios.list(itemId),
       links.attackPaths.list(itemId),
     ])
-    const threatNodes = threats.map((threat) => ({ type: 'threat-scenarios' as const, ...threat }))
-    const pathNodes = paths.map(({ id, code, title }) => ({ type: 'attack-paths' as const, id, code, name: title }))
-    const hasDamage = (id: string) => damageLinks.some((link) => link.threatScenarioId === id)
-    const hasThreat = (id: string) => pathLinks.some((link) => link.otherId === id)
-    return {
-      children: [...threatNodes.filter((node) => hasDamage(node.id)), ...pathNodes.filter((node) => hasThreat(node.id))],
-      unassigned: [...threatNodes.filter((node) => !hasDamage(node.id)), ...pathNodes.filter((node) => !hasThreat(node.id))],
-    }
+    const nodes: TreeNode[] = [
+      ...threats.map((threat) => withParents({ type: 'threat-scenarios', ...threat },
+        damageLinks.filter((link) => link.threatScenarioId === threat.id).map((link) => link.otherId))),
+      ...paths.map(({ id, code, title }) => withParents({ type: 'attack-paths', id, code, name: title },
+        pathLinks.filter((link) => link.otherId === id).map((link) => link.threatScenarioId))),
+    ]
+    return { children: nodes.filter((node) => node.linkedTo), unassigned: nodes.filter((node) => !node.linkedTo) }
   }
 
   const content: ItemContentService = {

@@ -132,7 +132,7 @@ describe('damage scenario backend integration', () => {
     ])
     expect(children).toEqual([
       { type: 'assets', id: 'asset-real', name: 'Firmware', code: 'AS-1' },
-      { type: 'damage-scenarios', id: scenario.id, name: scenario.title, code: 'DS-1' },
+      { type: 'damage-scenarios', id: scenario.id, name: scenario.title, code: 'DS-1', linkedTo: ['asset-real'] },
     ])
     expect(unassigned).toEqual([{ type: 'attack-paths', id: 'path-real', name: 'Firmware alteration', code: 'AP-1' }])
     expect(loads).toBe(1)

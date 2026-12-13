@@ -11,7 +11,7 @@ import type { ItemService } from './services/items'
 import { isExampleProject } from './mocks/data/headlamp'
 import { unwrap } from './unwrap'
 import { readAllPages, type PageRequest } from './pagination'
-import type { EntityRef } from './models/tree'
+import { withParents, type EntityRef } from './models/tree'
 import { createThreatLinks } from './threatLinks'
 
 type Schemas = components['schemas']
@@ -283,9 +283,16 @@ export function createDamageScenarioApi(
         list(projectId, itemId),
         readAllPages((query) => unwrap(client.GET(links, pageInItem(itemId, query))).then((page) => page ?? [])),
       ])
-      const linked = new Set(propertyLinks.map((link) => link.damage_scenario_id))
-      const nodes = rows.map((row) => ({ type: 'damage-scenarios' as const, id: row.id, name: row.title, code: row.code }))
-      return { children: nodes.filter((node) => linked.has(node.id)), unassigned: nodes.filter((node) => !linked.has(node.id)) }
+      // The links name the property only, so the assets are read for their properties, if there is a link at all.
+      const declared = propertyLinks.length ? await assets(projectId, itemId) : []
+      const nodes = rows.map((row) => {
+        const linked = new Set(propertyLinks.filter((link) => link.damage_scenario_id === row.id).map((link) => link.asset_cybersecurity_property_id))
+        return withParents({ type: 'damage-scenarios', id: row.id, name: row.title, code: row.code },
+          declared.filter(({ properties }) => properties.some((p) => linked.has(p.id))).map(({ asset }) => asset.id))
+      })
+      // By the links, not the parents: the assets are cached, so a property added meanwhile may be missing there.
+      const hasLink = (id: string) => propertyLinks.some((link) => link.damage_scenario_id === id)
+      return { children: nodes.filter((node) => hasLink(node.id)), unassigned: nodes.filter((node) => !hasLink(node.id)) }
     },
     staleTime: 30_000,
   })

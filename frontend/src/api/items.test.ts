@@ -207,7 +207,10 @@ describe('createItemApi', () => {
     )
     const api = createApi()
 
-    expect(await api.content.children(projectId, ecu.id)).toEqual([node('threat-scenarios', spoofing), node('attack-paths', injection)])
+    expect(await api.content.children(projectId, ecu.id)).toEqual([
+      { ...node('threat-scenarios', spoofing), linkedTo: [fire.id] },
+      { ...node('attack-paths', injection), linkedTo: [replay.id] },
+    ])
     expect(await api.content.unassigned(projectId, ecu.id)).toEqual([node('damage-scenarios', fire), node('threat-scenarios', replay), node('attack-paths', sniffing)])
     expect(await api.content.threatScenarios(projectId, ecu.id)).toEqual([
       { id: spoofing.id, code: 'TS-1', name: 'Spoofed CAN message' },
