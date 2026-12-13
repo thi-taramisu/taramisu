@@ -40,6 +40,7 @@ src/
   features/relations/          # shared Relations tab parts: section with linked elements, "+ Add …" dialog, read-only section
   features/search/             # global Spotlight overlay, project/type filters and keyboard navigation
   features/project-settings/   # project settings sections
+  features/risk-overview/      # Risk Overview of the project page: risk matrix as a filter and the threat scenarios per item
   features/item-definition/    # Item definition diagram (React Flow example, headlamp system)
   test/setup.ts                # jest-dom matchers, browser API mocks for jsdom
   test/renderApp.tsx           # renders the app with fresh mock item and project APIs and query cache
