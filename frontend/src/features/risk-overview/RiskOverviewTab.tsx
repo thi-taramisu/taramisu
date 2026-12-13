@@ -30,7 +30,6 @@ export function RiskOverviewTab() {
     return { item: { id: node.id, code: node.code ?? '', name: node.name }, rated: rated.toSorted(compareRisk), notRated }
   })
   const all = items.flatMap((item) => item.rated)
-  const notRated = items.reduce((sum, item) => sum + item.notRated.length, 0)
   const open = all.filter(isTreatmentOpen)
   // A filter without threat scenarios, e.g. once the last open treatment is decided, would leave an empty list that nothing explains.
   const openOnly = openSelected && open.length > 0
@@ -49,7 +48,6 @@ export function RiskOverviewTab() {
         <>
           <RiskSummary
             threats={counted}
-            notRated={notRated}
             filter={active}
             onFilter={setFilter}
             open={open.length}
