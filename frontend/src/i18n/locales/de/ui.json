@@ -183,7 +183,6 @@
   "loadRisksError": "Die Risiken konnten nicht geladen werden.",
   "loadingRisks": "Risiken werden geladen…",
   "noRisks": "Noch keine Risiken vorhanden. Risiken erscheinen, sobald Bedrohungsszenarien mit den Assets des Items verknüpft und bewertet sind.",
-  "risksDescription": "Eine Zeile je Asset × Schadensszenario × Bedrohungsszenario. Der Risikowert ist der höchste Wert über alle Auswirkungskategorien dieses Schadensszenarios.",
   "property": "Eigenschaft",
   "feasibility": "Angriffsdurchführbarkeit",
   "risk": "Risiko",
