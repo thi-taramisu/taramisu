@@ -170,9 +170,10 @@ describe('moving by drag and drop in the tree of a project from the backend', ()
   })
 
   it('offers no parent that is already linked as a target', async () => {
-    const { threatScenarios } = await setup()
-    dragOnto(/^AP-1 /, /^TS-1 /)
-    expect(threatScenarios()).toEqual(['ts-1'])
+    await setup()
+    fireEvent.dragStart(row(/^AP-1 /))
+    expect(row(/^TS-1 /)).not.toHaveAttribute('data-drop', 'target')
+    expect(row(/^TS-2 /)).toHaveAttribute('data-drop', 'target')
   })
 
   it('moves an element with several parents from the one it was dragged from', async () => {
