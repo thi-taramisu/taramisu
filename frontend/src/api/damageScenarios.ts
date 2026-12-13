@@ -13,6 +13,7 @@ import { unwrap } from './unwrap'
 import { readAllPages, type PageRequest } from './pagination'
 import { withParents, type EntityRef } from './models/tree'
 import { createThreatLinks } from './threatLinks'
+import type { LoadTreePart } from './treeCache'
 
 type Schemas = components['schemas']
 const collection = '/api/v1/item-definitions/{item_definition_id}/damage-scenarios'
@@ -66,6 +67,7 @@ export function createDamageScenarioApi(
   items: ItemService,
   example: DamageScenarioService,
   threatScenarios: DamageScenarioThreats,
+  loadTreePart: LoadTreePart,
   queryClient = new QueryClient(),
 ) {
   const scope = createScenarioScope(client, items)
@@ -276,9 +278,8 @@ export function createDamageScenarioApi(
     linkThreatScenario: (p, id, threatId, hint) => target(p).linkThreatScenario(p, id, threatId, hint),
     unlinkThreatScenario: (p, id, threatId, hint) => target(p).unlinkThreatScenario(p, id, threatId, hint),
   }
-  const tree = (projectId: string, itemId: string) => queryClient.fetchQuery({
-    queryKey: ['projects', projectId, 'items', itemId, 'damage-tree'],
-    queryFn: async () => {
+  const tree = (projectId: string, itemId: string) =>
+    loadTreePart(projectId, itemId, 'damage-tree', async () => {
       const [rows, propertyLinks] = await Promise.all([
         list(projectId, itemId),
         readAllPages((query) => unwrap(client.GET(links, pageInItem(itemId, query))).then((page) => page ?? [])),
@@ -293,8 +294,6 @@ export function createDamageScenarioApi(
       // By the links, not the parents: the assets are cached, so a property added meanwhile may be missing there.
       const hasLink = (id: string) => propertyLinks.some((link) => link.damage_scenario_id === id)
       return { children: nodes.filter((node) => hasLink(node.id)), unassigned: nodes.filter((node) => !hasLink(node.id)) }
-    },
-    staleTime: 30_000,
-  })
+    })
   return { service, list, tree, assets: assetViews }
 }

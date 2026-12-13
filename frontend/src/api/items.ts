@@ -11,6 +11,7 @@ import { createDamageScenarioApi } from './damageScenarios'
 import { withParents, type TreeNode } from './models/tree'
 import type { ThreatScenarioService } from './services/threatScenarios'
 import { createThreatLinks } from './threatLinks'
+import { createTreeCache } from './treeCache'
 import { createThreatScenarioApi } from './threatScenarios'
 import { unwrap } from './unwrap'
 import { createAttackPathApi } from './attackPaths'
@@ -79,10 +80,11 @@ export function createItemApi(client: ApiClient, example: ItemApi, queryClient =
   // The adapters name the elements they link to with each other's lists, so they refer to each other lazily.
   const threatNames = { list: (projectId: string, itemId: string) => realThreats.list(projectId, itemId) }
   const links = createThreatLinks(client)
+  const loadTreePart = createTreeCache(client, queryClient)
   const damage = createDamageScenarioApi(client, items, example.damageScenarios, {
     ...threatNames,
     pruneTargets: (itemId) => realThreats.pruneTargets(itemId),
-  }, queryClient)
+  }, loadTreePart, queryClient)
   const realAssets = createAssetApi(client, items.list, async (projectId, itemId, assetId) => {
     const relations = (await realThreats.assetRelations(projectId, itemId)).get(assetId)
     if (!relations) throw new ApiError(404, 'Asset not found.')
@@ -101,11 +103,8 @@ export function createItemApi(client: ApiClient, example: ItemApi, queryClient =
    * damage scenario, to a threat scenario) are listed below the item, the others under "Unassigned". Shared by both
    * parts of the tree like `damage.tree`, so opening the tree reads each route once per item.
    */
-  const linkedTree = (projectId: string, itemId: string) => queryClient.fetchQuery({
-    queryKey: ['projects', projectId, 'items', itemId, 'linked-tree'],
-    queryFn: () => loadLinkedTree(projectId, itemId),
-    staleTime: 30_000,
-  })
+  const linkedTree = (projectId: string, itemId: string) =>
+    loadTreePart(projectId, itemId, 'linked-tree', () => loadLinkedTree(projectId, itemId))
   async function loadLinkedTree(projectId: string, itemId: string) {
     const [threats, paths, damageLinks, pathLinks] = await Promise.all([
       realThreats.list(projectId, itemId),

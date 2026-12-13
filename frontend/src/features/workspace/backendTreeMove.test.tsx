@@ -73,6 +73,9 @@ async function setup() {
   /** The stored links of a route as the IDs of their other ends. */
   const ends = (route: string, key: string, of: [string, string]) => links[route].filter((link) => link[of[0]] === of[1]).map((link) => link[key])
   return {
+    api,
+    projectId: project.id,
+    queryClient,
     assetProperties: (ds: string) => ends('damage-scenario-asset-properties', 'asset_cybersecurity_property_id', ['damage_scenario_id', ds]),
     damageScenarios: () => ends('threat-damage-links', 'damage_scenario_id', ['threat_scenario_id', 'ts-1']),
     threatScenarios: () => ends('threat-attack-path-links', 'threat_scenario_id', ['attack_path_id', 'ap-1']),
@@ -93,6 +96,13 @@ function dragOnto(source: RegExp, target: RegExp) {
 async function clickInToast(title: string, button: string) {
   const card = (await screen.findByText(title)).closest('[data-sonner-toast]') as HTMLElement
   fireEvent.click(within(card).getByRole('button', { name: button }))
+}
+
+/** A promise that the test resolves itself. */
+function signal() {
+  let resolve: () => void
+  const promise = new Promise<void>((done) => { resolve = done })
+  return { promise, resolve: () => resolve() }
 }
 
 describe('moving by drag and drop in the tree of a project from the backend', () => {
@@ -135,6 +145,27 @@ describe('moving by drag and drop in the tree of a project from the backend', ()
     await clickInToast('Attack Path AP-1 also linked to Threat Scenario TS-2', 'Move')
     await screen.findByText('Attack Path AP-1 moved from Threat Scenario TS-1 to Threat Scenario TS-2')
     expect(threatScenarios()).toEqual(['ts-2'])
+  })
+
+  it('shows a link saved while the tree was still loading', async () => {
+    const { api, projectId, queryClient } = await setup()
+    // The running load has read the links already and only waits for the attack paths.
+    const reached = signal()
+    const held = signal()
+    server.use(http.get(`${baseUrl}/api/v1/item-definitions/item-1/attack-paths`, async () => { reached.resolve(); await held.promise; return undefined }, { once: true }))
+    void queryClient.invalidateQueries({ queryKey: ['projects', projectId] })
+    await reached.promise
+
+    dragOnto(/^TS-1 /, /^DS-2 /)
+    await screen.findByText('Threat Scenario TS-1 also linked to Damage Scenario DS-2')
+    held.resolve()
+
+    const threat = async () => (await api.content.children(projectId, 'item-1')).find((node) => node.id === 'ts-1')
+    expect((await threat())?.linkedTo).toEqual(['ds-1', 'ds-2'])
+    await waitFor(() => {
+      fireEvent.dragStart(row(/^TS-1 /))
+      expect(row(/^DS-2 /)).not.toHaveAttribute('data-drop', 'target')
+    })
   })
 
   it('offers no parent that is already linked as a target, and no move from several parents', async () => {
