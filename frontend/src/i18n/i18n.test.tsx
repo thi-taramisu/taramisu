@@ -97,7 +97,7 @@ describe('language selector', () => {
     expect(screen.getByTestId('location')).toHaveTextContent('/projects/headlamp/risk-overview')
     expect(screen.getByRole('link', { name: 'Risikoübersicht' })).toHaveAttribute('aria-current', 'page')
     expect(await screen.findByText('Reduzieren')).toBeInTheDocument()
-    expect(screen.getAllByText('Mittel')).toHaveLength(2)
+    expect(screen.getByRole('button', { name: 'Schwerwiegend, Mittel: 1 Bedrohungsszenario mit Risiko 4' })).toBeInTheDocument()
 
     await user.click(await screen.findByRole('button', { name: 'Authenticated User' }))
     await user.selectOptions(screen.getByRole('combobox', { name: 'Sprache' }), 'en')

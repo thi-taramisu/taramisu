@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { AttackFeasibility } from '../../api/models/attackPath'
 import { cn } from '@/lib/utils'
@@ -9,13 +10,23 @@ import { FEASIBILITY_ORDER, RISK_MATRIX, type RatedImpact } from '../../api/risk
 // Impact rises from the bottom, so Severe is the lowest row and the highest risk sits at the bottom right.
 const IMPACT_ROWS = IMPACT_SCALE.toReversed()
 
-/** The risk matrix with the row of the impact, the column of the feasibility and their cell marked (TS Risks wireframe). */
-export function RiskMatrix({ impact, feasibility }: { impact: RatedImpact; feasibility: AttackFeasibility }) {
+interface MatrixGridProps {
+  caption: string
+  /** The `<td>` of a field. */
+  renderCell: (impact: RatedImpact, feasibility: AttackFeasibility) => ReactNode
+  /** Row and column to emphasize. */
+  impact?: RatedImpact
+  feasibility?: AttackFeasibility
+  className?: string
+}
+
+/** Axes of the risk matrix: impact × attack feasibility. */
+export function MatrixGrid({ caption, renderCell, impact, feasibility, className }: MatrixGridProps) {
   const { t } = useTranslation()
   const axis = 'text-[10px] font-medium tracking-wide text-muted-foreground uppercase'
   return (
-    <table className="border-separate border-spacing-0.5 text-[11px]">
-      <caption className="sr-only">{t('ui:riskMatrixImpactAttackFeasibility')}</caption>
+    <table className={cn('border-separate border-spacing-0.5 text-[11px]', className)}>
+      <caption className="sr-only">{caption}</caption>
       <thead>
         <tr>
           {/* One corner over the vertical axis label and the impact levels. */}
@@ -44,29 +55,42 @@ export function RiskMatrix({ impact, feasibility }: { impact: RatedImpact; feasi
             <th scope="row" className={cn('pr-2 text-right font-normal', row.value === impact ? 'font-semibold text-foreground' : 'text-muted-foreground')}>
               {t(row.label)}
             </th>
-            {FEASIBILITY_ORDER.map((level) => {
-              const value = RISK_MATRIX[row.value][level]
-              const current = row.value === impact && level === feasibility
-              // The row and the column of the inputs are outlined, so the lookup can be followed in the scheme's colours.
-              const onPath = row.value === impact || level === feasibility
-              return (
-                <td
-                  key={level}
-                  aria-current={current || undefined}
-                  className={cn(
-                    'h-6 w-11 rounded border text-center font-medium tabular-nums',
-                    RISK_CLASSES[value],
-                    current ? 'ring-2 ring-foreground ring-offset-1 ring-offset-background' : onPath && 'ring-1 ring-foreground/30',
-                  )}
-                >
-                  {value}
-                  {current && <span className="sr-only"> {t('ui:thisRiskValue')}</span>}
-                </td>
-              )
-            })}
+            {FEASIBILITY_ORDER.map((level) => renderCell(row.value, level))}
           </tr>
         ))}
       </tbody>
     </table>
+  )
+}
+
+/** The risk matrix with the row of the impact, the column of the feasibility and their cell marked (TS Risks wireframe). */
+export function RiskMatrix({ impact, feasibility }: { impact: RatedImpact; feasibility: AttackFeasibility }) {
+  const { t } = useTranslation()
+  return (
+    <MatrixGrid
+      caption={t('ui:riskMatrixImpactAttackFeasibility')}
+      impact={impact}
+      feasibility={feasibility}
+      renderCell={(row, level) => {
+        const value = RISK_MATRIX[row][level]
+        const current = row === impact && level === feasibility
+        // The row and the column of the inputs are outlined, so the lookup can be followed in the scheme's colours.
+        const onPath = row === impact || level === feasibility
+        return (
+          <td
+            key={level}
+            aria-current={current || undefined}
+            className={cn(
+              'h-6 w-11 rounded border text-center font-medium tabular-nums',
+              RISK_CLASSES[value],
+              current ? 'ring-2 ring-foreground ring-offset-1 ring-offset-background' : onPath && 'ring-1 ring-foreground/30',
+            )}
+          >
+            {value}
+            {current && <span className="sr-only"> {t('ui:thisRiskValue')}</span>}
+          </td>
+        )
+      }}
+    />
   )
 }

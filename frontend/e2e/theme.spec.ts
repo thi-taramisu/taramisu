@@ -83,7 +83,7 @@ test('item diagram, settings and risk views remain usable in dark mode', async (
   await page.keyboard.press('Escape')
   await page.getByRole('navigation', { name: 'Breadcrumbs' }).getByRole('link', { name: 'Headlamp System', exact: true }).click()
   await page.getByRole('link', { name: 'Risk Overview', exact: true }).click()
-  await expect(page.getByRole('table')).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Risk overview' })).toBeVisible()
   await page.keyboard.press('Escape')
   await page.getByRole('link', { name: 'Settings', exact: true }).click()
   await expect(page.getByRole('textbox', { name: /Name/ })).toBeVisible()

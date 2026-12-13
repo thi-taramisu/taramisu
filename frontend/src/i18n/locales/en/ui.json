@@ -165,7 +165,7 @@
   "refreshItemError": "The item could not be refreshed.",
   "loadRisksError": "The risks could not be loaded.",
   "loadingRisks": "Loading risks…",
-  "noRisks": "No risks yet. Risks appear once threat scenarios are linked to the item's assets and rated.",
+  "noRisks": "No risks yet.",
   "property": "Property",
   "feasibility": "Attack feasibility",
   "risk": "Risk",
@@ -226,10 +226,7 @@
   "omitRequiresRationale": "A rationale is required to omit {{category}}.",
   "clearCategory": "Clear {{category}}",
   "categoryRationale": "{{category}} rationale",
-  "rowCount_one": "{{count, number}} row",
-  "rowCount_other": "{{count, number}} rows",
   "propertiesList": "Properties {{properties}}",
-  "via": "via {{path}}",
   "imageTypeError": "Only PNG, JPEG and WebP images are supported.",
   "imageSizeError": "Images can be at most {{size, number}} MB.",
   "signInError": "Authentication failed. Please sign in again.",
@@ -297,18 +294,6 @@
   "loadingDiagram": "Loading item diagram…",
   "targetedRelation": "targeted",
   "viaDamageRelation": "via damage",
-  "feasibilityValues": {
-    "Very low": "Very low",
-    "Low": "Low",
-    "Medium": "Medium",
-    "High": "High"
-  },
-  "treatmentValues": {
-    "Reduce": "Reduce",
-    "Avoid": "Avoid",
-    "Share": "Share",
-    "Retain": "Retain"
-  },
   "createNamedRelatedElement": "Create \"{{name}}\" as new {{element}}…",
   "createdNextStepError": "{{code}} was created, but the next step failed. Please try again.",
   "removeLinkWithTargets": "The link and any threat scenario targets that depend on it are removed.",
@@ -603,5 +588,22 @@
     "deleteRatingDescription": "This removes the saved feasibility rating. The attack path stays.",
     "deleteRatingError": "The rating could not be deleted. Please try again.",
     "unsupportedSteps": "These steps were saved in a format this view cannot edit. They are kept unchanged when you save."
+  },
+  "riskSummary": {
+    "matrix": "Threat scenarios by impact and attack feasibility",
+    "field_one": "{{impact}}, {{feasibility}}: {{count, number}} threat scenario with risk {{risk}}",
+    "field_other": "{{impact}}, {{feasibility}}: {{count, number}} threat scenarios with risk {{risk}}",
+    "level_one": "Risk {{risk}}: {{count, number}} threat scenario",
+    "level_other": "Risk {{risk}}: {{count, number}} threat scenarios",
+    "notRated_one": "{{count, number}} not rated",
+    "notRated_other": "{{count, number}} not rated",
+    "showAll": "Show all",
+    "details": "Details"
+  },
+  "treatmentOptions": {
+    "AVOIDING": "Avoid",
+    "REDUCING": "Reduce",
+    "SHARING": "Share",
+    "RETAINING": "Retain"
   }
 }
