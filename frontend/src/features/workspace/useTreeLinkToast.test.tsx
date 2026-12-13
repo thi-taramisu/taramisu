@@ -120,6 +120,24 @@ describe('linking by drag and drop in the tree', () => {
     await waitFor(async () => expect(await assetLinks()).toEqual([['a-03', ['I']]]))
   })
 
+  it('gives a moved threat scenario the targets back that went with the old link on undo', async () => {
+    const api = createMockItemApi()
+    await api.damageScenarios.create('headlamp', { item_definition_id: 'i-01', title: 'Glare', asset_properties: [{ asset_id: 'a-03', property: 'I' }] })
+    const targets = async () => (await api.threatScenarios.relations('headlamp', 'ts-01')).targets
+    expect(await targets()).toEqual([{ assetId: 'a-01', property: 'I' }])
+    renderApp(project, api)
+    await within(tree()).findByRole('link', { name: / Glare$/ })
+
+    dragOnto(TS1, / Glare$/)
+    await clickInToast(/^Threat Scenario TS-1 also linked/, 'Move')
+    await toast(/moved from Damage Scenario DS-1/)
+    expect(await targets()).toEqual([])
+
+    await undo(/moved from Damage Scenario DS-1/)
+    expect(await toast('Undone, the links are as before.')).toBeInTheDocument()
+    expect(await targets()).toEqual([{ assetId: 'a-01', property: 'I' }])
+  })
+
   it('keeps both links and shows an error when the move fails', async () => {
     const api = createMockItemApi()
     const glare = await api.damageScenarios.create('headlamp', { item_definition_id: 'i-01', title: 'Glare', asset_properties: [{ asset_id: 'a-03', property: 'I' }] })

@@ -8,6 +8,7 @@ import type { DamageScenarioBody, ImpactRatingBody, PatchDamageScenarioBody } fr
 import type { ItemDefinitionBody, PatchItemDefinitionBody } from '../models/item'
 import type { PatchThreatScenarioBody, ThreatScenarioBody, ThreatTarget } from '../models/threatScenario'
 import type { EntityRef, TreeNode } from '../models/tree'
+import { unlinkInTree, type TreeUnlink } from '../treeUnlink'
 
 // Everything below a project shares the key prefix, so a change invalidates the tree and the item
 // views together.
@@ -514,36 +515,15 @@ export function useLinkInTree(projectId: string) {
   })
 }
 
-/** The link to the parent a dropped element was dragged from (#349). */
-export interface TreeUnlink {
-  type: TreeLink['type']
-  id: string
-  from: string
-}
-
 /**
  * Removes the link to the parent an element was dragged from, which turns a link made in the tree into a move. Resolves
- * with the step that restores the link; a damage scenario gets back the properties it was linked with.
+ * with the step that restores the link with what was removed together with it, see `unlinkInTree`.
  */
 export function useUnlinkInTree(projectId: string) {
   const api = useApi()
   const invalidate = useInvalidateProject(projectId)
   return useSessionMutation({
-    mutationFn: async ({ type, id, from }: TreeUnlink) => {
-      switch (type) {
-        case 'damage-scenarios': {
-          const properties = (await api.damageScenarios.relations(projectId, id)).assets.find((asset) => asset.id === from)?.linkedProperties ?? []
-          await api.damageScenarios.unlinkAsset(projectId, id, from)
-          return { undo: async () => { await api.damageScenarios.linkAsset(projectId, id, from, properties) } }
-        }
-        case 'threat-scenarios':
-          await api.threatScenarios.unlinkDamageScenario(projectId, id, from)
-          return { undo: async () => { await api.threatScenarios.linkDamageScenario(projectId, id, from) } }
-        case 'attack-paths':
-          await api.attackPaths.unlinkThreatScenario(projectId, id, from)
-          return { undo: async () => { await api.attackPaths.linkThreatScenario(projectId, id, from) } }
-      }
-    },
+    mutationFn: (link: TreeUnlink) => unlinkInTree(api, projectId, link),
     onSettled: invalidate,
   })
 }
