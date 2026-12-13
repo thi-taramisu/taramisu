@@ -100,7 +100,6 @@ function MemberList({ projectId, owner }: { projectId: string; owner: boolean })
         <TableHeader>
           <TableRow>
             <TableHead>{t('ui:member')}</TableHead>
-            <TableHead>{t('ui:memberStatus')}</TableHead>
             <TableHead>{t('ui:role')}</TableHead>
             <TableHead>{t('ui:added')}</TableHead>
             <TableHead>
@@ -111,13 +110,15 @@ function MemberList({ projectId, owner }: { projectId: string; owner: boolean })
         <TableBody>
           {members.map((member) => (
             <TableRow key={member.id}>
-              <TableCell className="font-medium">{assignmentLabel(member)}</TableCell>
-              <TableCell>
-                {member.directory_status ? (
-                  <Badge variant={member.directory_status === 'deleted' ? 'destructive' : 'secondary'}>
-                    {member.directory_status === 'deleted' ? t('ui:memberDeleted') : t('ui:memberDeactivated')}
-                  </Badge>
-                ) : <span className="text-muted-foreground">—</span>}
+              <TableCell className="font-medium">
+                <span className="inline-flex flex-wrap items-center gap-2">
+                  <span>{assignmentLabel(member)}</span>
+                  {member.directory_status && (
+                    <Badge variant={member.directory_status === 'deleted' ? 'destructive' : 'secondary'}>
+                      {member.directory_status === 'deleted' ? t('ui:memberDeleted') : t('ui:memberDeactivated')}
+                    </Badge>
+                  )}
+                </span>
               </TableCell>
               <TableCell>
                 <NativeSelect

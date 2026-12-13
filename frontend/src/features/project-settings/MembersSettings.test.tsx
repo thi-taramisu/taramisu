@@ -56,8 +56,9 @@ it('labels unavailable principals and lets the owner select them for removal', a
   ]))
   for (const [label, status] of [['User account', 'Deleted'], ['Group', 'Deleted'], ['lee@example.com', 'Deactivated']]) {
     const row = await screen.findByRole('row', { name: new RegExp(label) })
-    expect(within(row).getByRole('cell', { name: label })).toBeVisible()
-    expect(within(row).getByRole('cell', { name: status })).toBeVisible()
+    const [memberCell] = within(row).getAllByRole('cell')
+    expect(within(memberCell).getByText(label)).toBeVisible()
+    expect(within(memberCell).getByText(status)).toBeVisible()
     expect(screen.getByLabelText(`Remove ${label}`)).toBeEnabled()
   }
 })

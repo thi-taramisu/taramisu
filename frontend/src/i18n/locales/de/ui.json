@@ -1,7 +1,6 @@
 {
   "memberGroup": "Gruppe",
   "memberUserAccount": "Benutzerkonto",
-  "memberStatus": "Status",
   "memberDeleted": "Gelöscht",
   "memberDeactivated": "Deaktiviert",
   "chooseProjectFile": "Datei auswählen",
