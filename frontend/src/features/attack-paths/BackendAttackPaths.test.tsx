@@ -183,6 +183,17 @@ describe('backend attack path workspace', () => {
     expect(screen.queryByRole('link', { name: /AP-100 Diagnostic exploit/ })).not.toBeInTheDocument()
   })
 
+  it('shows the number of linked threat scenarios on the Relations tab before it is opened', async () => {
+    const { renderPage, page, item } = await setup()
+    const inItem = `${baseUrl}/api/v1/item-definitions/${item.id}`
+    server.use(
+      http.get(`${inItem}/threat-scenarios`, () => HttpResponse.json([{ id: 'ts-1', item_definition_id: item.id, display_id: 'TS-1', version: 1, title: 'Spoofing' }])),
+      http.get(`${inItem}/threat-attack-path-links`, () => HttpResponse.json([{ id: 'link-1', threat_scenario_id: 'ts-1', attack_path_id: 'path-1' }])),
+    )
+    renderPage(page)
+    expect(await screen.findByRole('link', { name: /^Relations\s*1/ })).toBeInTheDocument()
+  })
+
   it('shows viewers disabled forms without save, delete or create actions', async () => {
     const { renderPage, page } = await setup({ readOnly: true })
     renderPage(page)

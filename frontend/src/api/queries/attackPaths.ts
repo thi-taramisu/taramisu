@@ -80,9 +80,9 @@ export function useDeleteAttackPath(projectId: string, id: string, version?: num
   })
 }
 
-export function useAttackPathRelations(projectId: string, id: string, { enabled = true } = {}) {
+export function useAttackPathRelations(projectId: string, id: string) {
   const api = useApi()
-  return useQuery({ enabled, queryKey: [...key(projectId, id), 'relations'], queryFn: () => api.attackPaths.relations(projectId, id) })
+  return useQuery({ queryKey: [...key(projectId, id), 'relations'], queryFn: () => api.attackPaths.relations(projectId, id) })
 }
 
 export function useSetAttackPathThreatLink(projectId: string, id: string) {
