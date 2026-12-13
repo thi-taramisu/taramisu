@@ -99,6 +99,9 @@ func validateEndpointURL(raw string) error {
 	return nil
 }
 
+// Issuer returns the OIDC issuer whose tokens the manager accepts.
+func (m *Manager) Issuer() string { return m.issuer }
+
 func bearerToken(header string) (string, bool) {
 	scheme, token, ok := strings.Cut(strings.TrimSpace(header), " ")
 	if !ok || !strings.EqualFold(scheme, "Bearer") {
