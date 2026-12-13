@@ -9,16 +9,21 @@ import { MatrixGrid } from '../threat-scenarios/RiskMatrix'
 import { isSameFilter, matchesFilter, type RatedThreat, type RiskFilter } from './riskOverview'
 
 interface RiskSummaryProps {
+  /** The counted threat scenarios; only those with an open treatment while `openOnly` is set. */
   threats: RatedThreat[]
   notRated: number
   filter: RiskFilter | null
   onFilter: (filter: RiskFilter | null) => void
+  /** Number of threat scenarios whose treatment is open. */
+  open: number
+  openOnly: boolean
+  onOpenOnly: (openOnly: boolean) => void
 }
 
 const focusRing = 'outline-none focus-visible:ring-3 focus-visible:ring-ring/50'
 
 /** Where the threat scenarios sit in the risk matrix and how many have each risk value; both narrow the list below. */
-export function RiskSummary({ threats, notRated, filter, onFilter }: RiskSummaryProps) {
+export function RiskSummary({ threats, notRated, filter, onFilter, open, openOnly, onOpenOnly }: RiskSummaryProps) {
   const { t } = useTranslation()
   const count = (of: RiskFilter) => threats.filter((threat) => matchesFilter(threat, of)).length
   const toggle = (next: RiskFilter) => onFilter(isSameFilter(filter, next) ? null : next)
@@ -82,10 +87,22 @@ export function RiskSummary({ threats, notRated, filter, onFilter }: RiskSummary
             )
           })}
         </ul>
+        <div className="border-t pt-1">
+          <button
+            type="button"
+            disabled={open === 0}
+            aria-pressed={openOnly}
+            onClick={() => onOpenOnly(!openOnly)}
+            className={cn('flex h-8 w-full items-center justify-between rounded-md px-2 text-sm enabled:cursor-pointer enabled:hover:bg-muted disabled:opacity-45', focusRing, openOnly && 'bg-muted font-medium')}
+          >
+            <span>{t('ui:riskSummary.treatmentOpen')}</span>{' '}
+            <span className="tabular-nums">{open}</span>
+          </button>
+        </div>
         {/* A fixed height, so nothing moves when a filter is set. */}
         <div className="flex h-7 items-center justify-between px-2 text-xs text-muted-foreground">
           {notRated > 0 && <span>{t('ui:riskSummary.notRated', { count: notRated })}</span>}
-          {filter && <Button type="button" variant="ghost" size="xs" className="-mr-2 ml-auto" onClick={() => onFilter(null)}>{t('ui:riskSummary.showAll')}</Button>}
+          {(filter || openOnly) && <Button type="button" variant="ghost" size="xs" className="-mr-2 ml-auto" onClick={() => { onFilter(null); onOpenOnly(false) }}>{t('ui:riskSummary.showAll')}</Button>}
         </div>
       </div>
     </section>

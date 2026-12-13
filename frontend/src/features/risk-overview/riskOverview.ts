@@ -68,6 +68,9 @@ export function matchesFilter(threat: RatedThreat, filter: RiskFilter | null) {
   return 'risk' in filter ? threat.risk === filter.risk : threat.impact === filter.impact && threat.feasibility === filter.feasibility
 }
 
+/** Rated, but without a treatment decision yet; one that could not be loaded does not count as open. */
+export const isTreatmentOpen = (threat: RatedThreat) => threat.treatment?.length === 0
+
 export function isSameFilter(a: RiskFilter | null, b: RiskFilter) {
   if (!a) return false
   if ('risk' in a) return 'risk' in b && a.risk === b.risk

@@ -4,13 +4,14 @@ import { useParams } from 'react-router-dom'
 import { useProjectRisks, useProjectTree } from '../../api/queries/items'
 import { RiskList } from './RiskList'
 import { RiskSummary } from './RiskSummary'
-import { compareRisk, matchesFilter, rateThreat, type ItemRisks, type RatedThreat, type RiskFilter } from './riskOverview'
+import { compareRisk, isTreatmentOpen, matchesFilter, rateThreat, type ItemRisks, type RatedThreat, type RiskFilter } from './riskOverview'
 
 /** Risk Overview of the project page: the risk matrix with all threat scenarios and the list of them per item. */
 export function RiskOverviewTab() {
   const { t } = useTranslation()
   const { projectId = '' } = useParams()
   const [filter, setFilter] = useState<RiskFilter | null>(null)
+  const [openSelected, setOpenSelected] = useState(false)
   const tree = useProjectTree(projectId)
   const risks = useProjectRisks(projectId, tree.data?.map((item) => item.id) ?? [])
 
@@ -30,10 +31,15 @@ export function RiskOverviewTab() {
   })
   const all = items.flatMap((item) => item.rated)
   const notRated = items.reduce((sum, item) => sum + item.notRated.length, 0)
-  // A filter whose last threat scenario got another risk value would leave an empty list that nothing explains.
-  const active = all.some((threat) => matchesFilter(threat, filter)) ? filter : null
+  const open = all.filter(isTreatmentOpen)
+  // A filter without threat scenarios, e.g. once the last open treatment is decided, would leave an empty list that nothing explains.
+  const openOnly = openSelected && open.length > 0
+  const counted = openOnly ? open : all
+  const active = counted.some((threat) => matchesFilter(threat, filter)) ? filter : null
   const shown = items
-    .map((item) => (active ? { ...item, rated: item.rated.filter((threat) => matchesFilter(threat, active)), notRated: [] } : item))
+    .map((item) => (active || openOnly
+      ? { ...item, rated: item.rated.filter((threat) => counted.includes(threat) && matchesFilter(threat, active)), notRated: [] }
+      : item))
     .filter((item) => item.rated.length + item.notRated.length > 0)
 
   return (
@@ -41,7 +47,15 @@ export function RiskOverviewTab() {
       {risks.isError && <p role="alert" className="text-sm text-destructive">{t('ui:assetPage.someRisksLoadError')}</p>}
       {shown.length > 0 ? (
         <>
-          <RiskSummary threats={all} notRated={notRated} filter={active} onFilter={setFilter} />
+          <RiskSummary
+            threats={counted}
+            notRated={notRated}
+            filter={active}
+            onFilter={setFilter}
+            open={open.length}
+            openOnly={openOnly}
+            onOpenOnly={setOpenSelected}
+          />
           <RiskList projectId={projectId} items={shown} />
         </>
       ) : (

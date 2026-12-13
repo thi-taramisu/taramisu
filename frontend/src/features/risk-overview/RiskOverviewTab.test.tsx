@@ -59,6 +59,34 @@ describe('risk overview', () => {
     expect(listed()).toHaveLength(9)
   })
 
+  it('narrows the matrix and the list to open treatments, also together with a risk value', async () => {
+    const { user } = renderApp(page, withTelematics())
+    await ready()
+
+    const open = main().getByRole('button', { name: 'Treatment open 3' })
+    await user.click(open)
+    expect(open).toHaveAttribute('aria-pressed', 'true')
+    expect(listed()).toEqual(['TS-4', 'TS-11', 'TS-7'])
+    expect(main().queryByRole('button', { name: /not rated/ })).not.toBeInTheDocument()
+    expect(main().getByRole('button', { name: 'Risk 4: 0 threat scenarios' })).toBeDisabled()
+
+    await user.click(main().getByRole('button', { name: 'Risk 3: 2 threat scenarios' }))
+    expect(listed()).toEqual(['TS-11', 'TS-7'])
+
+    await user.click(main().getByRole('button', { name: 'Show all' }))
+    expect(open).toHaveAttribute('aria-pressed', 'false')
+    expect(listed()).toHaveLength(9)
+  })
+
+  it('drops the risk value when none of its threat scenarios has an open treatment', async () => {
+    const { user } = renderApp(page, withTelematics())
+    await ready()
+
+    await user.click(main().getByRole('button', { name: /^Risk 4:/ }))
+    await user.click(main().getByRole('button', { name: /^Treatment open/ }))
+    expect(listed()).toEqual(['TS-4', 'TS-11', 'TS-7'])
+  })
+
   it('opens where a risk comes from, but follows the link in the row', async () => {
     const { user } = renderApp(page)
     await ready()

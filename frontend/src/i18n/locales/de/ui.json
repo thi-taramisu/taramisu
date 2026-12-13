@@ -598,7 +598,8 @@
     "notRated_one": "{{count, number}} nicht bewertet",
     "notRated_other": "{{count, number}} nicht bewertet",
     "showAll": "Alle anzeigen",
-    "details": "Details"
+    "details": "Details",
+    "treatmentOpen": "Behandlung offen"
   },
   "treatmentOptions": {
     "AVOIDING": "Vermeiden",
