@@ -276,7 +276,7 @@ describe('AssistantPanel on the project list', () => {
     expect(bodies).toEqual([{ messages: [{ role: 'user', content: 'Which projects do I have?' }] }])
   })
 
-  it('stays open when a project is opened', async () => {
+  it('opens element details on Attachments when entering the workspace', async () => {
     const user = renderAt('/projects', pages, signedIn)
 
     await user.click(await screen.findByRole('button', { name: 'Assistant' }))
@@ -286,8 +286,8 @@ describe('AssistantPanel on the project list', () => {
     await user.click(await within(allProjects!).findByRole('link', { name: 'Battery Security' }))
 
     expect(await screen.findByRole('navigation', { name: 'Project elements' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Assistant' })).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.getByRole('complementary', { name: 'Assistant' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Element details' })).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByRole('tab', { name: 'Attachments' })).toHaveAttribute('aria-selected', 'true')
   })
 
   it('keeps the conversation and an answer that is on its way when a project is opened', async () => {
@@ -303,7 +303,7 @@ describe('AssistantPanel on the project list', () => {
     await user.click(await within(allProjects!).findByRole('link', { name: 'Battery Security' }))
     await screen.findByRole('navigation', { name: 'Project elements' })
 
-    // The workspace has a panel of its own. It shows what was asked on the project list.
+    await user.click(await screen.findByRole('tab', { name: 'AI' }))
     const panel = screen.getByRole('complementary', { name: 'Assistant' })
     expect(input).not.toBeInTheDocument()
     expect(within(panel).getByText('First')).toBeInTheDocument()

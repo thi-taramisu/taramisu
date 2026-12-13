@@ -4,10 +4,9 @@ import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
 import { NotFoundPage } from '../../pages/NotFoundPage'
-import { AssistantPanel } from '../assistant/AssistantPanel'
-import { AssistantToggle } from '../assistant/AssistantToggle'
-import { useAssistantOpen } from '../assistant/useAssistantOpen'
-import { useAssistantEnabled } from '../../api/queries/assistant'
+import { PanelRight } from 'lucide-react'
+import { MetaSidebar } from './MetaSidebar'
+import { usePanelOpen } from './usePanelOpen'
 import { isNotFound } from '../../api/errors'
 import { canShowElements } from '../../api/projectFeatures'
 import type { EntityType, TreeNode } from '../../api/models/tree'
@@ -29,8 +28,7 @@ export function WorkspaceLayout() {
   const { projectId = '' } = useParams()
   const [searchParams, setSearchParams] = useSearchParams()
   const graphView = searchParams.get('view') === 'graph'
-  const [assistantOpen, setAssistantOpen] = useAssistantOpen()
-  const assistantEnabled = useAssistantEnabled()
+  const [sidebarOpen, setSidebarOpen] = usePanelOpen('taramisu.workspace.sidebar.open', true)
   const project = useProject(projectId)
   const tree = useProjectTree(projectId, { enabled: Boolean(project.data) })
   const { canEdit } = useProjectAccess(projectId)
@@ -65,9 +63,10 @@ export function WorkspaceLayout() {
           }}
         />
         <Label htmlFor="graph-view">{t('navigation.graph')}</Label>
-        {assistantEnabled && (
-          <AssistantToggle open={assistantOpen} onToggle={() => setAssistantOpen(!assistantOpen)} />
-        )}
+        <Button size="icon-sm" variant="ghost" aria-label={t('metaSidebar.title')} title={t('metaSidebar.title')}
+          aria-expanded={sidebarOpen} aria-controls="meta-sidebar" onClick={() => setSidebarOpen(!sidebarOpen)}>
+          <PanelRight />
+        </Button>
       </ProjectHeader>
       <ArchivedProjectBanner projectId={projectId} />
       {/* Without the project nothing can be edited, so a failed load must not look like a read-only project. */}
@@ -77,7 +76,7 @@ export function WorkspaceLayout() {
           <Button variant="outline" size="sm" onClick={() => void project.refetch()}>{t('ui:retry')}</Button>
         </div>
       )}
-      <div className="flex min-h-0 flex-1">
+      <div className="relative flex min-h-0 flex-1">
         <ResizableSidebar label={t('navigation.projectElements')} resizeLabel={t('navigation.resizeProjectElements')} className="bg-sidebar p-2 text-sidebar-foreground">
           <div className="mb-1 flex items-center justify-between gap-2 px-1.5">
             <h2 className="text-xs font-medium text-muted-foreground">{t('navigation.projectElements')}</h2>
@@ -99,7 +98,7 @@ export function WorkspaceLayout() {
         <main className="relative min-w-0 flex-1 overflow-y-auto p-6">
           {project.data ? <Outlet /> : <output>{t('ui:loading')}</output>}
         </main>
-        {assistantEnabled && <AssistantPanel open={assistantOpen} onClose={() => setAssistantOpen(false)} />}
+        <MetaSidebar open={sidebarOpen} onClose={() => setSidebarOpen(false)} />
       </div>
       {deleting && (
         <DeleteItemDialog

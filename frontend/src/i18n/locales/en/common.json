@@ -1,4 +1,13 @@
 {
+  "metaSidebar": {
+    "title": "Element details",
+    "attachments": "Attachments",
+    "guidance": "Guidance",
+    "ai": "AI",
+    "emptyAttachments": "No attachments yet.",
+    "emptyGuidance": "No guidance available yet.",
+    "close": "Close element details"
+  },
   "language": "Language",
   "navigation": {
     "projects": "Projects",

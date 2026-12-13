@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { setupServer } from 'msw/node'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
@@ -54,7 +55,17 @@ describe('WorkspaceLayout assistant', () => {
     server.use(http.get(statusUrl, () => HttpResponse.json({ enabled: true })))
     renderWorkspace()
 
-    expect(await screen.findByRole('button', { name: 'Assistant' })).toBeInTheDocument()
+    const user = userEvent.setup()
+    const ai = await screen.findByRole('tab', { name: 'AI' })
+    expect(screen.getByRole('tab', { name: 'Attachments' })).toHaveAttribute('aria-selected', 'true')
+    await user.click(ai)
+    expect(screen.getByRole('complementary', { name: 'Assistant' })).toBeVisible()
+    await user.click(screen.getByRole('tab', { name: 'Guidance' }))
+    expect(screen.getByText('No guidance available yet.')).toBeVisible()
+    await user.click(screen.getByRole('button', { name: 'Close element details' }))
+    expect(screen.queryByRole('tablist')).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Element details' }))
+    expect(screen.getByRole('tab', { name: 'Guidance' })).toHaveAttribute('aria-selected', 'true')
   })
 
   it('hides the assistant when the API reports it as disabled, even if the panel was left open', async () => {
@@ -68,7 +79,7 @@ describe('WorkspaceLayout assistant', () => {
 
     await waitForWorkspace()
     await waitFor(() => expect(asked).toBe(true))
-    expect(screen.queryByRole('button', { name: 'Assistant' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('tab', { name: 'AI' })).not.toBeInTheDocument()
     expect(screen.queryByRole('complementary', { name: 'Assistant' })).not.toBeInTheDocument()
   })
 
@@ -82,13 +93,13 @@ describe('WorkspaceLayout assistant', () => {
 
     await waitForWorkspace()
     await waitFor(() => expect(asked).toBe(true))
-    expect(screen.queryByRole('button', { name: 'Assistant' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('tab', { name: 'AI' })).not.toBeInTheDocument()
   })
 
   it('hides the assistant without asking the API when nobody is signed in', async () => {
     renderWorkspace({ ...defaultAuthContext, status: 'unauthenticated' })
 
     await waitForWorkspace()
-    expect(screen.queryByRole('button', { name: 'Assistant' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('tab', { name: 'AI' })).not.toBeInTheDocument()
   })
 })

@@ -20,7 +20,7 @@ import { DeleteProjectDialog } from '@/features/projects/DeleteProjectDialog'
 import { isExampleProject } from '@/api/mocks/data/headlamp'
 import { AssistantPanel } from '@/features/assistant/AssistantPanel'
 import { AssistantToggle } from '@/features/assistant/AssistantToggle'
-import { useAssistantOpen } from '@/features/assistant/useAssistantOpen'
+import { usePanelOpen } from '@/features/workspace/usePanelOpen'
 import { useAssistantEnabled } from '@/api/queries/assistant'
 import { isUnauthorized } from '@/api/errors'
 import { isVersionConflict } from '@/api/versions'
@@ -60,7 +60,7 @@ export function ProjectListPage() {
   const [archiveDialogOpener, setArchiveDialogOpener] =
     useState<HTMLButtonElement | null>(null)
   const [projectToArchive, setProjectToArchive] = useState<Project | null>(null)
-  const [assistantOpen, setAssistantOpen] = useAssistantOpen()
+  const [assistantOpen, setAssistantOpen] = usePanelOpen('taramisu.assistant.open', false)
   const assistantEnabled = useAssistantEnabled()
 
   const mutations = [createProject, setFavorite, archiveProject, restoreProject, deleteProject]
