@@ -109,7 +109,8 @@ built from `frontend/src/features/relations/`, which the threat scenario and att
 link upwards are listed in the "Unassigned" section of their item (#258) until they are linked.
 Links can also be made by dragging an element in the tree onto a parent of the same item (#349), and elements can be moved that way
 through **Move** in the toast; the Relations tabs stay the way to link without dragging. Undoing a move also
-restores the targets of the threat scenarios that were removed with the old link.
+restores the targets of the threat scenarios that were removed with the old link. Dropping an element of any type on the delete zone
+deletes it after a confirmation (#498); if its own page is open, the workspace goes to its item, or to the project for an item.
 
 The threat scenario page (#194) has the Definition tab (name, cause, elicitation, technical notes, targets) and the Relations tab (damage
 scenarios, attack paths), both on the mock API. Its Risks tab calculates the risk values with the
