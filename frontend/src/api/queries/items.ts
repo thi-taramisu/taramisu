@@ -390,13 +390,18 @@ export function useThreatScenario(projectId: string, threatScenarioId: string) {
   })
 }
 
-/** Saves the fields of the Definition tab; the targets are saved on their own, so a failure of one keeps the other. */
+/** Refreshes the views after a failure too: without its links the new threat scenario is deleted again, which can fail. */
 export function useCreateThreatScenario(projectId: string) {
   const api = useApi()
   const invalidate = useInvalidateProject(projectId)
-  return useSessionMutation({ mutationFn: (body: ThreatScenarioBody) => api.threatScenarios.create(projectId, body), onSuccess: invalidate })
+  return useSessionMutation({
+    mutationFn: (body: ThreatScenarioBody) => api.threatScenarios.create(projectId, body),
+    onSuccess: invalidate,
+    onError: invalidate,
+  })
 }
 
+/** Saves the fields of the Definition tab; the targets are saved on their own, so a failure of one keeps the other. */
 export function useUpdateThreatScenario(projectId: string, threatScenarioId: string) {
   const api = useApi()
   const storeSaved = useStoreSaved(projectId, keys.threatScenario(projectId, threatScenarioId))

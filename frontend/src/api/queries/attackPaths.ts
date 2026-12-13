@@ -21,16 +21,21 @@ export function useAttackPath(projectId: string, id: string) {
   return useQuery({ queryKey: key(projectId, id), queryFn: () => api.attackPaths.get(projectId, id) })
 }
 
+/** Refreshes the views after a failure too: without its links the new attack path is deleted again, which can fail. */
 export function useCreateAttackPath(projectId: string) {
   const api = useApi()
   const client = useQueryClient()
+  const invalidate = () => {
+    void client.invalidateQueries({ queryKey: ['projects', projectId] })
+    void client.invalidateQueries({ queryKey: ['search'] })
+  }
   return useSessionMutation({
     mutationFn: (body: AttackPathBody) => api.attackPaths.create(projectId, body),
     onSuccess: (path) => {
       client.setQueryData(key(projectId, path.id), path)
-      void client.invalidateQueries({ queryKey: ['projects', projectId] })
-      void client.invalidateQueries({ queryKey: ['search'] })
+      invalidate()
     },
+    onError: invalidate,
   })
 }
 

@@ -11,8 +11,11 @@ import type { ProjectRole } from '../models/project'
 import { useProjectAccess } from './projects'
 import { ApiError } from '../errors'
 import {
+  useCreateAttackPath,
+  useCreateThreatScenario,
   useDamageScenario,
   useImpactRatings,
+  useItemUnassigned,
   useSetAttackPathThreatLink,
   useSetThreatDamageLink,
   useThreatScenarioRelations,
@@ -120,6 +123,29 @@ describe('CRUD consistency', () => {
     expect(client.getQueriesData({ queryKey: ['projects'] }).every(([, data]) => data === undefined)).toBe(true)
     expect(client.getQueryData(['project-list'])).toBeUndefined()
     expect(client.getQueryData(['public-status'])).toBe('healthy')
+  })
+
+  it.each(['threat scenario', 'attack path'])('shows a new %s that could be neither linked nor deleted again', async (type) => {
+    const { api, wrapper } = setup()
+    const threat = type === 'threat scenario'
+    const body = { item_definition_id: 'i-01', title: 'Left over' }
+    if (threat) {
+      const { create } = api.threatScenarios
+      api.threatScenarios.create = async () => { await create('headlamp', { ...body, damage_scenario_ids: [] }); throw new ApiError(500, 'server') }
+    } else {
+      const { create } = api.attackPaths
+      api.attackPaths.create = async () => { await create('headlamp', { ...body, threat_scenario_ids: [] }); throw new ApiError(500, 'server') }
+    }
+    const { result } = renderHook(() => ({
+      unassigned: useItemUnassigned('headlamp', 'i-01'), threat: useCreateThreatScenario('headlamp'), path: useCreateAttackPath('headlamp'),
+    }), { wrapper })
+    await waitFor(() => expect(result.current.unassigned.isSuccess).toBe(true))
+
+    const created = () => threat
+      ? result.current.threat.mutateAsync({ ...body, damage_scenario_ids: ['ds-01'] })
+      : result.current.path.mutateAsync({ ...body, threat_scenario_ids: ['ts-01'] })
+    await act(() => expect(created()).rejects.toMatchObject({ status: 500 }))
+    await waitFor(() => expect(result.current.unassigned.data?.map((node) => node.name)).toContain('Left over'))
   })
 
   describe('a link that is saved although reading the relations afterwards failed', () => {
