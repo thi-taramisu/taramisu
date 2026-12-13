@@ -44,7 +44,8 @@ verify that the entity's owning item belongs to the requested project; the curre
 | `/projects` | Project list | Project / Start | user |
 | `/projects/:projectId/settings` | Project settings, General | Project Settings (1) | user (planned: manage) |
 | `/projects/:projectId/settings/members` | Backend project settings, Members | Project Settings (2) | user (owners manage assignments, leaving returns to the project list if access ends) |
-| `/projects/:projectId` | Project workspace (header, element tree, empty content) | Add Items / Layout | user (planned: read) |
+| `/projects/:projectId` | Project workspace (header, element tree) with the project page: Risk Overview | Add Items / Layout | user (planned: read) |
+| `/projects/:projectId/coverage` | Project page: Coverage | | user (planned: read) |
 | `/projects/:projectId/items/:itemId` | Item: Definition (form, supporting files, React Flow diagram) | Items / Item Definition | user (planned: read, edit needs write) |
 | `…/items/:itemId/assets` | Item: Assets relations list | Items / Item Assets | user (planned: read) |
 | `…/items/:itemId/risks` | Item: Risks | Summary / Item Summary | user (planned: read) |
@@ -74,6 +75,10 @@ General settings offers a JSON download for server-backed projects.
 Projects (#248): the list, creating, renaming (Settings, General), archiving, restoring (#361) and deleting use `/api/v1/projects`.
 Favorites, owner and image are mocked in memory until they are connected (#375 favorites). Every project opens its workspace
 and has its own settings.
+
+Project page (#494): the project is the top element of the tree, above the items, and the first step of all breadcrumbs. Its page is shown
+when a project is opened and has the subpages Risk Overview (the project URL itself) and Coverage. Both are placeholders until their content
+is decided. There is no graph of the whole project, so `?view=graph` only takes effect once an element is selected.
 
 Items (#250): projects from the backend show their items from `/api/v1/projects/{project_id}/item-definitions` in the tree. The Risks tab
 stays a placeholder; it is not part of #254. The Definition tab edits every field
