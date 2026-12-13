@@ -2,12 +2,14 @@ import { useQuery } from '@tanstack/react-query'
 import { useApi } from '../ApiProvider'
 import type { CiaProperty, ItemAsset } from '../models/asset'
 import type { ImpactRating } from '../models/damageScenario'
+import type { ItemDefinition } from '../models/item'
 import type { ThreatScenarioRisks, TreatmentOption } from '../models/threatScenario'
 import type { EntityRef, TreeNode } from '../models/tree'
 
 /** Everything below one item that says how far its analysis is. */
 export interface ItemAnalysis {
   item: EntityRef
+  definition: ItemDefinition
   assets: ItemAsset[]
   damageScenarios: (EntityRef & {
     /** Asset properties whose loss leads to the damage scenario. */
@@ -24,7 +26,7 @@ export interface ItemAnalysis {
  * backend need an endpoint for it. One query, so a partly loaded project is not shown as a gap.
  */
 export function useProjectAnalysis(projectId: string, items: TreeNode[] | undefined) {
-  const { content, damageScenarios, threatScenarios, attackPaths } = useApi()
+  const { items: itemService, content, damageScenarios, threatScenarios, attackPaths } = useApi()
   return useQuery({
     // Below the project, so every change in the project refreshes it.
     queryKey: ['projects', projectId, 'analysis', items?.map(({ id, name }) => [id, name])],
@@ -32,7 +34,8 @@ export function useProjectAnalysis(projectId: string, items: TreeNode[] | undefi
     queryFn: () =>
       Promise.all(
         (items ?? []).map(async ({ id, name }): Promise<ItemAnalysis> => {
-          const [assets, damages, threats, paths] = await Promise.all([
+          const [definition, assets, damages, threats, paths] = await Promise.all([
+            itemService.get(projectId, id),
             content.assets(projectId, id),
             content.damageScenarios(projectId, id),
             content.threatScenarios(projectId, id),
@@ -40,6 +43,7 @@ export function useProjectAnalysis(projectId: string, items: TreeNode[] | undefi
           ])
           return {
             item: { id, code: '', name },
+            definition,
             assets,
             damageScenarios: await Promise.all(damages.map(async (damage) => {
               const [relations, impactRatings] = await Promise.all([

@@ -620,7 +620,19 @@
     "hintTitle_other": "{{count, number}} notes",
     "unrated": "Not rated: {{categories}}",
     "unusedProperties": "No damage scenario: {{properties}}",
+    "stepHeading": "Step",
+    "coveredHeading": "Covered",
+    "next": "Next",
+    "stepNumber": "Step {{number}}",
+    "highestRisk": "Highest risk",
+    "incomplete": "Missing: {{fields}}",
     "steps": {
+      "items": {
+        "label": "Items",
+        "measure": "Fully defined items",
+        "gap": "Items with an incomplete definition",
+        "question": "What is analysed, and where are its boundaries?"
+      },
       "assets": {
         "label": "Assets",
         "measure": "Items with assets",
