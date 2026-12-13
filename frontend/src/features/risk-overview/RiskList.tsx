@@ -1,16 +1,17 @@
-import { useState, type MouseEvent, type ReactNode } from 'react'
+import { useState, type MouseEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ChevronRight } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { cn } from '@/lib/utils'
-import { FEASIBILITY, FEASIBILITY_DOT_CLASSES } from '../attack-paths/attackFeasibility'
-import { IMPACT_DOT_CLASSES, categoryLabel, impactLabel } from '../damage-scenarios/impactScale'
+import { categoryLabel } from '../damage-scenarios/impactScale'
 import { RiskBadge } from '../items/RiskBadge'
 import { EntityLink } from '../workspace/EntityLink'
 import { entityPath, entityTitle } from '../workspace/entities'
+import { RiskDetails } from './RiskDetails'
 import type { ItemRisks, RatedThreat } from './riskOverview'
+import { UncertaintyMark } from './Uncertainties'
 
 /** The threat scenarios of each item from the highest risk down; a row opens what its risk comes from. */
 export function RiskList({ projectId, items }: { projectId: string; items: ItemRisks[] }) {
@@ -21,7 +22,7 @@ export function RiskList({ projectId, items }: { projectId: string; items: ItemR
       <Table className="min-w-120 table-fixed">
         <TableHeader>
           <TableRow className="hover:bg-transparent">
-            <TableHead scope="col" className={cn(heading, 'w-16 pl-5')}>{t('ui:risk')}</TableHead>
+            <TableHead scope="col" className={cn(heading, 'w-20 pl-5')}>{t('ui:risk')}</TableHead>
             <TableHead scope="col" className={heading}>{t('entities.threat-scenarios')}</TableHead>
             <TableHead scope="col" className={cn(heading, 'w-28')}>{t('ui:category')}</TableHead>
             <TableHead scope="col" className={cn(heading, 'w-28')}>{t('navigation.tabs.treatment')}</TableHead>
@@ -68,8 +69,13 @@ function ThreatRow({ projectId, row }: { projectId: string; row: RatedThreat }) 
   const { open, onClick } = useRowToggle()
   return (
     <>
-      <TableRow onClick={onClick} className={cn('cursor-pointer', open && 'border-b-0')}>
-        <TableCell className="pl-5"><RiskBadge value={row.risk} prefix="" /></TableCell>
+      <TableRow onClick={onClick} className={cn('cursor-pointer', open && 'border-b-0 bg-muted/30')}>
+        <TableCell className="pl-5">
+          <span className="flex items-center gap-1">
+            <RiskBadge value={row.risk} prefix="" />
+            <UncertaintyMark uncertainties={row.uncertainties} />
+          </span>
+        </TableCell>
         <TableCell className="truncate" title={row.threat.name}>
           <EntityLink projectId={projectId} type="threat-scenarios" entity={row.threat} tab="risks" />
         </TableCell>
@@ -81,48 +87,12 @@ function ThreatRow({ projectId, row }: { projectId: string; row: RatedThreat }) 
       </TableRow>
       {open && (
         <TableRow className="hover:bg-transparent">
-          <TableCell />
-          <TableCell colSpan={4} className="pt-0 pb-4 whitespace-normal">
-            <dl className="grid grid-cols-[auto_1fr] gap-x-5 gap-y-1.5 pt-1">
-              <Detail label={t('entities.damage-scenarios')} level={<Level dot={IMPACT_DOT_CLASSES[row.impact]} label={t(impactLabel(row.impact) ?? '')} />}>
-                {row.damageScenarios.map((scenario) => <div key={scenario.id}><EntityLink projectId={projectId} type="damage-scenarios" entity={scenario} tab="impact" /></div>)}
-              </Detail>
-              <Detail label={t('entities.attack-paths')} level={<Level dot={FEASIBILITY_DOT_CLASSES[row.feasibility]} label={t(FEASIBILITY[row.feasibility].label)} />}>
-                <EntityLink projectId={projectId} type="attack-paths" entity={row.attackPath} tab="rating" />
-              </Detail>
-              <Detail label={t('entities.assets')}>
-                {row.causes.map(({ asset, property }) => (
-                  <div key={`${asset.id}/${property}`}>
-                    <EntityLink projectId={projectId} type="assets" entity={asset} /> <span className="font-mono text-xs text-muted-foreground">{property}</span>
-                  </div>
-                ))}
-              </Detail>
-            </dl>
+          <TableCell colSpan={5} className="p-0 whitespace-normal">
+            <RiskDetails projectId={projectId} row={row} />
           </TableCell>
         </TableRow>
       )}
     </>
-  )
-}
-
-function Detail({ label, level, children }: { label: string; level?: ReactNode; children: ReactNode }) {
-  return (
-    <>
-      <dt className="text-muted-foreground">{label}</dt>
-      <dd className="flex items-start gap-4">
-        <div className="min-w-0 flex-1">{children}</div>
-        {level}
-      </dd>
-    </>
-  )
-}
-
-function Level({ dot, label }: { dot: string; label: string }) {
-  return (
-    <span className="flex w-36 shrink-0 items-center gap-2">
-      <span aria-hidden="true" className={cn('size-2 rounded-full', dot)} />
-      {label}
-    </span>
   )
 }
 

@@ -599,7 +599,9 @@
     "notRated_other": "{{count, number}} nicht bewertet",
     "showAll": "Alle anzeigen",
     "details": "Details",
-    "treatmentOpen": "Behandlung offen"
+    "treatmentOpen": "Behandlung offen",
+    "canChange": "Risiko kann sich noch ändern",
+    "unratedImpact": "ist noch nicht bewertet für: {{categories}}."
   },
   "treatmentOptions": {
     "AVOIDING": "Vermeiden",

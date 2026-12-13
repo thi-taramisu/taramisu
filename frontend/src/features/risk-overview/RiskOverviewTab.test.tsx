@@ -103,6 +103,34 @@ describe('risk overview', () => {
     expect(screen.getByTestId('location')).toHaveTextContent('/projects/headlamp/threat-scenarios/ts-01/risks')
   })
 
+  it('marks the risk values that can still change and explains why', async () => {
+    const { user } = renderApp(page, withTelematics())
+    await ready()
+
+    const row = (name: RegExp) => within(main().getByRole('link', { name }).closest('tr')!)
+    const marked = main().getAllByRole('button', { name: 'Risk can still change' }).map((mark) => within(mark.closest('tr')!).getByRole('link').textContent?.split(' ')[0])
+    expect(marked).toEqual(['TS-11', 'TS-9', 'TS-10'])
+
+    await user.hover(row(/^TS-9 /).getByRole('button', { name: 'Risk can still change' }))
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('DS-5 is not rated yet for: Financial.')
+
+    // The opened row says the same and links to the missing rating.
+    await user.click(main().getByRole('button', { name: /^Expand TS-10 / }))
+    const notes = within(main().getByRole('list', { name: 'Notes on the risk values' }))
+    expect(notes.getByRole('listitem')).toHaveTextContent('is not rated yet and can raise the feasibility.')
+    expect(notes.getByRole('link', { name: /^AP-12 / })).toHaveAttribute('href', '/projects/headlamp/attack-paths/ap-12/rating')
+  })
+
+  it('does not mark a risk value that open ratings cannot raise', async () => {
+    const api = withTelematics()
+    // TS-4 has the highest feasibility already.
+    await api.threatScenarios.linkAttackPath('headlamp', 'ts-04', 'ap-12')
+    renderApp(page, api)
+    await ready()
+
+    expect(within(main().getByRole('link', { name: /^TS-4 / }).closest('tr')!).queryByRole('button', { name: 'Risk can still change' })).not.toBeInTheDocument()
+  })
+
   it('folds the threat scenarios without a risk value at the end of their item', async () => {
     const { user } = renderApp(page)
     await ready()
