@@ -17,7 +17,7 @@ export function CoverageFindings({ projectId, coverage: { step, items, total, co
         <h2 id="coverage-findings" className="text-sm font-medium">
           {gaps > 0 ? t(`ui:coverage.steps.${step}.gap`) : t('ui:coverage.noGaps')}
         </h2>
-        <p className="text-sm text-muted-foreground">{t(`ui:coverage.steps.${step}.question`)}</p>
+        <p className="text-sm text-muted-foreground">{t(`ui:coverage.steps.${step}.description`)}</p>
       </header>
       {items.map(({ item, gaps: open, hints }) => (
         <div key={item.id} className="border-t text-sm">

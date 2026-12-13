@@ -613,7 +613,7 @@
     "noItems": "No items yet.",
     "notStarted": "Not started",
     "step": "{{step}}: {{covered, number}} of {{total, number}}",
-    "noGaps": "No open points",
+    "noGaps": "No gaps",
     "hints_one": "{{step}}: {{count, number}} note",
     "hints_other": "{{step}}: {{count, number}} notes",
     "hintTitle_one": "{{count, number}} note",
@@ -622,7 +622,7 @@
     "unusedProperties": "No damage scenario: {{properties}}",
     "stepHeading": "Step",
     "coveredHeading": "Covered",
-    "next": "Next",
+    "next": "Next step",
     "stepNumber": "Step {{number}}",
     "highestRisk": "Highest risk",
     "incomplete": "Missing: {{fields}}",
@@ -631,52 +631,52 @@
         "label": "Items",
         "measure": "Fully defined items",
         "gap": "Items with an incomplete definition",
-        "question": "What is analysed, and where are its boundaries?"
+        "description": "Boundary, functions and operational environment of each item"
       },
       "assets": {
         "label": "Assets",
         "measure": "Items with assets",
         "gap": "Items without assets",
-        "question": "What in the item is worth protecting?"
+        "description": "Assets of each item with their cybersecurity properties"
       },
       "damageScenarios": {
         "label": "Damage Scenarios",
         "measure": "Assets with a damage scenario",
         "gap": "Assets without a damage scenario",
-        "question": "What happens if an asset loses one of its cybersecurity properties?",
+        "description": "Adverse consequences if a cybersecurity property of an asset is compromised",
         "hint": "A cybersecurity property leads to no damage scenario, or a damage scenario is not assigned to an asset."
       },
       "impact": {
         "label": "Impact",
         "measure": "Fully rated damage scenarios",
         "gap": "Damage scenarios with open ratings",
-        "question": "How badly does the damage affect road users?"
+        "description": "Impact rating for safety, financial, operational and privacy"
       },
       "threatScenarios": {
         "label": "Threat Scenarios",
         "measure": "Damage scenarios with a threat scenario",
         "gap": "Damage scenarios without a threat scenario",
-        "question": "What can cause the damage?",
+        "description": "Potential causes of the compromise that leads to a damage scenario",
         "hint": "A threat scenario is not assigned to a damage scenario."
       },
       "attackPaths": {
         "label": "Attack Paths",
         "measure": "Threat scenarios with an attack path",
         "gap": "Threat scenarios without an attack path",
-        "question": "How can the threat be carried out?",
+        "description": "Deliberate actions that realize a threat scenario",
         "hint": "An attack path is not assigned to a threat scenario."
       },
       "feasibility": {
         "label": "Feasibility",
         "measure": "Rated attack paths",
         "gap": "Attack paths without a rating",
-        "question": "How easily can the attack be carried out?"
+        "description": "Attack feasibility rating of each attack path"
       },
       "treatment": {
         "label": "Treatment",
         "measure": "Risks with a decision",
         "gap": "Risks without a decision",
-        "question": "How is the risk dealt with?"
+        "description": "Decision to avoid, reduce, share or retain each risk"
       }
     }
   }
