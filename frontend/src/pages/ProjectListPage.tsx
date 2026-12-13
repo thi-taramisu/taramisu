@@ -74,7 +74,8 @@ export function ProjectListPage() {
   }
 
   function handleToggleFavorite(project: Project) {
-    if (project.archived) return
+    // While a favorite is saved, a second request could overtake it and the backend would keep the older state.
+    if (project.archived || setFavorite.isPending) return
     resetFailed(...mutations)
     setFavorite.mutate({ projectId: project.id, favorite: !project.favorite })
   }
@@ -163,6 +164,7 @@ export function ProjectListPage() {
                           description={project.description}
                           image={project.image}
                           favorite={project.favorite}
+                          favoritePending={setFavorite.isPending}
                           onToggleFavorite={() =>
                             handleToggleFavorite(project)
                           }
@@ -201,7 +203,9 @@ export function ProjectListPage() {
                               type="button"
                               variant="ghost"
                               size="icon"
-                              className="shrink-0"
+                              className={`shrink-0 ${setFavorite.isPending ? 'opacity-50' : ''}`}
+                              // aria-disabled instead of disabled keeps the focus on the star while it is saved.
+                              aria-disabled={setFavorite.isPending}
                               onClick={() => handleToggleFavorite(project)}
                               aria-label={
                                 project.favorite
