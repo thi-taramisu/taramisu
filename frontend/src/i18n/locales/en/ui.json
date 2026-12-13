@@ -166,7 +166,6 @@
   "loadRisksError": "The risks could not be loaded.",
   "loadingRisks": "Loading risks…",
   "noRisks": "No risks yet. Risks appear once threat scenarios are linked to the item's assets and rated.",
-  "risksDescription": "One row per asset × damage scenario × threat scenario. Risk = highest value over the impact categories of that damage scenario.",
   "property": "Property",
   "feasibility": "Attack feasibility",
   "risk": "Risk",

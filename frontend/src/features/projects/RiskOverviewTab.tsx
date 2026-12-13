@@ -23,7 +23,6 @@ export function RiskOverviewTab() {
 
   return (
     <div className="space-y-8">
-      <p className="text-sm text-muted-foreground">{t('ui:risksDescription')}</p>
       {items.map((item) => (
         <section key={item.id} className="space-y-3">
           <h2 className="text-base font-semibold">
