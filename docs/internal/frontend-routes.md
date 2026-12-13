@@ -44,11 +44,10 @@ verify that the entity's owning item belongs to the requested project; the curre
 | `/projects` | Project list | Project / Start | user |
 | `/projects/:projectId/settings` | Project settings, General | Project Settings (1) | user (planned: manage) |
 | `/projects/:projectId/settings/members` | Backend project settings, Members | Project Settings (2) | user (owners manage assignments, leaving returns to the project list if access ends) |
-| `/projects/:projectId` | Project workspace (header, element tree) with the project page: Risk Overview | Add Items / Layout | user (planned: read) |
-| `/projects/:projectId/coverage` | Project page: Coverage | | user (planned: read) |
+| `/projects/:projectId` | Project workspace (header, element tree) with the project page: Coverage | Add Items / Layout | user (planned: read) |
+| `/projects/:projectId/risk-overview` | Project page: Risk Overview | Summary / Item Summary | user (planned: read) |
 | `/projects/:projectId/items/:itemId` | Item: Definition (form, supporting files, React Flow diagram) | Items / Item Definition | user (planned: read, edit needs write) |
 | `…/items/:itemId/assets` | Item: Assets relations list | Items / Item Assets | user (planned: read) |
-| `…/items/:itemId/risks` | Item: Risks | Summary / Item Summary | user (planned: read) |
 | `…/items/:itemId/review` | Item: Review | | user (planned: read) |
 | `/projects/:projectId/assets/:assetId` | Asset: Definition (incl. C / I / A) | Assets / Asset Definition | user (planned: read) |
 | `…/assets/:assetId/risks`, `…/relations` | Asset: Risks, Relations | Asset Relation, Asset Summary | user (planned: read) |
@@ -77,11 +76,11 @@ Favorites, owner and image are mocked in memory until they are connected (#375 f
 and has its own settings.
 
 Project page (#494): the project is the top element of the tree, above the items, and the first step of all breadcrumbs. Its page is shown
-when a project is opened and has the subpages Risk Overview (the project URL itself) and Coverage. Both are placeholders until their content
-is decided. There is no graph of the whole project, so `?view=graph` only takes effect once an element is selected.
+when a project is opened and has the subpages Coverage (the project URL itself) and Risk Overview. Coverage is a placeholder until its
+content is decided. Risk Overview lists the risk table of every item, one below the other; it replaces the Risks tab of the items and stays a
+placeholder in projects from the backend until the threat scenarios are connected. There is no graph of the whole project, so `?view=graph` only takes effect once an element is selected.
 
-Items (#250): projects from the backend show their items from `/api/v1/projects/{project_id}/item-definitions` in the tree. The Risks tab
-stays a placeholder; it is not part of #254. The Definition tab edits every field
+Items (#250): projects from the backend show their items from `/api/v1/projects/{project_id}/item-definitions` in the tree. The Definition tab edits every field
 of the item: name, boundary, functions and operational environment (marked * as needed for a complete item definition), scope type,
 lifecycle phase, and the optional unstructured item definition [WP-09-01], cybersecurity specifications [WP-10-01] and architectural
 design. The example project (`headlamp`) keeps its mocked content.
@@ -100,7 +99,7 @@ attack paths (`threat-damage-links`, `threat-attack-path-links`) and the Risks t
 (`/api/v1/threat-scenarios/{threat_scenario_id}/risks`, #413). The Treatment tab follows with #356. The threat scenario page has
 "Delete threat scenario", which returns to the item.
 
-Implemented with content: the item pages (#94): "+ New → Item" dialog, delete confirmation, and the Definition, Assets and Risks tabs.
+Implemented with content: the item pages (#94): "+ New → Item" dialog, delete confirmation, and the Definition and Assets tabs.
 The local graph prototype (#184) adds a relation view for every element via `?view=graph`, with
 `&graphMode=minimal` for compact node labels. Other unimplemented views render placeholders.
 Items come from the item API in `frontend/src/api/`: the backend's item routes, and for the example project an in-memory mock
