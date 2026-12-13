@@ -19,7 +19,7 @@ describe('project page', () => {
     expect(await tree().findByRole('link', { name })).toHaveAttribute('aria-current', 'page')
     expect(tree().getByRole('link', { name: 'Headlamp system' })).not.toHaveAttribute('aria-current')
     expect(tabs().getByRole('link', { name: 'Coverage' })).toHaveAttribute('aria-current', 'page')
-    expect(steps()).toEqual([name, '/Coverage'])
+    expect(steps()).toEqual([name])
     expect(screen.getByText('Coverage: not implemented yet')).toBeInTheDocument()
   })
 
@@ -31,12 +31,12 @@ describe('project page', () => {
     expect(screen.getByTestId('location')).toHaveTextContent(`${project}/risk-overview`)
     expect(tabs().getByRole('link', { name: 'Risk Overview' })).toHaveAttribute('aria-current', 'page')
     expect(tabs().getByRole('link', { name: 'Coverage' })).not.toHaveAttribute('aria-current')
-    expect(steps()).toEqual([name, '/Risk Overview'])
+    expect(steps()).toEqual([name])
     expect(await tree().findByRole('link', { name })).toHaveAttribute('aria-current', 'page')
 
     await user.click(tabs().getByRole('link', { name: 'Coverage' }))
     expect(screen.getByTestId('location')).toHaveTextContent(/^\/projects\/headlamp$/)
-    expect(steps()).toEqual([name, '/Coverage'])
+    expect(steps()).toEqual([name])
   })
 
   it('is reached from an element through the breadcrumbs', async () => {
