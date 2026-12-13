@@ -181,6 +181,7 @@
   "createOpen": "Create & open",
   "noElements": "No project elements yet.",
   "loadElementsError": "The elements could not be loaded.",
+  "loadElementError": "The element could not be loaded.",
   "loading": "Loading…",
   "pageNotFound": "Page not found",
   "signInFailed": "Sign-in failed",

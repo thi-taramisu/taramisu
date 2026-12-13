@@ -1,0 +1,81 @@
+import type { TFunction } from 'i18next'
+import { useTranslation } from 'react-i18next'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
+import { Button } from '@/components/ui/button'
+import { useDeleteElement, useElementVersion, type ElementRef } from '../../api/queries/deleteElement'
+import { isVersionConflict } from '../../api/versions'
+
+/** The same texts as on the page of the element; literal keys so the localization check sees them. */
+function textsOf(t: TFunction, type: ElementRef['type']) {
+  switch (type) {
+    case 'assets':
+      return { action: t('ui:deleteAsset'), warning: t('ui:deleteAssetLinks') + t('ui:cannotUndo'), error: t('ui:deleteAssetError') }
+    case 'damage-scenarios':
+      return { action: t('ui:deleteDamageScenario'), warning: t('ui:deleteDamageScenarioWarning'), error: t('ui:deleteDamageScenarioError') }
+    case 'threat-scenarios':
+      return { action: t('ui:deleteThreatScenario'), warning: t('ui:deleteThreatScenarioLinks') + t('ui:cannotUndo'), error: t('ui:deleteThreatScenarioError') }
+    case 'attack-paths':
+      return { action: t('ui:attackPathApi.delete'), warning: t('ui:attackPathApi.deleteDescription'), error: t('ui:attackPathApi.deleteError') }
+  }
+}
+
+interface DeleteElementDialogProps {
+  projectId: string
+  element: ElementRef
+  name: string
+  onClose: () => void
+  onDeleted: () => void
+}
+
+/** Confirmation after dropping an element below an item on the delete zone of the tree; items have `DeleteItemDialog`. */
+export function DeleteElementDialog({ projectId, element, name, onClose, onDeleted }: DeleteElementDialogProps) {
+  const { t } = useTranslation()
+  const texts = textsOf(t, element.type)
+  const loaded = useElementVersion(projectId, element)
+  const remove = useDeleteElement(projectId, element)
+
+  return (
+    <AlertDialog open onOpenChange={() => { if (!remove.isPending) onClose() }}>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>{t('ui:deleteItemTitle', { name })}</AlertDialogTitle>
+          <AlertDialogDescription>{texts.warning}</AlertDialogDescription>
+        </AlertDialogHeader>
+        {loaded.isError && (
+          <div className="flex items-center justify-between gap-2">
+            <p role="alert" className="text-sm text-destructive">{t('ui:loadElementError')}</p>
+            <Button variant="outline" size="sm" onClick={() => void loaded.refetch()}>{t('ui:retry')}</Button>
+          </div>
+        )}
+        {remove.isError && (
+          <p role="alert" className="text-sm text-destructive">
+            {isVersionConflict(remove.error) ? t('ui:recordVersionConflict') : texts.error}
+          </p>
+        )}
+        <AlertDialogFooter>
+          <AlertDialogCancel disabled={remove.isPending}>{t('ui:cancel')}</AlertDialogCancel>
+          <AlertDialogAction
+            variant="destructive"
+            disabled={!loaded.isSuccess || remove.isPending}
+            onClick={(event) => {
+              // Keep the dialog open until the request finished.
+              event.preventDefault()
+              remove.mutate(loaded.data?.version, { onSuccess: () => { onClose(); onDeleted() } })
+            }}
+          >
+            {texts.action}
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  )
+}

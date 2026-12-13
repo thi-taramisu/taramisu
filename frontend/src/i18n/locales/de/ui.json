@@ -181,6 +181,7 @@
   "createOpen": "Erstellen und öffnen",
   "noElements": "Noch keine Projektelemente vorhanden.",
   "loadElementsError": "Die Elemente konnten nicht geladen werden.",
+  "loadElementError": "Das Element konnte nicht geladen werden.",
   "loading": "Wird geladen…",
   "pageNotFound": "Seite nicht gefunden",
   "signInFailed": "Anmeldung fehlgeschlagen",
