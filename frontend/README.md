@@ -283,7 +283,8 @@ A concurrency conflict requires reloading the form rather than silently adopting
 If initial asset links fail, creation attempts to delete the new scenario and preserves the initial error even if cleanup fails.
 Backend errors retain their HTTP status and never switch a real request to mock data.
 
-Backend display codes are used when available; none are synthesized. Asset columns that require complete scenario data remain hidden.
+Backend display codes are used when available; none are synthesized. The asset table shows the scenario
+counts (#254); see below for the columns it leaves out.
 The threat-relations section names the linked threat scenarios through the threat scenario adapter (#254).
 Frontend API and browser tests intercept HTTP requests using the OpenAPI contract;
 they do not replace a deployed-backend acceptance test.

@@ -111,8 +111,8 @@ scenarios, attack paths), both on the mock API. Its Risks tab calculates the ris
 risk matrix from the impact of the linked damage scenarios and the most feasible linked attack path. Treatment is still a placeholder.
 
 The attack path page (#195) has the Definition tab (name, analysis approach, partial flag, steps), the Rating tab (attack potential with
-the five factors, total and feasibility) and the Relations tab (threat scenarios). Definition and rating use the backend for real
-projects (#253); Relations stays mocked in the example and shows a pending-integration notice for real projects.
+the five factors, total and feasibility) and the Relations tab (threat scenarios). All of them use the backend for real projects
+(#253, #254) and the mock API for the example project.
 
 The asset page (#196) has the Definition tab (name, identification source, description and the C / I / A properties with their
 description), the Risks tab (one row per damage scenario × threat scenario of the asset, with the risk calculated as on the threat
@@ -223,7 +223,7 @@ Attack path URLs remain flat: `/projects/:projectId/attack-paths/:entityId` with
 and Relations child tabs. The API resolves the owning item within the requested project's item list;
 it does not infer ownership from a display ID or fetch another project's content.
 
-Until the threat scenario integration is available, real attack paths are listed directly under their
-item and can be created without a threat link. Definition, attack-potential rating and deletion use the
-backend. Relations explicitly show the pending integration; the example project's existing hierarchy
-and relation controls stay mocked. Writes use the displayed record version to detect conflicting edits.
+Real attack paths linked to a threat scenario are listed directly under their item, the others in its
+"Unassigned" section; they can be created with or without a link (#254). Definition, attack-potential
+rating, relations and deletion use the backend; the example project stays mocked. Writes use the
+displayed record version to detect conflicting edits; links have no version.
