@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState, useSyncExternalStore } from 'react'
 import { matchPath, Outlet, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
@@ -22,6 +22,14 @@ import { ResizableSidebar } from './ResizableSidebar'
 import { useTreeLinkToast } from './useTreeLinkToast'
 import { useTranslation } from 'react-i18next'
 
+const dockedQuery = '(min-width: 80rem)'
+const isDocked = () => window.matchMedia?.(dockedQuery).matches ?? true
+function subscribeDocked(notify: () => void) {
+  const media = window.matchMedia?.(dockedQuery)
+  media?.addEventListener('change', notify)
+  return () => media?.removeEventListener('change', notify)
+}
+
 /** Project workspace from the Concept 2 wireframes: header with graph toggle, element tree, content, assistant. */
 export function WorkspaceLayout() {
   const { t } = useTranslation()
@@ -29,6 +37,8 @@ export function WorkspaceLayout() {
   const [searchParams, setSearchParams] = useSearchParams()
   const graphView = searchParams.get('view') === 'graph'
   const [sidebarOpen, setSidebarOpen] = usePanelOpen('taramisu.workspace.sidebar.open', true)
+  const docked = useSyncExternalStore(subscribeDocked, isDocked)
+  const toggle = useRef<HTMLButtonElement>(null)
   const project = useProject(projectId)
   const tree = useProjectTree(projectId, { enabled: Boolean(project.data) })
   const { canEdit } = useProjectAccess(projectId)
@@ -63,8 +73,8 @@ export function WorkspaceLayout() {
           }}
         />
         <Label htmlFor="graph-view">{t('navigation.graph')}</Label>
-        <Button size="icon-sm" variant="ghost" aria-label={t('metaSidebar.title')} title={t('metaSidebar.title')}
-          aria-expanded={sidebarOpen} aria-controls="meta-sidebar" onClick={() => setSidebarOpen(!sidebarOpen)}>
+        <Button ref={toggle} size="icon-sm" variant="ghost" aria-label={t('metaSidebar.title')} title={t('metaSidebar.title')}
+          aria-expanded={sidebarOpen} aria-controls={sidebarOpen ? "meta-sidebar" : undefined} onClick={() => setSidebarOpen(!sidebarOpen)}>
           <PanelRight />
         </Button>
       </ProjectHeader>
@@ -77,7 +87,7 @@ export function WorkspaceLayout() {
         </div>
       )}
       <div className="relative flex min-h-0 flex-1">
-        <ResizableSidebar label={t('navigation.projectElements')} resizeLabel={t('navigation.resizeProjectElements')} className="bg-sidebar p-2 text-sidebar-foreground">
+        <ResizableSidebar reservedWidth={sidebarOpen && docked ? 384 : 0} label={t('navigation.projectElements')} resizeLabel={t('navigation.resizeProjectElements')} className="bg-sidebar p-2 text-sidebar-foreground">
           <div className="mb-1 flex items-center justify-between gap-2 px-1.5">
             <h2 className="text-xs font-medium text-muted-foreground">{t('navigation.projectElements')}</h2>
             <NewElementMenu projectId={projectId} projectName={project.data?.name ?? t('search.types.projects')} disabled={!canEdit} />
@@ -98,7 +108,10 @@ export function WorkspaceLayout() {
         <main className="relative min-w-0 flex-1 overflow-y-auto p-6">
           {project.data ? <Outlet /> : <output>{t('ui:loading')}</output>}
         </main>
-        <MetaSidebar open={sidebarOpen} onClose={() => setSidebarOpen(false)} />
+        <MetaSidebar open={sidebarOpen} overlay={!docked} onClose={() => {
+          setSidebarOpen(false)
+          requestAnimationFrame(() => toggle.current?.focus())
+        }} />
       </div>
       {deleting && (
         <DeleteItemDialog

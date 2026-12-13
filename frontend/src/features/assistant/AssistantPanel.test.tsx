@@ -245,7 +245,7 @@ describe('AssistantPanel', () => {
   })
 })
 
-// The list page and the workspace share the panel and its open state; both show it only when enabled (#393).
+// The list page and the workspace share the conversation; both show it only when enabled (#393).
 describe('AssistantPanel on the project list', () => {
   const pages = (
     <Routes>
@@ -290,6 +290,15 @@ describe('AssistantPanel on the project list', () => {
     expect(screen.getByRole('tab', { name: 'Attachments' })).toHaveAttribute('aria-selected', 'true')
   })
 
+  it('keeps the workspace sidebar collapsed after leaving and reopening a project', async () => {
+    const user = renderAt('/projects/headlamp', pages, signedIn)
+    await user.click(await screen.findByRole('button', { name: 'Close sidebar' }))
+    await user.click(screen.getByRole('link', { name: 'Projects' }))
+    const section = (await screen.findByRole('heading', { name: 'All Projects' })).closest('section')
+    await user.click(await within(section!).findByRole('link', { name: 'Battery Security' }))
+    expect(await screen.findByRole('button', { name: 'Element details' })).toHaveAttribute('aria-expanded', 'false')
+  })
+
   it('keeps the conversation and an answer that is on its way when a project is opened', async () => {
     const { bodies, release } = holdSecondAnswer()
     const user = renderAt('/projects', pages, signedIn)
@@ -304,7 +313,7 @@ describe('AssistantPanel on the project list', () => {
     await screen.findByRole('navigation', { name: 'Project elements' })
 
     await user.click(await screen.findByRole('tab', { name: 'AI' }))
-    const panel = screen.getByRole('complementary', { name: 'Assistant' })
+    const panel = screen.getByRole('tabpanel', { name: 'AI' })
     expect(input).not.toBeInTheDocument()
     expect(within(panel).getByText('First')).toBeInTheDocument()
     expect(within(panel).getByText('Answer 1')).toBeInTheDocument()

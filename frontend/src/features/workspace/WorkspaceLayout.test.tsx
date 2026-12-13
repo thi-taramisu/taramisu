@@ -59,17 +59,17 @@ describe('WorkspaceLayout assistant', () => {
     const ai = await screen.findByRole('tab', { name: 'AI' })
     expect(screen.getByRole('tab', { name: 'Attachments' })).toHaveAttribute('aria-selected', 'true')
     await user.click(ai)
-    expect(screen.getByRole('complementary', { name: 'Assistant' })).toBeVisible()
+    expect(screen.getByRole('tabpanel', { name: 'AI' })).toBeVisible()
     await user.click(screen.getByRole('tab', { name: 'Guidance' }))
     expect(screen.getByText('No guidance available yet.')).toBeVisible()
-    await user.click(screen.getByRole('button', { name: 'Close element details' }))
+    await user.click(screen.getByRole('button', { name: 'Close sidebar' }))
     expect(screen.queryByRole('tablist')).toBeNull()
     await user.click(screen.getByRole('button', { name: 'Element details' }))
     expect(screen.getByRole('tab', { name: 'Guidance' })).toHaveAttribute('aria-selected', 'true')
   })
 
   it('hides the assistant when the API reports it as disabled, even if the panel was left open', async () => {
-    localStorage.setItem('taramisu.assistant.open', '1')
+    localStorage.setItem('taramisu.workspace.sidebar.open', '1')
     let asked = false
     server.use(http.get(statusUrl, () => {
       asked = true
@@ -79,6 +79,8 @@ describe('WorkspaceLayout assistant', () => {
 
     await waitForWorkspace()
     await waitFor(() => expect(asked).toBe(true))
+    expect(screen.getByRole('tab', { name: 'Attachments' })).toBeVisible()
+    expect(screen.getByRole('tab', { name: 'Guidance' })).toBeVisible()
     expect(screen.queryByRole('tab', { name: 'AI' })).not.toBeInTheDocument()
     expect(screen.queryByRole('complementary', { name: 'Assistant' })).not.toBeInTheDocument()
   })
@@ -93,6 +95,8 @@ describe('WorkspaceLayout assistant', () => {
 
     await waitForWorkspace()
     await waitFor(() => expect(asked).toBe(true))
+    expect(screen.getByRole('tab', { name: 'Attachments' })).toBeVisible()
+    expect(screen.getByRole('tab', { name: 'Guidance' })).toBeVisible()
     expect(screen.queryByRole('tab', { name: 'AI' })).not.toBeInTheDocument()
   })
 

@@ -1,6 +1,22 @@
 import { expect, test } from '@playwright/test'
 
 test.describe('Workspace layout', () => {
+  test('contains keyboard focus in the mobile sidebar and restores it on Escape', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto('/projects/headlamp')
+    const dialog = page.getByRole('dialog', { name: 'Element details' })
+    const close = dialog.getByRole('button', { name: 'Close sidebar' })
+    const toggle = page.getByRole('button', { name: 'Element details' })
+    await expect(close).toBeFocused()
+    await page.keyboard.press('Tab')
+    await expect(dialog.getByRole('tab', { name: 'Attachments' })).toBeFocused()
+    await page.keyboard.press('Escape')
+    await expect(dialog).toHaveCount(0)
+    await expect(toggle).toBeFocused()
+    await page.keyboard.press('Enter')
+    await expect(close).toBeFocused()
+  })
+
   test('scrolls long pages inside the content area and not the whole window', async ({ page }) => {
     await page.setViewportSize({ width: 1300, height: 600 })
     await page.goto('/projects/headlamp/threat-scenarios/ts-01')

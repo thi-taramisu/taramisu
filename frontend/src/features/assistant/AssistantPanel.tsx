@@ -70,10 +70,11 @@ export function AssistantPanel({ open, onClose }: { open: boolean; onClose?: () 
     }
   }
 
+  const Container = onClose ? 'aside' : 'div'
   if (!open) return null
 
   return (
-    <aside aria-label="Assistant" className={cn('flex flex-col bg-background', onClose ? 'w-96 shrink-0 border-l' : 'min-h-0 flex-1')}>
+    <Container aria-label={onClose ? "Assistant" : undefined} className={cn('flex flex-col bg-background', onClose ? 'w-96 shrink-0 border-l' : 'min-h-0 flex-1')}>
       <div className="flex items-center gap-2 border-b px-3 py-2">
         <Bot className="size-5 text-primary" aria-hidden />
         <span className="font-medium">Assistant</span>
@@ -119,7 +120,7 @@ export function AssistantPanel({ open, onClose }: { open: boolean; onClose?: () 
           <Send />
         </Button>
       </form>
-    </aside>
+    </Container>
   )
 }
 
