@@ -115,7 +115,7 @@ describe('damage scenario backend integration', () => {
       { type: 'damage-scenarios', id: scenario.id, name: scenario.title, code: 'DS-1' },
     ])
   })
-  it('shows assets and linked scenarios below the item, an attack path without threat scenario as unassigned, sharing the tree load', async () => {
+  it('shows linked scenarios below their asset, an attack path without threat scenario as unassigned, sharing the tree load', async () => {
     const service = api()
     scenarios = [scenario]
     propertyLinks = [{ id: 'link-real', damage_scenario_id: scenario.id, asset_cybersecurity_property_id: 'property-real', version: 1 }]
@@ -131,8 +131,10 @@ describe('damage scenario backend integration', () => {
       service.content.children(projectId, itemId), service.content.unassigned(projectId, itemId),
     ])
     expect(children).toEqual([
-      { type: 'assets', id: 'asset-real', name: 'Firmware', code: 'AS-1' },
-      { type: 'damage-scenarios', id: scenario.id, name: scenario.title, code: 'DS-1', linkedTo: ['asset-real'] },
+      {
+        type: 'assets', id: 'asset-real', name: 'Firmware', code: 'AS-1',
+        children: [{ type: 'damage-scenarios', id: scenario.id, name: scenario.title, code: 'DS-1' }],
+      },
     ])
     expect(unassigned).toEqual([{ type: 'attack-paths', id: 'path-real', name: 'Firmware alteration', code: 'AP-1' }])
     expect(loads).toBe(1)
