@@ -49,7 +49,7 @@ function errorText(error: Error): string {
  * read and finds the project itself (#411), so the panel does not choose one. The conversation comes from the
  * AssistantProvider, so every page that shows the panel shows the same one.
  */
-export function AssistantPanel({ open, onClose }: { open: boolean; onClose: () => void }) {
+export function AssistantPanel({ open, onClose }: { open: boolean; onClose?: () => void }) {
   const { status, signIn } = useAuth()
   const { pathname } = useLocation()
   const signedIn = status === 'authenticated'
@@ -73,16 +73,16 @@ export function AssistantPanel({ open, onClose }: { open: boolean; onClose: () =
   if (!open) return null
 
   return (
-    <aside aria-label="Assistant" className="flex w-96 shrink-0 flex-col border-l bg-background">
+    <aside aria-label="Assistant" className={cn('flex flex-col bg-background', onClose ? 'w-96 shrink-0 border-l' : 'min-h-0 flex-1')}>
       <div className="flex items-center gap-2 border-b px-3 py-2">
         <Bot className="size-5 text-primary" aria-hidden />
         <span className="font-medium">Assistant</span>
         <Button size="icon-sm" variant="ghost" className="ml-auto" aria-label="New conversation" onClick={startOver}>
           <Plus />
         </Button>
-        <Button size="icon-sm" variant="ghost" aria-label="Close assistant" onClick={onClose}>
+        {onClose && <Button size="icon-sm" variant="ghost" aria-label="Close assistant" onClick={onClose}>
           <X />
-        </Button>
+        </Button>}
       </div>
 
       {!signedIn && (
