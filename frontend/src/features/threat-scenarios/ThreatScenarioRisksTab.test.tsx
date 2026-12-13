@@ -109,8 +109,8 @@ describe('threat scenario risks', () => {
     expect(within(matrix).getByText('(this risk value)').parentElement).toHaveTextContent('4')
     expect(safety).toHaveAttribute('aria-expanded', 'true')
     expect(popover.queryByRole('link')).not.toBeInTheDocument()
-    // Impact rises from the bottom: Severe is the lowest row.
-    expect(within(matrix).getAllByRole('rowheader').map((header) => header.textContent)).toEqual(['Negligible', 'Moderate', 'Major', 'Severe'])
+    // Impact rises upwards, so the highest risk is at the top right.
+    expect(within(matrix).getAllByRole('rowheader').map((header) => header.textContent)).toEqual(['Severe', 'Major', 'Moderate', 'Negligible'])
 
     await user.keyboard('{Escape}')
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
