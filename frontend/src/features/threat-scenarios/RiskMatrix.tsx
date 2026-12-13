@@ -7,6 +7,9 @@ import { IMPACT_SCALE } from '../damage-scenarios/impactScale'
 import { RISK_CLASSES } from '../items/riskClasses'
 import { FEASIBILITY_ORDER, RISK_MATRIX, type RatedImpact } from '../../api/riskMatrix'
 
+// Impact rises from the bottom, so Severe is the lowest row and the highest risk sits at the bottom right.
+const IMPACT_ROWS = IMPACT_SCALE.toReversed()
+
 interface MatrixGridProps {
   caption: string
   /** The `<td>` of a field. */
@@ -17,19 +20,35 @@ interface MatrixGridProps {
   className?: string
 }
 
-/** Axes of the risk matrix, as in a chart: impact rises upwards and feasibility to the right, so the highest risk is at the top right. */
+/** Axes of the risk matrix: impact × attack feasibility. */
 export function MatrixGrid({ caption, renderCell, impact, feasibility, className }: MatrixGridProps) {
   const { t } = useTranslation()
   const axis = 'text-[10px] font-medium tracking-wide text-muted-foreground uppercase'
   return (
     <table className={cn('border-separate border-spacing-0.5 text-[11px]', className)}>
       <caption className="sr-only">{caption}</caption>
+      <thead>
+        <tr>
+          {/* One corner over the vertical axis label and the impact levels. */}
+          <th scope="col" colSpan={2} rowSpan={2}>
+            <span className="sr-only">{t('ui:impactLevel')}</span>
+          </th>
+          <th scope="colgroup" colSpan={FEASIBILITY_ORDER.length} className={cn(axis, 'text-center')}>{t('ui:attackFeasibility')}</th>
+        </tr>
+        <tr>
+          {FEASIBILITY_ORDER.map((level) => (
+            <th key={level} scope="col" className={cn('px-0.5 pb-0.5 font-normal whitespace-nowrap', level === feasibility ? 'font-semibold text-foreground' : 'text-muted-foreground')}>
+              {t(FEASIBILITY[level].label)}
+            </th>
+          ))}
+        </tr>
+      </thead>
       <tbody className="striped-rows">
-        {IMPACT_SCALE.map((row, index) => (
+        {IMPACT_ROWS.map((row, index) => (
           <tr key={row.value}>
             {/* The axis label runs up the left side; the row headers already name each impact level. */}
             {index === 0 && (
-              <td rowSpan={IMPACT_SCALE.length} aria-hidden="true" className={cn(axis, 'w-4 min-w-4 pr-1 text-center align-middle')}>
+              <td rowSpan={IMPACT_ROWS.length} aria-hidden="true" className={cn(axis, 'w-4 min-w-4 pr-1 text-center align-middle')}>
                 <span className="inline-block rotate-180 leading-none [writing-mode:vertical-rl]">{t('navigation.tabs.impact')}</span>
               </td>
             )}
@@ -40,22 +59,6 @@ export function MatrixGrid({ caption, renderCell, impact, feasibility, className
           </tr>
         ))}
       </tbody>
-      <tfoot>
-        <tr>
-          {/* One corner below the vertical axis label and the impact levels. */}
-          <th scope="col" colSpan={2} rowSpan={2}>
-            <span className="sr-only">{t('ui:impactLevel')}</span>
-          </th>
-          {FEASIBILITY_ORDER.map((level) => (
-            <th key={level} scope="col" className={cn('px-0.5 pt-0.5 font-normal whitespace-nowrap', level === feasibility ? 'font-semibold text-foreground' : 'text-muted-foreground')}>
-              {t(FEASIBILITY[level].label)}
-            </th>
-          ))}
-        </tr>
-        <tr>
-          <th scope="colgroup" colSpan={FEASIBILITY_ORDER.length} className={cn(axis, 'pt-1 text-center')}>{t('ui:attackFeasibility')}</th>
-        </tr>
-      </tfoot>
     </table>
   )
 }
