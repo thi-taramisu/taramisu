@@ -62,7 +62,7 @@ describe('coverage', () => {
     await user.hover(step(/^Threat Scenarios: 2 notes/))
     expect(await screen.findByRole('tooltip')).toHaveTextContent('A threat scenario is not assigned to a damage scenario.')
     await user.click(step(/^Threat Scenarios: 6/))
-    expect(rows('No open points')).toEqual([expect.stringMatching(/^TS-2 .*Unassigned$/), expect.stringMatching(/^TS-3 .*Unassigned$/)])
+    expect(rows('No gaps')).toEqual([expect.stringMatching(/^TS-2 .*Unassigned$/), expect.stringMatching(/^TS-3 .*Unassigned$/)])
   })
 
   it('starts with the definition of the items', async () => {

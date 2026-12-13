@@ -624,7 +624,7 @@
     "noItems": "Noch keine Items.",
     "notStarted": "Noch nicht begonnen",
     "step": "{{step}}: {{covered, number}} von {{total, number}}",
-    "noGaps": "Keine offenen Punkte",
+    "noGaps": "Keine Lücken",
     "hints_one": "{{step}}: {{count, number}} Hinweis",
     "hints_other": "{{step}}: {{count, number}} Hinweise",
     "hintTitle_one": "{{count, number}} Hinweis",
@@ -633,7 +633,7 @@
     "unusedProperties": "Ohne Schadensszenario: {{properties}}",
     "stepHeading": "Schritt",
     "coveredHeading": "Abgedeckt",
-    "next": "Als Nächstes",
+    "next": "Nächster Schritt",
     "stepNumber": "Schritt {{number}}",
     "highestRisk": "Höchstes Risiko",
     "incomplete": "Fehlt: {{fields}}",
@@ -642,52 +642,52 @@
         "label": "Items",
         "measure": "Vollständig definierte Items",
         "gap": "Items mit unvollständiger Definition",
-        "question": "Was wird betrachtet, und wo liegen die Grenzen?"
+        "description": "Systemgrenze, Funktionen und Betriebsumgebung jedes Items"
       },
       "assets": {
         "label": "Assets",
         "measure": "Items mit Assets",
         "gap": "Items ohne Assets",
-        "question": "Was am Item ist schützenswert?"
+        "description": "Assets jedes Items mit ihren Cybersecurity-Eigenschaften"
       },
       "damageScenarios": {
         "label": "Schadensszenarien",
         "measure": "Assets mit Schadensszenario",
         "gap": "Assets ohne Schadensszenario",
-        "question": "Was passiert, wenn ein Asset eine seiner Cybersecurity-Eigenschaften verliert?",
+        "description": "Nachteilige Folgen, wenn eine Cybersecurity-Eigenschaft eines Assets kompromittiert wird",
         "hint": "Eine Cybersecurity-Eigenschaft führt zu keinem Schadensszenario, oder ein Schadensszenario ist keinem Asset zugeordnet."
       },
       "impact": {
         "label": "Auswirkungen",
         "measure": "Vollständig bewertete Schadensszenarien",
         "gap": "Schadensszenarien mit offener Bewertung",
-        "question": "Wie schwer trifft der Schaden die Verkehrsteilnehmer?"
+        "description": "Bewertung der Auswirkungen auf Sicherheit, Finanzen, Betrieb und Privatsphäre"
       },
       "threatScenarios": {
         "label": "Bedrohungsszenarien",
         "measure": "Schadensszenarien mit Bedrohungsszenario",
         "gap": "Schadensszenarien ohne Bedrohungsszenario",
-        "question": "Wodurch kann es zu dem Schaden kommen?",
+        "description": "Mögliche Ursachen der Kompromittierung, die zu einem Schadensszenario führt",
         "hint": "Ein Bedrohungsszenario ist keinem Schadensszenario zugeordnet."
       },
       "attackPaths": {
         "label": "Angriffspfade",
         "measure": "Bedrohungsszenarien mit Angriffspfad",
         "gap": "Bedrohungsszenarien ohne Angriffspfad",
-        "question": "Wie lässt sich die Bedrohung umsetzen?",
+        "description": "Gezielte Handlungen, die ein Bedrohungsszenario umsetzen",
         "hint": "Ein Angriffspfad ist keinem Bedrohungsszenario zugeordnet."
       },
       "feasibility": {
         "label": "Durchführbarkeit",
         "measure": "Bewertete Angriffspfade",
         "gap": "Angriffspfade ohne Bewertung",
-        "question": "Wie leicht ist der Angriff durchführbar?"
+        "description": "Bewertung der Angriffsdurchführbarkeit jedes Angriffspfads"
       },
       "treatment": {
         "label": "Risikobehandlung",
         "measure": "Risiken mit Entscheidung",
         "gap": "Risiken ohne Entscheidung",
-        "question": "Wie wird mit dem Risiko umgegangen?"
+        "description": "Entscheidung, jedes Risiko zu vermeiden, zu reduzieren, zu teilen oder beizubehalten"
       }
     }
   }
