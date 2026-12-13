@@ -77,9 +77,10 @@ Favorites are persisted by the backend (#375). Project covers are generated from
 Project page (#494): the project is the top element of the tree, above the items, and the first step of all breadcrumbs. Its page is shown
 when a project is opened and has the subpages Coverage (the project URL itself) and Risk Overview. There is no graph of the whole project, so `?view=graph` only takes effect once an element is selected.
 
-Coverage follows the steps of a TARA, which are done in breadth: all assets, then all damage scenarios, impact ratings, threat scenarios,
+Coverage follows the steps of a TARA, which are done in breadth: all items, then all assets, then all damage scenarios, impact ratings, threat scenarios,
 attack paths, feasibility ratings and treatment decisions. A step counts how many elements of the step before lead on, e.g. assets with a
-damage scenario, and lists those without one by item, with a link to the tab where they are added. The first step with gaps is selected; later
+damage scenario, and lists those without one by item, with a link to the tab where they are added. Items count once the
+fields marked * are filled in. The first step with gaps is selected, and going back from an element returns to its step; later
 steps without any progress are "Not started". A warning sign marks notes that the fraction does not count: unassigned elements and
 cybersecurity properties that lead to no damage scenario. There is no overall percentage, as it is not agreed when a TARA is complete (#458).
 The example project loads its elements one by one; projects from the backend show a placeholder until an endpoint provides the counts and gaps.
