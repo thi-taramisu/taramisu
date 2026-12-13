@@ -21,12 +21,3 @@ export const RISK_DOT_CLASSES: Record<number, string> = {
   4: 'bg-risk-4-border',
   5: 'bg-risk-5-border',
 }
-
-/** Fill without a border per risk value 1–5, a little stronger than the badge, for the fields of the matrix. */
-export const RISK_FIELD_CLASSES: Record<number, string> = {
-  1: 'bg-risk-1-border/15 text-risk-1-foreground',
-  2: 'bg-risk-2-border/15 text-risk-2-foreground',
-  3: 'bg-risk-3-border/20 text-risk-3-foreground',
-  4: 'bg-risk-4-border/25 text-risk-4-foreground',
-  5: 'bg-risk-5-border/30 text-risk-5-foreground',
-}
