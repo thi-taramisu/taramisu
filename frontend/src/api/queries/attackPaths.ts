@@ -1,5 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useApi } from '../ApiProvider'
+import { linkOnce } from './linkOnce'
 import { useSessionMutation } from './session'
 import type { AttackFeasibilityRatingBody, AttackPathBody, PatchAttackPathBody } from '../models/attackPath'
 import type { TreeNode } from '../models/tree'
@@ -86,11 +87,18 @@ export function useAttackPathRelations(projectId: string, id: string, { enabled 
 
 export function useSetAttackPathThreatLink(projectId: string, id: string) {
   const api = useApi()
+  const client = useQueryClient()
   const saved = useSaved(projectId, [...key(projectId, id), 'relations'])
   return useSessionMutation({
     mutationFn: ({ id: threatId, linked }: { id: string; linked: boolean }) => linked
-      ? api.attackPaths.linkThreatScenario(projectId, id, threatId)
+      ? linkOnce(
+        () => api.attackPaths.linkThreatScenario(projectId, id, threatId),
+        () => api.attackPaths.relations(projectId, id),
+        (relations) => relations.threatScenarios.some((threat) => threat.id === threatId),
+      )
       : api.attackPaths.unlinkThreatScenario(projectId, id, threatId),
     onSuccess: saved,
+    // The link can be saved although reading the relations failed.
+    onError: () => client.invalidateQueries({ queryKey: ['projects', projectId] }),
   })
 }

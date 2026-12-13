@@ -9,7 +9,16 @@ import { createMockItemApi } from '../mocks/mockItemApi'
 import { createMockProjectApi } from '../mocks/mockProjectApi'
 import type { ProjectRole } from '../models/project'
 import { useProjectAccess } from './projects'
-import { useDamageScenario, useImpactRatings, useUpdateDamageScenario, useUpdateImpactRatings } from './items'
+import { ApiError } from '../errors'
+import {
+  useDamageScenario,
+  useImpactRatings,
+  useSetAttackPathThreatLink,
+  useSetThreatDamageLink,
+  useThreatScenarioRelations,
+  useUpdateDamageScenario,
+  useUpdateImpactRatings,
+} from './items'
 
 function setup() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -27,6 +36,13 @@ function setup() {
     </QueryClientProvider>
   }
   return { client, api, wrapper, setAuth: (value: Partial<AuthContextValue>) => { auth = { ...auth, ...value } } }
+}
+
+/** Saves the link, then fails once as when the following read does. */
+function failAfterSaving(link: (projectId: string, id: string, otherId: string) => Promise<unknown>) {
+  return vi.fn<(projectId: string, id: string, otherId: string) => Promise<never>>()
+    .mockImplementationOnce(async (...args) => { await link(...args); throw new ApiError(500, 'server') })
+    .mockImplementation(link as never)
 }
 
 describe('CRUD consistency', () => {
@@ -104,5 +120,41 @@ describe('CRUD consistency', () => {
     expect(client.getQueriesData({ queryKey: ['projects'] }).every(([, data]) => data === undefined)).toBe(true)
     expect(client.getQueryData(['project-list'])).toBeUndefined()
     expect(client.getQueryData(['public-status'])).toBe('healthy')
+  })
+
+  describe('a link that is saved although reading the relations afterwards failed', () => {
+    it('is taken as done when the threat scenario is linked again', async () => {
+      const { api, wrapper } = setup()
+      const ds = await api.damageScenarios.create('headlamp', { item_definition_id: 'i-01', title: 'Glare', asset_properties: [] })
+      api.threatScenarios.linkDamageScenario = failAfterSaving(api.threatScenarios.linkDamageScenario)
+      const { result } = renderHook(() => ({ query: useThreatScenarioRelations('headlamp', 'ts-01'), link: useSetThreatDamageLink('headlamp', 'ts-01') }), { wrapper })
+      await waitFor(() => expect(result.current.query.isSuccess).toBe(true))
+
+      await act(() => expect(result.current.link.mutateAsync({ id: ds.id, linked: true })).rejects.toMatchObject({ status: 500 }))
+      // The view shows the saved link even without another try.
+      await waitFor(() => expect(result.current.query.data?.damageScenarios.map((d) => d.id)).toContain(ds.id))
+      await act(() => result.current.link.mutateAsync({ id: ds.id, linked: true }))
+      expect((await api.threatScenarios.relations('headlamp', 'ts-01')).damageScenarios.filter((d) => d.id === ds.id)).toHaveLength(1)
+    })
+
+    it('is taken as done when the attack path is linked again', async () => {
+      const { api, wrapper } = setup()
+      const path = await api.attackPaths.create('headlamp', { item_definition_id: 'i-01', title: 'Inject', threat_scenario_ids: [] })
+      api.attackPaths.linkThreatScenario = failAfterSaving(api.attackPaths.linkThreatScenario)
+      const { result } = renderHook(() => useSetAttackPathThreatLink('headlamp', path.id), { wrapper })
+
+      await act(() => expect(result.current.mutateAsync({ id: 'ts-01', linked: true })).rejects.toMatchObject({ status: 500 }))
+      await act(() => result.current.mutateAsync({ id: 'ts-01', linked: true }))
+      expect((await api.attackPaths.relations('headlamp', path.id)).threatScenarios.map((t) => t.id)).toEqual(['ts-01'])
+    })
+
+    it('still reports a 409 for another reason, e.g. an archived project', async () => {
+      const { api, wrapper } = setup()
+      const ds = await api.damageScenarios.create('headlamp', { item_definition_id: 'i-01', title: 'Glare', asset_properties: [] })
+      api.threatScenarios.linkDamageScenario = () => Promise.reject(new ApiError(409, 'project is archived'))
+      const { result } = renderHook(() => useSetThreatDamageLink('headlamp', 'ts-01'), { wrapper })
+
+      await act(() => expect(result.current.mutateAsync({ id: ds.id, linked: true })).rejects.toMatchObject({ status: 409 }))
+    })
   })
 })

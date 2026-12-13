@@ -1,6 +1,7 @@
 import { useSearchParams } from 'react-router-dom'
 import { useQueries, useQuery, useQueryClient, type QueryKey } from '@tanstack/react-query'
 import { useApi } from '../ApiProvider'
+import { linkOnce } from './linkOnce'
 import { useSessionMutation } from './session'
 import { isNotFound } from '../errors'
 import type { Asset, CiaProperty, NewAsset, PatchAssetBody } from '../models/asset'
@@ -330,17 +331,29 @@ export function useSetDamageScenarioAssetLink(projectId: string, damageScenarioI
   })
 }
 
-/** Links or unlinks an element; the service returns the relations, which replace the stored ones. */
+/**
+ * Links or unlinks an element; the service returns the relations, which replace the stored ones. Refreshes the views
+ * after a failure too, as the link can be saved although reading the relations failed (`linkOnce`).
+ */
 function useLinkMutation<Relations>(
   projectId: string,
   key: QueryKey,
-  link: (id: string) => Promise<Relations>,
-  unlink: (id: string) => Promise<Relations>,
+  { link, unlink, read, linked: linkedElements }: {
+    link: (id: string) => Promise<Relations>
+    unlink: (id: string) => Promise<Relations>
+    read: () => Promise<Relations>
+    /** The elements of the linked type in the relations. */
+    linked: (relations: Relations) => EntityRef[]
+  },
 ) {
   const storeSaved = useStoreSaved(projectId, key)
+  const invalidate = useInvalidateProject(projectId)
   return useSessionMutation({
-    mutationFn: ({ id, linked }: { id: string; linked: boolean }) => (linked ? link(id) : unlink(id)),
+    mutationFn: ({ id, linked }: { id: string; linked: boolean }) => linked
+      ? linkOnce(() => link(id), read, (relations) => linkedElements(relations).some((element) => element.id === id))
+      : unlink(id),
     onSuccess: storeSaved,
+    onError: invalidate,
   })
 }
 
@@ -350,8 +363,12 @@ export function useSetDamageScenarioThreatLink(projectId: string, damageScenario
   return useLinkMutation(
     projectId,
     keys.damageScenarioRelations(projectId, damageScenarioId),
-    (id) => api.damageScenarios.linkThreatScenario(projectId, damageScenarioId, id, itemId),
-    (id) => api.damageScenarios.unlinkThreatScenario(projectId, damageScenarioId, id, itemId),
+    {
+      link: (id) => api.damageScenarios.linkThreatScenario(projectId, damageScenarioId, id, itemId),
+      unlink: (id) => api.damageScenarios.unlinkThreatScenario(projectId, damageScenarioId, id, itemId),
+      read: () => api.damageScenarios.relations(projectId, damageScenarioId, itemId),
+      linked: (relations) => relations.threatScenarios,
+    },
   )
 }
 
@@ -456,8 +473,12 @@ export function useSetThreatDamageLink(projectId: string, threatScenarioId: stri
   return useLinkMutation(
     projectId,
     keys.threatScenarioRelations(projectId, threatScenarioId),
-    (id) => api.threatScenarios.linkDamageScenario(projectId, threatScenarioId, id),
-    (id) => api.threatScenarios.unlinkDamageScenario(projectId, threatScenarioId, id),
+    {
+      link: (id) => api.threatScenarios.linkDamageScenario(projectId, threatScenarioId, id),
+      unlink: (id) => api.threatScenarios.unlinkDamageScenario(projectId, threatScenarioId, id),
+      read: () => api.threatScenarios.relations(projectId, threatScenarioId),
+      linked: (relations) => relations.damageScenarios,
+    },
   )
 }
 
@@ -466,8 +487,12 @@ export function useSetThreatAttackPathLink(projectId: string, threatScenarioId: 
   return useLinkMutation(
     projectId,
     keys.threatScenarioRelations(projectId, threatScenarioId),
-    (id) => api.threatScenarios.linkAttackPath(projectId, threatScenarioId, id),
-    (id) => api.threatScenarios.unlinkAttackPath(projectId, threatScenarioId, id),
+    {
+      link: (id) => api.threatScenarios.linkAttackPath(projectId, threatScenarioId, id),
+      unlink: (id) => api.threatScenarios.unlinkAttackPath(projectId, threatScenarioId, id),
+      read: () => api.threatScenarios.relations(projectId, threatScenarioId),
+      linked: (relations) => relations.attackPaths,
+    },
   )
 }
 
