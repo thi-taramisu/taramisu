@@ -2840,6 +2840,13 @@
             "format": "date-time",
             "type": "string"
           },
+          "directory_status": {
+            "enum": [
+              "deleted",
+              "deactivated"
+            ],
+            "type": "string"
+          },
           "email": {
             "type": "string"
           },
