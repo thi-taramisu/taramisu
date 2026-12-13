@@ -80,7 +80,8 @@ when a project is opened and has the subpages Coverage (the project URL itself) 
 content is decided. There is no graph of the whole project, so `?view=graph` only takes effect once an element is selected.
 
 Risk Overview replaces the Risks tab of the items. It places every threat scenario in the risk matrix by its highest risk value, next to the
-number of threat scenarios per risk value; selecting a field or a value filters the list below. The list has one row per threat scenario,
+number of threat scenarios per risk value; selecting a field or a value filters the list below. Impact rises upwards and feasibility to the right, so the highest risk is at the top
+right, also in the calculation on the threat scenario's Risks tab. The list has one row per threat scenario,
 grouped by item and sorted by risk, which opens the damage scenario, the decisive attack path and the assets behind the value. Threat scenarios
 without a risk value are folded at the end of their item. The values are those of the threat scenario's Risks tab; the treatment is mocked until
 the decisions are connected (#356). Projects from the backend show a placeholder until their threat scenarios are connected.
