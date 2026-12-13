@@ -92,16 +92,17 @@ describe('language selector', () => {
     expect(screen.getByRole('heading', { name: 'Headlamp system' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Headlamp system einklappen' })).toBeInTheDocument()
 
-    await user.click(screen.getByRole('link', { name: 'Risiken' }))
-    expect(screen.getByTestId('location')).toHaveTextContent('/projects/headlamp/items/i-01/risks')
-    expect(screen.getByRole('link', { name: 'Risiken' })).toHaveAttribute('aria-current', 'page')
+    await user.click(within(screen.getByRole('navigation', { name: 'Navigationspfad' })).getByRole('link', { name: 'Headlamp System' }))
+    await user.click(screen.getByRole('link', { name: 'Risikoübersicht' }))
+    expect(screen.getByTestId('location')).toHaveTextContent('/projects/headlamp/risk-overview')
+    expect(screen.getByRole('link', { name: 'Risikoübersicht' })).toHaveAttribute('aria-current', 'page')
     expect(await screen.findByText('Reduzieren')).toBeInTheDocument()
     expect(screen.getAllByText('Mittel')).toHaveLength(2)
 
     await user.click(await screen.findByRole('button', { name: 'Authenticated User' }))
     await user.selectOptions(screen.getByRole('combobox', { name: 'Sprache' }), 'en')
     await user.keyboard('{Escape}')
-    expect(screen.getByRole('link', { name: 'Risks' })).toHaveAttribute('aria-current', 'page')
+    expect(screen.getByRole('link', { name: 'Risk Overview' })).toHaveAttribute('aria-current', 'page')
   })
 })
 

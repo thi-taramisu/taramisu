@@ -15,7 +15,7 @@ function tabs(...labels: string[]): EntityTab[] {
 }
 
 export const ENTITY_TYPES: Record<EntityType, { label: string; tabs: EntityTab[] }> = {
-  items: { label: 'Item', tabs: tabs('Definition', 'Assets', 'Risks', 'Review') },
+  items: { label: 'Item', tabs: tabs('Definition', 'Assets', 'Review') },
   assets: { label: 'Asset', tabs: tabs('Definition', 'Risks', 'Relations') },
   'damage-scenarios': { label: 'Damage scenario', tabs: tabs('Definition', 'Impact', 'Relations') },
   'threat-scenarios': { label: 'Threat scenario', tabs: tabs('Definition', 'Risks', 'Treatment', 'Relations') },

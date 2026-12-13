@@ -106,7 +106,7 @@ describe('Filetree', () => {
 
   it('nests the items below the project and reveals them when one of their elements is opened', async () => {
     const user = userEvent.setup()
-    renderTree(`${project}/coverage`)
+    renderTree(`${project}/risk-overview`)
     const link = screen.getByRole('link', { name: 'Vehicle lighting' })
     expect(link).toHaveAttribute('aria-current', 'page')
     expect(within(link.closest('li')!).getByRole('link', { name: 'IT-1 Headlamp' })).toBeInTheDocument()
