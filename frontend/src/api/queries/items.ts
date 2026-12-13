@@ -8,7 +8,7 @@ import { isNotFound } from '../errors'
 import type { Asset, CiaProperty, NewAsset, PatchAssetBody } from '../models/asset'
 import type { DamageScenarioBody, ImpactRatingBody, PatchDamageScenarioBody } from '../models/damageScenario'
 import type { ItemDefinitionBody, PatchItemDefinitionBody } from '../models/item'
-import type { PatchThreatScenarioBody, ThreatScenarioBody, ThreatTarget } from '../models/threatScenario'
+import type { PatchThreatScenarioBody, ThreatScenarioBody, ThreatScenarioRisks, ThreatTarget, TreatmentOption } from '../models/threatScenario'
 import type { EntityRef, TreeNode } from '../models/tree'
 import { unlinkInTree, type TreeUnlink } from '../treeUnlink'
 
@@ -22,7 +22,6 @@ const keys = {
   children: (projectId: string, itemId: string) => ['projects', projectId, 'items', itemId, 'children'] as const,
   unassigned: (projectId: string, itemId: string) => ['projects', projectId, 'items', itemId, 'unassigned'] as const,
   assets: (projectId: string, itemId: string) => ['projects', projectId, 'items', itemId, 'assets'] as const,
-  risks: (projectId: string, itemId: string) => ['projects', projectId, 'items', itemId, 'risks'] as const,
   threatScenarios: (projectId: string, itemId: string) => ['projects', projectId, 'items', itemId, 'threat-scenarios'] as const,
   asset: (projectId: string, id: string) => ['projects', projectId, 'assets', id] as const,
   assetRelations: (projectId: string, id: string) => ['projects', projectId, 'assets', id, 'relations'] as const,
@@ -33,6 +32,7 @@ const keys = {
   itemAttackPaths: (projectId: string, itemId: string) => ['projects', projectId, 'items', itemId, 'attack-paths'] as const,
   threatScenario: (projectId: string, id: string) => ['projects', projectId, 'threat-scenarios', id] as const,
   threatScenarioRelations: (projectId: string, id: string) => ['projects', projectId, 'threat-scenarios', id, 'relations'] as const,
+  threatScenarioTreatment: (projectId: string, id: string) => ['projects', projectId, 'threat-scenarios', id, 'treatment'] as const,
   threatScenarioRisks: (projectId: string, id: string) => ['projects', projectId, 'threat-scenarios', id, 'risks'] as const,
 }
 
@@ -113,11 +113,6 @@ export function useAssetsWithoutProperties(projectId: string, itemIds: readonly 
     queries: itemIds.map((itemId) => ({ queryKey: keys.assets(projectId, itemId), queryFn: () => api.content.assets(projectId, itemId), enabled })),
     combine: (results) => new Set(results.flatMap((result) => result.data ?? []).filter((asset) => asset.properties.length === 0).map((asset) => asset.id)),
   })
-}
-
-export function useItemRisks(projectId: string, itemId: string) {
-  const api = useApi()
-  return useQuery({ queryKey: keys.risks(projectId, itemId), queryFn: () => api.content.risks?.(projectId, itemId) ?? [] })
 }
 
 /** Damage or threat scenarios of an item, e.g. the elements a new one can be linked to; shares the cache with the hooks per type. */
@@ -498,6 +493,35 @@ export function useThreatScenariosRisks(projectId: string, threatScenarioIds: st
       queryFn: () => api.threatScenarios.risks(projectId, id),
     })),
   })
+}
+
+/**
+ * Risks and treatment of every threat scenario in the given items, by item. A failed request leaves its threat scenarios
+ * out and sets `isError`; a failed treatment only leaves the treatment unknown (null).
+ */
+export function useProjectRisks(projectId: string, itemIds: string[]) {
+  const api = useApi()
+  const lists = useQueries({
+    queries: itemIds.map((itemId) => ({
+      queryKey: keys.threatScenarios(projectId, itemId),
+      queryFn: () => api.content.threatScenarios(projectId, itemId),
+    })),
+  })
+  const threats = lists.flatMap((list, index) => (list.data ?? []).map((threat) => ({ itemId: itemIds[index], threat })))
+  const risks = useThreatScenariosRisks(projectId, threats.map(({ threat }) => threat.id))
+  const treatments = useQueries({
+    queries: threats.map(({ threat }) => ({
+      queryKey: keys.threatScenarioTreatment(projectId, threat.id),
+      queryFn: () => api.threatScenarios.treatment(projectId, threat.id),
+    })),
+  })
+  const byItem = new Map<string, { threat: EntityRef; risks: ThreatScenarioRisks; treatment: TreatmentOption[] | null }[]>()
+  threats.forEach(({ itemId, threat }, index) => {
+    const data = risks[index]?.data
+    if (data) byItem.set(itemId, [...(byItem.get(itemId) ?? []), { threat, risks: data, treatment: treatments[index]?.data ?? null }])
+  })
+  const queries = [...lists, ...risks, ...treatments]
+  return { byItem, isPending: queries.some((query) => query.isPending), isError: queries.some((query) => query.isError) }
 }
 
 /** @param enabled false where the view shows nothing of the relations, so they are not requested */

@@ -170,6 +170,11 @@ export function createMockThreatScenarioService(db: Map<string, StoredItem>): Th
         const { entry, scenario } = findThreatScenario(projectId, threatScenarioId)
         return threatRisks(entry, scenario.id)
       }),
+    treatment: (projectId, threatScenarioId) =>
+      run(() => {
+        const { entry, scenario } = findThreatScenario(projectId, threatScenarioId)
+        return entry.treatments[scenario.id] ?? []
+      }),
     linkDamageScenario: (projectId, threatScenarioId, damageScenarioId) =>
       run(() => {
         const { entry, scenario } = findThreatScenario(projectId, threatScenarioId)
