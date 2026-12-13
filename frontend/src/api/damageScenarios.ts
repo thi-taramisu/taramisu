@@ -89,9 +89,9 @@ export function createDamageScenarioApi(
       }),
     )
   }
-  const assets = (projectId: string, itemId: string) => queryClient.fetchQuery({
+  const assets = (projectId: string, itemId: string, staleTime = 30_000) => queryClient.fetchQuery({
     queryKey: ['projects', projectId, 'damage-asset-metadata', itemId],
-    queryFn: () => loadAssets(projectId, itemId), staleTime: 30_000,
+    queryFn: () => loadAssets(projectId, itemId), staleTime,
   })
   async function assetViews(projectId: string, itemId: string): Promise<ItemAsset[]> {
     return (await assets(projectId, itemId)).map(({ asset, properties }) => ({
@@ -283,7 +283,10 @@ export function createDamageScenarioApi(
       readAllPages((query) => unwrap(client.GET(links, pageInItem(itemId, query))).then((page) => page ?? [])),
     ])
     // The links name the property only, so the assets are read for their properties, if there is a link at all.
-    const declared = propertyLinks.length ? await assets(projectId, itemId) : []
+    let declared = propertyLinks.length ? await assets(projectId, itemId) : []
+    const isKnown = (propertyId: string) => declared.some(({ properties }) => properties.some((p) => p.id === propertyId))
+    // Someone else can have added the property after the assets were cached; without it the scenario would look unlinked.
+    if (!propertyLinks.every((link) => isKnown(link.asset_cybersecurity_property_id))) declared = await assets(projectId, itemId, 0)
     return rows.map((row) => {
       const linked = new Set(propertyLinks.filter((link) => link.damage_scenario_id === row.id).map((link) => link.asset_cybersecurity_property_id))
       const assetIds = declared.filter(({ properties }) => properties.some((p) => linked.has(p.id))).map(({ asset }) => asset.id)

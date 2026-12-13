@@ -139,6 +139,20 @@ describe('damage scenario backend integration', () => {
     expect(unassigned).toEqual([{ type: 'attack-paths', id: 'path-real', name: 'Firmware alteration', code: 'AP-1' }])
     expect(loads).toBe(1)
   })
+  it('reads the assets again when a link names a property that was added after they were cached', async () => {
+    const service = api()
+    scenarios = [scenario]
+    let properties: object[] = []
+    server.use(http.get(`${base}/assets/asset-real/cybersecurity-properties`, () => HttpResponse.json(properties)))
+    await service.damageScenarios.relations(projectId, scenario.id, itemId)
+    // Someone else adds the property and links the scenario to it.
+    properties = [{ id: 'property-real', asset_id: 'asset-real', property_type: 'INTEGRITY' }]
+    propertyLinks = [{ id: 'link-real', damage_scenario_id: scenario.id, asset_cybersecurity_property_id: 'property-real', version: 1 }]
+
+    const [asset] = await service.content.children(projectId, itemId)
+    expect(asset.children?.map((node) => node.id)).toEqual([scenario.id])
+    expect(await service.content.unassigned(projectId, itemId)).toEqual([])
+  })
   it('creates ratings, updates them without duplicates, and clears a rating', async () => {
     const service = api().damageScenarios
     scenarios = [scenario]
