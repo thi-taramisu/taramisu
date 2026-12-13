@@ -32,6 +32,7 @@ import { ThreatScenarioRelationsTab } from './features/threat-scenarios/ThreatSc
 import { ThreatScenarioRisksTab } from './features/threat-scenarios/ThreatScenarioRisksTab'
 import type { EntityType } from './api/models/tree'
 import { ENTITY_TYPES } from './features/workspace/entities'
+import { CoverageTab } from './features/tara-coverage/CoverageTab'
 import { EntityPage } from './features/workspace/EntityPage'
 import { AvailableElementsOnly } from './features/workspace/AvailableElementsOnly'
 import { Placeholder } from './features/workspace/Placeholder'
@@ -96,7 +97,12 @@ export default function App(props: SessionDataOptions) {
           </Route>
           <Route path="/projects/:projectId" element={<WorkspaceLayout />}>
             <Route element={<ProjectPage />}>
-              <Route index element={<Placeholder title={t('navigation.tabs.coverage')} />} />
+              <Route
+                index
+                element={
+                  <AvailableElementsOnly tab="coverage" types={['assets', 'damage-scenarios', 'threat-scenarios', 'attack-paths']}><CoverageTab /></AvailableElementsOnly>
+                }
+              />
               <Route
                 path="risk-overview"
                 element={<AvailableElementsOnly tab="riskOverview" types={['threat-scenarios']}><RiskOverviewTab /></AvailableElementsOnly>}
