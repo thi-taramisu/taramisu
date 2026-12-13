@@ -2,9 +2,14 @@ import type { AttackFeasibility } from '../../api/models/attackPath'
 import type { ImpactCategory } from '../../api/models/damageScenario'
 import type { ThreatCause, ThreatScenarioRisks, TreatmentOption } from '../../api/models/threatScenario'
 import type { EntityRef } from '../../api/models/tree'
-import type { RatedImpact } from '../../api/riskMatrix'
+import { RISK_MATRIX, type RatedImpact } from '../../api/riskMatrix'
 import { IMPACT_SCALE } from '../damage-scenarios/impactScale'
-import { isRated, riskView } from '../threat-scenarios/riskView'
+import { isRated, riskView, type RatedFeasibility, type RiskGroup } from '../threat-scenarios/riskView'
+
+/** Open work that can still change a risk value. */
+export type Uncertainty =
+  | { kind: 'PARTIAL_PATH' | 'UNRATED_PATH'; attackPath: EntityRef }
+  | { kind: 'UNRATED_IMPACT'; damageScenario: EntityRef; categories: ImpactCategory[] }
 
 /** Highest risk of a threat scenario with the inputs that lead to it. */
 export interface RatedThreat {
@@ -22,6 +27,8 @@ export interface RatedThreat {
   causes: ThreatCause[]
   /** Empty while the treatment is open, null if it could not be loaded. */
   treatment: TreatmentOption[] | null
+  /** Empty once nothing open can change the risk value. */
+  uncertainties: Uncertainty[]
 }
 
 /** The threat scenarios of one item: the rated ones from the highest risk down, then those without a risk value. */
@@ -35,6 +42,21 @@ export interface ItemRisks {
 export type RiskFilter = { impact: RatedImpact; feasibility: AttackFeasibility } | { risk: number }
 
 const impactRank = (impact: RatedImpact) => IMPACT_SCALE.findIndex((level) => level.value === impact)
+
+/** Only what can change the value in the risk matrix: with a negligible impact, for example, the feasibility makes no difference. */
+function uncertaintiesOf(risk: number, impact: RatedImpact, { feasibility, decisive, unrated }: RatedFeasibility, groups: RiskGroup[]): Uncertainty[] {
+  const pathCanChange = RISK_MATRIX[impact].VERY_LOW !== RISK_MATRIX[impact].HIGH
+  const pathCanRaise = RISK_MATRIX[impact].HIGH > risk && feasibility !== 'HIGH'
+  const impactCanRaise = RISK_MATRIX.SEVERE[feasibility] > risk
+  return [
+    ...(decisive.isPartial && pathCanChange ? [{ kind: 'PARTIAL_PATH' as const, attackPath: decisive }] : []),
+    ...(pathCanRaise ? unrated.map((attackPath) => ({ kind: 'UNRATED_PATH' as const, attackPath })) : []),
+    ...(impactCanRaise ? groups : []).flatMap(({ damageScenario, rows }) => {
+      const categories = rows.filter((row) => row.state === 'NOT_RATED').map((row) => row.category)
+      return categories.length ? [{ kind: 'UNRATED_IMPACT' as const, damageScenario, categories }] : []
+    }),
+  ]
+}
 
 /** Places a threat scenario by its highest risk [RQ-15-16]; null while it has no risk value. */
 export function rateThreat(threat: EntityRef, risks: ThreatScenarioRisks, treatment: TreatmentOption[] | null): RatedThreat | null {
@@ -56,6 +78,7 @@ export function rateThreat(threat: EntityRef, risks: ThreatScenarioRisks, treatm
     attackPath: decisive,
     causes: [...causes.values()],
     treatment,
+    uncertainties: uncertaintiesOf(result.max, impact, result.feasibility, result.groups.filter((group) => group.counts)),
   }
 }
 

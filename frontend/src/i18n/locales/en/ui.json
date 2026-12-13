@@ -610,7 +610,9 @@
     "notRated_other": "{{count, number}} not rated",
     "showAll": "Show all",
     "details": "Details",
-    "treatmentOpen": "Treatment open"
+    "treatmentOpen": "Treatment open",
+    "canChange": "Risk can still change",
+    "unratedImpact": "is not rated yet for: {{categories}}."
   },
   "treatmentOptions": {
     "AVOIDING": "Avoid",

@@ -4,6 +4,7 @@ import { SessionData, type SessionDataOptions } from './api/SessionData'
 import { useAuth } from './auth/useAuth'
 import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom'
 import { ToastNotifications } from '@/components/toast/ToastNotifications'
+import { TooltipProvider } from '@/components/ui/tooltip'
 import { AssetDefinitionTab } from './features/assets/AssetDefinitionTab'
 import { AssetPage } from './features/assets/AssetPage'
 import { AssetRelationsTab } from './features/assets/AssetRelationsTab'
@@ -81,6 +82,7 @@ export default function App(props: SessionDataOptions) {
   const { dataSession } = useAuth()
   const { search } = useLocation()
   return (
+    <TooltipProvider>
     <Routes>
       <Route path="/signed-out" element={<SignedOutPage />} />
       <Route path="/auth/callback" element={<AuthCallbackPage />} />
@@ -117,5 +119,6 @@ export default function App(props: SessionDataOptions) {
         <Route path="*" element={<NotFoundPage />} />
       </Route>
     </Routes>
+    </TooltipProvider>
   )
 }

@@ -25,6 +25,11 @@ const damages: [id: string, code: string, title: string, asset: string, property
   ['ds-06', 'DS-6', 'Failed update sends the vehicle to the workshop', 'a-05', 'A', { OPERATIONAL: 'MODERATE', FINANCIAL: 'NEGLIGIBLE' }],
 ]
 
+const categories: ImpactCategory[] = ['SAFETY', 'FINANCIAL', 'OPERATIONAL', 'PRIVACY']
+
+/** Categories that still have to be rated; all others without a rating are omitted. */
+const openCategories: Record<string, ImpactCategory[]> = { 'ds-05': ['FINANCIAL'] }
+
 /** A threat scenario per row with its damage scenario and, once analysed, its attack path and treatment. */
 const threats: [number: number, title: string, damage: string, path?: [number: number, title: string, feasibility: AttackFeasibility], treatment?: TreatmentOption][] = [
   [4, 'Manipulated firmware update', 'ds-02', [4, 'Unsigned update image via the USB port', 'HIGH']],
@@ -37,6 +42,10 @@ const threats: [number: number, title: string, damage: string, path?: [number: n
   [11, 'Firmware signed with an extracted key', 'ds-02', [11, 'Signing key extracted from a telematics unit', 'LOW']],
   [12, 'Replayed unlock command', 'ds-04'],
 ]
+
+const partialPath = 11
+/** Attack path without a rating yet, next to the rated one of its threat scenario. */
+const unratedPath = { threat: 'ts-10', number: 12, title: 'Cut power supply during the download' }
 
 type Scores = Pick<AttackFeasibilityRating, 'ap_elapsed_time' | 'ap_specialist_expertise' | 'ap_knowledge_of_item' | 'ap_window_of_opportunity' | 'ap_equipment' | 'ap_total_score'>
 
@@ -109,13 +118,13 @@ export function telematicsItem(): StoredItem {
     damageScenarios: damages.map(([id, code, title]) => ({ id, item_definition_id: itemId, code, title, functionality_adverse_relation: null, road_user_harm_description: null })),
     damageScenarioLinks: damages.map(([id, , , asset, property]) => ({ damage_scenario_id: id, asset_id: asset, property })),
     impactRatings: damages.flatMap(([id, , , , , impacts]) =>
-      Object.entries(impacts).map(([category, impact]) => ({
+      categories.filter((category) => !openCategories[id]?.includes(category)).map((category) => ({
         id: `ir-${id}-${category.toLowerCase()}`,
         damage_scenario_id: id,
-        impact_category: category as ImpactCategory,
-        rating_value: impact,
-        is_omitted_by_pm_15_07: false,
-        omission_or_rating_rationale: null,
+        impact_category: category,
+        rating_value: impacts[category] ?? 'OMITTED' as const,
+        is_omitted_by_pm_15_07: !impacts[category],
+        omission_or_rating_rationale: impacts[category] ? null : 'Less critical than the rated categories.',
         reused_from_functional_safety: false,
       })),
     ),
@@ -127,10 +136,10 @@ export function telematicsItem(): StoredItem {
       const [, , , asset, property] = damages.find(([id]) => id === damage)!
       return { threat_scenario_id: threatId(number), asset_id: asset, property }
     }),
-    attackPaths: paths.map(({ number, title }) => ({
-      id: pathId(number), item_definition_id: itemId, code: `AP-${number}`, title, analysis_approach: 'TOP_DOWN', is_partial_early_stage: false, attack_steps_and_weaknesses: [],
+    attackPaths: [...paths, unratedPath].map(({ number, title }) => ({
+      id: pathId(number), item_definition_id: itemId, code: `AP-${number}`, title, analysis_approach: 'TOP_DOWN', is_partial_early_stage: number === partialPath, attack_steps_and_weaknesses: [],
     })),
-    threatAttackPathLinks: paths.map(({ threat, number }) => ({ threat_scenario_id: threat, attack_path_id: pathId(number) })),
+    threatAttackPathLinks: [...paths, unratedPath].map(({ threat, number }) => ({ threat_scenario_id: threat, attack_path_id: pathId(number) })),
     attackFeasibilityRatings: paths.map(({ number, feasibility }) => ({
       id: `afr-${pad(number)}`, attack_path_id: pathId(number), ...scores[feasibility], feasibility_rating: feasibility, rationale: null,
     })),
