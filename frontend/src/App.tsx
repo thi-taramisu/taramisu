@@ -19,11 +19,11 @@ import { DamageScenarioPage } from './features/damage-scenarios/DamageScenarioPa
 import { DamageScenarioRelationsTab } from './features/damage-scenarios/DamageScenarioRelationsTab'
 import { ItemDefinitionTab } from './features/items/ItemDefinitionTab'
 import { ItemPage } from './features/items/ItemPage'
-import { ItemRisksTab } from './features/items/ItemRisksTab'
 import { GeneralSettings } from './features/project-settings/GeneralSettings'
 import { MembersSettings } from './features/project-settings/MembersSettings'
 import { AssistantProvider } from './features/assistant/AssistantProvider'
 import { ProjectPage } from './features/projects/ProjectPage'
+import { RiskOverviewTab } from './features/projects/RiskOverviewTab'
 import { SearchProvider } from './features/search/SearchProvider'
 import { ThreatScenarioDefinitionTab } from './features/threat-scenarios/ThreatScenarioDefinitionTab'
 import { ThreatScenarioPage } from './features/threat-scenarios/ThreatScenarioPage'
@@ -57,7 +57,6 @@ const PAGES: Partial<Record<EntityType, ReactNode>> = {
 const TAB_CONTENT: Partial<Record<`${EntityType}/${string}`, ReactNode>> = {
   'items/': <ItemDefinitionTab />,
   'items/assets': <ItemAssetsTab />,
-  'items/risks': <AvailableElementsOnly tab="risks" types={['damage-scenarios', 'threat-scenarios']}><ItemRisksTab /></AvailableElementsOnly>,
   'assets/': <AssetDefinitionTab />,
   'assets/risks': <AvailableElementsOnly tab="risks" types={['damage-scenarios', 'threat-scenarios']}><AssetRisksTab /></AvailableElementsOnly>,
   'assets/relations': (
@@ -95,8 +94,11 @@ export default function App(props: SessionDataOptions) {
           </Route>
           <Route path="/projects/:projectId" element={<WorkspaceLayout />}>
             <Route element={<ProjectPage />}>
-              <Route index element={<Placeholder title={t('navigation.tabs.riskOverview')} />} />
-              <Route path="coverage" element={<Placeholder title={t('navigation.tabs.coverage')} />} />
+              <Route index element={<Placeholder title={t('navigation.tabs.coverage')} />} />
+              <Route
+                path="risk-overview"
+                element={<AvailableElementsOnly tab="riskOverview" types={['threat-scenarios']}><RiskOverviewTab /></AvailableElementsOnly>}
+              />
             </Route>
             {(Object.keys(ENTITY_TYPES) as EntityType[]).map((type) => (
               <Route key={type} path={`${type}/:entityId`} element={PAGES[type] ?? <EntityPage type={type} />}>

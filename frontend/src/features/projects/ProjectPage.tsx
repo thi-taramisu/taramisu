@@ -9,14 +9,14 @@ export function ProjectPage() {
   const { t } = useTranslation()
   const { projectId = '' } = useParams()
   const { data: project } = useProject(projectId)
-  const coverage = useMatch('/projects/:projectId/coverage')
+  const riskOverview = useMatch('/projects/:projectId/risk-overview')
 
   return (
     <div className="flex h-full flex-col gap-4">
       <nav aria-label={t('ui:breadcrumbs')} className="text-sm">
         <ol className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
           <ProjectCrumb projectId={projectId} />
-          <Crumb label={t(coverage ? 'navigation.tabs.coverage' : 'navigation.tabs.riskOverview')} />
+          <Crumb label={t(riskOverview ? 'navigation.tabs.riskOverview' : 'navigation.tabs.coverage')} />
         </ol>
       </nav>
       <div>
@@ -26,8 +26,8 @@ export function ProjectPage() {
       <PageTabs
         label={t('navigation.entityTabs', { type: t('navigation.project') })}
         tabs={[
-          { path: '', label: t('navigation.tabs.riskOverview') },
-          { path: 'coverage', label: t('navigation.tabs.coverage') },
+          { path: '', label: t('navigation.tabs.coverage') },
+          { path: 'risk-overview', label: t('navigation.tabs.riskOverview') },
         ]}
       />
       <div className="min-h-0 flex-1">
