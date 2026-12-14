@@ -5,7 +5,6 @@ import type {
   ThreatScenarioRelations,
   ThreatScenarioRisks,
   ThreatTarget,
-  TreatmentOption,
 } from '../models/threatScenario'
 
 /**
@@ -27,8 +26,6 @@ export interface ThreatScenarioService {
   unlinkAttackPath(projectId: string, threatScenarioId: string, attackPathId: string): Promise<ThreatScenarioRelations>
   /** Risk values and aggregated feasibility, calculated by the backend, with the ratings they come from. */
   risks(projectId: string, threatScenarioId: string): Promise<ThreatScenarioRisks>
-  /** Selected treatment options [RQ-15-17]; empty while the treatment is open. Mocked until the decisions are connected (#356). */
-  treatment(projectId: string, threatScenarioId: string): Promise<TreatmentOption[]>
   /** Replaces all targets; each has to be a cause of a linked damage scenario. */
   setTargets(projectId: string, threatScenarioId: string, targets: ThreatTarget[]): Promise<ThreatScenarioRelations>
 }

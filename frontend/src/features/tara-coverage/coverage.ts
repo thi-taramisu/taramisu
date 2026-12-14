@@ -1,9 +1,9 @@
 import type { CiaProperty } from '../../api/models/asset'
 import type { ImpactCategory } from '../../api/models/damageScenario'
 import type { EntityRef, EntityType } from '../../api/models/tree'
-import type { ItemAnalysis } from '../../api/queries/coverage'
+import type { ItemAnalysis } from '../../api/models/analysis'
 import { IMPACT_CATEGORIES } from '../damage-scenarios/impactScale'
-import { rateThreat } from '../risk-overview/riskOverview'
+import { isTreatmentOpen, rateThreat } from '../risk-overview/riskOverview'
 
 /** The steps of a TARA in their order. Each is done for all items before the next one starts. */
 export const STEPS = ['items', 'assets', 'damageScenarios', 'impact', 'threatScenarios', 'attackPaths', 'feasibility', 'treatment'] as const
@@ -23,7 +23,7 @@ export interface Finding {
   /** Tab of the element where the step is done. */
   tab: string
   /** What exactly is missing, if the step alone does not say it. */
-  detail?: { kind: 'INCOMPLETE'; fields: string[] } | { kind: 'UNRATED'; categories: ImpactCategory[] } | { kind: 'UNUSED_PROPERTIES'; properties: CiaProperty[] } | { kind: 'UNASSIGNED' }
+  detail?: { kind: 'INCOMPLETE'; fields: string[] } | { kind: 'UNRATED'; categories: ImpactCategory[] } | { kind: 'UNUSED_PROPERTIES'; properties: CiaProperty[] } | { kind: 'UNASSIGNED' } | { kind: 'PARTLY_OPEN' }
 }
 
 export interface StepCoverage {
@@ -52,7 +52,7 @@ function stepsOf({ item, definition, assets, damageScenarios, threatScenarios, a
   const propertiesWithDamage = (assetId: string) => damageScenarios.flatMap(({ causes }) => causes.filter((cause) => cause.assetId === assetId).map(({ property }) => property))
   const hasDamage = (asset: EntityRef) => propertiesWithDamage(asset.id).length > 0
   const linkedPaths = new Set(threatScenarios.flatMap(({ risks }) => risks.attackPaths.map((path) => path.id)))
-  const atRisk = threatScenarios.filter((threat) => rateThreat(threat, threat.risks, threat.treatment) !== null)
+  const atRisk = threatScenarios.flatMap((threat) => rateThreat(threat) ?? [])
   return {
     items: {
       total: 1,
@@ -83,7 +83,7 @@ function stepsOf({ item, definition, assets, damageScenarios, threatScenarios, a
     threatScenarios: {
       total: damageScenarios.length,
       elements: threatScenarios.length,
-      gaps: damageScenarios.filter((damage) => damage.threatScenarios.length === 0).map(finding('damage-scenarios', 'relations')),
+      gaps: damageScenarios.filter((damage) => damage.threatScenarioIds.length === 0).map(finding('damage-scenarios', 'relations')),
       hints: unassigned('threat-scenarios', threatScenarios.filter(({ risks }) => risks.damageScenarios.length === 0)),
     },
     attackPaths: {
@@ -94,7 +94,12 @@ function stepsOf({ item, definition, assets, damageScenarios, threatScenarios, a
     },
     feasibility: { total: attackPaths.length, gaps: attackPaths.filter((path) => !path.rated).map(finding('attack-paths', 'rating')) },
     // Only a risk value can be treated.
-    treatment: { total: atRisk.length, gaps: atRisk.filter(({ treatment }) => treatment.length === 0).map(finding('threat-scenarios', 'treatment')) },
+    treatment: {
+      total: atRisk.length,
+      gaps: atRisk.filter(isTreatmentOpen).map(({ threat, treatment }): Finding => ({
+        type: 'threat-scenarios', entity: threat, tab: 'treatment', ...(treatment.options.length > 0 && { detail: { kind: 'PARTLY_OPEN' } }),
+      })),
+    },
   }
 }
 
@@ -123,6 +128,6 @@ export function currentStep(steps: StepCoverage[]): Step {
 
 /** Highest risk value of the project, null while nothing has one. */
 export function highestRisk(project: ItemAnalysis[]): number | null {
-  const risks = project.flatMap(({ threatScenarios }) => threatScenarios.flatMap((threat) => rateThreat(threat, threat.risks, threat.treatment)?.risk ?? []))
+  const risks = project.flatMap(({ threatScenarios }) => threatScenarios.flatMap((threat) => rateThreat(threat)?.risk ?? []))
   return risks.length ? Math.max(...risks) : null
 }

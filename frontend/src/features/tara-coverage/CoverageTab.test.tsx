@@ -1,7 +1,7 @@
 import { screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
-import { telematicsItem } from '../../api/mocks/data/telematics'
-import { createMockItemApi } from '../../api/mocks/mockItemApi'
+import { telematicsItem } from '../../test/mocks/data/telematics'
+import { createMockItemApi } from '../../test/mocks/mockItemApi'
 import { renderApp } from '../../test/renderApp'
 
 const page = '/projects/headlamp'
@@ -108,7 +108,8 @@ describe('coverage', () => {
 
   it('does not show gaps that come from a failed request', async () => {
     const api = withTelematics()
-    api.attackPaths.rating = () => Promise.reject(new Error('network'))
+    const { analysis } = api.content
+    api.content.analysis = (projectId, id) => id === 'i-01' ? Promise.reject(new Error('network')) : analysis(projectId, id)
     renderApp(page, api)
 
     expect(await main().findByRole('alert')).toHaveTextContent('could not be loaded')

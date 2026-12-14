@@ -80,8 +80,10 @@ function ThreatRow({ projectId, row }: { projectId: string; row: RatedThreat }) 
           <EntityLink projectId={projectId} type="threat-scenarios" entity={row.threat} tab="risks" />
         </TableCell>
         <TableCell className="truncate">{row.categories.map((category) => t(categoryLabel(category) ?? '')).join(', ')}</TableCell>
-        <TableCell className={row.treatment?.length === 0 ? 'font-medium' : 'text-muted-foreground'}>
-          {row.treatment?.length === 0 ? t('ui:open') : (row.treatment?.map((option) => t(`ui:treatmentOptions.${option}`)).join(', ') ?? '–')}
+        <TableCell className={row.treatment.open ? 'font-medium' : 'text-muted-foreground'}>
+          {row.treatment.open
+            ? t(row.treatment.options.length ? 'ui:riskSummary.partlyOpen' : 'ui:open')
+            : row.treatment.options.map((option) => t(`ui:treatmentOptions.${option}`)).join(', ')}
         </TableCell>
         <TableCell><RowToggle open={open} name={entityTitle(row.threat)} /></TableCell>
       </TableRow>

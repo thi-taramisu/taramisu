@@ -150,24 +150,39 @@ describe('risk overview', () => {
     expect(main().getByRole('button', { name: 'Severe, Low: 1 threat scenario with risk 3' })).toBeInTheDocument()
   })
 
-  it('shows the loaded risks next to an error when one cannot be loaded', async () => {
+  it('shows the loaded items next to an error when one cannot be loaded', async () => {
     const api = withTelematics()
-    const risks = api.threatScenarios.risks
-    api.threatScenarios.risks = (projectId, id) => id === 'ts-04' ? Promise.reject(new Error('network')) : risks(projectId, id)
+    const { analysis } = api.content
+    api.content.analysis = (projectId, id) => id === 'i-01' ? Promise.reject(new Error('network')) : analysis(projectId, id)
     renderApp(page, api)
 
     expect(await main().findByRole('alert')).toHaveTextContent('Some risk values could not be loaded.')
-    expect(listed()).not.toContain('TS-4')
+    expect(listed()).not.toContain('TS-1')
     expect(listed()).toContain('TS-5')
   })
 
-  it('does not call a treatment open that could not be loaded', async () => {
+  it('keeps the treatment open until every risk value has a decision', async () => {
     const api = createMockItemApi()
-    api.threatScenarios.treatment = () => Promise.reject(new Error('network'))
-    renderApp(page, api)
+    const { analysis } = api.content
+    const decide = (count: number) => {
+      api.content.analysis = async (projectId, id) => {
+        const item = await analysis(projectId, id)
+        return { ...item, threatScenarios: item.threatScenarios.map((threat) => ({
+          ...threat, decisions: threat.risks.riskValues.slice(0, count).map((value) => ({ option: 'SHARING' as const, riskValueId: value.id })),
+        })) }
+      }
+    }
+    // TS-1 has a risk value for safety and one for operational.
+    decide(1)
+    const { queryClient } = renderApp(page, api)
+    await ready()
+    expect(main().getByText('Partly open')).toBeInTheDocument()
+    expect(main().getByRole('button', { name: 'Treatment open 1' })).toBeEnabled()
 
-    expect(await main().findByRole('alert')).toBeInTheDocument()
-    expect(main().queryByText('Open')).not.toBeInTheDocument()
+    decide(2)
+    await queryClient.invalidateQueries()
+    expect(await main().findByText('Share')).toBeInTheDocument()
+    expect(main().getByRole('button', { name: 'Treatment open 0' })).toBeDisabled()
   })
 
   it('says so when there are no threat scenarios', async () => {

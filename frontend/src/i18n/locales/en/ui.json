@@ -612,7 +612,8 @@
     "details": "Details",
     "treatmentOpen": "Treatment open",
     "canChange": "Risk can still change",
-    "unratedImpact": "is not rated yet for: {{categories}}."
+    "unratedImpact": "is not rated yet for: {{categories}}.",
+    "partlyOpen": "Partly open"
   },
   "treatmentOptions": {
     "AVOIDING": "Avoid",

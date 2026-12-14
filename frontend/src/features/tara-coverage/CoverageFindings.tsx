@@ -45,6 +45,7 @@ function FindingRow({ projectId, finding: { type, entity, tab, detail }, hint = 
       case 'UNRATED': return t('ui:coverage.unrated', { categories: detail.categories.map((category) => t(categoryLabel(category) ?? '')).join(', ') })
       case 'UNUSED_PROPERTIES': return t('ui:coverage.unusedProperties', { properties: CIA_PROPERTIES.filter(({ value }) => detail.properties.includes(value)).map(({ label }) => t(label)).join(', ') })
       case 'UNASSIGNED': return t('navigation.unassigned')
+      case 'PARTLY_OPEN': return t('ui:riskSummary.partlyOpen')
       default: return null
     }
   }

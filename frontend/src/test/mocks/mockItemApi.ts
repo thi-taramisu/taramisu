@@ -29,6 +29,7 @@ import {
   validateTitle,
   type StoredItem,
 } from './mockStore'
+import { createMockAnalysis } from './mockAnalysis'
 import { createMockAssetService } from './mockAssets'
 import { createMockAttackPathService } from './mockAttackPaths'
 import { summarizeMockProject } from './mockProjectSummary'
@@ -53,7 +54,7 @@ function seed(moreItems: StoredItem[]): Map<string, StoredItem> {
     attackFeasibilityRatings: headlampAttackFeasibilityRatings,
     threatTargets: headlampThreatTargets,
     riskValues: [],
-    treatments: { 'ts-01': ['REDUCING' as const] },
+    decisions: { 'ts-01': [{ option: 'REDUCING' as const, riskValueId: null }] },
   })
   return new Map([entry, ...moreItems].map((stored) => [stored.item.id, stored]))
 }
@@ -133,6 +134,8 @@ export function createMockItemApi(projects: ProjectService = createMockProjectAp
     throw new ApiError(404, 'Damage scenario not found.')
   }
 
+  const threatService = createMockThreatScenarioService(db)
+
   const documents = (): SearchDocument[] => [...db.values()].flatMap((entry) => {
     const { item, assets, damageScenarios, threatScenarios, attackPaths } = entry
     const common = { projectId: item.tara_project_id, item: { id: item.id, name: item.name } }
@@ -198,7 +201,7 @@ export function createMockItemApi(projects: ProjectService = createMockProjectAp
             attackFeasibilityRatings: [],
             threatTargets: [],
             riskValues: [],
-            treatments: {},
+            decisions: {},
           })
           return item
         }),
@@ -255,6 +258,7 @@ export function createMockItemApi(projects: ProjectService = createMockProjectAp
       threatScenarios: (projectId, itemId) => run(() => find(projectId, itemId).threatScenarios.map(titleRef)),
       damageScenarios: (projectId, itemId) => run(() => find(projectId, itemId).damageScenarios.map(titleRef)),
       attackPaths: (projectId, itemId) => run(() => find(projectId, itemId).attackPaths.map(titleRef)),
+      analysis: createMockAnalysis(db, threatService),
     },
     damageScenarios: {
       create: (projectId, body) =>
@@ -367,7 +371,7 @@ export function createMockItemApi(projects: ProjectService = createMockProjectAp
         }),
     },
     assets: createMockAssetService(db),
-    threatScenarios: createMockThreatScenarioService(db),
+    threatScenarios: threatService,
     attackPaths: createMockAttackPathService(db),
   }
 }
