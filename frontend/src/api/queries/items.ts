@@ -8,7 +8,7 @@ import { isNotFound } from '../errors'
 import type { Asset, CiaProperty, NewAsset, PatchAssetBody } from '../models/asset'
 import type { DamageScenarioBody, ImpactRatingBody, PatchDamageScenarioBody } from '../models/damageScenario'
 import type { ItemDefinitionBody, PatchItemDefinitionBody } from '../models/item'
-import type { PatchThreatScenarioBody, ThreatScenarioBody, ThreatScenarioRisks, ThreatTarget, TreatmentOption } from '../models/threatScenario'
+import type { PatchThreatScenarioBody, ThreatScenarioBody, ThreatTarget } from '../models/threatScenario'
 import type { EntityRef, TreeNode } from '../models/tree'
 import { unlinkInTree, type TreeUnlink } from '../treeUnlink'
 
@@ -31,7 +31,7 @@ const keys = {
   itemAttackPaths: (projectId: string, itemId: string) => ['projects', projectId, 'items', itemId, 'attack-paths'] as const,
   threatScenario: (projectId: string, id: string) => ['projects', projectId, 'threat-scenarios', id] as const,
   threatScenarioRelations: (projectId: string, id: string) => ['projects', projectId, 'threat-scenarios', id, 'relations'] as const,
-  threatScenarioTreatment: (projectId: string, id: string) => ['projects', projectId, 'threat-scenarios', id, 'treatment'] as const,
+  analysis: (projectId: string, itemId: string) => ['projects', projectId, 'items', itemId, 'analysis'] as const,
   threatScenarioRisks: (projectId: string, id: string) => ['projects', projectId, 'threat-scenarios', id, 'risks'] as const,
 }
 
@@ -462,32 +462,24 @@ export function useThreatScenariosRisks(projectId: string, threatScenarioIds: st
 }
 
 /**
- * Risks and treatment of every threat scenario in the given items, by item. A failed request leaves its threat scenarios
- * out and sets `isError`; a failed treatment only leaves the treatment unknown (null).
+ * Everything below the given items, none while they are unknown. One query per item, so an item that fails leaves the
+ * others. Saved changes refresh it; otherwise it is kept for a while, as it takes many requests in projects from the backend.
  */
-export function useProjectRisks(projectId: string, itemIds: string[]) {
+export function useProjectAnalysis(projectId: string, items: readonly { id: string }[] = []) {
   const api = useApi()
-  const lists = useQueries({
-    queries: itemIds.map((itemId) => ({
-      queryKey: keys.threatScenarios(projectId, itemId),
-      queryFn: () => api.content.threatScenarios(projectId, itemId),
+  const queries = useQueries({
+    queries: items.map(({ id }) => ({
+      queryKey: keys.analysis(projectId, id),
+      queryFn: () => api.content.analysis(projectId, id),
+      staleTime: 30_000,
     })),
   })
-  const threats = lists.flatMap((list, index) => (list.data ?? []).map((threat) => ({ itemId: itemIds[index], threat })))
-  const risks = useThreatScenariosRisks(projectId, threats.map(({ threat }) => threat.id))
-  const treatments = useQueries({
-    queries: threats.map(({ threat }) => ({
-      queryKey: keys.threatScenarioTreatment(projectId, threat.id),
-      queryFn: () => api.threatScenarios.treatment(projectId, threat.id),
-    })),
-  })
-  const byItem = new Map<string, { threat: EntityRef; risks: ThreatScenarioRisks; treatment: TreatmentOption[] | null }[]>()
-  threats.forEach(({ itemId, threat }, index) => {
-    const data = risks[index]?.data
-    if (data) byItem.set(itemId, [...(byItem.get(itemId) ?? []), { threat, risks: data, treatment: treatments[index]?.data ?? null }])
-  })
-  const queries = [...lists, ...risks, ...treatments]
-  return { byItem, isPending: queries.some((query) => query.isPending), isError: queries.some((query) => query.isError) }
+  return {
+    /** In the order of the items, without those that are loading or failed. */
+    items: queries.flatMap((query) => query.data ?? []),
+    isPending: queries.some((query) => query.isPending),
+    isError: queries.some((query) => query.isError && !query.data),
+  }
 }
 
 /** @param enabled false where the view shows nothing of the relations, so they are not requested */

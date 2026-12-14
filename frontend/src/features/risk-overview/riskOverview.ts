@@ -1,6 +1,7 @@
 import type { AttackFeasibility } from '../../api/models/attackPath'
 import type { ImpactCategory } from '../../api/models/damageScenario'
-import type { ThreatCause, ThreatScenarioRisks, TreatmentOption } from '../../api/models/threatScenario'
+import type { AnalysedThreat } from '../../api/models/analysis'
+import type { ThreatCause, TreatmentOption } from '../../api/models/threatScenario'
 import type { EntityRef } from '../../api/models/tree'
 import { RISK_MATRIX, type RatedImpact } from '../../api/riskMatrix'
 import { IMPACT_SCALE } from '../damage-scenarios/impactScale'
@@ -10,6 +11,12 @@ import { isRated, riskView, type RatedFeasibility, type RiskGroup } from '../thr
 export type Uncertainty =
   | { kind: 'PARTIAL_PATH' | 'UNRATED_PATH'; attackPath: EntityRef }
   | { kind: 'UNRATED_IMPACT'; damageScenario: EntityRef; categories: ImpactCategory[] }
+
+/** Selected treatment options; open until every risk value has a decision [RQ-15-17]. */
+export interface Treatment {
+  options: TreatmentOption[]
+  open: boolean
+}
 
 /** Highest risk of a threat scenario with the inputs that lead to it. */
 export interface RatedThreat {
@@ -25,8 +32,7 @@ export interface RatedThreat {
   attackPath: EntityRef
   /** Targeted asset properties that lead to these damage scenarios. */
   causes: ThreatCause[]
-  /** Empty while the treatment is open, null if it could not be loaded. */
-  treatment: TreatmentOption[] | null
+  treatment: Treatment
   /** Empty once nothing open can change the risk value. */
   uncertainties: Uncertainty[]
 }
@@ -58,9 +64,15 @@ function uncertaintiesOf(risk: number, impact: RatedImpact, { feasibility, decis
   ]
 }
 
+/** A decision without a risk value applies to the whole threat scenario. */
+function treatmentOf({ risks, decisions }: AnalysedThreat): Treatment {
+  const decided = (riskValueId: string) => decisions.some((decision) => decision.riskValueId === null || decision.riskValueId === riskValueId)
+  return { options: [...new Set(decisions.map(({ option }) => option))], open: !risks.riskValues.every(({ id }) => decided(id)) }
+}
+
 /** Places a threat scenario by its highest risk [RQ-15-16]; null while it has no risk value. */
-export function rateThreat(threat: EntityRef, risks: ThreatScenarioRisks, treatment: TreatmentOption[] | null): RatedThreat | null {
-  const result = riskView(risks)
+export function rateThreat(threat: AnalysedThreat): RatedThreat | null {
+  const result = riskView(threat.risks)
   if (result.missing !== null || result.max === null) return null
   const { feasibility, decisive } = result.feasibility
   const groups = result.groups.filter((group) => group.counts && group.max === result.max)
@@ -77,7 +89,7 @@ export function rateThreat(threat: EntityRef, risks: ThreatScenarioRisks, treatm
     damageScenarios: groups.map((group) => group.damageScenario),
     attackPath: decisive,
     causes: [...causes.values()],
-    treatment,
+    treatment: treatmentOf(threat),
     uncertainties: uncertaintiesOf(result.max, impact, result.feasibility, result.groups.filter((group) => group.counts)),
   }
 }
@@ -91,8 +103,8 @@ export function matchesFilter(threat: RatedThreat, filter: RiskFilter | null) {
   return 'risk' in filter ? threat.risk === filter.risk : threat.impact === filter.impact && threat.feasibility === filter.feasibility
 }
 
-/** Rated, but without a treatment decision yet; one that could not be loaded does not count as open. */
-export const isTreatmentOpen = (threat: RatedThreat) => threat.treatment?.length === 0
+/** Whether a risk value still needs a decision. */
+export const isTreatmentOpen = (threat: RatedThreat) => threat.treatment.open
 
 export function isSameFilter(a: RiskFilter | null, b: RiskFilter) {
   if (!a) return false

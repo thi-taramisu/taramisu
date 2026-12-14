@@ -144,7 +144,7 @@ export function telematicsItem(): StoredItem {
       id: `afr-${pad(number)}`, attack_path_id: pathId(number), ...scores[feasibility], feasibility_rating: feasibility, rationale: null,
     })),
     riskValues: [],
-    treatments: Object.fromEntries(threats.flatMap(([number, , , , treatment]) => (treatment ? [[threatId(number), [treatment]]] : []))),
+    decisions: Object.fromEntries(threats.flatMap(([number, , , , option]) => (option ? [[threatId(number), [{ option, riskValueId: null }]]] : []))),
   }
   syncLinks(entry)
   return entry

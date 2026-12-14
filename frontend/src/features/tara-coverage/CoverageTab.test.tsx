@@ -108,7 +108,8 @@ describe('coverage', () => {
 
   it('does not show gaps that come from a failed request', async () => {
     const api = withTelematics()
-    api.attackPaths.rating = () => Promise.reject(new Error('network'))
+    const { analysis } = api.content
+    api.content.analysis = (projectId, id) => id === 'i-01' ? Promise.reject(new Error('network')) : analysis(projectId, id)
     renderApp(page, api)
 
     expect(await main().findByRole('alert')).toHaveTextContent('could not be loaded')
