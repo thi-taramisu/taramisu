@@ -60,7 +60,6 @@ interface RelationSectionProps {
   renderCreateDialog?: (props: RelationCreateDialogProps) => ReactNode
   /** Blocks further changes while a request runs. */
   pending?: boolean
-  error?: string
 }
 
 /**
@@ -68,7 +67,7 @@ interface RelationSectionProps {
  * "+ Add …" and remove. Knows nothing about the element it belongs to, so every Relations tab can use it.
  * In a read-only project it only lists the links.
  */
-export function RelationSection({ projectId, type, direction, title, pluralLabel, elementLabel, rows, candidates = [], candidatesLoading, candidatesError, onAdd, onRemove, emptyText, removeEffect, renderCreateDialog, pending = false, error }: RelationSectionProps) {
+export function RelationSection({ projectId, type, direction, title, pluralLabel, elementLabel, rows, candidates = [], candidatesLoading, candidatesError, onAdd, onRemove, emptyText, removeEffect, renderCreateDialog, pending = false }: RelationSectionProps) {
   const { t } = useTranslation()
   const headingId = useId()
   const { canEdit } = useProjectAccess(projectId)
@@ -153,11 +152,6 @@ export function RelationSection({ projectId, type, direction, title, pluralLabel
             </li>
           ))}
         </ul>
-      )}
-      {error && (
-        <p role="alert" className="border-t px-4 py-2 text-sm text-destructive">
-          {error}
-        </p>
       )}
       {renderCreateDialog && creating.key > 0 && (
         <Fragment key={creating.key}>

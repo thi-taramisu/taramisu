@@ -1,3 +1,4 @@
+import { useRelationFeedback } from '../relations/useRelationFeedback'
 import { useTranslation } from 'react-i18next'
 import { useParams } from 'react-router-dom'
 import type { AttackPath } from '../../api/models/attackPath'
@@ -19,6 +20,7 @@ export function AttackPathRelationsTab() {
 
 function Relations({ projectId, path }: { projectId: string; path: AttackPath }) {
   const { t } = useTranslation()
+  const feedback = useRelationFeedback()
   const relations = useAttackPathRelations(projectId, path.id)
   const projectName = useProject(projectId).data?.name ?? ''
   // Links stay within the item that owns the attack path.
@@ -28,6 +30,7 @@ function Relations({ projectId, path }: { projectId: string; path: AttackPath })
   if (!relations.data) return <RelationsQueryStatus query={relations} />
 
   const { threatScenarios } = relations.data
+  const candidates = itemThreats.data?.filter((threat) => !threatScenarios.some((linked) => linked.id === threat.id)) ?? []
   return (
     <div className="space-y-4">
       <RelationsQueryStatus query={relations} />
@@ -38,13 +41,12 @@ function Relations({ projectId, path }: { projectId: string; path: AttackPath })
         title={t('ui:relationThreatsTitle')}
         pluralLabel={t('ui:relationThreatsPlural')}
         elementLabel={t('entities.threat-scenarios')}
-        candidates={itemThreats.data?.filter((threat) => !threatScenarios.some((linked) => linked.id === threat.id)) ?? []}
+        candidates={candidates}
         candidatesLoading={itemThreats.isPending}
         candidatesError={itemThreats.isLoadingError ? t('ui:loadItemThreatsError') : undefined}
         pending={link.isPending}
-        error={link.isError ? t('ui:saveRelationError') : undefined}
-        onAdd={(id) => link.mutate({ id, linked: true })}
-        onRemove={(id) => link.mutate({ id, linked: false })}
+        onAdd={(id) => link.mutate({ id, linked: true }, feedback('linked', candidates.find((entry) => entry.id === id)))}
+        onRemove={(id) => link.mutate({ id, linked: false }, feedback('unlinked', threatScenarios.find((entry) => entry.id === id)))}
         rows={threatScenarios}
         renderCreateDialog={(dialog) => (
           <CreateThreatScenarioDialog
