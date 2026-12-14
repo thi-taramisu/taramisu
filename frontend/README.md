@@ -238,6 +238,16 @@ Headers, breadcrumbs, graph labels, tables and relation pickers use this present
 Internal IDs and route parameters keep their original values. Item codes are displayed when supplied
 by the tree, using the IT prefix; no code is invented from an item's internal UUID.
 
+## Action feedback and loading
+
+Use `showToast` for the outcome of an action, for example saving an element or removing a link.
+Use the same [toast component](../docs/internal/adr/0008-frontend-toasts.md) for all features.
+Keep validation, version conflicts that require a form reload, and errors the user needs to act on inside the form or dialog.
+A create dialog that stays open can confirm creation there.
+
+For the first load of a page or section, use the matching skeleton with a translated loading label.
+Keep rendered data and form inputs in place during a background refresh, and render errors and empty results separately.
+
 ## Localization checks
 
 Run `npm run check:localization` from `frontend/`. Frontend PR lint runs the same command.
@@ -247,7 +257,7 @@ keys in `t(...)` and `i18n.t(...)`, including conditional branches and plural ke
 verify computed keys, variable-based lookups and translation quality.
 
 Literal JSX text and user-facing attributes such as labels, titles and placeholders produce advisory warnings.
-Tests, mocks, fixtures, stories and palette demos are excluded. For intentional text, put a comment
+Tests, mocks, fixtures and stories are excluded. For intentional text, put a comment
 such as `{/* i18n-allow-next-line */}` immediately above the line reported in the warning.
 The exception applies only to hardcoded text on that line.
 
