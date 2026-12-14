@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises'
-import { expect, test } from '@playwright/test'
+import { expect, test } from './fixtures.js'
 
 test('a project reader can retry a denied backup and download the original file', async ({ page }) => {
   const project = { id: 'motor', name: 'Motor control', role: 'VIEWER', created_at: '2026-01-01' }

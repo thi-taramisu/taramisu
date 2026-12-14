@@ -46,6 +46,12 @@ describe('Spotlight search', () => {
     expect(screen.getByRole('button', { name: dialogName })).toHaveFocus()
   })
 
+  it('keeps global search closed on public routes while signed out', async () => {
+    const { user } = renderApp('/design-system/colors', undefined, undefined, { initialTokens: null })
+    await user.keyboard('{Control>}k{/Control}')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
   it.each(['Control', 'Meta'])('opens globally with %s+K and toggles closed again', async (modifier) => {
     const { user } = renderApp('/design-system/colors')
     await user.keyboard(`{${modifier}>}k{/${modifier}}`)
@@ -87,7 +93,9 @@ describe('Spotlight search', () => {
 
   it('uses German search controls and keeps entity names and routes unchanged', async () => {
     const { user } = renderApp('/projects/headlamp/items/i-01')
+    await user.click(await screen.findByRole('button', { name: 'Authenticated User' }))
     await user.selectOptions(screen.getByRole('combobox', { name: 'Language' }), 'de')
+    await user.keyboard('{Escape}')
     await user.click(screen.getByRole('button', { name: 'Projekte und Elemente suchen' }))
     const dialog = screen.getByRole('dialog', { name: 'Projekte und Elemente suchen' })
     const input = within(dialog).getByRole('combobox', { name: 'Nach Name oder ID suchen' })

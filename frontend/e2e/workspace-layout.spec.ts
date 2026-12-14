@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './fixtures.js'
 import { stubProjectsApi } from './support/projectsApi.ts'
 
 test.describe('Workspace layout', () => {
@@ -30,9 +30,9 @@ test('keeps global search and account actions accessible across project routes o
     await search.click()
     const dialog = page.getByRole('dialog', { name: 'Search projects and elements' })
     await expect(dialog).toBeVisible()
-    if (route !== '/projects') await expect(dialog.getByRole('button', { name: 'Remove Headlamp System filter' })).toBeVisible()
+    await expect(dialog.getByText('All accessible projects', { exact: true })).toBeVisible()
     await page.keyboard.press('Escape')
-    await expect(header.getByRole('button', { name: 'Sign in' })).toBeVisible()
+    await expect(header.getByRole('button', { name: 'Authenticated User' })).toBeVisible()
   }
 })
 

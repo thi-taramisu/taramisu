@@ -33,6 +33,20 @@ interface PkceHandshakeState {
 }
 
 const PKCE_STORAGE_KEY = 'taramisu.oidc.pkce'
+
+/** Capture the destination before the callback consumes the one-use PKCE handshake. */
+export function getPendingReturnTo(): string {
+  try {
+    const handshake = JSON.parse(sessionStorage.getItem(PKCE_STORAGE_KEY) ?? 'null') as PkceHandshakeState | null
+    const returnTo = handshake?.returnTo
+    return typeof returnTo === 'string' && returnTo.startsWith('/') && !returnTo.startsWith('//')
+      ? returnTo
+      : '/projects'
+  } catch {
+    return '/projects'
+  }
+}
+
 export function getOidcConfig(): OidcConfig {
   const authority = (import.meta.env.VITE_OIDC_AUTHORITY ?? '/auth/application/o/taramisu').replace(
     /\/+$/,
@@ -44,7 +58,7 @@ export function getOidcConfig(): OidcConfig {
     authority,
     clientId: import.meta.env.VITE_OIDC_CLIENT_ID ?? 'taramisu',
     redirectUri: import.meta.env.VITE_OIDC_REDIRECT_URI ?? `${origin}/auth/callback`,
-    postLogoutRedirectUri: import.meta.env.VITE_OIDC_POST_LOGOUT_REDIRECT_URI ?? `${origin}/projects`,
+    postLogoutRedirectUri: import.meta.env.VITE_OIDC_POST_LOGOUT_REDIRECT_URI ?? `${origin}/signed-out`,
     authorizeEndpoint: `${providerRoot}/authorize/`,
     tokenEndpoint: `${providerRoot}/token/`,
     endSessionEndpoint: `${authority}/end-session/`,

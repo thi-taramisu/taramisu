@@ -127,7 +127,7 @@ custom registration validation follows the language selected in Taramisu.
 Sign-out uses Authentik's standard logout flow (`default-invalidation-flow`): it ends the
 Authentik session as well, so signing in again asks for the password; an Authentik admin
 session in the same browser ends with it. It returns directly to
-`${APP_URL}/projects`, avoiding a separate confirmation screen. The provider registers
-that URL and the Vite development URL (`http://localhost:5173/projects`) as strict
+`${APP_URL}/signed-out`, avoiding a separate confirmation screen. The provider registers
+that URL and the Vite development URL (`http://localhost:5173/signed-out`) as strict
 post-logout redirects. Reapply startup configuration after changing `APP_URL`; a custom
 `VITE_OIDC_POST_LOGOUT_REDIRECT_URI` must also be registered in the provider.

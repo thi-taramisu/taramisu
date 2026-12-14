@@ -15,6 +15,14 @@ const section = (name: string) => within(screen.getByRole('region', { name }))
 const findSection = async (name: string) => within(await screen.findByRole('region', { name }))
 const findTargets = async () => within(await screen.findByRole('group', { name: 'Targeted Assets and Compromised Properties' }))
 const fail = () => Promise.reject(new ApiError(500, 'Server error'))
+const conflict = 'This record has changed. Reload the page and review the latest version before trying again.'
+
+/** The mock threat scenarios have no version; the backend's raise theirs with every change. */
+function withVersion(api: ReturnType<typeof createMockItemApi>, version: number) {
+  const get = api.threatScenarios.get
+  api.threatScenarios.get = async (projectId, id) => ({ ...await get(projectId, id), version })
+  return api
+}
 
 async function removeLink(user: ReturnType<typeof renderApp>['user'], sectionName: string, name: string) {
   await user.click((await findSection(sectionName)).getByRole('button', { name: `Remove link to ${name}` }))
@@ -62,6 +70,96 @@ describe('threat scenario page', () => {
     renderApp(page, api)
 
     expect(await screen.findByText('The threat scenario could not be loaded.')).toBeInTheDocument()
+  })
+})
+
+describe('delete threat scenario', () => {
+  const title = 'Spoofed headlamp command on the CAN bus'
+
+  it('names the threat scenario and what is deleted with it, and keeps it on cancel', async () => {
+    const { user, api } = renderApp(page)
+
+    await user.click(await screen.findByRole('button', { name: 'Delete threat scenario' }))
+    const dialog = screen.getByRole('alertdialog', { name: `Delete "${title}"?` })
+    expect(dialog).toHaveTextContent('the damage scenarios and attack paths themselves remain.')
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+    expect((await api.threatScenarios.get('headlamp', 'ts-01')).title).toBe(title)
+  })
+
+  it('deletes the threat scenario, removes it from the tree and returns to its item', async () => {
+    const { user, api } = renderApp(page)
+
+    await user.click(await screen.findByRole('button', { name: 'Delete threat scenario' }))
+    await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Delete threat scenario' }))
+
+    await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent(new RegExp(`^${project}/items/i-01$`)))
+    await waitFor(() => expect(within(tree()).queryByRole('link', { name: new RegExp(title) })).not.toBeInTheDocument())
+    await expect(api.threatScenarios.get('headlamp', 'ts-01')).rejects.toMatchObject({ status: 404 })
+  })
+
+  it('keeps the dialog open and shows an error when deleting fails', async () => {
+    const api = createMockItemApi()
+    api.threatScenarios.delete = fail
+    const { user } = renderApp(page, api)
+
+    await user.click(await screen.findByRole('button', { name: 'Delete threat scenario' }))
+    const dialog = screen.getByRole('alertdialog')
+    await user.click(within(dialog).getByRole('button', { name: 'Delete threat scenario' }))
+
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('The threat scenario could not be deleted.')
+  })
+
+  it('deletes the version that was shown and reports when the threat scenario changed meanwhile', async () => {
+    const api = withVersion(createMockItemApi(), 7)
+    let deleted: number | undefined
+    api.threatScenarios.delete = async (_projectId, _id, version) => {
+      deleted = version
+      throw new ApiError(412, 'Precondition Failed')
+    }
+    const { user } = renderApp(page, api)
+
+    await user.click(await screen.findByRole('button', { name: 'Delete threat scenario' }))
+    const dialog = screen.getByRole('alertdialog')
+    await user.click(within(dialog).getByRole('button', { name: 'Delete threat scenario' }))
+
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(conflict)
+    expect(deleted).toBe(7)
+  })
+})
+
+/** A threat scenario of a project from the backend: its damage scenarios and attack paths are not connected yet (#254). */
+/** A threat scenario of a project that is not the example project, linked to the damage scenarios `linked` creates. */
+async function renderRealThreatScenario(path = '', api = createMockItemApi(), linked = async (_itemId: string): Promise<string[]> => []) {
+  const item = await api.items.create('battery-security', { name: 'Battery ECU', scope_type: 'ITEM' })
+  const damageScenarioIds = await linked(item.id)
+  const scenario = await api.threatScenarios.create('battery-security', { item_definition_id: item.id, title: 'Forged cell voltages', damage_scenario_ids: damageScenarioIds })
+  return renderApp(`/projects/battery-security/threat-scenarios/${scenario.id}${path}`, api)
+}
+
+describe('threat scenario of a project from the backend', () => {
+  it('shows it as unassigned in the tree with its fields and targets', async () => {
+    await renderRealThreatScenario()
+
+    expect(await screen.findByLabelText(/Name/)).toHaveValue('Forged cell voltages')
+    expect(await findTargets()).toBeDefined()
+    expect(await within(tree()).findByRole('link', { name: /TS-\d+ Forged cell voltages/ })).toBeInTheDocument()
+  })
+
+  it('shows Relations with the number of linked damage scenarios and attack paths, and the Risks tab', async () => {
+    const api = createMockItemApi()
+    const { user } = await renderRealThreatScenario('/relations', api, async (itemId) => {
+      const damage = await api.damageScenarios.create('battery-security', { item_definition_id: itemId, title: 'Battery fire', asset_properties: [] })
+      return [damage.id]
+    })
+
+    expect(await screen.findByRole('link', { name: 'Relations 1' })).toBeInTheDocument()
+    expect(await findSection('Damage Scenarios')).toBeDefined()
+    await user.click(screen.getByRole('link', { name: 'Risks' }))
+    // Without impact ratings and attack paths the tab says what is missing, instead of a placeholder.
+    expect(await within(screen.getByRole('main')).findByRole('link', { name: /DS-\d+ Battery fire/ })).toBeInTheDocument()
+    expect(screen.queryByText('Risks: not implemented yet')).not.toBeInTheDocument()
   })
 })
 
@@ -113,6 +211,22 @@ describe('threat scenario definition', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent('could not be saved')
     expect(screen.getByLabelText('Cause of Compromise')).toHaveDisplayValue('Spoofing of CAN messages via gateway')
+  })
+
+  it('saves against the version that was shown and reports when the threat scenario changed meanwhile', async () => {
+    const api = withVersion(createMockItemApi(), 7)
+    let saved: number | undefined
+    api.threatScenarios.update = async (_projectId, _id, _body, version) => {
+      saved = version
+      throw new ApiError(412, 'Precondition Failed')
+    }
+    const { user } = renderApp(page, api)
+
+    await user.type(await screen.findByLabelText('Technical Notes'), '!')
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(conflict)
+    expect(saved).toBe(7)
   })
 
   it('keeps Save disabled while saving the fields and keeps the edits made meanwhile', async () => {
@@ -250,6 +364,30 @@ describe('threat scenario definition', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent('could not be saved')
     expect(field.getByRole('checkbox', { name: /· Availability/ })).toBeChecked()
+  })
+
+  it('refreshes the saved targets when saving them fails after part was saved', async () => {
+    const api = createMockItemApi()
+    const setTargets = api.threatScenarios.setTargets
+    // The backend removes the old link before it fails to add the new one.
+    api.threatScenarios.setTargets = async (projectId, id) => {
+      await setTargets(projectId, id, [])
+      throw new ApiError(500, 'Server error')
+    }
+    const { user } = renderApp(page, api)
+    const field = await findTargets()
+    await user.click(field.getByRole('checkbox', { name: /· Availability/ }))
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('could not be saved')
+
+    // Going back to the targets shown before is a change now, since the backend has none of them anymore.
+    await user.click(field.getByRole('checkbox', { name: /· Availability/ }))
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled())
+    api.threatScenarios.setTargets = setTargets
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+
+    expect(await screen.findByText('Saved.')).toBeInTheDocument()
+    expect((await api.threatScenarios.relations('headlamp', 'ts-01')).targets).toEqual([{ assetId: 'a-01', property: 'I' }])
   })
 
   it('keeps Save disabled while saving the targets and keeps the selection made meanwhile', async () => {

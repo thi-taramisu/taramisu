@@ -5,10 +5,8 @@ import { CircleX } from 'lucide-react'
 import { useProjectMembers } from '@/api/queries/projectMembers'
 import { memberLabel, type Member } from '@/api/projectMembers'
 import { useProject } from '@/api/queries/projects'
-import { ApiError, isNotFound, isUnauthorized } from '@/api/errors'
-import { SignInPrompt } from '@/auth/SignInPrompt'
+import { ApiError, isNotFound } from '@/api/errors'
 import { exampleProject } from '@/api/mocks/data/headlamp'
-import { useAuth } from '@/auth/useAuth'
 import { Button } from '@/components/ui/button'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
@@ -38,17 +36,15 @@ function accessDenied(error: unknown) {
 export function MembersSettings() {
   const { t } = useTranslation()
   const { projectId = '' } = useParams()
-  const { user } = useAuth()
   const project = useProject(projectId)
   return (
     <section className="space-y-4">
       <h1 className="text-lg font-semibold">{t('navigation.members')}</h1>
       {projectId === exampleProject.id ? <p>{t('ui:exampleMembersHint')}</p>
-        : !user || isUnauthorized(project.error) ? <SignInPrompt>{t('ui:signInToSeeThisProject')}</SignInPrompt>
         : project.isPending ? <p>{t('ui:loadingProject')}</p>
         : <>
           {project.isError && <LoadError message={project.error.message || t('ui:theProjectCouldNotBeLoaded')} retry={() => void project.refetch()} />}
-          {project.data && !accessDenied(project.error) && <MemberList key={JSON.stringify([user.sub, projectId])} projectId={projectId} owner={!project.isError && project.data.role === 'OWNER'} />}
+          {project.data && !accessDenied(project.error) && <MemberList key={projectId} projectId={projectId} owner={!project.isError && project.data.role === 'OWNER'} />}
         </>}
     </section>
   )

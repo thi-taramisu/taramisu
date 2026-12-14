@@ -34,7 +34,7 @@ async function signOut(page: Page) {
   await accountButton(page).click()
   await page.getByRole('button', { name: 'Sign out', exact: true }).click()
 }
-const signInButton = (page: Page) => page.getByRole('banner').getByRole('button', { name: 'Sign in', exact: true })
+const signInButton = (page: Page) => page.getByRole('main').getByRole('button', { name: 'Sign in', exact: true })
 
 async function enterPassword(page: Page) {
   await page.getByRole('textbox', { name: 'Email or Username' }).fill('dev')
@@ -46,7 +46,6 @@ async function enterPassword(page: Page) {
 
 async function signInAsDev(page: Page) {
   await page.goto('/projects')
-  await signInButton(page).click()
   await enterPassword(page)
   await expect(accountButton(page)).toBeVisible()
 }
@@ -139,7 +138,7 @@ test('signing out in one tab signs out every tab and Authentik, and signing in a
       timeout: 15_000,
     })
     .toBe(403)
-  await expect(page).toHaveURL(/\/projects$/)
+  await expect(page).toHaveURL(/\/signed-out$/)
   await signInButton(other).click()
   await expect(other.getByRole('textbox', { name: 'Email or Username' })).toBeVisible()
   await enterPassword(other)
@@ -153,10 +152,13 @@ test('signing out in one tab signs out every tab and Authentik, and signing in a
 })
 
 test('a signed-out tab follows a sign-in in another tab without reloading', async ({ page, context }) => {
-  await page.goto('/projects')
-  await expect(signInButton(page)).toBeVisible()
+  await signInAsDev(page)
   const signingIn = await context.newPage()
 
+  await signingIn.goto('/projects')
+  await signOut(signingIn)
+  await expect(signInButton(page)).toBeVisible()
+  await expect(signingIn).toHaveURL(/\/signed-out$/)
   await signInAsDev(signingIn)
 
   await expect(accountButton(page)).toBeVisible()
@@ -179,7 +181,7 @@ test('a reload keeps the login, a restarted browser starts signed out, and a res
   })
   const afterRestart = await restarted.newPage()
   await afterRestart.goto('/projects')
-  await expect(signInButton(afterRestart)).toBeVisible()
+  await expect(afterRestart.getByRole('textbox', { name: 'Email or Username' })).toBeVisible()
   expect(await storedLogin(afterRestart)).toBeNull()
   await restarted.close()
 

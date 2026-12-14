@@ -1,5 +1,10 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './fixtures.js'
+import type { Page } from '@playwright/test'
 import { stubProjectsApi } from './support/projectsApi.ts'
+
+async function openAppearance(page: Page) {
+  await page.getByRole('banner').getByRole('button', { name: 'Authenticated User' }).click()
+}
 
 // `vite preview` runs without the backend; the example project is listed once the project list loads.
 test.beforeEach(async ({ page }) => {
@@ -9,21 +14,28 @@ test.beforeEach(async ({ page }) => {
 test('defaults to light even with a dark system preference; persists across pages and reloads', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'dark' })
   await page.goto('/projects')
-  const toggle = page.getByRole('button', { name: 'Dark mode' })
+  const toggle = page.getByRole('button', { name: 'Dark', exact: true })
+  await openAppearance(page)
   await expect(toggle).toHaveAttribute('aria-pressed', 'false')
   await expect(page.locator('html')).not.toHaveClass(/dark/)
   await toggle.click()
   await expect(page.locator('html')).toHaveClass(/dark/)
   expect(await page.evaluate("localStorage.getItem('taramisu.theme')")).toBe('dark')
   await page.reload()
+  await openAppearance(page)
   await expect(toggle).toHaveAttribute('aria-pressed', 'true')
+  await page.keyboard.press('Escape')
   await page.getByRole('link', { name: 'Open Headlamp System' }).click()
+  await openAppearance(page)
   await expect(toggle).toHaveAttribute('aria-pressed', 'true')
+  await page.keyboard.press('Escape')
   await page.getByRole('link', { name: 'Settings', exact: true }).click()
+  await openAppearance(page)
   await expect(toggle).toHaveAttribute('aria-pressed', 'true')
-  await toggle.click()
+  await page.getByRole('button', { name: 'Light', exact: true }).click()
   await expect(page.locator('html')).not.toHaveClass(/dark/)
   await page.reload()
+  await openAppearance(page)
   await expect(toggle).toHaveAttribute('aria-pressed', 'false')
 })
 
@@ -42,7 +54,8 @@ test('invalid saved values fall back to light without consulting the OS preferen
   await page.emulateMedia({ colorScheme: 'dark' })
   await page.addInitScript("localStorage.setItem('taramisu.theme', 'invalid'); localStorage.setItem('taramisu.colorScheme', 'invalid')")
   await page.goto('/projects')
-  await expect(page.getByRole('button', { name: 'Dark mode' })).toHaveAttribute('aria-pressed', 'false')
+  await openAppearance(page)
+  await expect(page.getByRole('button', { name: 'Dark', exact: true })).toHaveAttribute('aria-pressed', 'false')
   await expect(page.locator('html')).not.toHaveClass(/dark/)
   await page.goto('/design-system/colors')
   await expect(page.getByRole('combobox', { name: 'Colour scheme' })).toHaveValue('neutral')
@@ -60,15 +73,17 @@ test('item diagram, settings and risk views remain usable in dark mode', async (
   await page.keyboard.press('Escape')
   await page.getByRole('link', { name: 'Risks', exact: true }).click()
   await expect(page.getByRole('table')).toBeVisible()
+  await page.keyboard.press('Escape')
   await page.getByRole('link', { name: 'Settings', exact: true }).click()
   await expect(page.getByRole('textbox', { name: /Name/ })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Dark mode' })).toHaveAttribute('aria-pressed', 'true')
+  await openAppearance(page)
+  await expect(page.getByRole('button', { name: 'Dark', exact: true })).toHaveAttribute('aria-pressed', 'true')
 })
 
 test('selects all palettes globally, independently of dark mode, and restores the selection', async ({ page }) => {
   await page.goto('/projects')
   const select = page.getByRole('combobox', { name: 'Colour scheme' })
-  const toggle = page.getByRole('button', { name: 'Dark mode' })
+  const toggle = page.getByRole('button', { name: 'Dark', exact: true })
   await expect(select).toHaveCount(0)
   await page.goto('/design-system/colors')
   const backgrounds: string[] = []
@@ -80,10 +95,14 @@ test('selects all palettes globally, independently of dark mode, and restores th
   }
   expect(new Set(backgrounds).size).toBe(3)
   await page.getByRole('link', { name: 'Back to projects' }).click()
+  await openAppearance(page)
   await toggle.click()
+  await page.keyboard.press('Escape')
   await page.getByRole('link', { name: 'Open Headlamp System' }).click()
+  await openAppearance(page)
   await expect(toggle).toHaveAttribute('aria-pressed', 'true')
   await expect(page.locator('html')).toHaveAttribute('data-color-scheme', 'iris')
+  await page.keyboard.press('Escape')
   await expect(select).toHaveCount(0)
   await page.goto('/design-system/colors')
   await page.reload()

@@ -216,7 +216,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List damage scenario asset property links */
+        /**
+         * List damage scenario asset property links
+         * @description Each link names the asset of its property in asset_id and asset_name.
+         */
         get: operations["list-damage-scenario-asset-properties"];
         put?: never;
         /** Create a damage scenario asset property link */
@@ -1328,6 +1331,27 @@ export interface components {
             operational_environment?: string | null;
             /** @enum {string} */
             scope_type: "ITEM" | "COMPONENT";
+        };
+        ListedDamagePropertyLink: {
+            /** Format: uuid */
+            asset_cybersecurity_property_id: string;
+            /**
+             * Format: uuid
+             * @description Asset of the linked property.
+             */
+            asset_id: string;
+            /** @description Name of the asset of the linked property. */
+            asset_name: string;
+            compromise_mechanism_note: string | null;
+            /** Format: uuid */
+            damage_scenario_id: string;
+            /** Format: uuid */
+            id: string;
+            /**
+             * Format: int32
+             * @description Raised by every change; send it as If-Match to change or delete the link.
+             */
+            version: number;
         };
         PatchItemDefinitionBody: {
             architectural_design?: string | null;
@@ -4291,7 +4315,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["DamagePropertyLink"][] | null;
+                    "application/json": components["schemas"]["ListedDamagePropertyLink"][] | null;
                 };
             };
             /** @description Unauthorized */
