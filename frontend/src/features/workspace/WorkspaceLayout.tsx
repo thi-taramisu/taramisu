@@ -1,6 +1,7 @@
 import { FolderOpen, ListTree, Plus } from 'lucide-react'
 import { useState } from 'react'
 import { matchPath, Outlet, useLocation, useNavigate, useParams } from 'react-router-dom'
+import { EntityPageSkeleton, ListSkeleton } from '@/components/loading/ContentSkeletons'
 import { AppLayout } from '@/components/layout/AppHeader'
 import { AppSidebar } from '@/components/layout/AppSidebar'
 import { useSidebar } from '@/components/layout/useSidebar'
@@ -15,6 +16,7 @@ import { CreateItemDialog } from '../items/CreateItemDialog'
 import { DeleteItemDialog } from '../items/DeleteItemDialog'
 import { findNodePath } from './entities'
 import { Filetree } from './Filetree'
+import { FiletreeSkeleton } from './FiletreeSkeleton'
 import { NewElementMenu } from './NewElementMenu'
 import { ProjectHeader } from './ProjectHeader'
 import { useTreeLinkToast } from './useTreeLinkToast'
@@ -32,7 +34,8 @@ export function WorkspaceLayout() {
   const withoutProperties = useAssetsWithoutProperties(projectId, tree.data?.map((item) => item.id) ?? [], { enabled: canEdit && canShowElements(projectId, 'assets') })
   const [firstItemButton, setFirstItemButton] = useState<HTMLButtonElement | null>(null)
   const [deleting, setDeleting] = useState<TreeNode>()
-  const { pathname } = useLocation()
+  const { pathname, search } = useLocation()
+  const graph = new URLSearchParams(search).get('view') === 'graph'
   const sidebar = useSidebar()
   const navigate = useNavigate()
 
@@ -54,7 +57,9 @@ export function WorkspaceLayout() {
   )
 
   function workspaceState() {
-    if (tree.isPending) return <output>{t('ui:loading')}</output>
+    if (tree.isPending) return (
+      <div className="w-full max-w-sm text-left"><ListSkeleton label={t('ui:loading')} /></div>
+    )
     if (!tree.data) return (
       <>
         <p role="alert">{t('ui:loadElementsError')}</p>
@@ -100,12 +105,16 @@ export function WorkspaceLayout() {
               canLinkTo={(target) => target.type !== 'assets' || !withoutProperties.has(target.id)}
             />
           ) : !project.isError && !(tree.isError && atRoot) && (
-            <p className="px-2 py-3 text-sm text-muted-foreground">{tree.isError ? t('ui:loadElementsError') : t('ui:loading')}</p>
+            tree.isError
+              ? <p role="alert" className="px-2 py-3 text-sm text-destructive">{t('ui:loadElementsError')}</p>
+              : <FiletreeSkeleton />
           )}
         </AppSidebar>
         {/* relative keeps absolutely positioned content such as sr-only text inside the scroll area; it would extend the page otherwise. */}
         <main className="relative min-w-0 flex-1 overflow-y-auto p-6">
-          {project.data && !atRoot ? <Outlet /> : !loadError && (
+          {project.isPending ? (
+            <EntityPageSkeleton label={t('ui:loadingProject')} graph={graph} />
+          ) : project.data && !atRoot ? <Outlet /> : !loadError && (
             <div className="flex h-full flex-col items-center justify-center gap-3 text-center text-sm text-muted-foreground">
               {workspaceState()}
             </div>

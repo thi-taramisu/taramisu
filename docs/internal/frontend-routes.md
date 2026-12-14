@@ -4,13 +4,12 @@ Status: implemented with placeholder pages (#30). The routes follow the wirefram
 board](https://whimsical.com/taramisu-concept-MeRaRm6cqUmmG6KBFgjiim), sections "Concept 2: Hierarchical Workspace with Relations" and
 "Graph Concept". Backend endpoints are out of scope here.
 
-The additional design reference routes are `/design-system/colors` (all schemes) and `/design-system/colors/:schemeId` (`neutral`, `ocean`,
-`iris`). The project list and workspace link to them. Pages and Filetree navigation render in the browser through React Router.
+Pages and Filetree navigation render in the browser through React Router.
 Deployment serves the static Vite build with an SPA fallback; see the [frontend README](../../frontend/README.md#client-rendering-and-deployment).
 
 The interface supports English and German through the account menu's language selector (#256; [ADR 0004](adr/0004-frontend-internationalization.md)).
 Working navigation, dialogs, forms, validation, and accessibility labels use translations, including controls backed by mock services.
-Stored data, internal design previews, demo diagrams, and unfinished-feature placeholders remain unchanged.
+Stored data, demo diagrams, and unfinished-feature placeholders remain unchanged.
 Switching language keeps the same URLs and entered values. Authentik manages its own language separately.
 
 ## Basis
@@ -42,13 +41,12 @@ verify that the entity's owning item belongs to the requested project; the curre
 | `/` | Redirect to `/projects` | | user |
 | `/signed-out` | Sign-out confirmation with a link to sign in again | | public |
 | `/auth/callback` | OIDC callback and sign-in errors | | public |
-| `/design-system/*`, `/design-sheet.html` | Design previews and legacy redirect | | public |
 | `/projects` | Project list | Project / Start | user |
 | `/projects/:projectId/settings` | Project settings, General | Project Settings (1) | user (planned: manage) |
 | `/projects/:projectId/settings/members` | Backend project settings, Members | Project Settings (2) | user (owners manage assignments, leaving returns to the project list if access ends) |
 | `/projects/:projectId` | Project workspace (header, element tree, empty content) | Add Items / Layout | user (planned: read) |
 | `/projects/:projectId/items/:itemId` | Item: Definition (form, supporting files, React Flow diagram) | Items / Item Definition | user (planned: read, edit needs write) |
-| `…/items/:itemId/assets` | Item: Assets table | Items / Item Assets | user (planned: read) |
+| `…/items/:itemId/assets` | Item: Assets relations list | Items / Item Assets | user (planned: read) |
 | `…/items/:itemId/risks` | Item: Risks | Summary / Item Summary | user (planned: read) |
 | `…/items/:itemId/review` | Item: Review | | user (planned: read) |
 | `/projects/:projectId/assets/:assetId` | Asset: Definition (incl. C / I / A) | Assets / Asset Definition | user (planned: read) |

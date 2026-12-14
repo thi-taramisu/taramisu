@@ -1,3 +1,4 @@
+import { notifications } from '@/test/notifications'
 import { screen, within } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { renderApp } from '@/test/renderApp'
@@ -42,6 +43,7 @@ it('adds a directory group and reloads the server assignments while protecting t
   await user.selectOptions(dialog.getByLabelText('Role'), 'OWNER')
   await user.click(dialog.getByRole('button', { name: 'Save' }))
   expect(await screen.findByRole('cell', { name: 'Group · Team' })).toBeVisible()
+  expect(await notifications().findByText('“Group · Team” added')).toBeVisible()
   expect(submitted).toEqual({ group_id: 'group', role: 'OWNER' })
   expect(screen.getByLabelText('Remove alex@example.com')).toBeDisabled()
   expect(screen.getByLabelText('Remove Group · Team')).toBeEnabled()
@@ -72,9 +74,11 @@ it('changes and removes the selected assignment by its membership ID', async () 
   })
   await user.selectOptions(await screen.findByLabelText('Role for Group · Team'), 'EDITOR')
   await screen.findByDisplayValue('Editor')
+  expect(await notifications().findByText('Role for “Group · Team” updated')).toBeVisible()
   await user.click(screen.getByLabelText('Remove Group · Team'))
   await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Remove' }))
   await vi.waitFor(() => expect(screen.queryByRole('cell', { name: 'Group · Team' })).toBeNull())
+  expect(await notifications().findByText('“Group · Team” removed')).toBeVisible()
   expect(writes).toEqual([`PATCH ${path}/assignment "3"`, `DELETE ${path}/assignment "4"`])
 })
 

@@ -191,7 +191,7 @@ it('keeps the threat definition and relations translated when switching with an 
   expect(screen.getByRole('checkbox', { name: /· Integrität/ })).toBeChecked()
   await user.type(name, 'Manipulierter Lichtbefehl')
   await user.click(screen.getByRole('button', { name: 'Speichern' }))
-  expect(await screen.findByText('Gespeichert.')).toBeInTheDocument()
+  expect(await screen.findByText('Bedrohungsszenario „Manipulierter Lichtbefehl“ gespeichert')).toBeInTheDocument()
   expect(await api.threatScenarios.get('headlamp', 'ts-01')).toMatchObject({ title: 'Manipulierter Lichtbefehl' })
 
   await user.click(screen.getByRole('link', { name: 'Verknüpfungen 3' }))

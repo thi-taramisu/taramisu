@@ -1,3 +1,4 @@
+import { ListSkeleton } from '@/components/loading/ContentSkeletons'
 import { useTranslation } from 'react-i18next'
 import { useId, useState, type ReactNode, type Ref } from 'react'
 import { Plus } from 'lucide-react'
@@ -71,7 +72,7 @@ export function AddRelationDialog({ elementLabel, pluralLabel, options, loading 
                 {loadError}
               </p>
             ) : loading ? (
-              <output className="py-2 text-muted-foreground">{t('ui:loading')}</output>
+              <ListSkeleton label={t('ui:loading')} />
             ) : matches.length === 0 ? (
               <p className="py-2 text-muted-foreground">
                 {t(term ? 'ui:noRelationMatches' : 'ui:noRemainingRelations', { elements: pluralLabel, search: search.trim() })}

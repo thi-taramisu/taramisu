@@ -1,9 +1,8 @@
 /* Presentation tokens based on the repository data model, not a risk matrix.
  * Always show the numeric score / rating label as well as colour.
- * Entity colours identify types, not severity. Palettes do not change these meanings. */
+ * Entity colours identify types, not severity. */
 
-:root,
-[data-color-scheme] {
+:root {
   --risk-1: #eff6ff;
   --risk-1-foreground: #1e40af;
   --risk-1-border: #2563eb;

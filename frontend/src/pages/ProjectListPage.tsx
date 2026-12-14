@@ -11,12 +11,12 @@ import {
   useProjects,
   useRestoreProject,
   useSetFavorite,
-  resetFailed,
 } from '@/api/queries/projects'
 import { isVersionConflict } from '@/api/versions'
 import { AppLayout } from '@/components/layout/AppHeader'
 import { AppSidebar } from '@/components/layout/AppSidebar'
 import { SIDEBAR_ITEM, useSidebar } from '@/components/layout/useSidebar'
+import { useActionToast } from '@/components/toast/useActionToast'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover'
 import { CreateItemDialog } from '@/features/items/CreateItemDialog'
@@ -26,6 +26,7 @@ import { CreateProjectDialog } from '@/features/projects/CreateProjectDialog'
 import { DeleteProjectDialog } from '@/features/projects/DeleteProjectDialog'
 import { ProjectFilterChip } from '@/features/projects/ProjectFilterChip'
 import { ProjectImage } from '@/features/projects/ProjectImage'
+import { ProjectListSkeleton } from '@/features/projects/ProjectListSkeleton'
 import { ImportProjectDialog } from '@/features/projects/ImportProjectDialog'
 import { ProjectCoverageLegend } from '@/features/projects/ProjectMetrics'
 import { ArchivedProjectRow, FavoriteButton, ProjectCard, type ProjectAction } from '@/features/projects/ProjectCard'
@@ -63,6 +64,7 @@ export function ProjectListPage() {
   }, [])
 
   const { t, i18n } = useTranslation()
+  const notify = useActionToast()
   const sidebar = useSidebar()
   const [activeView, setActiveView] = useState<MainView>('projects')
   const [dialog, setDialog] = useState<Dialog | null>(null)
@@ -79,8 +81,6 @@ export function ProjectListPage() {
   const restoreProject = useRestoreProject()
   const deleteProject = useDeleteProject()
 
-  const mutations = [createProject, setFavorite, archiveProject, restoreProject, deleteProject]
-
   function openDialog(next: Dialog, trigger: HTMLButtonElement | null) {
     setOpener(trigger)
     setDialog(next)
@@ -93,12 +93,10 @@ export function ProjectListPage() {
     },
   }
 
-  function handleCreateProject(name: string, image?: File) {
-    resetFailed(...mutations)
-    createProject.mutate(
-      { name, description: t('ui:newProjectDescription'), image },
-      { onSuccess: () => selectView('projects') },
-    )
+  async function handleCreateProject(name: string, image?: File) {
+    const project = await createProject.mutateAsync({ name, description: t('ui:newProjectDescription'), image })
+    notify({ tone: 'success', title: t('feedback.projectCreated', { name: project.name }) })
+    selectView('projects')
   }
 
   function showGrid(next: boolean) {
@@ -113,15 +111,31 @@ export function ProjectListPage() {
   function handleToggleFavorite(project: Project) {
     // While a favorite is saved, a second request could overtake it and the backend would keep the older state.
     if (project.archived || setFavorite.isPending) return
-    resetFailed(...mutations)
-    setFavorite.mutate({ projectId: project.id, favorite: !project.favorite })
+    const name = project.name
+    setFavorite.mutate({ projectId: project.id, favorite: !project.favorite }, {
+      onSuccess: () => notify({ tone: 'success', title: t(project.favorite ? 'feedback.favoriteRemoved' : 'feedback.favoriteAdded', { name }) }),
+      onError: () => notify({ tone: 'error', title: t('feedback.favoriteFailed', { name }) }),
+    })
   }
 
   function handleDeleteProject() {
     // A second confirm while the request runs would delete twice and report the second 404.
     if (dialog?.action !== 'delete' || deleteProject.isPending) return
-    resetFailed(...mutations)
-    deleteProject.mutate(dialog.project, { onSettled: () => setDialog(null) })
+    const name = dialog.project.name
+    deleteProject.mutate(dialog.project, {
+      onSuccess: () => notify({ tone: 'success', title: t('feedback.projectDeleted', { name }) }),
+      onError: (error) => notify({ tone: 'error', title: t(isVersionConflict(error) ? 'ui:recordVersionConflict' : 'feedback.projectDeleteFailed', { name }) }),
+      onSettled: () => setDialog(current => current === dialog ? null : current),
+    })
+  }
+
+  function handleRestoreProject(project: Project) {
+    if (restoreProject.isPending) return
+    const name = project.name
+    restoreProject.mutate(project.id, {
+      onSuccess: () => notify({ tone: 'success', title: t('feedback.projectRestored', { name }) }),
+      onError: () => notify({ tone: 'error', title: t('feedback.projectRestoreFailed', { name }) }),
+    })
   }
 
   const projects = projectsQuery.data ?? []
@@ -145,7 +159,6 @@ export function ProjectListPage() {
     sort,
     i18n.language,
   )
-  const failedMutation = mutations.find((mutation) => mutation.isError)
 
   function selectView(next: MainView) {
     setActiveView(next)
@@ -209,19 +222,11 @@ export function ProjectListPage() {
 
         <main className="@container min-w-0 flex-1 overflow-y-auto bg-muted/25 p-4 sm:p-6">
           <div className="space-y-4">
-            {projectsQuery.isPending && (
-              <p className="text-sm text-muted-foreground">{t('ui:loadingProjects')}</p>
-            )}
             {projectsQuery.isError && (
               <div className="flex items-center justify-between gap-2">
                 <p role="alert" className="text-sm text-destructive">{t('ui:theProjectsCouldNotBeLoaded')}</p>
                 <Button variant="outline" size="sm" onClick={() => void projectsQuery.refetch()}>{t('ui:retry')}</Button>
               </div>
-            )}
-            {failedMutation && (
-              <p role="alert" className="text-sm text-destructive">
-                {t(isVersionConflict(failedMutation.error) ? 'ui:recordVersionConflict' : 'ui:theChangeCouldNotBeSavedPleaseTryAgain')}
-              </p>
             )}
             {activeView !== 'archive' ? (
               <section className="space-y-4">
@@ -274,6 +279,7 @@ export function ProjectListPage() {
                     />
                   </div>
                 </div>
+                {projectsQuery.isPending && <ProjectListSkeleton layout={grid ? 'grid' : 'list'} />}
                 {emptyState}
                 {visible.length > 0 && (
                   <div className={grid
@@ -311,14 +317,12 @@ export function ProjectListPage() {
               <section className="space-y-4">
                 <h1 className="text-xl font-semibold">{t('navigation.archive')}</h1>
 
+                {projectsQuery.isPending && <ProjectListSkeleton layout="archive" />}
                 {emptyState}
                 {visible.length > 0 && (
                   <div className="space-y-3">
                     {visible.map((project) => (
-                      <ArchivedProjectRow key={project.id} project={project} onRestore={() => {
-                        resetFailed(...mutations)
-                        restoreProject.mutate(project.id)
-                      }} />
+                      <ArchivedProjectRow key={project.id} project={project} onRestore={() => handleRestoreProject(project)} />
                     ))}
                   </div>
                 )}
@@ -345,9 +349,12 @@ export function ProjectListPage() {
         {...dialogProps}
         projectName={dialog?.action === 'archive' ? dialog.project.name : null}
         onConfirm={() => {
-          if (dialog?.action !== 'archive') return
-          resetFailed(...mutations)
-          archiveProject.mutate(dialog.project.id)
+          if (dialog?.action !== 'archive' || archiveProject.isPending) return
+          const { id, name } = dialog.project
+          archiveProject.mutate(id, {
+            onSuccess: () => notify({ tone: 'success', title: t('feedback.projectArchived', { name }) }),
+            onError: () => notify({ tone: 'error', title: t('feedback.projectArchiveFailed', { name }) }),
+          })
         }}
       />
       <DeleteProjectDialog

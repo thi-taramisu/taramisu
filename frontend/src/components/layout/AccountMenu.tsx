@@ -1,8 +1,7 @@
-import { ChevronDown, Globe, LogOut, Moon, Palette, Sun } from 'lucide-react'
+import { ChevronDown, Globe, LogOut, Moon, Sun } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
-import { AppearanceControls } from '@/features/theme/AppearanceControls'
 import { setTheme, useTheme } from '@/features/theme/theme'
 import { LanguageSelector } from './LanguageSelector'
 
@@ -61,10 +60,6 @@ export function AccountMenu({ name, email, onSignOut }: AccountMenuProps) {
             ))}
           </div>
         </fieldset>
-        <div className="flex items-center gap-2 [&>div]:flex [&>div]:items-center [&>div]:justify-between [&>div]:space-y-0">
-          <Palette className="size-4 shrink-0" />
-          <AppearanceControls />
-        </div>
         <div className="flex items-center justify-between">
           <span className="flex items-center gap-2 text-sm">
             <Globe size={16} />

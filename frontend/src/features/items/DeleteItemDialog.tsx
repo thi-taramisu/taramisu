@@ -1,3 +1,4 @@
+import { showToast } from '@/components/toast/showToast'
 import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 import { useState } from 'react'
@@ -94,6 +95,7 @@ export function DeleteItemDialog({ projectId, item, open: controlledOpen, onOpen
   function handleDelete() {
     deleteItem.mutate(shownVersion, {
       onSuccess: () => {
+        showToast({ tone: 'success', title: t('feedback.elementDeleted', { name: item.name }) })
         setOpen(false)
         if (onDeleted) onDeleted()
         else navigate(`/projects/${projectId}`)

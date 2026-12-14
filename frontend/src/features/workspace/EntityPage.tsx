@@ -1,3 +1,4 @@
+import { GraphSkeleton } from '@/components/loading/GraphSkeleton'
 import { useTranslation } from 'react-i18next'
 import { lazy, Suspense, type ReactNode } from 'react'
 import { NavLink, Outlet, useParams, useSearchParams } from 'react-router-dom'
@@ -61,7 +62,7 @@ export function EntityPage({ type, name, code, actions, tabLabels = {}, tabCount
         </div>
       </div>
       {searchParams.get('view') === 'graph' ? (
-        <Suspense fallback={<output>{t('ui:loadingGraph')}</output>}><RelationGraphView type={type} /></Suspense>
+        <Suspense fallback={<GraphSkeleton label={t('ui:loadingGraph')} />}><RelationGraphView type={type} /></Suspense>
       ) : (
         <>
           <nav aria-label={t('navigation.entityTabs', { type: label })} className="flex flex-wrap gap-4 border-b">

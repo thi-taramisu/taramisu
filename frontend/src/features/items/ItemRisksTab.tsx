@@ -1,3 +1,4 @@
+import { TableSkeleton } from '@/components/loading/ContentSkeletons'
 import { useTranslation } from 'react-i18next'
 import { useParams } from 'react-router-dom'
 import { Badge } from '@/components/ui/badge'
@@ -26,7 +27,7 @@ function RiskTable() {
         {t('ui:loadRisksError')}
       </p>
     ) : (
-      <output className="text-sm text-muted-foreground">{t('ui:loadingRisks')}</output>
+      <TableSkeleton label={t('ui:loadingRisks')} />
     )
   }
   if (groups.length === 0) {

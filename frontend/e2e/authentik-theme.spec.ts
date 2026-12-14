@@ -15,10 +15,9 @@ test('an open login and a new enrollment form follow the frontend appearance', a
   await page.goto('/projects')
   await page.getByRole('banner').locator('button[aria-haspopup="dialog"][title]').click()
   await page.getByRole('button', { name: 'Dark', exact: true }).click()
-  await page.goto('/design-system/colors')
-  await page.getByRole('combobox', { name: 'Colour scheme' }).selectOption('ocean')
-  const primary = await page.getByRole('link', { name: 'Compare all', exact: true })
-    .evaluate(el => getComputedStyle(el).backgroundColor)
+  await page.keyboard.press('Escape')
+  const primary = await page.getByRole('button', { name: 'Create Project', exact: true })
+    .evaluate(element => getComputedStyle(element).backgroundColor)
   await expect(login.locator('html')).toHaveAttribute('data-theme', 'dark')
   await expect(button).toHaveCSS('background-color', primary)
 

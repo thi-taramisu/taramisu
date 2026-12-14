@@ -1,3 +1,4 @@
+import { showToast } from '@/components/toast/showToast'
 import { isVersionConflict } from '../../api/versions'
 import { useTranslation } from 'react-i18next'
 import { useState } from 'react'
@@ -50,7 +51,10 @@ export function DeleteDamageScenarioDialog({ projectId, scenario }: { projectId:
             onClick={(event) => {
               event.preventDefault()
               remove.mutate(undefined, {
-                onSuccess: () => navigate(`/projects/${projectId}/items/${scenario.item_definition_id}`),
+                onSuccess: () => {
+                  showToast({ tone: 'success', title: t('feedback.elementDeleted', { name: scenario.title }) })
+                  navigate(`/projects/${projectId}/items/${scenario.item_definition_id}`)
+                },
               })
             }}
           >
