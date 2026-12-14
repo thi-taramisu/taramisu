@@ -17,7 +17,10 @@ make -C deploy pgadmin       # Optional database UI on localhost:5050
 make -C deploy migrate-diff name=my_change
 make -C deploy down          # Stop the whole stack, preserving data and secrets
 make -C deploy check-networks # Check the network segmentation of the running stack
+make -C deplpy backup        # run database backup for both db and authentik-db
 ```
+**NOTE**: Add at least one `BACKUP_PUBLIC_KEYS` in `.env.example` (See [Keys](#keys)). Otherwise the `.env` will not be fully complete and an error will be thus raised (When running `make -C deploy init`).
+If you encounter such error, you must add at least one `BACKUP_PUBLIC_KEYS` in `.env`, and then re-run `make -C deploy init`.
 
 The same commands remain available through `make -C backend`. Backend `run`, `test`, `sqlc`, `openapi`, `lint`, and `fmt`
 remain backend-specific. Both `down` commands now stop frontend and proxy as well as backend and IAM.
@@ -273,3 +276,57 @@ npm start
 
 Open <http://localhost:3001> for live preview at `/`.
 See the [tooling guide](../docs/docusaurus/README.md) for other build options.
+
+## Database backups
+
+Two one-shot containers (compose profile `tools`) back up the databases: `db-backup` for the Taramisu database and `authentik-db-backup` for the Authentik database. Both run `deploy/backup_restore.sh`.
+
+- **Local development:** `make -C deploy up` does not back up. Run `make -C deploy backup` when you want one (it starts the databases if they are not running).
+- **Server:** `deploy/taramisu-ctl.sh` runs both backups before each deployment, before any migration or provisioning touches the databases. A failed backup stops the deployment.
+
+There is no schedule; a backup is made when you run it or when a server deployment runs.
+
+### What a backup looks like
+
+`backups/<UTC timestamp>_<database>/` (ignored by Git, owned by the checkout owner, never by root) contains:
+
+- `<database>.dump.age`: a `pg_dump -Fc` dump, encrypted with `age` for the public keys listed in `BACKUP_PUBLIC_KEYS`
+- `sha256sums.txt`: checksum of the encrypted file, so integrity can be checked without the private key
+
+### Configuration
+
+| Variable | Where | Default | Meaning |
+|---|---|---|---|
+| `BACKUP_RETENTION_DAYS` | `iam/.env` | `15` | Backups older than this many days are deleted (whole number, 1 to 36500) |
+| `BACKUP_PUBLIC_KEYS` | `iam/.env` | | Public keys (`age1...`), comma separated (no space in between), one per team member |
+| `VERIFY_RESTORE` | `iam/.env` | `false` | `true` restores the dump into a scratch database and compares the table count |
+
+### Retention 
+After each successful backup, the script deletes the backups of that database whose folder timestamp (UTC) is older than `BACKUP_RETENTION_DAYS` days (15 days by default). The two databases are handled independently. A failed backup deletes nothing, so the last good backups survive a broken database. Backups are made manually or per server deployment.
+
+### Keys
+Only public keys are on the server, so it can create backups but not read them.
+Run `age-keygen -o taramisu-backup.key`, keep that file private, and add the `age1...` to `BACKUP_PUBLIC_KEYS`. It applies to new backups only.
+
+### Restore
+
+Do this on a machine that has the private key:
+
+```sh
+cd backups/<timestamp>_<database>
+sha256sum -c sha256sums.txt
+age -d -i /path/to/taramisu-backup.key -o <database>.dump <database>.dump.age
+
+cd deploy
+c="docker compose --env-file ../iam/.env -f compose.yaml -f compose.dev.yaml"   # on the server: -f compose.yaml only
+$c exec -T <db-service> sh -c 'createdb -U "$POSTGRES_USER" restore_test'
+$c exec -T <db-service> sh -c 'pg_restore --no-owner -U "$POSTGRES_USER" -d restore_test' < ../backups/<timestamp>_<database>/<database>.dump
+$c exec -T <db-service> sh -c 'psql -U "$POSTGRES_USER" -d restore_test -c "\dt"'
+$c exec -T <db-service> sh -c 'dropdb -U "$POSTGRES_USER" restore_test'
+rm ../backups/<timestamp>_<database>/<database>.dump    # the plaintext dump
+```
+
+`<db-service>` is `db` for the Taramisu database and `authentik-db` for Authentik.
+
+An Authentik backup alone is not enough: the restored data only works with the original `AUTHENTIK_SECRET_KEY` and `PG_PASS` from `iam/.env`. Keep `iam/.env` safe separately, and not next to the backups.
+
