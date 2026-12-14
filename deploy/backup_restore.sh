@@ -8,9 +8,13 @@
 #   3. Optional (VERIFY_RESTORE=true): restore it into a scratch database and compare
 #   4. Encrypt the dump with a public key (BACKUP_PUBLIC_KEYS) and delete the plaintext
 #   5. Write a checksum of the stored file and publish the folder atomically
-#   6. Retention: keep only the newest BACKUP_KEEP backups of this database
+#   6. Retention: delete backups of this database that are older than BACKUP_RETENTION_DAYS days
 # Exit code 0 = backup exists (verified if VERIFY_RESTORE=true)
 # Anything else = abort, no half-finished folder is left behind
+#
+# Runs as an unprivileged user (compose: user: "$BACKUP_UID:$BACKUP_GID", the owner of the checkout),
+# so the backups never belong to root. The script refuses to run as root.
+#
 # Decrypt on a machine that has the PRIVATE key, never on the server:
 #   age -d -i taramisu-backup.key -o taramisu.dump taramisu.dump.age
 
@@ -22,13 +26,25 @@ set -eu
 : "${POSTGRES_DB:?POSTGRES_DB is required}"
 DB_PORT="${DB_PORT:-5432}"
 BACKUP_DIR="${BACKUP_DIR:-/backups}"
-BACKUP_KEEP="${BACKUP_KEEP:-7}" # number of backups to keep per database
+BACKUP_RETENTION_DAYS="${BACKUP_RETENTION_DAYS:-15}" # backups of this database older than this many days are deleted
 BACKUP_ENCRYPT="${BACKUP_ENCRYPT:-true}" # false = store the dump unencrypted (local development only)
 BACKUP_PUBLIC_KEYS="${BACKUP_PUBLIC_KEYS:-}"  # public keys (age1...), comma separated, one per person; private keys must never be on the server
 VERIFY_RESTORE="${VERIFY_RESTORE:-false}" # true = restore into a scratch database and compare
 VERIFY_DB="${POSTGRES_DB}_verify"
 
 export PGPASSWORD="$POSTGRES_PASSWORD" PGHOST="$DB_HOST" PGPORT="$DB_PORT" PGUSER="$POSTGRES_USER" PGOPTIONS="-c client_min_messages=warning"
+
+# Backups must belong to the owner of the checkout, not to root
+if [ "$(id -u)" -eq 0 ]; then
+  echo "refusing to run as root: set user: in the compose service, so the backups belong to the checkout owner" >&2
+  exit 1
+fi
+
+# Corner Case: the folder was created by Docker (as root) or by an earlier run as root
+if [ ! -d "$BACKUP_DIR" ] || [ ! -w "$BACKUP_DIR" ]; then
+  echo "refusing to run: $BACKUP_DIR is missing or not writable for uid $(id -u); create it as the checkout owner (mkdir -p backups) or fix its owner (sudo chown -R \"\$(id -u):\$(id -g)\" backups)" >&2
+  exit 1
+fi
 
 # Copy must not be the original
 if [ "$VERIFY_DB" = "$POSTGRES_DB" ]; then
@@ -37,11 +53,15 @@ if [ "$VERIFY_DB" = "$POSTGRES_DB" ]; then
 fi
 
 # A wrong value here could delete all backups, so check it before anything else
-case "$BACKUP_KEEP" in
+case "$BACKUP_RETENTION_DAYS" in
   ''|*[!0-9]*|0*)
-    echo "refusing to run: BACKUP_KEEP must be a positive number without leading zero" >&2
+    echo "refusing to run: BACKUP_RETENTION_DAYS must be a whole number of days from 1 to 36500, without leading zero" >&2
     exit 1 ;;
 esac
+if [ "${#BACKUP_RETENTION_DAYS}" -gt 5 ] || [ "$BACKUP_RETENTION_DAYS" -gt 36500 ]; then
+  echo "refusing to run: BACKUP_RETENTION_DAYS must be a whole number of days from 1 to 36500, without leading zero" >&2
+  exit 1
+fi
 
 AGE_ARGS="" # becomes "-r <key> -r <key> ..." with one entry per public key
 if [ "$BACKUP_ENCRYPT" = "true" ]; then
@@ -77,6 +97,13 @@ TS="$(date -u +%Y-%m-%d-%H-%M-%S)"
 FINAL_DIR="$BACKUP_DIR/${TS}_${POSTGRES_DB}"
 TMP_DIR="$BACKUP_DIR/.tmp_${TS}_${POSTGRES_DB}"
 DUMP="${POSTGRES_DB}.dump"
+
+# Two runs in the same second must not share a folder (mv would nest one inside the other, and the cleanup
+# of the second run would delete the temporary folder of the first)
+if [ -e "$FINAL_DIR" ] || [ -e "$TMP_DIR" ]; then
+  echo "refusing to run: a backup with the timestamp $TS already exists or is running; try again in a second" >&2
+  exit 1
+fi
 
 cleanup() {
   # remove half-finished backup folder (also removes the plaintext dump) and the scratch database
@@ -138,13 +165,21 @@ fi
 mv "$TMP_DIR" "$FINAL_DIR"
 echo "[backup:$POSTGRES_DB] stored in $FINAL_DIR"
 
-# 6. Retention: only complete backup folders of this database count, temporary folders start with a dot.
-# The names start with a UTC timestamp, so sorting by name sorts by age.
-ls -1d "$BACKUP_DIR"/[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]-[0-9][0-9]-[0-9][0-9]-[0-9][0-9]_"$POSTGRES_DB" 2>/dev/null \
-  | sort -r | tail -n +"$((BACKUP_KEEP + 1))" \
-  | while read -r old; do
-      rm -rf "$old"
-      echo "[retention:$POSTGRES_DB] removed $old"
-    done
+# 6. Retention: delete the complete backup folders of this database that are older than BACKUP_RETENTION_DAYS days.
+# The age comes from the UTC timestamp in the folder name, not from file times, which change when a folder is copied
+# or restored. Temporary folders start with a dot and are never touched. This step is only reached after a successful
+# backup (set -e), so a failing backup never deletes the older ones.
+CUTOFF="$(date -u -d "@$(( $(date -u +%s) - BACKUP_RETENTION_DAYS * 86400 ))" +%Y%m%d%H%M%S)"
+REMOVED=0
+for old in "$BACKUP_DIR"/[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]-[0-9][0-9]-[0-9][0-9]-[0-9][0-9]_"$POSTGRES_DB"; do
+  [ -d "$old" ] || continue # the pattern matched nothing
+  name="${old##*/}"
+  stamp="$(printf '%s' "${name%%_*}" | tr -d '-')" # 2026-12-01-03-04-05 -> 20261201030405
+  if [ "$stamp" -lt "$CUTOFF" ]; then
+    rm -rf "$old"
+    echo "[retention:$POSTGRES_DB] removed $old"
+    REMOVED=$((REMOVED + 1))
+  fi
+done
 
-echo "[done:$POSTGRES_DB] backup in $FINAL_DIR (keeping the newest $BACKUP_KEEP)"
+echo "[done:$POSTGRES_DB] backup in $FINAL_DIR (removed $REMOVED older than $BACKUP_RETENTION_DAYS days)"
