@@ -98,7 +98,7 @@ Project roles (Viewer, Editor, Owner) and how to protect an endpoint are specifi
 Adding members and showing member names needs the Authentik Core API through `AUTHENTIK_API_URL` and `AUTHENTIK_API_TOKEN`.
 The Compose stack sets both (see [IAM README](../iam/README.md#project-roles-groups-and-api-access)). For `make run` on the
 host, copy the token from `iam/.env` into `backend/.env` (see `.env.example`). Without them the API starts,
-omits member names, and returns 503 for adding members and for `GET /api/v1/groups`.
+omits member names, returns 503 for adding members and for `GET /api/v1/groups`, and does not remove deleted accounts.
 
 ## MCP endpoint
 
