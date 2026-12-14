@@ -28,10 +28,11 @@ func TestDirectoryResolverCachesAndExpiresUsersAndGroups(t *testing.T) {
 			_ = json.NewEncoder(w).Encode(map[string]any{
 				"pagination": map[string]int{"next": 0},
 				"results": []map[string]any{{
-					"uid":      "user-uuid-1",
-					"username": "alice",
-					"name":     "Alice Example",
-					"email":    "alice@example.com",
+					"uid":       "user-uuid-1",
+					"is_active": false,
+					"username":  "alice",
+					"name":      "Alice Example",
+					"email":     "alice@example.com",
 				}},
 			})
 		case "/auth/api/v3/core/groups/group-uuid-1/":
@@ -65,7 +66,7 @@ func TestDirectoryResolverCachesAndExpiresUsersAndGroups(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ResolveUser: %v", err)
 	}
-	if u.Name != "Alice Example" || u.Email != "alice@example.com" || u.Username != "alice" || userCalls.Load() != 1 {
+	if !u.Deactivated || u.Name != "Alice Example" || u.Email != "alice@example.com" || u.Username != "alice" || userCalls.Load() != 1 {
 		t.Fatalf("unexpected user metadata: %+v (calls=%d)", u, userCalls.Load())
 	}
 
@@ -141,8 +142,8 @@ func TestDirectoryResolverValidationAndErrors(t *testing.T) {
 	if _, err := resolver.ResolveUser(context.Background(), "any"); err == nil {
 		t.Fatal("expected error on 502 status")
 	}
-	if _, err := resolver.ResolveGroup(context.Background(), "empty-pk"); !errors.Is(err, ErrPrincipalNotFound) {
-		t.Fatalf("got %v, want ErrPrincipalNotFound", err)
+	if _, err := resolver.ResolveGroup(context.Background(), "empty-pk"); err == nil || errors.Is(err, ErrPrincipalNotFound) {
+		t.Fatalf("malformed group response classified incorrectly: %v", err)
 	}
 	if _, err := resolver.ResolveGroup(context.Background(), "bad-json"); err == nil {
 		t.Fatal("expected JSON decode error")

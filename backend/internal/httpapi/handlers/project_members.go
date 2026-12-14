@@ -88,8 +88,9 @@ func (h *ProjectMembers) Register(api huma.API) {
 
 // ProjectMember is one role assignment, either for a user or for an Authentik group.
 type ProjectMember struct {
-	ID   string `json:"id" format:"uuid"`
-	Type string `json:"type" enum:"user,group"`
+	DirectoryStatus string `json:"directory_status,omitempty" enum:"deleted,deactivated"`
+	ID              string `json:"id" format:"uuid"`
+	Type            string `json:"type" enum:"user,group"`
 	// UserID is the internal user ID (compare with GET /api/v1/me) for user members.
 	UserID *string `json:"user_id,omitempty" format:"uuid"`
 	// GroupID is the Authentik group UUID for group members.
@@ -364,7 +365,12 @@ func (n *nameResolver) member(ctx context.Context, row db.GetProjectMemberRow) P
 		if row.ExternalIamSub != nil && !n.down {
 			user, err := n.directory.ResolveUser(ctx, *row.ExternalIamSub)
 			n.note(ctx, err)
-			if err == nil {
+			if errors.Is(err, auth.ErrPrincipalNotFound) {
+				m.DirectoryStatus = "deleted"
+			} else if err == nil {
+				if user.Deactivated {
+					m.DirectoryStatus = "deactivated"
+				}
 				m.Name, m.Email = nonEmpty(user.Name), nonEmpty(user.Email)
 			}
 		}
@@ -372,7 +378,9 @@ func (n *nameResolver) member(ctx context.Context, row db.GetProjectMemberRow) P
 		if row.ExternalIamGroupID != nil && !n.down {
 			group, err := n.directory.ResolveGroup(ctx, *row.ExternalIamGroupID)
 			n.note(ctx, err)
-			if err == nil {
+			if errors.Is(err, auth.ErrPrincipalNotFound) {
+				m.DirectoryStatus = "deleted"
+			} else if err == nil {
 				m.Name = nonEmpty(group.Name)
 			}
 		}

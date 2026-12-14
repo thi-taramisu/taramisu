@@ -154,8 +154,9 @@ func (f *fakeMembers) DeleteProjectMember(_ context.Context, actor db.Actor, a d
 }
 
 type fakeDirectory struct {
-	err   error
-	calls int
+	deactivated bool
+	err         error
+	calls       int
 }
 
 func (d *fakeDirectory) ResolveUser(_ context.Context, subject string) (auth.UserMetadata, error) {
@@ -163,7 +164,7 @@ func (d *fakeDirectory) ResolveUser(_ context.Context, subject string) (auth.Use
 	if d.err != nil {
 		return auth.UserMetadata{}, d.err
 	}
-	return auth.UserMetadata{Subject: subject, Name: "Name of " + subject, Email: subject + "@example.com"}, nil
+	return auth.UserMetadata{Deactivated: d.deactivated, Subject: subject, Name: "Name of " + subject, Email: subject + "@example.com"}, nil
 }
 
 func (d *fakeDirectory) FindActiveUserByEmail(_ context.Context, email string) (auth.UserMetadata, error) {
@@ -228,24 +229,30 @@ func (a memberAPI) call(method, path, body string) *httptest.ResponseRecorder {
 const membersPath = "/api/v1/projects/" + projectID + "/members"
 
 func TestProjectMembersList(t *testing.T) {
-	directory := &fakeDirectory{}
+	directory := &fakeDirectory{deactivated: true}
 	rr := newMemberAPI(t, newFakeMembers(db.ProjectRoleVIEWER), directory).call(http.MethodGet, membersPath, "")
 	var got []handlers.ProjectMember
 	if err := json.Unmarshal(rr.Body.Bytes(), &got); err != nil || rr.Code != http.StatusOK || len(got) != 3 {
 		t.Fatalf("list: %d %s", rr.Code, rr.Body.String())
 	}
-	if got[0].Type != "user" || got[0].UserID == nil || *got[0].UserID != authtest.UserID || got[0].Email == nil {
+	if got[0].DirectoryStatus != "deactivated" || got[0].Type != "user" || got[0].UserID == nil || *got[0].UserID != authtest.UserID || got[0].Email == nil {
 		t.Fatalf("user member = %+v", got[0])
 	}
 	if got[2].Type != "group" || got[2].GroupID == nil || *got[2].GroupID != teamGroupID || got[2].Name == nil || *got[2].Name != "Team" {
 		t.Fatalf("group member = %+v", got[2])
 	}
 
+	missing := &fakeDirectory{err: auth.ErrPrincipalNotFound}
+	rr = newMemberAPI(t, newFakeMembers(db.ProjectRoleVIEWER), missing).call(http.MethodGet, membersPath, "")
+	if err := json.Unmarshal(rr.Body.Bytes(), &got); err != nil || got[0].DirectoryStatus != "deleted" || got[2].DirectoryStatus != "deleted" {
+		t.Fatalf("missing principals: %s", rr.Body.String())
+	}
+
 	// An unavailable directory is asked once; the list is still returned without names.
 	down := &fakeDirectory{err: errors.New("authentik down")}
 	rr = newMemberAPI(t, newFakeMembers(db.ProjectRoleVIEWER), down).call(http.MethodGet, membersPath, "")
 	got = nil
-	if err := json.Unmarshal(rr.Body.Bytes(), &got); err != nil || rr.Code != http.StatusOK || got[0].Name != nil || down.calls != 1 {
+	if err := json.Unmarshal(rr.Body.Bytes(), &got); err != nil || rr.Code != http.StatusOK || got[0].Name != nil || got[0].DirectoryStatus != "" || down.calls != 1 {
 		t.Fatalf("list without directory: %d calls=%d %s", rr.Code, down.calls, rr.Body.String())
 	}
 

@@ -1,4 +1,8 @@
 {
+  "memberGroup": "Gruppe",
+  "memberUserAccount": "Benutzerkonto",
+  "memberDeleted": "Gelöscht",
+  "memberDeactivated": "Deaktiviert",
   "chooseProjectFile": "Datei auswählen",
   "downloadStarted": "Download gestartet.",
   "invalidProjectField": "Die Projektdatei enthält einen ungültigen Wert oder Verweis bei {{field}}.",

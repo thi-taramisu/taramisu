@@ -22,10 +22,11 @@ var ErrAmbiguousEmail = errors.New("several active users share this email addres
 
 // UserMetadata holds display metadata resolved on-the-fly from Authentik without storing PII in taramisu-db.
 type UserMetadata struct {
-	Subject  string `json:"subject"`
-	Username string `json:"username"`
-	Name     string `json:"name"`
-	Email    string `json:"email"`
+	Deactivated bool   `json:"-"`
+	Subject     string `json:"subject"`
+	Username    string `json:"username"`
+	Name        string `json:"name"`
+	Email       string `json:"email"`
 }
 
 // GroupMetadata holds display metadata for an Authentik group.
@@ -56,9 +57,10 @@ type DirectoryResolver struct {
 
 	// listMu guards listedAt, the time of the last full user list read. Unknown subjects (for
 	// example deleted accounts) are not looked up again until the cache TTL has passed.
-	listMu   sync.Mutex
-	listedAt time.Time
-	listTTL  time.Duration
+	listMu         sync.Mutex
+	listedSubjects map[string]bool
+	listedAt       time.Time
+	listTTL        time.Duration
 }
 
 // NewDirectoryResolver validates the configuration and constructs a cached Authentik directory resolver.
@@ -93,11 +95,11 @@ type authentikUser struct {
 	Username string `json:"username"`
 	Name     string `json:"name"`
 	Email    string `json:"email"`
-	IsActive bool   `json:"is_active"`
+	IsActive *bool  `json:"is_active"`
 }
 
 func (u authentikUser) metadata() UserMetadata {
-	return UserMetadata{Subject: u.UID, Username: u.Username, Name: u.Name, Email: u.Email}
+	return UserMetadata{Deactivated: u.IsActive != nil && !*u.IsActive, Subject: u.UID, Username: u.Username, Name: u.Name, Email: u.Email}
 }
 
 type authentikPage[T any] struct {
@@ -120,6 +122,9 @@ func listAll[T any](ctx context.Context, d *DirectoryResolver, path string, quer
 		var response authentikPage[T]
 		if err := d.getJSON(ctx, d.baseURL+path+"?"+query.Encode(), &response); err != nil {
 			return nil, err
+		}
+		if response.Results == nil {
+			return nil, errors.New("missing results in Authentik list response")
 		}
 		all = append(all, response.Results...)
 		if response.Pagination.Next <= page {
@@ -147,20 +152,25 @@ func (d *DirectoryResolver) ResolveUser(ctx context.Context, subject string) (Us
 	if cached, ok := d.users.get(subject); ok {
 		return cached, nil
 	}
-	if !d.listedAt.IsZero() && d.users.now().Sub(d.listedAt) < d.listTTL {
+	if !d.listedSubjects[subject] && !d.listedAt.IsZero() && d.users.now().Sub(d.listedAt) < d.listTTL {
 		return UserMetadata{}, ErrPrincipalNotFound
 	}
 	users, err := listAll[authentikUser](ctx, d, "/api/v3/core/users/", url.Values{})
 	if err != nil {
+		if errors.Is(err, ErrPrincipalNotFound) {
+			return UserMetadata{}, errors.New("could not retrieve Authentik user list")
+		}
 		return UserMetadata{}, err
 	}
 	d.listedAt = d.users.now()
+	d.listedSubjects = make(map[string]bool, len(users))
 	var found *UserMetadata
 	for _, user := range users {
 		if user.UID == "" {
 			continue
 		}
 		meta := user.metadata()
+		d.listedSubjects[user.UID] = true
 		d.users.set(user.UID, meta)
 		if user.UID == subject {
 			found = &meta
@@ -188,7 +198,7 @@ func (d *DirectoryResolver) FindActiveUserByEmail(ctx context.Context, email str
 	}
 	var found *UserMetadata
 	for _, user := range users {
-		if !user.IsActive || user.UID == "" || !strings.EqualFold(user.Email, email) {
+		if user.IsActive == nil || !*user.IsActive || user.UID == "" || !strings.EqualFold(user.Email, email) {
 			continue
 		}
 		if found != nil && found.Subject != user.UID {
@@ -234,7 +244,7 @@ func (d *DirectoryResolver) ResolveGroup(ctx context.Context, groupID string) (G
 		return GroupMetadata{}, err
 	}
 	if item.PK == "" {
-		return GroupMetadata{}, ErrPrincipalNotFound
+		return GroupMetadata{}, errors.New("missing primary key in Authentik group response")
 	}
 	meta := item.metadata()
 	d.groups.set(groupID, meta)

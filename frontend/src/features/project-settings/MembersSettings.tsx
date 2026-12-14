@@ -9,6 +9,7 @@ import { ApiError, isNotFound, isUnauthorized } from '@/api/errors'
 import { SignInPrompt } from '@/auth/SignInPrompt'
 import { exampleProject } from '@/api/mocks/data/headlamp'
 import { useAuth } from '@/auth/useAuth'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
@@ -109,7 +110,16 @@ function MemberList({ projectId, owner }: { projectId: string; owner: boolean })
         <TableBody>
           {members.map((member) => (
             <TableRow key={member.id}>
-              <TableCell className="font-medium">{assignmentLabel(member)}</TableCell>
+              <TableCell className="font-medium">
+                <span className="inline-flex flex-wrap items-center gap-2">
+                  <span>{assignmentLabel(member)}</span>
+                  {member.directory_status && (
+                    <Badge variant={member.directory_status === 'deleted' ? 'destructive' : 'secondary'}>
+                      {member.directory_status === 'deleted' ? t('ui:memberDeleted') : t('ui:memberDeactivated')}
+                    </Badge>
+                  )}
+                </span>
+              </TableCell>
               <TableCell>
                 <NativeSelect
                   aria-label={t('ui:memberRole', { email: assignmentLabel(member) })}
