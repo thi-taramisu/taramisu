@@ -1,3 +1,4 @@
+import { showToast } from '@/components/toast/showToast'
 import { FormSkeleton } from '@/components/loading/ContentSkeletons'
 import { useTranslation } from 'react-i18next'
 import { useId, useState, type FormEvent } from 'react'
@@ -84,7 +85,7 @@ function DefinitionForm({ projectId, asset, relations }: { projectId: string; as
 
   function change(next: Partial<FormValues>) {
     setValues((prev) => ({ ...prev, ...next }))
-    update.reset()
+    if (!update.isPending) update.reset()
     if ('name' in next) setNameError(undefined)
   }
 
@@ -110,7 +111,8 @@ function DefinitionForm({ projectId, asset, relations }: { projectId: string; as
       },
       {
         onSuccess: (updated) => {
-          setValues(toValues(updated))
+          showToast({ tone: 'success', title: t('feedback.assetSaved', { name: updated.name }) })
+          setValues((current) => current === values ? toValues(updated) : current)
           setSaved(toValues(updated))
           setSeen(updated)
         },
@@ -176,9 +178,6 @@ function DefinitionForm({ projectId, asset, relations }: { projectId: string; as
         <Button type="submit" disabled={!dirty || update.isPending}>
           {t('ui:save')}
         </Button>
-        <output aria-live="polite" className="text-sm text-muted-foreground">
-          {update.isSuccess && !dirty && t('ui:saved')}
-        </output>
         {update.isError && (
           <p role="alert" className="text-sm text-destructive">
             {isVersionConflict(update.error)
