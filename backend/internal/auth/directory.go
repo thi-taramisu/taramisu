@@ -124,7 +124,7 @@ func listAll[T any](ctx context.Context, d *DirectoryResolver, path string, quer
 			return nil, err
 		}
 		if response.Results == nil {
-			return nil, errors.New("Authentik list response missing results")
+			return nil, errors.New("missing results in Authentik list response")
 		}
 		all = append(all, response.Results...)
 		if response.Pagination.Next <= page {
@@ -158,7 +158,7 @@ func (d *DirectoryResolver) ResolveUser(ctx context.Context, subject string) (Us
 	users, err := listAll[authentikUser](ctx, d, "/api/v3/core/users/", url.Values{})
 	if err != nil {
 		if errors.Is(err, ErrPrincipalNotFound) {
-			return UserMetadata{}, errors.New("Authentik user list unavailable")
+			return UserMetadata{}, errors.New("could not retrieve Authentik user list")
 		}
 		return UserMetadata{}, err
 	}
@@ -244,7 +244,7 @@ func (d *DirectoryResolver) ResolveGroup(ctx context.Context, groupID string) (G
 		return GroupMetadata{}, err
 	}
 	if item.PK == "" {
-		return GroupMetadata{}, errors.New("Authentik group response missing primary key")
+		return GroupMetadata{}, errors.New("missing primary key in Authentik group response")
 	}
 	meta := item.metadata()
 	d.groups.set(groupID, meta)
