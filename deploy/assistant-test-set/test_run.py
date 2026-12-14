@@ -113,6 +113,26 @@ class AskTest(unittest.TestCase):
             self.assertIn("HTTP 200 without an answer", failed.get("error", ""), body)
             self.assertNotIn("answer", failed)
 
+    def test_a_question_with_an_open_element_names_it_and_its_project(self) -> None:
+        sent: list[dict] = []
+
+        class RecordingStack(FakeStack):
+            def send(self, *args: object, **kwargs: object) -> tuple:
+                sent.append(args[3])  # type: ignore[arg-type]
+                return super().send(*args, **kwargs)
+
+        asset = "33333333-3333-4333-8333-333333333333"
+        paths = {**PATHS, "Headlamp ECU v2/OTA update client/Update package": asset}
+        question = {"open_element": {"type": "asset", "path": "Headlamp ECU v2/OTA update client/Update package"}}
+        answer = {"answer": "Integrity.", "tools_used": [], "usage": {"input_tokens": 1, "output_tokens": 1}}
+        run.ask(RecordingStack(200, answer), "Which properties does this asset have?", run.opened(question, paths))
+        run.ask(RecordingStack(200, answer), "Hi", run.opened({}, paths))
+        self.assertEqual(sent, [
+            {"messages": [{"role": "user", "content": "Which properties does this asset have?"}],
+             "project_id": V2, "open_element": {"type": "asset", "id": asset}},
+            {"messages": [{"role": "user", "content": "Hi"}]},
+        ])
+
 
 def model_call(time: str, messages: list[dict], output: str) -> dict:
     """One model call as Langfuse returns it: the request and the reply are JSON texts."""

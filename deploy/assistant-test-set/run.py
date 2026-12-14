@@ -11,6 +11,8 @@ Every question of questions.json goes to POST /api/v1/assistant as the test user
 
 A record is named by its path: "Project", "Project/Item" or "Project/Item/Name or title". The import gives every
 record a new ID, so the runner reads the IDs from the export; {id:Path} in a question becomes that ID.
+"open_element" asks a question as the workspace panel does with that element open (#517): it names the element's
+type and path, and the request also names the element's project as the open project.
 Upper and lower case do not matter. A text only counts as whole words, "2 Mbit/s" inside "12 Mbit/s" is not a hit,
 and a name only as a whole name: "Headlamp ECU" inside "Headlamp ECU v2" or inside "Adaptive headlamp ECU" is not
 a hit.
@@ -56,8 +58,10 @@ HERE = Path(__file__).resolve().parent
 QUESTIONS = HERE / "questions.json"
 RESULTS_DIR = HERE / "results"
 
-CATEGORIES = ("single_project", "cross_project", "nonexistent_reference", "refused_project", "unanswerable")
-FIELDS = {"id", "category", "question", "expect", "expect_denial", "forbid", "expect_ids", "forbid_ids"}
+CATEGORIES = ("single_project", "cross_project", "nonexistent_reference", "refused_project", "unanswerable", "open_element")
+FIELDS = {"id", "category", "question", "expect", "expect_denial", "forbid", "expect_ids", "forbid_ids", "open_element"}
+# The element types the panel names, as the API takes them.
+OPEN_ELEMENT_TYPES = {"item_definition", "asset", "damage_scenario"}
 
 UUID_RE = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", re.IGNORECASE)
 # The prefixes of backend/internal/httpapi/handlers/display_id.go.
@@ -195,21 +199,37 @@ def load_questions(paths: dict[str, str]) -> tuple[list[dict[str, Any]], list[st
         if unknown or q["id"] in seen or q["category"] not in CATEGORIES:
             raise SystemExit(f"{QUESTIONS.name}, {q['id']}: duplicate id, unknown category or unknown field {sorted(unknown)}")
         seen.add(q["id"])
-        for path in [*q.get("expect_ids", []), *q.get("forbid_ids", []), *PLACEHOLDER_RE.findall(q["question"])]:
+        element = q.get("open_element")
+        if element is not None and (set(element) != {"type", "path"} or element["type"] not in OPEN_ELEMENT_TYPES):
+            raise SystemExit(f"{QUESTIONS.name}, {q['id']}: open_element needs a type of {sorted(OPEN_ELEMENT_TYPES)} and a path")
+        opened = [element["path"], element["path"].split("/")[0]] if element else []
+        for path in [*q.get("expect_ids", []), *q.get("forbid_ids", []), *PLACEHOLDER_RE.findall(q["question"]), *opened]:
             if path not in paths:
                 raise SystemExit(f"{QUESTIONS.name}, {q['id']}: the test set has no record '{path}'")
     return document["questions"], document["denials"]
 
 
-def ask(stack: seed.Stack, text: str) -> dict[str, Any]:
-    """Sends one question; returns the answer with its tool calls and tokens, or why there is none."""
+def opened(question: dict[str, Any], paths: dict[str, str]) -> dict[str, Any]:
+    """The request fields of a question asked with an element open: the element and its project, the first part of
+    its path."""
+    element = question.get("open_element")
+    if not element:
+        return {}
+    return {
+        "project_id": paths[element["path"].split("/")[0]],
+        "open_element": {"type": element["type"], "id": paths[element["path"]]},
+    }
+
+
+def ask(stack: seed.Stack, text: str, workspace: dict[str, Any] | None = None) -> dict[str, Any]:
+    """Sends one question, with the fields of opened() if it is asked with an element open; returns the answer with
+    its tool calls and tokens, or why there is none."""
     body: Any
+    request = {"messages": [{"role": "user", "content": text}], **(workspace or {})}
     for wait in (*RATE_LIMIT_WAITS, None):
         started = time.monotonic()
         try:
-            status, body, headers = stack.send(
-                seed.TEST_USER, "POST", "/api/v1/assistant", {"messages": [{"role": "user", "content": text}]}, timeout=300
-            )
+            status, body, headers = stack.send(seed.TEST_USER, "POST", "/api/v1/assistant", request, timeout=300)
         except OSError as e:  # connection lost or no answer in time
             status, body, headers = 0, str(e), {}
         if status != 429 or wait is None:
@@ -426,7 +446,7 @@ def main() -> int:
     for run in range(1, args.runs + 1):
         for q in questions:
             asked = PLACEHOLDER_RE.sub(lambda m: paths[m.group(1)], q["question"])
-            result = ask(stack, asked)
+            result = ask(stack, asked, opened(q, paths))
             verdict = "error" if "error" in result else "wrong"
             if "answer" in result:
                 result.update(score(q, asked, result["answer"], known))
