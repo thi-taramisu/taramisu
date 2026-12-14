@@ -159,9 +159,21 @@ func TestAssignProjectOwnerPostgres(t *testing.T) {
 	if changed, err := store.AssignProjectOwner(ctx, projectID, "recovery-team-member", "jane.doe"); err != nil || !changed {
 		t.Fatalf("assign Owner to a group member in an archived project: changed = %v, %v", changed, err)
 	}
+	teamMemberID, err := store.UpsertIAMUser(ctx, "recovery-team-member")
+	if err != nil {
+		t.Fatal(err)
+	}
 	events = auditEvents(t, ctx, tx, project.ID)
-	if last := events[len(events)-1]; last.Event != db.EventMemberAdded || last.After.(map[string]any)["role"] != "OWNER" {
-		t.Fatalf("event for the group member = %+v, want %s as OWNER", last, db.EventMemberAdded)
+	wantTeam := map[string]any{"role": "OWNER", "user_id": teamMemberID, "operator": "jane.doe"}
+	if last := events[len(events)-1]; last.Event != db.EventMemberAdded || last.Actor != teamMemberID || !reflect.DeepEqual(last.After, wantTeam) {
+		t.Fatalf("event for the group member = %+v, want %s by %s with %v", last, db.EventMemberAdded, teamMemberID, wantTeam)
+	}
+	var asTeamMember handlers.TaraProjectBody
+	if err := json.Unmarshal(call(inTeam, http.MethodGet, path, "", http.StatusOK), &asTeamMember); err != nil {
+		t.Fatal(err)
+	}
+	if asTeamMember.Role != db.ProjectRoleOWNER {
+		t.Fatalf("group member's role = %q, want OWNER", asTeamMember.Role)
 	}
 
 	// A deleted project must be restored first; an unknown project is not found either. Neither
