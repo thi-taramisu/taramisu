@@ -1,13 +1,14 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { useEffect, useState } from 'react'
-import { useQueryClient, type QueryClient } from '@tanstack/react-query'
+import { useState } from 'react'
 import { describe, expect, it } from 'vitest'
 import { AuthContext, defaultAuthContext, type AuthContextValue } from '@/auth/useAuth'
 import { deferred } from '@/test/deferred'
-import { SessionData } from '../SessionData'
+import { ApiProvider } from '../ApiProvider'
 import { ApiError } from '../errors'
 import { createMockProjectApi } from '../mocks/mockProjectApi'
 import { useProject, useProjects, useSetFavorite, useUpdateProject } from './projects'
+import { useResetQueriesOnSignOut } from './session'
 
 const signedIn: AuthContextValue = {
   ...defaultAuthContext,
@@ -16,9 +17,8 @@ const signedIn: AuthContextValue = {
   accessToken: 'token',
 }
 
-function Projects({ onClient }: { onClient: (client: QueryClient) => void }) {
-  const client = useQueryClient()
-  useEffect(() => onClient(client), [client, onClient])
+function Projects() {
+  useResetQueriesOnSignOut()
   const { data: projects } = useProjects()
   const { data: battery } = useProject('battery-security')
   const update = useUpdateProject()
@@ -41,10 +41,8 @@ function Projects({ onClient }: { onClient: (client: QueryClient) => void }) {
  * Renders the projects for a session that the test can end, like `signOut({ localOnly: true })` does.
  * `hold` runs inside each request, after the session was checked, so a test can let it finish late.
  */
-function renderSession(hold: () => Promise<unknown> = async () => {}, endStatus: 'unauthenticated' | 'signing-out' = 'unauthenticated') {
+function renderSession(hold: () => Promise<unknown> = async () => {}) {
   const projects = createMockProjectApi()
-  let firstClient!: QueryClient
-  const onClient = (client: QueryClient) => { firstClient ??= client }
   let session = signedIn
   // Like the backend: without a session every request is refused.
   function withSession<A extends unknown[], R>(call: (...args: A) => Promise<R>) {
@@ -62,7 +60,16 @@ function renderSession(hold: () => Promise<unknown> = async () => {}, endStatus:
   function Session() {
     const [auth, setAuth] = useState(signedIn)
     function endSession() {
-      session = { ...defaultAuthContext, status: endStatus, dataSession: auth.dataSession + 1 }
+      session = defaultAuthContext
+      setAuth(defaultAuthContext)
+    }
+    function signIn() {
+      session = signedIn
+      setAuth(signedIn)
+    }
+    // Another tab signed out and the next user signed in, while this tab saw neither the sign-out nor a reload.
+    function switchUser() {
+      session = { ...signedIn, user: { sub: 'user-2', name: 'Other', email: 'other@test' }, accessToken: 'other' }
       setAuth(session)
     }
     return (
@@ -70,18 +77,29 @@ function renderSession(hold: () => Promise<unknown> = async () => {}, endStatus:
         <button type="button" onClick={endSession}>
           End session
         </button>
-        <SessionData key={auth.dataSession} api={{ projects }} retry={false}>
-          <Projects onClient={onClient} />
-        </SessionData>
+        <button type="button" onClick={switchUser}>
+          Switch user
+        </button>
+        <button type="button" onClick={signIn}>
+          Sign in
+        </button>
+        <ApiProvider api={{ projects }}>
+          <Projects />
+        </ApiProvider>
       </AuthContext.Provider>
     )
   }
-  render(<Session />)
+  render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <Session />
+    </QueryClientProvider>,
+  )
   return {
     projects,
-    firstClient,
     click: (name: string) => fireEvent.click(screen.getByRole('button', { name })),
     endSession: () => fireEvent.click(screen.getByRole('button', { name: 'End session' })),
+    switchUser: () => fireEvent.click(screen.getByRole('button', { name: 'Switch user' })),
+    signIn: () => fireEvent.click(screen.getByRole('button', { name: 'Sign in' })),
   }
 }
 
@@ -103,12 +121,36 @@ function heldRequest() {
   }
 }
 
-describe('session query cache', () => {
-  it.each(['unauthenticated', 'signing-out'] as const)('drops the loaded projects when the session becomes %s', async (status) => {
-    const { endSession } = renderSession(undefined, status)
+describe('useResetQueriesOnSignOut', () => {
+  it('drops the loaded projects when the session ends', async () => {
+    const { endSession } = renderSession()
     expect(await screen.findByText('Battery Security')).toBeInTheDocument()
 
     endSession()
+
+    expect(screen.queryByText('Battery Security')).not.toBeInTheDocument()
+  })
+
+  it('loads again what failed while signed out once the browser signs in, in this tab or another', async () => {
+    const { endSession, signIn } = renderSession()
+    expect(await screen.findByText('Battery Security')).toBeInTheDocument()
+    endSession()
+    await settle()
+    expect(screen.queryByText('Battery Security')).not.toBeInTheDocument()
+
+    signIn()
+
+    expect(await screen.findByText('Battery Security')).toBeInTheDocument()
+  })
+
+  it('drops the loaded projects when another user signs in without a sign-out in between', async () => {
+    const otherUsersProjects = deferred()
+    let switched = false
+    const { switchUser } = renderSession(() => (switched ? otherUsersProjects.promise : Promise.resolve()))
+    expect(await screen.findByText('Battery Security')).toBeInTheDocument()
+
+    switched = true
+    switchUser()
 
     expect(screen.queryByText('Battery Security')).not.toBeInTheDocument()
   })
@@ -133,7 +175,7 @@ describe('session query cache', () => {
 describe('useSessionMutation', () => {
   it('does not store a save that finishes after the session ended', async () => {
     let request: ReturnType<typeof heldRequest> | undefined
-    const { click, endSession, firstClient } = renderSession(() => request?.hold() ?? Promise.resolve())
+    const { click, endSession } = renderSession(() => request?.hold() ?? Promise.resolve())
     expect(await screen.findByText('Battery Security')).toBeInTheDocument()
 
     request = heldRequest()
@@ -143,14 +185,13 @@ describe('useSessionMutation', () => {
     request.release()
     await settle()
 
-    expect(firstClient.getQueryCache().getAll()).toHaveLength(0)
     expect(screen.queryByText('Battery Pack')).not.toBeInTheDocument()
     expect(screen.queryByText('Pack TARA')).not.toBeInTheDocument()
   })
 
   it('does not restore the old projects when a change fails after the session ended', async () => {
     let request: ReturnType<typeof heldRequest> | undefined
-    const { click, endSession, projects, firstClient } = renderSession(() => request?.hold() ?? Promise.resolve())
+    const { click, endSession, projects } = renderSession(() => request?.hold() ?? Promise.resolve())
     expect(await screen.findByText('Battery Security')).toBeInTheDocument()
     const setFavorite = projects.setFavorite
     projects.setFavorite = async (...args) => {
@@ -165,7 +206,6 @@ describe('useSessionMutation', () => {
     request.release()
     await settle()
 
-    expect(firstClient.getQueryCache().getAll()).toHaveLength(0)
     // Undoing the optimistic favorite would write the list of the ended session back.
     expect(screen.queryByText('Battery Security')).not.toBeInTheDocument()
   })

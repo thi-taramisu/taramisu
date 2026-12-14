@@ -3,7 +3,7 @@ import { SearchTrigger } from '@/features/search/SearchTrigger'
 import { LanguageSelector } from './LanguageSelector'
 import { ThemeToggle } from '@/features/theme/ThemeToggle'
 import { AccountMenu } from './AccountMenu'
-import { PanelLeft } from 'lucide-react'
+import { PanelLeft, LogIn } from 'lucide-react'
 import { useAuth } from '@/auth/useAuth'
 import { Button } from '@/components/ui/button'
 import { useTranslation } from 'react-i18next'
@@ -17,7 +17,7 @@ type AppHeaderProps = {
 
 export function AppHeader({ collapsed, onToggleSidebar, projectContext, children }: AppHeaderProps) {
   const { t } = useTranslation()
-  const { status, user, signOut } = useAuth()
+  const { status, user, signIn, signOut } = useAuth()
 
   return (
     <header className="grid min-h-16 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 border-b bg-background px-3 py-2 sm:px-5 lg:grid-cols-[minmax(0,1fr)_min(42vw,31.25rem)_minmax(0,1fr)]">
@@ -48,6 +48,7 @@ export function AppHeader({ collapsed, onToggleSidebar, projectContext, children
           <>
             <LanguageSelector />
             <ThemeToggle />
+            <Button size="sm" variant="outline" onClick={() => void signIn(location.pathname + location.search + location.hash)}><LogIn />{t('navigation.signIn')}</Button>
           </>
         )}
       </div>

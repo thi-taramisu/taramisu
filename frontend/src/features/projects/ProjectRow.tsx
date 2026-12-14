@@ -14,13 +14,14 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 type Props = {
   project: Project
   now: Date
+  favoritePending: boolean
   grid: boolean
   onFirstItem: (opener: HTMLButtonElement) => void
   onFavorite: () => void
   onArchive: (opener: HTMLButtonElement | null) => void
   onDelete: (opener: HTMLButtonElement | null) => void
 }
-export function ProjectRow({ project, grid, now, onFirstItem, onFavorite, onArchive, onDelete }: Props) {
+export function ProjectRow({ project, grid, now, favoritePending, onFirstItem, onFavorite, onArchive, onDelete }: Props) {
   const { t, i18n } = useTranslation()
   const opener = useRef<HTMLButtonElement>(null)
   const identity = (
@@ -46,6 +47,7 @@ export function ProjectRow({ project, grid, now, onFirstItem, onFavorite, onArch
           ? t('ui:removeFavorite', { name: project.name })
           : t('ui:addFavorite', { name: project.name })
       }
+      aria-disabled={favoritePending}
       aria-pressed={project.favorite}
     >
       <Star className={grid ? 'size-4' : 'size-5'} fill={project.favorite ? 'currentColor' : 'none'} />

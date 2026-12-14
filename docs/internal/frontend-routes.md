@@ -5,21 +5,13 @@ board](https://whimsical.com/taramisu-concept-MeRaRm6cqUmmG6KBFgjiim), sections 
 "Graph Concept". Backend endpoints are out of scope here.
 
 The additional design reference routes are `/design-system/colors` (all schemes) and `/design-system/colors/:schemeId` (`neutral`, `ocean`,
-`iris`). The project workspace header links to the comparison page. Pages and Filetree navigation render in the browser through React Router.
+`iris`). The project list and workspace link to them. Pages and Filetree navigation render in the browser through React Router.
 Deployment serves the static Vite build with an SPA fallback; see the [frontend README](../../frontend/README.md#client-rendering-and-deployment).
 
-The interface supports English and German through the account menu (#256; [ADR 0004](adr/0004-frontend-internationalization.md)).
+The interface supports English and German through the header's language selector (#256; [ADR 0004](adr/0004-frontend-internationalization.md)).
 Working navigation, dialogs, forms, validation, and accessibility labels use translations, including controls backed by mock services.
 Stored data, internal design previews, demo diagrams, and unfinished-feature placeholders remain unchanged.
 Switching language keeps the same URLs and entered values. Authentik manages its own language separately.
-
-On `/projects`, select a project row, a grid card, or a sidebar favorite to open its workspace directly.
-The five TARA coverage segments show whether the project has an item, then the share of items with assets, assets linked to damage
-scenarios, damage scenarios linked to threats, and threats linked to attack paths. Select the segments to see each fraction.
-Max. risk is the highest calculated score. **Unrated threats** counts distinct threat scenarios without a risk score.
-In card view, Risk distribution groups threats by their highest risk score. Gray represents unrated threats.
-The sidebar footer opens the archive, the user documentation at `/docs/`, and the repository’s GitHub issue chooser for feedback.
-The project list, workspace, and settings share a header with search and an account menu for appearance, language, and sign-out.
 
 ## Basis
 
@@ -47,44 +39,49 @@ verify that the entity's owning item belongs to the requested project; the curre
 
 | Route | Page | Wireframe | Auth |
 | --- | --- | --- | --- |
-| `/` | Redirect to `/projects` | | user |
-| `/auth/callback` | OIDC callback and sign-in errors | | public |
-| `/design-system/*`, `/design-sheet.html` | Design previews and legacy redirect | | public |
-| `/projects` | Project list. Owners and editors can add a first item to an empty project. | Project / Start | user |
-| `/projects/:projectId/settings` | Project settings, General | Project Settings (1) | user (planned: manage) |
-| `/projects/:projectId/settings/members` | Project settings, Members | Project Settings (2) | user (planned: read, changes need manage) |
-| `/projects/:projectId` | Project workspace (header, element tree, empty content) | Add Items / Layout | user (planned: read) |
-| `/projects/:projectId/items/:itemId` | Item: Definition (form, supporting files, React Flow diagram) | Items / Item Definition | user (planned: read, edit needs write) |
-| `…/items/:itemId/assets` | Item: Assets table | Items / Item Assets | user (planned: read) |
-| `…/items/:itemId/risks` | Item: Risks | Summary / Item Summary | user (planned: read) |
-| `…/items/:itemId/review` | Item: Review | | user (planned: read) |
-| `/projects/:projectId/assets/:assetId` | Asset: Definition (incl. C / I / A) | Assets / Asset Definition | user (planned: read) |
-| `…/assets/:assetId/risks`, `…/relations` | Asset: Risks, Relations | Asset Relation, Asset Summary | user (planned: read) |
-| `/projects/:projectId/damage-scenarios/:id` | Damage scenario: Definition | DS Definition | user (planned: read) |
-| `…/damage-scenarios/:id/impact`, `…/relations` | Damage scenario: Impact (S / F / O / P), Relations | DS Impact, DS Relation | user (planned: read) |
-| `/projects/:projectId/threat-scenarios/:id` | Threat scenario: Definition | TS Definition | user (planned: read) |
-| `…/threat-scenarios/:id/risks`, `…/treatment`, `…/relations` | Threat scenario: Risks, Treatment, Relations | TS Risks, TS Treatment, TS Relations | user (planned: read) |
-| `/projects/:projectId/attack-paths/:id` | Attack path: Definition (steps) | AP Definition | user (planned: read) |
-| `…/attack-paths/:id/rating`, `…/relations` | Attack path: Rating, Relations | AP Definition (rating), AP Relations | user (planned: read) |
-| any element route + `?view=graph` | Graph view of the element and its relations | Graph Concept | user (planned: read) |
+| `/` | Redirect to `/projects` | | |
+| `/login` | Login | | public, depends on the IAM decision (#46), not routed yet |
+| `/projects` | Project list | Project / Start | user |
+| `/projects/:projectId/settings` | Project settings, General | Project Settings (1) | manage |
+| `/projects/:projectId/settings/members` | Backend project settings, Members | Project Settings (2) | owners manage assignments; leaving returns to the project list if access ends |
+| `/projects/:projectId` | Project workspace (header, element tree, empty content) | Add Items / Layout | read |
+| `/projects/:projectId/items/:itemId` | Item: Definition (form, supporting files, React Flow diagram) | Items / Item Definition | read, edit needs write |
+| `…/items/:itemId/assets` | Item: Assets table | Items / Item Assets | read |
+| `…/items/:itemId/risks` | Item: Risks | Summary / Item Summary | read |
+| `…/items/:itemId/review` | Item: Review | | read |
+| `/projects/:projectId/assets/:assetId` | Asset: Definition (incl. C / I / A) | Assets / Asset Definition | read |
+| `…/assets/:assetId/risks`, `…/relations` | Asset: Risks, Relations | Asset Relation, Asset Summary | read |
+| `/projects/:projectId/damage-scenarios/:id` | Damage scenario: Definition | DS Definition | read |
+| `…/damage-scenarios/:id/impact`, `…/relations` | Damage scenario: Impact (S / F / O / P), Relations | DS Impact, DS Relation | read |
+| `/projects/:projectId/threat-scenarios/:id` | Threat scenario: Definition | TS Definition | read |
+| `…/threat-scenarios/:id/risks`, `…/treatment`, `…/relations` | Threat scenario: Risks, Treatment, Relations | TS Risks, TS Treatment, TS Relations | read |
+| `/projects/:projectId/attack-paths/:id` | Attack path: Definition (steps) | AP Definition | read |
+| `…/attack-paths/:id/rating`, `…/relations` | Attack path: Rating, Relations | AP Definition (rating), AP Relations | read |
+| any element route + `?view=graph` | Graph view of the element and its relations | Graph Concept | read |
 | `*` | Not found | | public |
 
 Auth values: public means no login, user means logged in, and read, write and manage are the project permissions from
 [project roles](architecture/iam/project-roles.md#permissions): read for Viewer, Editor and Owner, write (`edit`) for Editor and
-Owner, manage for Owner only. The shared session guard requires sign-in on all application routes (#315);
-project role guards follow with the frontend role ticket. Signed-out users see a redirect state without application content.
-Sign-in preserves the requested path and query, including after failed refresh or an API 401.
-Callback failures remain on the public callback page until the user retries. Repeated API rejections within one minute require
-a manual retry to prevent a redirect loop. Restoring a different login discards the previous login's cache and open pages.
+Owner, manage for Owner only. Route guards follow with the frontend role ticket.
 
-Projects (#248): the frontend uses `/api/v1/projects` to list, create, rename, archive, restore, and delete projects.
-Favorites, owner names, and images are held in memory. Every project opens its workspace, and the Back link in settings returns there.
+Project files (#415): import a JSON export from the project list to open the newly created project.
+General settings offers a JSON download for server-backed projects.
 
-Items (#250): projects from the backend show their items from `/api/v1/projects/{project_id}/item-definitions` in the tree, without
-elements below them. "+ New" offers only items, and the Assets and Risks tabs are placeholders. The Definition tab edits every field
+Projects (#248): the list, creating, renaming (Settings, General), archiving, restoring (#361) and deleting use `/api/v1/projects`.
+Favorites, owner and image are mocked in memory until they are connected (#375 favorites). Every project opens its workspace and has
+its settings, and the settings' Back link leads to the workspace.
+
+Items (#250): projects from the backend show their items from `/api/v1/projects/{project_id}/item-definitions` in the tree. The Risks tab
+is a placeholder until the scenarios are connected. The Definition tab edits every field
 of the item: name, boundary, functions and operational environment (marked * as needed for a complete item definition), scope type,
 lifecycle phase, and the optional unstructured item definition [WP-09-01], cybersecurity specifications [WP-10-01] and architectural
 design. The example project (`headlamp`) keeps its mocked content.
+
+Assets (#251): projects from the backend create, show, edit and delete their assets through
+`/api/v1/item-definitions/{item_definition_id}/assets` and the C / I / A properties through its `cybersecurity-properties`. "+ New"
+offers items and assets. The asset table of an item leaves out component, scenario counts and risk, and the asset's Risks and Relations
+tabs are placeholders until the scenarios are connected. The asset page has "Delete asset", which returns to the item. Real assets have
+no display ID yet; it follows with `display_id` from the backend.
 
 Implemented with content: the item pages (#94): "+ New → Item" dialog, delete confirmation, and the Definition, Assets and Risks tabs.
 The local graph prototype (#184) adds a relation view for every element via `?view=graph`, with
@@ -96,26 +93,30 @@ The tab list per element type is in `frontend/src/features/workspace/entities.ts
 The damage scenario Relations tab (#185) links assets (with C / I / A) and threat scenarios of the owning item through the mock API. It is
 built from `frontend/src/features/relations/`, which the threat scenario and attack path Relations tabs can reuse. Elements without a
 link upwards are listed in the "Unassigned" section of their item (#258) until they are linked.
+Links can also be made by dragging an element in the tree onto a parent of the same item (#349), and elements can be moved that way
+through **Move** in the toast; the Relations tabs stay the way to link without dragging.
 
 The threat scenario page (#194) has the Definition tab (name, cause, elicitation, technical notes, targets) and the Relations tab (damage
 scenarios, attack paths), both on the mock API. Its Risks tab calculates the risk values with the
 risk matrix from the impact of the linked damage scenarios and the most feasible linked attack path. Treatment is still a placeholder.
 
 The attack path page (#195) has the Definition tab (name, analysis approach, partial flag, steps), the Rating tab (attack potential with
-the five factors, total and feasibility) and the Relations tab (threat scenarios), all on the mock API.
+the five factors, total and feasibility) and the Relations tab (threat scenarios). Definition and rating use the backend for real
+projects (#253); Relations stays mocked in the example and shows a pending-integration notice for real projects.
 
 The asset page (#196) has the Definition tab (name, identification source, description and the C / I / A properties with their
 description), the Risks tab (one row per damage scenario × threat scenario of the asset, with the risk calculated as on the threat
 scenario's Risks tab) and the Relations tab (damage scenarios with their properties; threat scenarios that target the asset or reach it
-only via damage, both read-only), all on the mock API. The fields follow the data model: the wireframe's "Group" is not in the data model,
-so it is left out. A property that leads to a damage scenario can only be removed after its links are removed. The Risks tab has no
-treatment column yet, as treatment decisions are still a placeholder.
+only via damage, both read-only); in the example project all on the mock API. The fields follow the data model: the wireframe's
+"Group" is not in the data model, so it is left out. A property that leads to a damage scenario can only be removed after its links are
+removed. The Risks tab has no treatment column yet, as treatment decisions are still a placeholder.
 
 Assets are created in the "New Asset" dialog ("+ New → Asset", or "Add Asset" on the item's Assets tab with the item fixed): only the name
 is required; item and C / I / A properties are optional (the wireframe's "Component / Interface" is not in the data model either), and a
 similar existing asset of the item is pointed out. "Create & open" opens the new asset's Definition tab.
 
-Threat scenarios and attack paths are created in the "New Threat Scenario" and "New Attack Path" dialogs (#332), from "+ New" or from
+In the example project, threat scenarios and attack paths are created in the "New Threat Scenario" and "New Attack Path" dialogs
+(#332), from "+ New" or from
 "Create new …" on a Relations tab (with the item fixed). Both ask for the name, the item and the elements one level up: damage scenarios for
 a threat scenario, threat scenarios for an attack path. On the page of such an element, the dialog starts linked to it. Links are optional,
 as for damage scenarios: without them the element starts in the "Unassigned" section of its item (#258). The other fields follow on the
@@ -143,13 +144,13 @@ These were the open questions in the first draft of this page. The wireframes an
 
 ## Open questions
 
-1. **Project authorization:** OIDC sign-in and session guards are implemented. Project role guards remain for the frontend role ticket.
+1. **Auth and session:** token handling, the login flow and route guards depend on the IAM decision (#46).
 2. **Read-only sharing:** is a public read-only link per project wanted?
 3. **Archive:** the project list wireframe has an "Archive" entry. Separate route (`/projects/archive`) or a filter on `/projects`?
 
 ## Global Spotlight search (#193)
 
-Search is a shared overlay, without its own URL. It is available from the shared project header
+Search is a shared overlay, without its own URL. It is available from the shared header on the project list, workspace and settings,
 and Ctrl/Cmd + K on any route. Opening within `/projects/:projectId/*` applies a removable project filter; other routes start globally.
 Selecting a result closes the overlay and opens `/projects/:projectId` or the existing `entityPath` for that element. Element URLs stay flat.
 Accessible mock projects can open an empty workspace as well as the Headlamp example; unknown projects show the not-found page.
@@ -186,3 +187,33 @@ The canvas handles pointer updates internally and saves positions when the drag 
 are determined by the default relation layout and remain fixed when nodes move, including across a neighbor.
 Moving a node never changes the source/target entities, arrow direction, or risk of a relation.
 It does not edit relations, calculate risk, persist layout, or connect to a graph backend. It is a local prototype for wireframe review.
+
+Shared elements can appear below several parents. Breadcrumbs list every available path in a dropdown (#255), and tree links select
+their own occurrence. The optional `hierarchy` query parameter stores the sequence of element types and technical IDs; labels and
+relations are still read from the current tree. Tab and graph switches preserve the selection. A missing path falls back to the
+first available path, or the existing unavailable state when no path remains.
+
+Graph node ID links (#390) open the element definition in the current project. They remove `view` and `graphMode` while
+preserving other query parameters. Both modes link the ID, or the name when no ID exists. Links support
+keyboard activation; clicking elsewhere on the node retains inspection, and dragging does not navigate.
+
+Double-clicking the node background navigates to that element with `view=graph` and preserves the current graph mode and filters.
+The node becomes the graph focus; this does not replace the ID link to the definition or single-click inspection.
+
+## Damage scenarios in real projects (#252)
+
+Damage-scenario links retain the flat route and include `?itemId=…`; tab navigation preserves this hint.
+Older links resolve the owning item once through the selected project's item definitions. Requests use item-scoped backend routes.
+Real unlinked scenarios are visible in their item’s "Unassigned" section.
+Deleting returns to that item. The Headlamp example stays in its separate mock store.
+
+## Backend attack paths (#253)
+
+Attack path URLs remain flat: `/projects/:projectId/attack-paths/:entityId` with Definition, Rating
+and Relations child tabs. The API resolves the owning item within the requested project's item list;
+it does not infer ownership from a display ID or fetch another project's content.
+
+Until the threat scenario integration is available, real attack paths are listed directly under their
+item and can be created without a threat link. Definition, attack-potential rating and deletion use the
+backend. Relations explicitly show the pending integration; the example project's existing hierarchy
+and relation controls stay mocked. Writes use the displayed record version to detect conflicting edits.

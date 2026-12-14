@@ -12,6 +12,7 @@ import {
   useProject,
   useRestoreProject,
 } from '../../api/queries/projects'
+import { isVersionConflict } from '../../api/versions'
 
 function SettingRow({ title, children, action }: { title: string; children: ReactNode; action: ReactNode }) {
   return (
@@ -36,8 +37,10 @@ export function ProjectLifecycleSettings({ projectId }: { projectId: string }) {
   const [openDialog, setOpenDialog] = useState<'archive' | 'delete' | null>(null)
   // Kept after closing, so the dialog can return focus to the button that opened it.
   const [opener, setOpener] = useState<HTMLButtonElement | null>(null)
+  const [deleteVersion, setDeleteVersion] = useState<number>()
 
   function open(dialog: 'archive' | 'delete', button: HTMLButtonElement) {
+    if (dialog === 'delete') setDeleteVersion(project.data?.version)
     setOpener(button)
     setOpenDialog(dialog)
   }
@@ -91,7 +94,9 @@ export function ProjectLifecycleSettings({ projectId }: { projectId: string }) {
         >{t('ui:permanentlyDeleteTheProjectWithEverythingInItThisCannotBeUndone')}</SettingRow>
       </div>
       {failed && (
-        <p role="alert" className="text-sm text-destructive">{t('ui:theChangeCouldNotBeSavedPleaseTryAgain')}</p>
+        <p role="alert" className="text-sm text-destructive">
+          {t(isVersionConflict(failed.error) ? 'ui:recordVersionConflict' : 'ui:theChangeCouldNotBeSavedPleaseTryAgain')}
+        </p>
       )}
 
       <ArchiveProjectDialog
@@ -111,7 +116,7 @@ export function ProjectLifecycleSettings({ projectId }: { projectId: string }) {
           // A second confirm while the request runs would delete twice and report the second 404.
           if (deleteProject.isPending) return
           resetFailed(...mutations)
-          deleteProject.mutate(projectId, {
+          deleteProject.mutate({ id: projectId, version: deleteVersion }, {
             onSuccess: () => navigate('/projects'),
             onError: () => setOpenDialog(null),
           })

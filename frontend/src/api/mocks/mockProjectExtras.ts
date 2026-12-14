@@ -5,9 +5,8 @@ import type { Project } from '../models/project'
 // Each field moves to the backend with its issue:
 // - `image`: project image upload (#231, #284)
 // - `owner`: project members (#249)
-// - `favorite`: favorite endpoints (#232), connected with #375
 
-export type ProjectExtras = Pick<Project, 'favorite' | 'owner' | 'image'>
+export type ProjectExtras = Pick<Project, 'owner' | 'image'>
 
 export interface MockProjectExtras {
   /** Extras of a project, with defaults for projects that have none stored. */
@@ -17,7 +16,7 @@ export interface MockProjectExtras {
   remove(projectId: string): void
 }
 
-const defaults: ProjectExtras = { favorite: false, owner: 'Demo User' }
+const defaults: ProjectExtras = { owner: 'Demo User' }
 
 export function createMockProjectExtras(): MockProjectExtras {
   const store = new Map<string, ProjectExtras>()

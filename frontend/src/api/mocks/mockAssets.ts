@@ -1,5 +1,6 @@
 import { ApiError } from '../errors'
 import type { Asset, AssetProperty, AssetRelations, CiaProperty } from '../models/asset'
+import type { TreeNode } from '../models/tree'
 import type { AssetService } from '../services/assets'
 import { renameNodes, run, syncLinks, titleRef, type StoredAsset, type StoredItem } from './mockStore'
 
@@ -48,6 +49,12 @@ function validate(body: { name?: string; properties?: AssetProperty[] }) {
   }
 }
 
+function withoutAsset(nodes: TreeNode[], assetId: string): TreeNode[] {
+  return nodes
+    .filter((node) => !(node.type === 'assets' && node.id === assetId))
+    .map((node) => (node.children ? { ...node, children: withoutAsset(node.children, assetId) } : node))
+}
+
 /** MOCK: asset service on the stored data of the in-memory item API. */
 export function createMockAssetService(db: Map<string, StoredItem>): AssetService {
   function findAsset(projectId: string, assetId: string) {
@@ -87,6 +94,17 @@ export function createMockAssetService(db: Map<string, StoredItem>): AssetServic
       run(() => {
         const { entry, asset } = findAsset(projectId, assetId)
         return relationsOf(entry, asset.id)
+      }),
+    // Like the backend, which cascades to the properties and their links to damage and threat scenarios.
+    delete: (projectId, assetId) =>
+      run(() => {
+        const { entry, asset } = findAsset(projectId, assetId)
+        entry.assets = entry.assets.filter((a) => a.id !== asset.id)
+        entry.damageScenarioLinks = entry.damageScenarioLinks.filter((link) => link.asset_id !== asset.id)
+        entry.threatTargets = entry.threatTargets.filter((target) => target.asset_id !== asset.id)
+        entry.risks = entry.risks.filter((group) => group.asset.id !== asset.id)
+        entry.children = withoutAsset(entry.children, asset.id)
+        syncLinks(entry)
       }),
   }
 }

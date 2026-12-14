@@ -18,7 +18,7 @@ services:
       - storage_config:/config
 
   storage:
-    image: chrislusf/seaweedfs:4.55
+    image: chrislusf/seaweedfs:4.56
     networks: [storage]
     restart: unless-stopped
     command:

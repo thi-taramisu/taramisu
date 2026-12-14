@@ -71,6 +71,44 @@ describe('GeneralSettings', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
+  it('uses the form version after a background refresh and keeps the draft on conflict', async () => {
+    const projects = createMockProjectApi(mockProjects.map((project) => ({ ...project, version: 3 })))
+    const update = vi.spyOn(projects, 'update').mockRejectedValue(new ApiError(412, 'stale version'))
+    const { user, queryClient } = await renderGeneral(projects, 'battery-security')
+    const name = screen.getByLabelText('Name')
+    await user.clear(name)
+    await user.type(name, 'My draft')
+    const latest = { ...await projects.get('battery-security'), name: 'Remote edit', version: 4 }
+    act(() => { queryClient.setQueryData(['projects', latest.id, 'details'], latest) })
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+
+    expect(update).toHaveBeenCalledWith(latest.id, expect.objectContaining({ name: 'My draft' }), 3)
+    expect(await screen.findByRole('alert')).toHaveTextContent('This record has changed.')
+    expect(name).toHaveValue('My draft')
+  })
+
+  it('saves with the version that archiving and unarchiving returned', async () => {
+    const projects = createMockProjectApi(mockProjects.map((project) => ({ ...project, version: 3 })))
+    // Like the backend, archiving and unarchiving each raise the version of the project.
+    let version = 3
+    const { archive, restore } = projects
+    projects.archive = async (projectId) => ({ ...await archive(projectId), version: ++version })
+    projects.restore = async (projectId) => ({ ...await restore(projectId), version: ++version })
+    const update = vi.spyOn(projects, 'update')
+    const { user } = await renderGeneral(projects, 'battery-security')
+    const lifecycle = screen.getByRole('region', { name: 'Danger Zone' })
+
+    await user.click(within(lifecycle).getByRole('button', { name: 'Archive Project' }))
+    const dialog = await screen.findByRole('alertdialog', { name: 'Archive Battery Security' })
+    await user.click(within(dialog).getByRole('button', { name: 'Archive Project' }))
+    await user.click(await within(lifecycle).findByRole('button', { name: 'Unarchive Project' }))
+    await within(lifecycle).findByRole('button', { name: 'Archive Project' })
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+
+    expect(await screen.findByText('Saved.')).toBeInTheDocument()
+    expect(update).toHaveBeenCalledWith('battery-security', expect.objectContaining({ name: 'Battery Security' }), 5)
+  })
+
   it.each<ProjectRole>(['EDITOR', 'REVIEWER', 'VIEWER'])('shows the details read-only and no Save to the role %s', async (role) => {
     // Only owners may change the project settings in the backend.
     const projects = createMockProjectApi(mockProjects.map((project) => (project.id === 'headlamp' ? { ...project, role } : project)))
@@ -83,11 +121,11 @@ describe('GeneralSettings', () => {
     await expect(projects.update('headlamp', { name: 'Headlamp', description: '' })).rejects.toMatchObject({ status: 403 })
   })
 
-  it.each([401, 500])('offers a retry when the project request fails with %s and the session is still active', async (status) => {
+  it('shows an error with a retry when the project cannot be loaded', async () => {
     const projects = createMockProjectApi()
     const get = projects.get
     let fail = true
-    projects.get = (projectId) => (fail ? Promise.reject(new ApiError(status, 'Request failed.')) : get(projectId))
+    projects.get = (projectId) => (fail ? Promise.reject(new ApiError(500, 'Server error.')) : get(projectId))
     const { user } = renderApp('/projects/headlamp/settings', createMockItemApi(), projects)
 
     expect(await screen.findByRole('alert')).toHaveTextContent('The project could not be loaded.')
@@ -98,6 +136,17 @@ describe('GeneralSettings', () => {
 
     expect(await screen.findByLabelText('Name')).toHaveValue('Headlamp System')
     expect(await screen.findByRole('region', { name: 'Danger Zone' })).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('asks to sign in instead of showing an error when the backend answers 401', async () => {
+    const projects = createMockProjectApi()
+    projects.get = () => Promise.reject(new ApiError(401, 'Unauthorized.'))
+    renderApp('/projects/battery-security/settings', createMockItemApi(), projects)
+
+    const main = screen.getByRole('main')
+    expect(await within(main).findByText('Sign in to see this project.')).toBeInTheDocument()
+    expect(within(main).getByRole('button', { name: 'Sign in' })).toBeInTheDocument()
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 

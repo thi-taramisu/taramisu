@@ -75,6 +75,11 @@ After an Authentik upgrade, verify the flow template, shadow parts and form cont
 stack. From `frontend/`, install the test browsers with `npx playwright install chromium firefox`,
 then run `AUTHENTIK_THEME_TEST_URL=http://localhost npm run test:e2e -- e2e/authentik-theme.spec.ts`.
 
+All tabs of a browser share one login, which ends with the browser like Authentik's session. Authentik ends a login
+when a replaced refresh token is used again, so the tabs renew it one at a time. `e2e/shared-login.spec.ts` checks
+this against the stack; CI runs it in the stack job. Locally, from `frontend/`, set `DEV_PASSWORD` from `iam/.env` and
+run `AUTHENTIK_THEME_TEST_URL=http://localhost npm run test:e2e -- e2e/shared-login.spec.ts --project=chromium`.
+
 ## Login and registration language
 
 Choose **English** or **Deutsch** in Taramisu before signing in. Each authorization
@@ -119,9 +124,10 @@ formal wording on the password screen. We leave that catalogue unchanged. Native
 required-field and email-format validation follows the browser's UI language;
 custom registration validation follows the language selected in Taramisu.
 
-Sign-out uses Authentik's standard provider invalidation flow and returns directly to
+Sign-out uses Authentik's standard logout flow (`default-invalidation-flow`): it ends the
+Authentik session as well, so signing in again asks for the password; an Authentik admin
+session in the same browser ends with it. It returns directly to
 `${APP_URL}/projects`, avoiding a separate confirmation screen. The provider registers
 that URL and the Vite development URL (`http://localhost:5173/projects`) as strict
 post-logout redirects. Reapply startup configuration after changing `APP_URL`; a custom
 `VITE_OIDC_POST_LOGOUT_REDIRECT_URI` must also be registered in the provider.
-Provider logout revokes its tokens while retaining the Authentik SSO session.

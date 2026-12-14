@@ -17,6 +17,13 @@ import { CreateItemDialog } from '@/features/items/CreateItemDialog'
 import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover'
 import { ProjectCoverageLegend } from '@/features/projects/ProjectMetrics'
 import { ProjectRow } from '@/features/projects/ProjectRow'
+import { AssistantPanel } from '@/features/assistant/AssistantPanel'
+import { AssistantToggle } from '@/features/assistant/AssistantToggle'
+import { useAssistantOpen } from '@/features/assistant/useAssistantOpen'
+import { useAssistantEnabled } from '@/api/queries/assistant'
+import { isUnauthorized } from '@/api/errors'
+import { isVersionConflict } from '@/api/versions'
+import { SignInPrompt } from '@/auth/SignInPrompt'
 import type { Project } from '@/api/models/project'
 import { useTranslation } from 'react-i18next'
 import {
@@ -61,6 +68,8 @@ export function ProjectListPage() {
   const [projectToDelete, setProjectToDelete] = useState<Project | null>(null)
   const [archiveDialogOpener, setArchiveDialogOpener] = useState<HTMLButtonElement | null>(null)
   const [projectToArchive, setProjectToArchive] = useState<Project | null>(null)
+  const [assistantOpen, setAssistantOpen] = useAssistantOpen()
+  const assistantEnabled = useAssistantEnabled()
 
   const mutations = [createProject, setFavorite, archiveProject, restoreProject, deleteProject]
 
@@ -80,7 +89,8 @@ export function ProjectListPage() {
   }
 
   function handleToggleFavorite(project: Project) {
-    if (project.archived) return
+    // While a favorite is saved, a second request could overtake it and the backend would keep the older state.
+    if (project.archived || setFavorite.isPending) return
     resetFailed(...mutations)
     setFavorite.mutate({ projectId: project.id, favorite: !project.favorite })
   }
@@ -89,7 +99,7 @@ export function ProjectListPage() {
     // A second confirm while the request runs would delete twice and report the second 404.
     if (!projectToDelete || deleteProject.isPending) return
     resetFailed(...mutations)
-    deleteProject.mutate(projectToDelete.id, { onSettled: () => setProjectToDelete(null) })
+    deleteProject.mutate(projectToDelete, { onSettled: () => setProjectToDelete(null) })
   }
 
   const projects = projectsQuery.data ?? []
@@ -122,6 +132,7 @@ export function ProjectListPage() {
         key={project.id}
         project={project}
         grid={grid}
+        favoritePending={setFavorite.isPending}
         onFirstItem={(opener) => setFirstItem({ project, opener })}
         now={now}
         onFavorite={() => handleToggleFavorite(project)}
@@ -138,13 +149,18 @@ export function ProjectListPage() {
   }
 
   return (
-    <>
+    // Fixed height like the workspace: the list scrolls in `main`, so the assistant panel keeps its input in view.
+    <div className="flex h-screen flex-col">
       <AppHeader
         collapsed={sidebarCollapsed}
         onToggleSidebar={() => setSidebarCollapsed((previous) => !previous)}
-      />
+      >
+        {assistantEnabled && (
+          <AssistantToggle open={assistantOpen} onToggle={() => setAssistantOpen(!assistantOpen)} />
+        )}
+      </AppHeader>
 
-      <div className="flex min-h-[calc(100vh-4rem)]">
+      <div className="flex min-h-0 flex-1">
         <AppSidebar
           collapsed={sidebarCollapsed}
           activeView={activeView}
@@ -174,6 +190,7 @@ export function ProjectListPage() {
                   variant="ghost"
                   size="icon-sm"
                   className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
+                  aria-disabled={setFavorite.isPending}
                   aria-label={t('ui:removeFavorite', { name: project.name })}
                   onClick={() => handleToggleFavorite(project)}
                 >
@@ -184,10 +201,15 @@ export function ProjectListPage() {
           </section>
         </AppSidebar>
 
-        <main className="min-w-0 flex-1 p-3 sm:p-6 2xl:p-8">
+        <main className="min-w-0 flex-1 overflow-y-auto p-3 sm:p-6 2xl:p-8">
           <div className="space-y-4">
-            {projectsQuery.isPending && <p className="text-sm text-muted-foreground">{t('ui:loadingProjects')}</p>}
-            {projectsQuery.isError && (
+            {projectsQuery.isPending && (
+              <p className="text-sm text-muted-foreground">{t('ui:loadingProjects')}</p>
+            )}
+            {isUnauthorized(projectsQuery.error) && (
+              <SignInPrompt>{t('ui:signInToSeeYourProjects')}</SignInPrompt>
+            )}
+            {projectsQuery.isError && !isUnauthorized(projectsQuery.error) && (
               <div className="flex items-center justify-between gap-2">
                 <p role="alert" className="text-sm text-destructive">
                   {t('ui:theProjectsCouldNotBeLoaded')}
@@ -199,7 +221,7 @@ export function ProjectListPage() {
             )}
             {actionFailed && (
               <p role="alert" className="text-sm text-destructive">
-                {t('ui:theChangeCouldNotBeSavedPleaseTryAgain')}
+                {t(isVersionConflict(failedMutation.error) ? 'ui:recordVersionConflict' : 'ui:theChangeCouldNotBeSavedPleaseTryAgain')}
               </p>
             )}
             {activeView === 'projects' ? (
@@ -209,11 +231,7 @@ export function ProjectListPage() {
                     setCreateDialogOpener(button)
                     setCreateDialogOpen(true)
                   }}
-                  onImported={() => {
-                    setFilter('')
-                    setRole('')
-                    setTab('all')
-                  }}
+                  canImport={!isUnauthorized(projectsQuery.error)}
                 />
                 <div className="flex flex-wrap gap-4 border-b">
                   {(Object.keys(tabs) as (keyof typeof tabs)[]).map((key) => (
@@ -335,6 +353,7 @@ export function ProjectListPage() {
             )}
           </div>
         </main>
+        {assistantEnabled && <AssistantPanel open={assistantOpen} onClose={() => setAssistantOpen(false)} />}
       </div>
 
       {firstItem && <CreateItemDialog projectId={firstItem.project.id} projectName={firstItem.project.name}
@@ -372,6 +391,6 @@ export function ProjectListPage() {
         onConfirm={handleDeleteProject}
         returnFocusTo={deleteDialogOpener}
       />
-    </>
+    </div>
   )
 }

@@ -41,6 +41,14 @@ describe('archived project', () => {
     expect(screen.queryByRole('button', { name: 'Add Asset' })).not.toBeInTheDocument()
   })
 
+  it('shows the asset page without "Delete asset"', async () => {
+    renderArchived(`${project}/assets/a-01`)
+    await findBanner()
+
+    expect(await screen.findByRole('heading', { name: /Headlamp on\/off command/ })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Delete asset' })).not.toBeInTheDocument()
+  })
+
   it('lists the relations of a damage scenario without changing them', async () => {
     renderArchived(`${project}/damage-scenarios/ds-01/relations`)
     await findBanner()
@@ -104,7 +112,7 @@ describe('archived project', () => {
     expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument()
   })
 
-  it('shows the general settings disabled, but keeps Restore and the members editable', async () => {
+  it('shows the general settings disabled, but keeps Restore available on the example project', async () => {
     const { user } = renderArchived(`${project}/settings`)
 
     await findBanner()
@@ -114,7 +122,7 @@ describe('archived project', () => {
     expect(section('Danger Zone').getByRole('button', { name: 'Unarchive Project' })).toBeEnabled()
 
     await user.click(screen.getByRole('link', { name: 'Members' }))
-    expect(await screen.findByRole('button', { name: 'Add member' })).toBeEnabled()
+    expect(await screen.findByText('Member management is available for backend projects.')).toBeVisible()
   })
 
   it('makes the workspace read-only after archiving in the settings, and editable again after restoring', async () => {

@@ -2,15 +2,14 @@ import type { components } from '../schema'
 
 export type ProjectSummary = components['schemas']['ProjectSummary']
 
-// Projects and their settings. Projects go through `ProjectService` (`../services/projects.ts`). The members
-// settings still read the mock data in `../mocks/data/` directly (#249).
+import type { Versioned } from '../versions'
 
 /**
  * A project as the views use it. `id`, `name`, `description` and `role` come from `TaraProjectBody` of
- * `/api/v1/projects`, `updatedAt` from the latest recorded project activity (creation time for older responses). `favorite`,
- * `owner` and `image` are mocked until the backend has them (see `../mocks/mockProjectExtras.ts`).
+ * `/api/v1/projects`, `updatedAt` from `created_at`, `archived` from `archived_at` and `favorite` from `is_favorite`.
+ * `owner` and `image` are stored by `../mocks/mockProjectExtras.ts`.
  */
-export type Project = {
+export type Project = Versioned & {
   id: string
   name: string
   description: string
@@ -40,10 +39,3 @@ export interface ProjectUpdate {
 }
 
 export type ProjectRole = 'OWNER' | 'EDITOR' | 'REVIEWER' | 'VIEWER'
-
-export interface Member {
-  id: string
-  email: string
-  role: ProjectRole
-  added: string
-}

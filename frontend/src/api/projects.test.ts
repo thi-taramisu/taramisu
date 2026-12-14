@@ -20,11 +20,12 @@ const battery: ProjectBody = {
   created_at: '2026-11-10T09:30:00Z',
   archived_at: null,
   default_rating_method: null,
+  is_favorite: false,
   version: 1,
 }
 const shared: ProjectBody = { ...battery, id: '7a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d', name: 'Shared', role: 'EDITOR' }
 
-beforeAll(() => server.listen({ onUnhandledRequest: 'error' }))
+beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
 afterEach(() => {
   server.resetHandlers()
   vi.restoreAllMocks()
@@ -58,22 +59,18 @@ async function rejection(promise: Promise<unknown>) {
 
 describe('createProjectApi', () => {
   it('lists the backend projects with default extras and appends the example project', async () => {
-    const summary = {
-      items: 1, items_with_assets: 1, assets: 2, assets_with_damage: 1, damages: 1, damages_with_threats: 1,
-      threats: 2, threats_with_paths: 1, paths: 1, unrated: 1, max_risk: 3, risk_counts: [0, 0, 1, 0, 0],
-    }
-    serveProjects({ ...battery, updated_at: '2026-12-01T10:00:00Z', summary })
+    serveProjects(battery)
 
     const list = await createApi().list()
 
     expect(list).toEqual([
       {
         id: battery.id,
+        version: 1,
         name: 'Battery Security',
         description: 'Battery system TARA',
         role: 'OWNER',
-        updatedAt: '2026-12-01T10:00:00Z',
-        summary,
+        updatedAt: '2026-11-10T09:30:00Z',
         favorite: false,
         archived: false,
         owner: 'Demo User',
@@ -142,31 +139,51 @@ describe('createProjectApi', () => {
     expect(project).toMatchObject({ name: 'Battery Pack', description: 'Pack TARA' })
   })
 
-  it('persists archive and restore through the backend across client instances', async () => {
-    const stored = { ...battery }
-    serveProjects(stored)
+  it('reads versions and sends the edit version as If-Match', async () => {
+    const versioned = { ...battery, version: 4 }
+    serveProjects(versioned)
+    server.use(http.patch(`${projects}/:id`, ({ request }) => {
+      expect(request.headers.get('If-Match')).toBe('"4"')
+      return HttpResponse.json({ detail: 'stale version' }, { status: 412, headers: { ETag: '"5"' } })
+    }))
+    const api = createApi()
+    const project = await api.get(battery.id)
+    expect(project.version).toBe(4)
+    await expect(api.update(project.id, { name: 'Old edit', description: '' }, project.version))
+      .rejects.toMatchObject({ status: 412 })
+  })
+
+  it('archives and restores a backend project and reads its persisted state', async () => {
+    let project = { ...battery }
     server.use(
-      http.post(`${projects}/${stored.id}/archive`, () => {
-        stored.archived_at = '2026-12-01T10:00:00Z'
-        return HttpResponse.json(stored)
+      http.get(projects, () => HttpResponse.json([project])),
+      http.get(`${projects}/${battery.id}`, () => HttpResponse.json(project)),
+      http.post(`${projects}/${battery.id}/archive`, () => {
+        project = { ...project, archived_at: '2026-11-28T12:00:00Z' }
+        return HttpResponse.json(project)
       }),
-      http.post(`${projects}/${stored.id}/unarchive`, () => {
-        stored.archived_at = null
-        return HttpResponse.json(stored)
+      http.post(`${projects}/${battery.id}/unarchive`, () => {
+        project = { ...project, archived_at: null }
+        return HttpResponse.json(project)
       }),
     )
     const api = createApi()
 
-    await api.setFavorite(battery.id, true)
-    expect(await api.archive(battery.id)).toMatchObject({ favorite: true, archived: true })
-    expect((await createApi().list())[0]).toMatchObject({ archived: true })
+    expect(await api.archive(battery.id)).toMatchObject({ archived: true })
+    expect(await createApi().get(battery.id)).toMatchObject({ archived: true })
+    expect((await api.list())[0]).toMatchObject({ archived: true })
     expect(await api.restore(battery.id)).toMatchObject({ archived: false })
-    expect((await api.list())[0]).toMatchObject({ favorite: true, archived: false })
+    expect((await api.list())[0]).toMatchObject({ archived: false })
   })
 
-  it('only lets owners archive and restore, by the role from the backend', async () => {
+  it('preserves lifecycle errors returned by the backend', async () => {
     serveProjects(shared)
-    server.use(http.post(`${projects}/${shared.id}/:action`, () => HttpResponse.json({ detail: 'Owner required' }, { status: 403 })))
+    server.use(
+      http.post(`${projects}/${shared.id}/archive`, () =>
+        HttpResponse.json({ detail: 'only owners can archive' }, { status: 403 })),
+      http.post(`${projects}/${shared.id}/unarchive`, () =>
+        HttpResponse.json({ detail: 'only owners can unarchive' }, { status: 403 })),
+    )
     const api = createApi()
 
     expect((await rejection(api.archive(shared.id))).status).toBe(403)
@@ -184,14 +201,12 @@ describe('createProjectApi', () => {
     )
     const api = createApi()
     await api.create({ name: 'Battery Security', image: new File(['image'], 'battery.png', { type: 'image/png' }) })
-    await api.setFavorite(battery.id, true)
 
     await api.delete(battery.id)
 
     expect(revokeObjectURL).toHaveBeenCalledWith('blob:image')
     // A project with the same ID would start without the old extras.
     const project = await api.get(battery.id)
-    expect(project.favorite).toBe(false)
     expect(project.image).toBeUndefined()
   })
 
@@ -201,11 +216,47 @@ describe('createProjectApi', () => {
       http.delete(`${projects}/:id`, () =>
         HttpResponse.json({ detail: 'only owners can delete' }, { status: 403 })),
     )
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:image')
+    server.use(http.post(projects, () => HttpResponse.json(battery, { status: 201 })))
     const api = createApi()
-    await api.setFavorite(battery.id, true)
+    await api.create({ name: 'Battery Security', image: new File(['image'], 'battery.png', { type: 'image/png' }) })
 
     expect((await rejection(api.delete(battery.id))).status).toBe(403)
+    expect(await api.get(battery.id)).toMatchObject({ image: 'blob:image' })
+  })
+
+  it('marks and unmarks a favorite in the backend and reads it from the project', async () => {
+    let favorite = false
+    const calls: string[] = []
+    server.use(
+      http.get(`${projects}/${battery.id}`, () => HttpResponse.json({ ...battery, is_favorite: favorite })),
+      http.put(`${projects}/${battery.id}/favorite`, () => {
+        calls.push('PUT')
+        favorite = true
+        return new HttpResponse(null, { status: 204 })
+      }),
+      http.delete(`${projects}/${battery.id}/favorite`, () => {
+        calls.push('DELETE')
+        favorite = false
+        return new HttpResponse(null, { status: 204 })
+      }),
+    )
+    const api = createApi()
+
+    await api.setFavorite(battery.id, true)
     expect(await api.get(battery.id)).toMatchObject({ favorite: true })
+    await api.setFavorite(battery.id, false)
+    expect(await api.get(battery.id)).toMatchObject({ favorite: false })
+    expect(calls).toEqual(['PUT', 'DELETE'])
+  })
+
+  it('rejects a favorite the backend refuses', async () => {
+    server.use(
+      http.put(`${projects}/${battery.id}/favorite`, () =>
+        HttpResponse.json({ detail: 'project is archived' }, { status: 409 })),
+    )
+
+    expect((await rejection(createApi().setFavorite(battery.id, true))).status).toBe(409)
   })
 
   it('serves the example project from memory without calling the backend', async () => {

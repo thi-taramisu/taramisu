@@ -403,12 +403,12 @@ describe('Main Page project management', () => {
     await waitFor(() => expect(screen.getByTestId('location').textContent).toMatch(/^\/projects\/headlamp/))
   })
 
-  it.each([401, 500])('offers a retry when the projects request fails with %s and the session is still active', async (status) => {
+  it('shows an error with a retry when the projects cannot be loaded', async () => {
     const user = userEvent.setup()
     const projects = createMockProjectApi()
     const list = projects.list
     let fail = true
-    projects.list = () => (fail ? Promise.reject(new ApiError(status, 'Request failed.')) : list())
+    projects.list = () => (fail ? Promise.reject(new ApiError(500, 'Server error.')) : list())
     renderApp('/projects', createMockItemApi(), projects)
 
     expect(await screen.findByRole('alert')).toHaveTextContent('The projects could not be loaded.')
@@ -420,7 +420,18 @@ describe('Main Page project management', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
-  it('toggles a favorite back and forth on quick clicks, before the requests finish', async () => {
+  it('asks to sign in instead of showing an error when the backend answers 401', async () => {
+    const projects = createMockProjectApi()
+    projects.list = () => Promise.reject(new ApiError(401, 'Unauthorized.'))
+    renderApp('/projects', createMockItemApi(), projects)
+
+    const main = screen.getByRole('main')
+    expect(await within(main).findByText('Sign in to see your projects.')).toBeInTheDocument()
+    expect(within(main).getByRole('button', { name: 'Sign in' })).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('disables the stars until a favorite is saved', async () => {
     const user = userEvent.setup()
     const projects = createMockProjectApi()
     const setFavorite = projects.setFavorite
@@ -435,13 +446,27 @@ describe('Main Page project management', () => {
 
     await screen.findByRole('button', { name: 'Add Vehicle Gateway to favorites' })
     const allProjects = screen.getByRole('heading', { name: 'All Projects' }).closest('section')!
-    await user.click(within(allProjects).getByRole('button', { name: 'Add Vehicle Gateway to favorites' }))
-    await user.click(within(allProjects).getByRole('button', { name: 'Remove Vehicle Gateway from favorites' }))
+    const favorites = screen.getByRole('heading', { name: 'Favorites' }).closest('section')!
+    const star = within(allProjects).getByRole('button', { name: 'Add Vehicle Gateway to favorites' })
+    await user.click(star)
+
+    // The star shows the new state at once, but a second click must not overtake the first request.
+    expect(star).toHaveAttribute('aria-pressed', 'true')
+    expect(star).toHaveAttribute('aria-disabled', 'true')
+    const card = within(favorites).getByRole('button', { name: 'Remove Vehicle Gateway from favorites' })
+    expect(card).toHaveAttribute('aria-disabled', 'true')
+    await user.click(star)
+    await user.click(card)
+    await user.click(within(allProjects).getByRole('button', { name: 'Remove Battery Security from favorites' }))
     request.release()
 
+    await waitFor(() => expect(star).toHaveAttribute('aria-disabled', 'false'))
+    expect(sent).toEqual([true])
+    expect(star).toHaveAttribute('aria-pressed', 'true')
+    expect(await projects.get('vehicle-gateway')).toMatchObject({ favorite: true })
+
+    await user.click(star)
     await waitFor(() => expect(sent).toEqual([true, false]))
-    expect(within(allProjects).getByRole('button', { name: 'Add Vehicle Gateway to favorites' }))
-      .toHaveAttribute('aria-pressed', 'false')
     expect(await projects.get('vehicle-gateway')).toMatchObject({ favorite: false })
   })
 

@@ -1,5 +1,5 @@
-// Elements of the TARA hierarchy as the sidebar tree shows them. Not in the backend spec yet; the
-// tree is assembled from the mock item API until the asset and scenario endpoints exist.
+// Elements of the TARA hierarchy as the sidebar tree shows them. Not in the backend spec; the tree is
+// assembled from the items and assets of the backend, and from the mock item API for the scenarios.
 
 export type EntityType = 'items' | 'assets' | 'damage-scenarios' | 'threat-scenarios' | 'attack-paths'
 

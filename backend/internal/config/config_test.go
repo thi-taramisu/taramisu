@@ -26,6 +26,7 @@ func clearOIDCEnv(t *testing.T) {
 	t.Setenv("PROJECT_DELETE_GRACE_PERIOD", "")
 	t.Setenv("REQUIRE_IF_MATCH", "")
 	t.Setenv("ASSISTANT_ENABLED", "")
+	t.Setenv("MCP_WRITE_ENABLED", "")
 }
 
 func TestLoadDefaultsHTTPAddr(t *testing.T) {
@@ -482,6 +483,33 @@ func TestLoadAssistantEnabled(t *testing.T) {
 		}
 		if err != nil || cfg.AssistantEnabled != tt.want {
 			t.Errorf("ASSISTANT_ENABLED=%q: AssistantEnabled = %v, %v; want %v", tt.raw, cfg.AssistantEnabled, err, tt.want)
+		}
+	}
+}
+
+// The MCP write tools are experimental and stay off until MCP_WRITE_ENABLED is set (ADR 0007).
+func TestLoadMCPWriteEnabled(t *testing.T) {
+	for _, tt := range []struct {
+		raw       string
+		want      bool
+		wantError bool
+	}{
+		{raw: "", want: false},
+		{raw: "true", want: true},
+		{raw: "yes", wantError: true},
+	} {
+		clearOIDCEnv(t)
+		t.Setenv("DATABASE_URL", "postgres://user@localhost:5432/taramisu")
+		t.Setenv("MCP_WRITE_ENABLED", tt.raw)
+		cfg, err := Load()
+		if tt.wantError {
+			if err == nil || !strings.Contains(err.Error(), "MCP_WRITE_ENABLED") {
+				t.Errorf("MCP_WRITE_ENABLED=%q: error = %v, want one naming the variable", tt.raw, err)
+			}
+			continue
+		}
+		if err != nil || cfg.MCPWriteEnabled != tt.want {
+			t.Errorf("MCP_WRITE_ENABLED=%q: MCPWriteEnabled = %v, %v; want %v", tt.raw, cfg.MCPWriteEnabled, err, tt.want)
 		}
 	}
 }
