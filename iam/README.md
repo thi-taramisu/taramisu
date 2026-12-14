@@ -58,8 +58,8 @@ Approved users can sign in at <http://localhost> (or <http://localhost/auth/if/f
 
 See the [internal registration flow guide](../docs/internal/architecture/iam/registration-flow.md)
 for validation, approval, and tests.
-To remove a person, follow [removing a person](../docs/internal/architecture/iam/account-removal.md): deactivate their
-account rather than delete it.
+To remove a person, follow [removing a person](../docs/internal/architecture/iam/account-removal.md): delete their
+account in Authentik, and Taramisu removes their project roles within about two hours.
 
 ## Login theme
 

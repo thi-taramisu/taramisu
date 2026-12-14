@@ -4,30 +4,31 @@ Status: proposal for [#474](https://github.com/thi-taramisu/taramisu/issues/474)
 
 ## TL;DR
 
-- When a person leaves, an Authentik administrator **deactivates** their account. Deleting is reserved for erasure requests
-  and for registrations that were never approved.
+- When a person leaves, an Authentik administrator **deletes** their account. Taramisu then removes the person's project
+  roles and favourites on its own within about two hours ([deleted accounts](project-roles.md#deleted-accounts)).
 - People cannot delete their own account; they ask an administrator.
-- Before the account is removed, the person hands over the Owner role in projects where they are the only Owner.
-- Access ends at the latest 10 minutes after the account is deactivated or deleted. Owners can end direct access at once by
-  removing the person's project roles; access through Authentik groups ends only with the account.
+- Before the account is deleted, the person hands over the Owner role in projects where they are the only Owner.
+- Access ends at the latest 10 minutes after the account is deleted. Owners can end direct access at once by removing the
+  person's project roles; access through Authentik groups ends only with the account.
 
-## Deactivate or delete
+## Delete or deactivate
 
-| | Deactivate | Delete |
+| | Delete | Deactivate |
 | --- | --- | --- |
-| Undo | Reactivating restores sign-in; project roles and group memberships are kept unless someone removed them | Not possible |
+| When | When someone leaves | Only for a while, when it is unclear whether the person returns |
+| Undo | Not possible | Reactivating restores sign-in; project roles and group memberships are kept unless someone removed them |
 | Sign-in and token renewal | End at once; access tokens already issued stay valid for up to 10 minutes | Same |
-| Registering again | Not possible: the username and email address stay reserved | Possible, but as a new user without the previous projects; Owners add them again |
-| Name and email address in Authentik | Kept | Removed |
+| Data in Taramisu | Roles and favourites removed within about two hours; uploaded files stay without an uploader | Kept |
+| Name and email address in Authentik | Removed | Kept |
+| Registering again | Possible, but as a new user without the previous projects; Owners add them again | Not possible: the username and email address stay reserved |
 
-Deactivate when someone leaves the team or when in doubt. Delete when the person asks for their data to be erased, or for a
-registration that was never approved, which has no data in Taramisu.
+Delete a deactivated account once it is clear the person does not return; Taramisu then follows as for any deleted account.
 
 ## Why people cannot delete their own account
 
 Administrators approve every account ([registration flow](registration-flow.md)), so they also remove them. A self-service
-deletion would skip the handover below and could leave projects without an Owner who can act. People who want their data
-erased ask an administrator instead. No unenrollment flow is configured in Authentik; keep it that way.
+deletion would skip the handover below and could leave projects without an Owner who can act. People who want their
+account deleted ask an administrator instead. No unenrollment flow is configured in Authentik; keep it that way.
 
 ## Steps
 
@@ -35,6 +36,6 @@ erased ask an administrator instead. No unenrollment flow is configured in Authe
    page in each project's settings shows who is Owner.
 2. If access must end at once, the projects' Owners remove the person's roles; this takes effect with the next request.
    Otherwise, and for access through Authentik groups, access ends within 10 minutes of the next step.
-3. In Authentik, open **Directory → Users**, select the account, and disable **Active**, or delete the account.
-4. If a project is left without an Owner who can act, its members ask an operator to
-   [give it a new Owner](../../../../deploy/README.md#giving-a-project-a-new-owner).
+3. In Authentik, open **Directory → Users**, select the account, and delete it.
+4. Taramisu removes the person's roles and favourites within about two hours. If a project is left without an Owner, the
+   API logs a warning, and an operator [gives it a new Owner](../../../../deploy/README.md#giving-a-project-a-new-owner).
