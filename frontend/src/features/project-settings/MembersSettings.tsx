@@ -1,3 +1,4 @@
+import { ListSkeleton } from '@/components/loading/ContentSkeletons'
 import { useState } from 'react'
 import { Navigate, useOutletContext, useParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
@@ -41,7 +42,7 @@ export function MembersSettings() {
     <section className="space-y-4">
       <h1 className="text-lg font-semibold">{t('navigation.members')}</h1>
       {projectId === exampleProject.id ? <p>{t('ui:exampleMembersHint')}</p>
-        : project.isPending ? <p>{t('ui:loadingProject')}</p>
+        : project.isPending ? <ListSkeleton label={t('ui:loadingProject')} />
         : <>
           {project.isError && <LoadError message={project.error.message || t('ui:theProjectCouldNotBeLoaded')} retry={() => void project.refetch()} />}
           {project.data && !accessDenied(project.error) && <MemberList key={projectId} projectId={projectId} owner={!project.isError && project.data.role === 'OWNER'} />}
@@ -72,7 +73,7 @@ function MemberList({ projectId, owner }: { projectId: string; owner: boolean })
     <LoadError message={list.error.message || t('ui:membersLoadError')} retry={() => void list.refetch()} />
   </>
   if (checkingRemoval && isNotFound(list.error)) return <Navigate to="/projects" replace />
-  if (list.isPending) return <p>{t('ui:loading')}</p>
+  if (list.isPending) return <ListSkeleton label={t('ui:loading')} />
   if (!list.data || accessDenied(list.error)) return loadError
   const members = list.data
   // When names repeat, identify every row by its unique assignment ID. A display name

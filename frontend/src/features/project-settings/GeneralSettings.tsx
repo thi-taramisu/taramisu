@@ -1,3 +1,4 @@
+import { FormSkeleton } from '@/components/loading/ContentSkeletons'
 import { useTranslation } from 'react-i18next'
 import { useState, type FormEvent } from 'react'
 import { useParams } from 'react-router-dom'
@@ -93,7 +94,7 @@ export function GeneralSettings() {
 
   return (
     <div className="grid gap-8">
-      {project.isPending && <p className="text-sm text-muted-foreground">{t('ui:loadingProject')}</p>}
+      {project.isPending && <FormSkeleton label={t('ui:loadingProject')} />}
       {/* A 404 is handled by the settings page. */}
       {project.isError && !isNotFound(project.error) && (
         <div className="flex items-center justify-between gap-2">
