@@ -11,8 +11,9 @@ export interface ElementRef {
 }
 
 /**
- * The version of an element that is about to be deleted from the tree. It is loaded once when the confirmation opens
- * and kept outside the project's queries, so a refresh meanwhile does not change the version that is deleted.
+ * The version of an element that is about to be deleted from the tree, with the name it has in that version. It is
+ * loaded once when the confirmation opens and kept outside the project's queries, so a refresh meanwhile does not change
+ * the version that is deleted; only the user loads it again, after a version conflict.
  */
 export function useElementVersion(projectId: string, { type, id, itemId }: ElementRef) {
   const api = useApi()
@@ -25,8 +26,9 @@ export function useElementVersion(projectId: string, { type, id, itemId }: Eleme
         'threat-scenarios': () => api.threatScenarios.get(projectId, id),
         'attack-paths': () => api.attackPaths.get(projectId, id),
       }
-      // Wrapped, because example records can have no version and a query must not return undefined.
-      return { version: (await load[type]()).version }
+      // The version can be undefined for example records.
+      const element = await load[type]()
+      return { version: element.version, code: element.code, name: 'name' in element ? element.name : element.title }
     },
     staleTime: Infinity,
     gcTime: 0,

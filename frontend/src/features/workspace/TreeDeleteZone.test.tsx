@@ -132,7 +132,7 @@ describe.each(elements)('deleting from the tree: $name', ({ service, page, id, n
   })
 
   it.each([
-    [412, /^This record has changed/],
+    [412, /^This element was changed in the meantime/],
     [500, /could not be deleted/],
   ])('keeps it and shows an error when the request fails with %i', async (status, message) => {
     const api = createMockItemApi()
@@ -148,6 +148,38 @@ describe.each(elements)('deleting from the tree: $name', ({ service, page, id, n
     expect(location()).toHaveTextContent(`${project}/${page}`)
     await user.click(within(dialog).getByRole('button', { name: 'Cancel' }))
     expect(await within(tree()).findByRole('link', { name })).toBeInTheDocument()
+  })
+
+  it('deletes the current version after a conflict once it was reloaded', async () => {
+    const api = createMockItemApi()
+    const current = await api[service].get('headlamp', id)
+    const versions: (number | undefined)[] = []
+    const remove = api[service].delete
+    api[service].delete = (projectId: string, elementId: string, sent?: number) => {
+      versions.push(sent)
+      return sent === 41 ? Promise.reject(new ApiError(412, 'failed')) : remove(projectId, elementId, current.version)
+    }
+    Object.assign(api[service], { get: async () => ({ ...current, version: 41 }) })
+    const { user } = renderApp(project, api)
+
+    const dialog = await dropOnDeleteZone(name)
+    const confirm = within(dialog).getByRole('button', { name: button })
+    await waitFor(() => expect(confirm).toBeEnabled())
+    // Someone else renamed it after the confirmation was opened.
+    Object.assign(api[service], { get: async () => ({ ...current, version: 42, name: 'Renamed', title: 'Renamed' }) })
+    await user.click(confirm)
+    const reload = await within(dialog).findByRole('button', { name: 'Reload' })
+    expect(confirm).toBeDisabled()
+
+    await user.click(reload)
+    expect(await screen.findByRole('alertdialog', { name: /Renamed"\?$/ })).toBeInTheDocument()
+    expect(within(dialog).queryByRole('alert')).not.toBeInTheDocument()
+    expect(versions).toEqual([41])
+    await waitFor(() => expect(confirm).toBeEnabled())
+    await user.click(confirm)
+
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument())
+    expect(versions).toEqual([41, 42])
   })
 
   it('cannot be confirmed until it could be loaded', async () => {
