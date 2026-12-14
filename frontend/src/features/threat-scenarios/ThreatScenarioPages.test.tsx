@@ -605,7 +605,7 @@ describe('threat scenario relations', () => {
     await user.click((await findSection('Attack Paths')).getByRole('button', { name: 'Add Attack Path' }))
     await user.click(within(await screen.findByRole('dialog', { name: 'Add Attack Path' })).getByRole('button', { name: /AP-3/ }))
 
-    expect(await section('Attack Paths').findByRole('alert')).toHaveTextContent('The link could not be changed')
+    expect(await notifications().findByText('The link could not be changed. Please try again.')).toBeVisible()
     expect(section('Attack Paths').getAllByRole('listitem')).toHaveLength(2)
   })
 
