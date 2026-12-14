@@ -10,6 +10,8 @@ type ProjectCardProps = {
   description: string
   image?: string
   favorite: boolean
+  /** Disables the star while a favorite is saved. */
+  favoritePending: boolean
   onToggleFavorite: () => void
 }
 
@@ -19,6 +21,7 @@ export function ProjectCard({
   description,
   image,
   favorite,
+  favoritePending,
   onToggleFavorite,
 }: ProjectCardProps) {
   const { t } = useTranslation()
@@ -38,6 +41,9 @@ export function ProjectCard({
           type="button"
           variant="ghost"
           size="icon"
+          className={favoritePending ? 'opacity-50' : undefined}
+          // aria-disabled instead of disabled keeps the focus on the star while it is saved.
+          aria-disabled={favoritePending}
           onClick={onToggleFavorite}
           aria-label={
             favorite

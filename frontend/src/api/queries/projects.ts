@@ -73,7 +73,7 @@ export function useUpdateProject() {
   })
 }
 
-/** Shows the new favorite state at once, so quick clicks toggle back and forth; undone on failure. */
+/** Shows the new favorite state at once; undone on failure. */
 export function useSetFavorite() {
   const api = useApi()
   const queryClient = useQueryClient()
