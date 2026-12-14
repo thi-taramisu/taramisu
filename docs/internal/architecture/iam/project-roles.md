@@ -184,7 +184,7 @@ permission instead of a place in the order (see [Open questions](#open-questions
 | --- | --- |
 | Role added, changed, or removed in Taramisu | With the next request; roles are not cached |
 | User added to or removed from an Authentik group | With the next access token, at the latest after 10 minutes |
-| Account deactivated in Authentik | With the next access token, at the latest after 10 minutes; token refresh fails |
+| Account deactivated or deleted in Authentik | With the next access token, at the latest after 10 minutes; token refresh fails |
 | Account deleted in Authentik: its roles and favourites removed from Taramisu | Within about two hours ([deleted accounts](#deleted-accounts)) |
 
 This delay is accepted: an access token stays valid until it expires (`access_token_validity: minutes=10` in the Authentik
@@ -202,7 +202,8 @@ blueprint). Revoking access faster would need a check against Authentik on every
   keep their roles and can still work on the content. Taramisu has no application-wide admin role, so an operator makes a
   user Owner at the members' request with a command outside the application
   ([deployment guide](../../../../deploy/README.md#giving-a-project-a-new-owner)). If the account was only deactivated,
-  reactivating it is enough.
+  reactivating it is enough. To avoid this, administrators follow the procedure for
+  [removing a person](account-removal.md).
 
 ## Deleted accounts
 
