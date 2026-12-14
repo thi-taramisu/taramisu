@@ -41,6 +41,10 @@ async function setup(page = '') {
     'threat-attack-path-links': [{ id: 'ta-1', threat_scenario_id: 'ts-1', attack_path_id: 'ap-1' }],
     'threat-scenario-asset-properties': [{ id: 'tp-1', version: 1, threat_scenario_id: 'ts-1', asset_cybersecurity_property_id: 'p-1' }],
   }
+  // As the backend: the list of the asset property links names the asset of each property.
+  const assetOf: Record<string, object> = { 'p-1': { asset_id: 'as-1', asset_name: 'Firmware' }, 'p-2': { asset_id: 'as-2', asset_name: 'Bus' } }
+  const listed = (route: string, stored: Link[]) =>
+    route === 'damage-scenario-asset-properties' ? stored.map((link) => ({ ...link, ...assetOf[link.asset_cybersecurity_property_id] })) : stored
   let lastId = 0
   server.use(
     http.get(`${baseUrl}/api/v1/projects/${project.id}/item-definitions`, () => HttpResponse.json([item])),
@@ -53,7 +57,7 @@ async function setup(page = '') {
     http.get(`${inItem}/attack-paths`, () => HttpResponse.json([{ ...element('ap-1', 'AP-1', 'Inject'), ...path }])),
     http.get(`${inItem}/attack-paths/ap-1`, () => HttpResponse.json({ ...element('ap-1', 'AP-1', 'Inject'), ...path })),
     ...Object.entries(links).flatMap(([route, stored]) => [
-      http.get(`${inItem}/${route}`, () => HttpResponse.json(stored)),
+      http.get(`${inItem}/${route}`, () => HttpResponse.json(listed(route, stored))),
       http.post(`${inItem}/${route}`, async ({ request }) => {
         const link: Link = { ...await request.json() as Link, id: `new-${++lastId}`, version: 1 }
         // As the backend: both ends have to be elements of the item, e.g. not the item itself.

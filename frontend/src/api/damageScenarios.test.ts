@@ -66,7 +66,10 @@ function api() {
     http.get(`${base}/assets/asset-real/cybersecurity-properties`, () =>
       HttpResponse.json([{ id: 'property-real', asset_id: 'asset-real', property_type: 'INTEGRITY' }]),
     ),
-    http.get(`${base}/damage-scenario-asset-properties`, () => HttpResponse.json(propertyLinks)),
+    // As the backend: only the list names the asset of the linked property.
+    http.get(`${base}/damage-scenario-asset-properties`, () =>
+      HttpResponse.json(propertyLinks.map((link) => ({ ...link, asset_id: 'asset-real', asset_name: 'Firmware' }))),
+    ),
     http.post(`${base}/damage-scenario-asset-properties`, async ({ request }) => {
       const body = (await request.json()) as Omit<(typeof propertyLinks)[number], 'id'>
       const row = { ...body, version: 1, id: 'link-real' }
@@ -139,19 +142,17 @@ describe('damage scenario backend integration', () => {
     expect(unassigned).toEqual([{ type: 'attack-paths', id: 'path-real', name: 'Firmware alteration', code: 'AP-1' }])
     expect(loads).toBe(1)
   })
-  it('reads the assets again when a link names a property that was added after they were cached', async () => {
+  it('nests a linked scenario without reading the properties of the assets', async () => {
     const service = api()
     scenarios = [scenario]
-    let properties: object[] = []
-    server.use(http.get(`${base}/assets/asset-real/cybersecurity-properties`, () => HttpResponse.json(properties)))
-    await service.damageScenarios.relations(projectId, scenario.id, itemId)
-    // Someone else adds the property and links the scenario to it.
-    properties = [{ id: 'property-real', asset_id: 'asset-real', property_type: 'INTEGRITY' }]
     propertyLinks = [{ id: 'link-real', damage_scenario_id: scenario.id, asset_cybersecurity_property_id: 'property-real', version: 1 }]
+    let reads = 0
+    server.use(http.get(`${base}/assets/asset-real/cybersecurity-properties`, () => { reads++; return HttpResponse.json([]) }))
 
     const [asset] = await service.content.children(projectId, itemId)
     expect(asset.children?.map((node) => node.id)).toEqual([scenario.id])
     expect(await service.content.unassigned(projectId, itemId)).toEqual([])
+    expect(reads).toBe(0)
   })
   it('creates ratings, updates them without duplicates, and clears a rating', async () => {
     const service = api().damageScenarios
