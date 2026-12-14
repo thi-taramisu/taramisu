@@ -5,9 +5,9 @@ import { Link, useParams } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { CiaProperties, RiskBadge } from '../items/RiskBadge'
-import { exampleProject } from '../../api/mocks/data/headlamp'
+import { hasScenarios } from '../../api/projectFeatures'
 import { useItemAssets } from '../../api/queries/items'
-import { useProjectAccess } from '../../api/queries/projects'
+import { useProject, useProjectAccess } from '../../api/queries/projects'
 import { entityPath, formatEntityId } from '../workspace/entities'
 import { CreateAssetDialog } from './CreateAssetDialog'
 
@@ -17,6 +17,9 @@ export function ItemAssetsTab() {
   const { projectId = '', entityId = '' } = useParams()
   const { data: assets, isError } = useItemAssets(projectId, entityId)
   const { canEdit } = useProjectAccess(projectId)
+  const { data: project } = useProject(projectId)
+  // Component, scenario counts and risk come from the mocked scenarios; projects from the backend do not have them yet.
+  const withScenarios = hasScenarios(projectId)
   // A new key per opening, so the dialog starts empty.
   const [dialog, setDialog] = useState({ open: false, key: 0 })
   const [addButton, setAddButton] = useState<HTMLButtonElement | null>(null)
@@ -34,7 +37,7 @@ export function ItemAssetsTab() {
             <CreateAssetDialog
               key={dialog.key}
               projectId={projectId}
-              projectName={exampleProject.name}
+              projectName={project?.name ?? ''}
               lockedItemId={entityId}
               open={dialog.open}
               onOpenChange={(open) => setDialog((prev) => ({ ...prev, open }))}
@@ -53,17 +56,21 @@ export function ItemAssetsTab() {
           <TableRow>
             <TableHead>{t('ui:id')}</TableHead>
             <TableHead>{t('entities.assets')}</TableHead>
-            <TableHead>{t('ui:componentInterface')}</TableHead>
+            {withScenarios && <TableHead>{t('ui:componentInterface')}</TableHead>}
             <TableHead>{t('ui:properties')}</TableHead>
-            <TableHead>{t('ui:damage')}</TableHead>
-            <TableHead>{t('ui:threats')}</TableHead>
-            <TableHead>{t('ui:maxRelated')}</TableHead>
+            {withScenarios && (
+              <>
+                <TableHead>{t('ui:damage')}</TableHead>
+                <TableHead>{t('ui:threats')}</TableHead>
+                <TableHead>{t('ui:maxRelated')}</TableHead>
+              </>
+            )}
           </TableRow>
         </TableHeader>
         <TableBody>
           {assets?.length === 0 && (
             <TableRow>
-              <TableCell colSpan={7} className="text-muted-foreground">
+              <TableCell colSpan={withScenarios ? 7 : 3} className="text-muted-foreground">
                 {t('ui:noAssets')}
               </TableCell>
             </TableRow>
@@ -76,13 +83,17 @@ export function ItemAssetsTab() {
                   {asset.name}
                 </Link>
               </TableCell>
-              <TableCell>{asset.component}</TableCell>
+              {withScenarios && <TableCell>{asset.component}</TableCell>}
               <TableCell>
                 <CiaProperties properties={asset.properties} />
               </TableCell>
-              <TableCell>{asset.damageScenarios}</TableCell>
-              <TableCell>{asset.threatScenarios}</TableCell>
-              <TableCell>{asset.maxRisk !== null && <RiskBadge value={asset.maxRisk} prefix="" />}</TableCell>
+              {withScenarios && (
+                <>
+                  <TableCell>{asset.damageScenarios}</TableCell>
+                  <TableCell>{asset.threatScenarios}</TableCell>
+                  <TableCell>{asset.maxRisk !== null && <RiskBadge value={asset.maxRisk} prefix="" />}</TableCell>
+                </>
+              )}
             </TableRow>
           ))}
         </TableBody>

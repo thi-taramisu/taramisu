@@ -12,6 +12,7 @@ import { ITEM_NAME_MAX_LENGTH, type ItemDefinition, type PatchItemDefinitionBody
 import { useItem, useUpdateItem } from '../../api/queries/items'
 import { useProjectAccess } from '../../api/queries/projects'
 import { LIFECYCLE_PHASES, SCOPE_TYPES } from './itemOptions'
+import { isVersionConflict } from '../../api/versions'
 
 // The React Flow diagram only exists for the headlamp example so far.
 const EXAMPLE_DIAGRAM_ITEM = 'i-01'
@@ -65,6 +66,7 @@ function DefinitionForm({ item }: { item: ItemDefinition }) {
   const [values, setValues] = useState(() => toValues(item))
   // Last saved state; kept here so a failed refetch of the item cannot make the form dirty again.
   const [saved, setSaved] = useState(values)
+  const [version, setVersion] = useState(item.version)
   const [nameError, setNameError] = useState<string>()
   const update = useUpdateItem(item.tara_project_id, item.id)
   const { canEdit } = useProjectAccess(item.tara_project_id)
@@ -93,15 +95,19 @@ function DefinitionForm({ item }: { item: ItemDefinition }) {
     }
     update.mutate(
       {
-        name,
-        scope_type: values.scope_type,
-        lifecycle_phase: values.lifecycle_phase || null,
-        ...(Object.fromEntries(TEXT_FIELDS.map(({ key }) => [key, values[key] || null])) as Record<TextField, string | null>),
+        version,
+        body: {
+          name,
+          scope_type: values.scope_type,
+          lifecycle_phase: values.lifecycle_phase || null,
+          ...(Object.fromEntries(TEXT_FIELDS.map(({ key }) => [key, values[key] || null])) as Record<TextField, string | null>),
+        },
       },
       {
         onSuccess: (updated) => {
           setValues(toValues(updated))
           setSaved(toValues(updated))
+          setVersion(updated.version)
         },
       },
     )
@@ -182,7 +188,9 @@ function DefinitionForm({ item }: { item: ItemDefinition }) {
               {update.isSuccess && !dirty && t('ui:saved')}
             </output>
             {update.isError && (
-              <p role="alert" className="text-sm text-destructive">{t('ui:saveItemError')}</p>
+              <p role="alert" className="text-sm text-destructive">
+                {t(isVersionConflict(update.error) ? 'ui:recordVersionConflict' : 'ui:saveItemError')}
+              </p>
             )}
           </div>
         )}

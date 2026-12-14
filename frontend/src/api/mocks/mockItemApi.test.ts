@@ -558,6 +558,22 @@ describe('mock asset service', () => {
     expect(await api.assets.get(project, 'a-01')).toMatchObject({ name: 'Headlamp on/off command', properties: [{ property: 'I' }, { property: 'A' }] })
   })
 
+  it('deletes an asset with its links, tree nodes and risk rows', async () => {
+    const api = createMockItemApi()
+    const [scenario] = (await api.content.damageScenarios(project, 'i-01'))
+    const linkedBefore = await api.damageScenarios.relations(project, scenario.id)
+    expect(linkedBefore.assets.map((asset) => asset.id)).toContain('a-01')
+
+    await api.assets.delete(project, 'a-01')
+
+    await expect(api.assets.get(project, 'a-01')).rejects.toMatchObject({ status: 404 })
+    expect(JSON.stringify(await api.content.children(project, 'i-01'))).not.toContain('"a-01"')
+    expect((await api.content.assets(project, 'i-01')).map((asset) => asset.id)).not.toContain('a-01')
+    expect((await api.content.risks(project, 'i-01')).map((group) => group.asset.id)).not.toContain('a-01')
+    expect((await api.damageScenarios.relations(project, scenario.id)).assets.map((asset) => asset.id)).not.toContain('a-01')
+    await expect(api.assets.delete(project, 'a-01')).rejects.toMatchObject({ status: 404 })
+  })
+
   it('derives the relations from the damage scenario links and the threat targets', async () => {
     const api = createMockItemApi()
     await api.threatScenarios.linkDamageScenario(project, 'ts-02', 'ds-01')

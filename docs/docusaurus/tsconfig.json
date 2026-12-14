@@ -1,7 +1,12 @@
 {
   "extends": "@docusaurus/tsconfig",
   "compilerOptions": {
-    "baseUrl": ".",
+    // @docusaurus/tsconfig 3.x still sets baseUrl, which TypeScript 6 deprecates: null removes the inherited value, and
+    // paths resolve from this folder as in @docusaurus/tsconfig on Docusaurus main. Drop both once that is released.
+    "baseUrl": null,
+    "paths": {
+      "@site/*": ["${configDir}/*"]
+    },
     "types": ["node", "@docusaurus/module-type-aliases"]
   },
   "include": ["docusaurus.config.ts", "sidebars.ts"],
