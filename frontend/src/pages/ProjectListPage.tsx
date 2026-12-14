@@ -1,3 +1,4 @@
+import { ProjectListSkeleton } from '@/features/projects/ProjectListSkeleton'
 import { useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Archive, ArchiveRestore, Ellipsis, Star, Trash2 } from 'lucide-react'
@@ -118,9 +119,6 @@ export function ProjectListPage() {
 
         <main className="min-w-0 flex-1 overflow-y-auto p-6">
           <div className="mx-auto max-w-4xl space-y-8">
-            {projectsQuery.isPending && (
-              <p className="text-sm text-muted-foreground">{t('ui:loadingProjects')}</p>
-            )}
             {projectsQuery.isError && (
               <div className="flex items-center justify-between gap-2">
                 <p role="alert" className="text-sm text-destructive">{t('ui:theProjectsCouldNotBeLoaded')}</p>
@@ -138,6 +136,7 @@ export function ProjectListPage() {
                   <h1 className="text-2xl font-semibold">{t('navigation.projects')}</h1>
                   {!isUnauthorized(projectsQuery.error) && <ImportProjectDialog />}
                 </div>
+                {projectsQuery.isPending && <ProjectListSkeleton />}
                 <section className="space-y-4">
                   <h2 className="text-xl font-semibold">{t('navigation.favorites')}</h2>
 
@@ -262,7 +261,7 @@ export function ProjectListPage() {
               <section className="space-y-4">
                 <h1 className="text-xl font-semibold">{t('navigation.archive')}</h1>
 
-                {archivedProjects.length === 0 ? (
+                {projectsQuery.isPending ? <ProjectListSkeleton /> : projectsQuery.isSuccess && archivedProjects.length === 0 ? (
                   <p className="text-sm text-muted-foreground">
                     {t('ui:noArchivedProjects')}
                   </p>
