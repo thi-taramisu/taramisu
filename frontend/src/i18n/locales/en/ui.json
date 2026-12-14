@@ -412,7 +412,7 @@
   "jumpTo": "Jump to",
   "relatedTo": "Related to",
   "noLinkedElementsText": "No linked elements.",
-  "mockDataDragNodesToArrangeClickForDetails": "Mock data · Drag nodes to arrange · Click for details",
+  "mockDataDragNodesToArrangeClickForDetails": "Mock data · Drag nodes to arrange · Click IDs to open · Click nodes for details · Double-click nodes to focus",
   "dashedNotRated": "Dashed = not rated",
   "theArchiveAndDeleteOptionsCouldNotBeLoaded": "The archive and delete options could not be loaded.",
   "dangerZone": "Danger Zone",

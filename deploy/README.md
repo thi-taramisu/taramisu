@@ -65,7 +65,7 @@ Current local addresses:
 - Authentik (via proxy): <http://localhost/auth/if/admin/>
 
 `APP_URL` defaults to `http://localhost` and defines the public origin, OIDC callback (`${APP_URL}/auth/callback`),
-and post-logout return URL (`${APP_URL}/projects`).
+post-logout return URL (`${APP_URL}/projects`), and Authentik's Base URL on its first start.
 Authentik runs under `AUTHENTIK_WEB__PATH=/auth/` behind NGINX (`location /auth/`), so the public OIDC issuer is
 `${APP_URL}/auth/application/o/taramisu/`, while the Go API fetches JWKS keys internally via
 `http://authentik-server:9000/auth/application/o/taramisu/jwks/`.
@@ -365,7 +365,8 @@ firewall for all sources (Let's Encrypt checks from several places in the world,
 
 1. Before the first deployment, add `PROXY_BIND=127.0.0.1` and `APP_URL=https://<domain>` to `iam/.env`
    (generate the file with `sudo -u taramisu /opt/taramisu/deploy/dev.sh --init` first). On a running host, change
-   both and run `taramisu-ctl.sh` once; it also updates the login redirects in Authentik.
+   both and run `taramisu-ctl.sh` once; it also updates the login redirects in Authentik. Authentik keeps the Base URL
+   from its first start, so also change it in the Authentik admin interface under **System** > **Settings**.
 2. Install Caddy from its [Debian repository](https://caddyserver.com/docs/install#debian-ubuntu-raspbian)
    (distribution packages may be outdated) and write `/etc/caddy/Caddyfile`:
 

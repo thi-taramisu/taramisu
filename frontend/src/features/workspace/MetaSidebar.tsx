@@ -16,7 +16,7 @@ function EmptyState({ icon: Icon, title, hint }: { icon: LucideIcon; title: stri
   )
 }
 
-export function MetaSidebar({ open, overlay, onClose }: { open: boolean; overlay: boolean; onClose: () => void }) {
+export function MetaSidebar({ projectId, open, overlay, onClose }: { projectId: string; open: boolean; overlay: boolean; onClose: () => void }) {
   const { t } = useTranslation()
   const enabled = useAssistantEnabled()
   const [selected, setSelected] = useState('attachments')
@@ -54,7 +54,7 @@ export function MetaSidebar({ open, overlay, onClose }: { open: boolean; overlay
         <Tabs.Content value="guidance" className="overflow-y-auto p-4 outline-none focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset">
           <EmptyState icon={BookOpen} title={t('metaSidebar.emptyGuidance')} hint={t('metaSidebar.emptyGuidanceHint')} />
         </Tabs.Content>
-        {enabled && <Tabs.Content value="ai" className="min-h-0 flex-1 outline-none focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset data-[state=active]:flex"><AssistantPanel open /></Tabs.Content>}
+        {enabled && <Tabs.Content value="ai" className="min-h-0 flex-1 outline-none focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset data-[state=active]:flex"><AssistantPanel open projectId={projectId} /></Tabs.Content>}
       </Tabs.Root>
     </>
   )

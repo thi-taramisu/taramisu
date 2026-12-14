@@ -59,7 +59,7 @@ describe('WorkspaceLayout assistant', () => {
     const ai = await screen.findByRole('tab', { name: 'AI' })
     expect(screen.getByRole('tab', { name: 'Attachments' })).toHaveAttribute('aria-selected', 'true')
     await user.click(ai)
-    expect(screen.getByRole('tabpanel', { name: 'AI' })).toBeVisible()
+    expect(screen.getByRole('button', { name: 'What is this project about?' })).toBeVisible()
     await user.click(screen.getByRole('tab', { name: 'Guidance' }))
     expect(screen.getByText('No guidance available yet.')).toBeVisible()
     await user.click(screen.getByRole('button', { name: 'Close sidebar' }))

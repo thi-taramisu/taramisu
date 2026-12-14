@@ -19,7 +19,7 @@ export interface paths {
         put?: never;
         /**
          * Ask the AI assistant about the caller's projects (prototype)
-         * @description Read-only. The assistant reads the projects the caller can read through tools and answers; nothing is stored.
+         * @description Read-only. The assistant reads the projects the caller can read through tools and answers; nothing is stored. With project_id, "this project" means the open project.
          */
         post: operations["ask-assistant"];
         delete?: never;
@@ -954,6 +954,11 @@ export interface components {
         };
         AssistantInputBody: {
             messages: components["schemas"]["AssistantMessage"][];
+            /**
+             * Format: uuid
+             * @description The project open in the workspace, if any. It is ignored if the caller cannot read it.
+             */
+            project_id?: string;
         };
         AssistantMessage: {
             /** @description A user message has at most 4000 characters. */
