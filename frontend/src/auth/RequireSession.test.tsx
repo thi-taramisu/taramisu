@@ -76,7 +76,7 @@ describe('application session guard', () => {
     expect(screen.queryByText('Protected page')).not.toBeInTheDocument()
   })
 
-  it.each(['/missing', '/projects/headlamp/not-a-route', '/design-system/colors', '/design-system/colors/ocean', '/design-sheet.html'])('keeps %s public', async (requested) => {
+  it.each(['/missing', '/projects/headlamp/not-a-route'])('keeps %s public', async (requested) => {
     const onNavigateExternal = vi.fn<(url: string) => void>()
     renderApp(requested, undefined, undefined, { initialTokens: null, onNavigateExternal })
     await screen.findByRole('heading', { level: 1 })

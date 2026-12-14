@@ -36,7 +36,6 @@ import { Placeholder } from './features/workspace/Placeholder'
 import { WorkspaceLayout } from './features/workspace/WorkspaceLayout'
 import { RequireSession } from './auth/RequireSession'
 import { AuthCallbackPage } from './pages/AuthCallbackPage'
-import { ColorSchemesPage } from './pages/ColorSchemesPage'
 import { SignedOutPage } from './pages/SignedOutPage'
 import { NotFoundPage } from './pages/NotFoundPage'
 import { ProjectListPage } from './pages/ProjectListPage'
@@ -86,9 +85,6 @@ export default function App(props: SessionDataOptions) {
       <Route path="/signed-out" element={<SignedOutPage />} />
       <Route path="/auth/callback" element={<AuthCallbackPage />} />
       <Route element={<SessionData key={dataSession} {...props}><AssistantProvider><SearchProvider><Outlet /><Toaster /></SearchProvider></AssistantProvider></SessionData>}>
-        <Route path="/design-sheet.html" element={<Navigate to="/design-system/colors" replace />} />
-        <Route path="/design-system/colors" element={<ColorSchemesPage />} />
-        <Route path="/design-system/colors/:schemeId" element={<ColorSchemesPage />} />
         <Route element={<RequireSession />}>
           <Route path="/" element={<Navigate to={{ pathname: '/projects', search }} replace />} />
           <Route path="/projects" element={<ProjectListPage />} />

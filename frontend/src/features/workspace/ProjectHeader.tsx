@@ -22,7 +22,6 @@ export function ProjectHeader({ projectId, projectName, children }: { projectId:
       >
         {t('navigation.settings')}
       </NavLink>
-      <Link to="/design-system/colors" className="text-sm text-muted-foreground hover:underline">{t('navigation.colourSchemes')}</Link>
       <div className="ml-auto flex items-center gap-2">
         <SearchTrigger compact />
         <LanguageSelector />

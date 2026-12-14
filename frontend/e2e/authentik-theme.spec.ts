@@ -14,10 +14,9 @@ test('an open login and a new enrollment form follow the frontend appearance', a
   await stubProjectsApi(page)
   await page.goto('/projects')
   await page.getByRole('button', { name: 'Dark mode' }).click()
-  await page.goto('/design-system/colors')
-  await page.getByRole('combobox', { name: 'Colour scheme' }).selectOption('ocean')
-  const primary = await page.getByRole('link', { name: 'Compare all', exact: true })
-    .evaluate(el => getComputedStyle(el).backgroundColor)
+  await page.getByRole('button', { name: 'Create Project', exact: true }).click()
+  const primary = await page.getByRole('dialog').getByRole('button', { name: 'Create', exact: true })
+    .evaluate((element) => getComputedStyle(element).backgroundColor)
   await expect(login.locator('html')).toHaveAttribute('data-theme', 'dark')
   await expect(button).toHaveCSS('background-color', primary)
 

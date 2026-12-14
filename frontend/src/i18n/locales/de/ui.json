@@ -23,7 +23,6 @@
   "backupAccessDenied": "Du hast keinen Zugriff mehr auf dieses Projekt oder es wurde entfernt.",
   "backupFailed": "Der Download ist fehlgeschlagen. Versuche es erneut.",
   "selectHierarchyPath": "Hierarchiepfad auswählen",
-  "colourScheme": "Farbschema",
   "backendPending": "Backend wird geprüft…",
   "backendError": "Backend-Fehler: {{detail}}",
   "backendStatus": "Backend: {{status}}",

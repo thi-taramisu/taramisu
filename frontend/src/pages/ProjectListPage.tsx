@@ -139,14 +139,6 @@ export function ProjectListPage() {
                   {!isUnauthorized(projectsQuery.error) && <ImportProjectDialog />}
                 </div>
                 <section className="space-y-4">
-                  <div className="flex justify-end">
-                    <Link
-                      to="/design-system/colors"
-                      className="text-sm underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring"
-                    >
-                      {t('navigation.colourSchemes')}
-                    </Link>
-                  </div>
                   <h2 className="text-xl font-semibold">{t('navigation.favorites')}</h2>
 
                   <div className="flex flex-wrap gap-4">

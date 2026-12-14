@@ -47,13 +47,13 @@ describe('Spotlight search', () => {
   })
 
   it('keeps global search closed on public routes while signed out', async () => {
-    const { user } = renderApp('/design-system/colors', undefined, undefined, { initialTokens: null })
+    const { user } = renderApp('/missing', undefined, undefined, { initialTokens: null })
     await user.keyboard('{Control>}k{/Control}')
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
   it.each(['Control', 'Meta'])('opens globally with %s+K and toggles closed again', async (modifier) => {
-    const { user } = renderApp('/design-system/colors')
+    const { user } = renderApp('/missing')
     await user.keyboard(`{${modifier}>}k{/${modifier}}`)
     expect(screen.getByRole('combobox', { name: inputName })).toHaveFocus()
     await user.keyboard(`{${modifier}>}k{/${modifier}}`)

@@ -34,7 +34,7 @@ test('applies the saved mode before the React application can execute', async ({
   await page.goto('/projects')
   await expect(page.locator('html')).toHaveClass(/dark/)
   expect(await page.locator('html').evaluate((element) => element.getAttribute('style'))).toContain('color-scheme: dark')
-  await expect(page.locator('html')).toHaveAttribute('data-color-scheme', 'ocean')
+  await expect(page.locator('html')).not.toHaveAttribute('data-color-scheme')
   await expect(page.locator('#root')).toBeEmpty()
 })
 
@@ -44,8 +44,7 @@ test('invalid saved values fall back to light without consulting the OS preferen
   await page.goto('/projects')
   await expect(page.getByRole('button', { name: 'Dark mode' })).toHaveAttribute('aria-pressed', 'false')
   await expect(page.locator('html')).not.toHaveClass(/dark/)
-  await page.getByRole('link', { name: 'Colour schemes', exact: true }).click()
-  await expect(page.getByRole('combobox', { name: 'Colour scheme' })).toHaveValue('neutral')
+  await expect(page.getByRole('link', { name: 'Colour schemes', exact: true })).toHaveCount(0)
 })
 
 test('item diagram, settings and risk views remain usable in dark mode', async ({ page }) => {
@@ -63,30 +62,4 @@ test('item diagram, settings and risk views remain usable in dark mode', async (
   await page.getByRole('link', { name: 'Settings', exact: true }).click()
   await expect(page.getByRole('textbox', { name: /Name/ })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Dark mode' })).toHaveAttribute('aria-pressed', 'true')
-})
-
-test('selects all palettes globally, independently of dark mode, and restores the selection', async ({ page }) => {
-  await page.goto('/projects')
-  const select = page.getByRole('combobox', { name: 'Colour scheme' })
-  const toggle = page.getByRole('button', { name: 'Dark mode' })
-  await expect(select).toHaveCount(0)
-  await page.getByRole('link', { name: 'Colour schemes', exact: true }).click()
-  const backgrounds: string[] = []
-  for (const scheme of ['neutral', 'ocean', 'iris']) {
-    await select.selectOption(scheme)
-    await expect(page.locator('html')).toHaveAttribute('data-color-scheme', scheme)
-    await expect(page.locator('html')).not.toHaveClass(/dark/)
-    backgrounds.push(await page.evaluate('getComputedStyle(document.body).backgroundColor'))
-  }
-  expect(new Set(backgrounds).size).toBe(3)
-  await page.getByRole('link', { name: 'Back to projects' }).click()
-  await toggle.click()
-  await page.getByRole('link', { name: 'Headlamp System (example)' }).click()
-  await expect(toggle).toHaveAttribute('aria-pressed', 'true')
-  await expect(page.locator('html')).toHaveAttribute('data-color-scheme', 'iris')
-  await expect(select).toHaveCount(0)
-  await page.getByRole('link', { name: 'Colour schemes', exact: true }).click()
-  await page.reload()
-  await expect(select).toHaveValue('iris')
-  await expect(page.locator('html')).toHaveClass(/dark/)
 })
