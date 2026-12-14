@@ -130,7 +130,7 @@ it('opens members for the project selected in the backend project list', async (
   })
   const projects = createProjectApi(createApiClient({ baseUrl: 'http://api.test' }))
   const { user } = renderApp('/projects', undefined, projects, { initialTokens: undefined })
-  await user.click(await screen.findByRole('link', { name: 'Open Lighting' }))
+  await user.click(await screen.findByRole('link', { name: 'Lighting' }))
   await user.click(await screen.findByRole('link', { name: 'Settings' }))
   await user.click(await screen.findByRole('link', { name: 'Members' }))
   expect(await screen.findByRole('cell', { name: owner.email })).toBeVisible()

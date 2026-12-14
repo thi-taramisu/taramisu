@@ -74,8 +74,8 @@ Project files (#415): import a JSON export from the project list to open the new
 General settings offers a JSON download for server-backed projects.
 
 Projects (#248): the list, creating, renaming (Settings, General), archiving, restoring (#361) and deleting use `/api/v1/projects`.
-Favorites, owner and image are mocked in memory until they are connected (#375 favorites). Every project opens its workspace and has
-its settings, and the settings' Back link leads to the workspace.
+Favorites, owner and image are mocked in memory until they are connected (#375 favorites). Every project opens its workspace
+and has its own settings.
 
 Items (#250): projects from the backend show their items from `/api/v1/projects/{project_id}/item-definitions` in the tree. The Risks tab
 stays a placeholder; it is not part of #254. The Definition tab edits every field
@@ -171,7 +171,8 @@ and Ctrl/Cmd + K on any route. Opening within `/projects/:projectId/*` applies a
 Signed-in routes outside the live project directory start with all accessible projects.
 Selecting a result closes the overlay and opens `/projects/:projectId` or the existing `entityPath` for that element. Element URLs stay flat.
 Accessible mock projects can open an empty workspace as well as the Headlamp example; unknown projects show the not-found page.
-The project sidebar links to the project's settings.
+The project sidebar links to the project's settings. The header breadcrumb links back to the project list from the workspace
+and settings. In settings, the project name also links back to the workspace.
 
 Signed-in search uses `GET /api/v1/search` with project and element-type filters and follows the returned offset for more results.
 The backend enforces project access. Signed-out example sessions search the in-memory stores.

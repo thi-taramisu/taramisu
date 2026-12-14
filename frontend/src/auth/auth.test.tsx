@@ -159,7 +159,7 @@ describe('AuthProvider, AppHeader, and AuthCallbackPage', () => {
         <AuthProvider config={testOidcConfig} onNavigateExternal={vi.fn<(url: string) => void>()}>
           <Routes>
             <Route path="/auth/callback" element={<AuthCallbackPage />} />
-            <Route path="/projects" element={<AppHeader collapsed={false} onToggleSidebar={() => {}} />} />
+            <Route path="/projects" element={<AppHeader />} />
           </Routes>
         </AuthProvider>
       </MemoryRouter>,
@@ -243,7 +243,7 @@ describe('AuthProvider, AppHeader, and AuthCallbackPage', () => {
             <Route path="/auth/callback" element={<AuthCallbackPage />} />
             <Route
               path="/projects"
-              element={<AppHeader collapsed={false} onToggleSidebar={() => {}} />}
+              element={<AppHeader />}
             />
           </Routes>
         </AuthProvider>
@@ -263,7 +263,7 @@ describe('AuthProvider, AppHeader, and AuthCallbackPage', () => {
           apiBaseUrl="http://api.test"
           onNavigateExternal={navigateExternal}
         >
-          <AppHeader collapsed={false} onToggleSidebar={() => {}} />
+          <AppHeader />
         </AuthProvider>
       </MemoryRouter>,
     )
@@ -277,10 +277,10 @@ describe('AuthProvider, AppHeader, and AuthCallbackPage', () => {
     const signOutBtn = screen.getByRole('button', { name: /sign out/i })
     await user.click(signOutBtn)
 
-    expect(revokedToken).toBe('rt-123')
-    expect(navigateExternal).toHaveBeenCalledWith(
+    await waitFor(() => expect(navigateExternal).toHaveBeenCalledWith(
       expect.stringContaining(testOidcConfig.endSessionEndpoint),
-    )
+    ))
+    expect(revokedToken).toBe('rt-123')
     expect(screen.queryByRole('button', { name: /sign in/i })).not.toBeInTheDocument()
     expect(localStorage.getItem('taramisu.oidc.login')).toBeNull()
   })

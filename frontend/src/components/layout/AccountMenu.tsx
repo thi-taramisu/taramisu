@@ -1,4 +1,4 @@
-import { Palette, Globe, LogOut, Moon, Sun } from 'lucide-react'
+import { ChevronDown, Globe, LogOut, Moon, Palette, Sun } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
@@ -6,22 +6,16 @@ import { AppearanceControls } from '@/features/theme/AppearanceControls'
 import { setTheme, useTheme } from '@/features/theme/theme'
 import { LanguageSelector } from './LanguageSelector'
 
-export function AccountMenu({
-  name,
-  email,
-  onSignOut,
-}: {
-  name: string
-  email?: string | null
-  onSignOut: () => void
-}) {
+type AccountMenuProps = { name: string; email?: string | null; onSignOut: () => void }
+
+export function AccountMenu({ name, email, onSignOut }: AccountMenuProps) {
   const { t } = useTranslation()
   const preference = useTheme()
-  const initial = name.trim().slice(0, 1).toLocaleUpperCase()
+  const initial = name.trim().split(/\s+/).slice(0, 2).map(part => part[0]).join('').toLocaleUpperCase()
   const avatar = (
     <span
       aria-hidden="true"
-      className="grid size-8 shrink-0 place-items-center rounded-full bg-entity-damage-border text-sm font-bold text-background"
+      className="grid size-8 shrink-0 place-items-center rounded-full bg-primary text-[13px] font-semibold text-primary-foreground"
     >
       {initial}
     </span>
@@ -29,8 +23,16 @@ export function AccountMenu({
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <Button variant="ghost" size="icon" aria-label={name} title={name} className="size-10 rounded-full p-1">
+        <Button
+          variant="ghost"
+          size="icon"
+          aria-label={name}
+          title={name}
+          className="size-10 rounded-full xl:w-auto xl:gap-2 xl:pr-2 xl:pl-1"
+        >
           {avatar}
+          <span className="hidden max-w-36 truncate xl:block">{name}</span>
+          <ChevronDown aria-hidden className="hidden text-muted-foreground xl:block" />
         </Button>
       </PopoverTrigger>
       <PopoverContent align="end" className="w-80 max-w-[95vw] gap-3 rounded-xl p-3">
@@ -44,12 +46,7 @@ export function AccountMenu({
         <fieldset>
           <legend className="mb-2 text-sm text-muted-foreground">{t('workspace.appearance')}</legend>
           <div className="flex rounded-lg border bg-background p-1">
-            {(
-              [
-                ['light', Sun],
-                ['dark', Moon],
-              ] as const
-            ).map(([mode, Icon]) => (
+            {(['light', 'dark'] as const).map(mode => (
               <Button
                 key={mode}
                 size="sm"
@@ -58,7 +55,7 @@ export function AccountMenu({
                 aria-pressed={preference === mode}
                 onClick={() => setTheme(mode)}
               >
-                <Icon />
+                {mode === 'light' ? <Sun /> : <Moon />}
                 {t(`workspace.${mode}`)}
               </Button>
             ))}

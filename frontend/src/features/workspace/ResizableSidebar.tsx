@@ -4,7 +4,6 @@ import { SidebarResizeHandle } from './SidebarResizeHandle'
 import { SIDEBAR_WIDTH, useSidebarWidth } from './useSidebarWidth'
 
 type ResizableSidebarProps = {
-  id?: string
   label: string
   resizeLabel: string
   className?: string
@@ -15,9 +14,8 @@ type ResizableSidebarProps = {
  * Navigation sidebar with a resize handle on its right edge. The width state lives here so that dragging re-renders
  * only the sidebar frame: `children` and the sibling content keep their element identity and are not re-rendered.
  */
-export function ResizableSidebar({ id: fixedId, label, resizeLabel, className, children }: ResizableSidebarProps) {
-  const generatedId = useId()
-  const id = fixedId ?? generatedId
+export function ResizableSidebar({ label, resizeLabel, className, children }: ResizableSidebarProps) {
+  const id = useId()
   const { width, min, max, setWidth } = useSidebarWidth()
 
   return (

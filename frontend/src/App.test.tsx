@@ -11,7 +11,7 @@ describe('routing', () => {
     renderAt('/')
 
     expect(screen.getByRole('heading', { name: 'All Projects' })).toBeInTheDocument()
-    expect(await screen.findByRole('link', { name: 'Open Headlamp System' })).toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: /headlamp system \(example\)/i })).toHaveAttribute('href', project)
   })
 
   it('shows the workspace with the element tree', async () => {
@@ -23,6 +23,13 @@ describe('routing', () => {
       `${project}/items/i-01`,
     )
     expect(within(tree).getByRole('link', { name: 'AP-2 Malicious device on the OBD-II connector' })).toHaveAttribute('href', `${project}/attack-paths/ap-02`)
+    expect(screen.getByText('Select an element in the tree')).toBeVisible()
+  })
+
+  it('offers to define the first item in an empty project', async () => {
+    const { user } = renderAt('/projects/battery-security')
+    await user.click(await screen.findByRole('button', { name: 'Define the first item' }))
+    expect(await screen.findByRole('dialog', { name: 'New Item' })).toBeVisible()
   })
 
   it('shows the item definition diagram on the item route', async () => {
@@ -79,14 +86,14 @@ describe('routing', () => {
     const { user } = renderAt(`${project}/settings`)
 
     expect(screen.getByRole('heading', { name: 'Settings', level: 2 })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Settings' })).toHaveAttribute('aria-current', 'page')
+    expect(screen.getByRole('link', { name: 'General' })).toHaveAttribute('aria-current', 'page')
     expect(screen.getByRole('link', { name: 'Projects' })).toHaveAttribute('href', '/projects')
     expect(await screen.findByRole('heading', { name: 'General', level: 1 })).toBeInTheDocument()
     await user.click(screen.getByRole('link', { name: 'Members' }))
 
     expect(screen.getByRole('link', { name: 'Members' })).toHaveAttribute('aria-current', 'page')
     expect(screen.getByRole('heading', { name: 'Members', level: 1 })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: '← Back' })).toHaveAttribute('href', project)
+    expect(within(screen.getByRole('banner')).getByRole('link', { name: 'Headlamp System' })).toHaveAttribute('href', project)
   })
 
   it.each([

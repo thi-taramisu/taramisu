@@ -44,28 +44,21 @@ SELECT p.*,
      JOIN asset_cybersecurity_property c ON c.asset_id = a.id
      JOIN damage_scenario_asset_property l ON l.asset_cybersecurity_property_id = c.id
      WHERE a.tara_project_id = p.id) AS assets_with_damage,
-    (SELECT count(*) FROM threat_scenario t WHERE t.tara_project_id = p.id) AS threats,
+    risks.threats,
     (SELECT count(DISTINCT d.id) FROM damage_scenario d
      JOIN threat_damage_link l ON l.damage_scenario_id = d.id
      WHERE d.tara_project_id = p.id) AS damages_with_threats,
-    (SELECT count(*) FROM attack_path a WHERE a.tara_project_id = p.id) AS paths,
     (SELECT count(DISTINCT t.id) FROM threat_scenario t
      JOIN threat_attack_path_link l ON l.threat_scenario_id = t.id
      WHERE t.tara_project_id = p.id) AS threats_with_paths,
-    risks.unrated, risks.highest_risk, risks.risk_counts
+    risks.unrated, risks.highest_risk
 FROM visible p
 CROSS JOIN LATERAL (
-    SELECT count(*) FILTER (WHERE score IS NULL) AS unrated,
-        coalesce(max(score), 0)::integer AS highest_risk,
-        ARRAY[count(*) FILTER (WHERE score = 1), count(*) FILTER (WHERE score = 2),
-              count(*) FILTER (WHERE score = 3), count(*) FILTER (WHERE score = 4),
-              count(*) FILTER (WHERE score = 5)]::bigint[] AS risk_counts
-    FROM (
-        SELECT max(r.risk_score) AS score
-        FROM threat_scenario t LEFT JOIN risk_value r ON r.threat_scenario_id = t.id
-        WHERE t.tara_project_id = p.id
-        GROUP BY t.id
-    ) AS threat_scores
+    SELECT count(DISTINCT t.id) AS threats,
+           count(*) FILTER (WHERE r.risk_score IS NULL) AS unrated,
+           coalesce(max(r.risk_score), 0)::integer AS highest_risk
+    FROM threat_scenario t LEFT JOIN risk_value r ON r.threat_scenario_id = t.id
+    WHERE t.tara_project_id = p.id
 ) AS risks
 ORDER BY p.created_at DESC, p.id;
 

@@ -5,7 +5,7 @@ const STORAGE_KEY = 'taramisu.sidebar.collapsed'
 const PHONE = '(max-width: 639px)'
 
 /** Shared look of the links and buttons in the sidebar. */
-export const SIDEBAR_ITEM = 'h-10 w-full justify-start gap-3 px-2.5 font-normal'
+export const SIDEBAR_ITEM = 'h-9 w-full justify-start gap-2.5 rounded-md px-2.5 font-normal text-muted-foreground aria-pressed:bg-sidebar-accent aria-pressed:font-medium aria-pressed:text-sidebar-accent-foreground aria-[current=page]:bg-sidebar-accent aria-[current=page]:font-medium aria-[current=page]:text-sidebar-accent-foreground'
 
 function subscribe(onChange: () => void) {
   const query = window.matchMedia?.(PHONE)
@@ -44,5 +44,5 @@ export function useSidebar() {
     }
   }
 
-  return { open, toggle, close: () => setOpenedAt(null) }
+  return { open, phone, toggle, close: () => setOpenedAt(null) }
 }

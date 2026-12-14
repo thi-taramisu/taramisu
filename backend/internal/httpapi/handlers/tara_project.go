@@ -78,18 +78,16 @@ func (h *TaraProject) Register(api huma.API) {
 
 // ProjectSummary counts each entity once regardless of how many links or ratings it has.
 type ProjectSummary struct {
-	RiskCounts         []int64 `json:"risk_counts" nullable:"false" minItems:"5" maxItems:"5" doc:"Threat counts for risk levels 1 through 5, using each threat’s highest score."`
-	Items              int64   `json:"items"`
-	Assets             int64   `json:"assets"`
-	Damages            int64   `json:"damages"`
-	Threats            int64   `json:"threats"`
-	Paths              int64   `json:"paths"`
-	ItemsWithAssets    int64   `json:"items_with_assets"`
-	AssetsWithDamage   int64   `json:"assets_with_damage"`
-	DamagesWithThreats int64   `json:"damages_with_threats"`
-	ThreatsWithPaths   int64   `json:"threats_with_paths"`
-	Unrated            int64   `json:"unrated" doc:"Threat scenarios without a calculated risk value."`
-	MaxRisk            *int32  `json:"max_risk" doc:"Highest calculated risk score in the project, or null when no score exists."`
+	Items              int64  `json:"items"`
+	Assets             int64  `json:"assets"`
+	Damages            int64  `json:"damages"`
+	Threats            int64  `json:"threats"`
+	ItemsWithAssets    int64  `json:"items_with_assets"`
+	AssetsWithDamage   int64  `json:"assets_with_damage"`
+	DamagesWithThreats int64  `json:"damages_with_threats"`
+	ThreatsWithPaths   int64  `json:"threats_with_paths"`
+	Unrated            int64  `json:"unrated" doc:"Threat scenarios without a calculated risk value."`
+	MaxRisk            *int32 `json:"max_risk" doc:"Highest calculated risk score in the project, or null when no score exists."`
 }
 
 type TaraProjectBody struct {
@@ -217,9 +215,9 @@ func (h *TaraProject) List(ctx context.Context, in *ListTaraProjectsInput) (*Tar
 		}, p.Role, p.IsFavorite)
 		body.UpdatedAt = &p.UpdatedAt.Time
 		body.Summary = &ProjectSummary{
-			Items: p.Items, Assets: p.Assets, Damages: p.Damages, Threats: p.Threats, Paths: p.Paths,
+			Items: p.Items, Assets: p.Assets, Damages: p.Damages, Threats: p.Threats,
 			ItemsWithAssets: p.ItemsWithAssets, AssetsWithDamage: p.AssetsWithDamage,
-			DamagesWithThreats: p.DamagesWithThreats, ThreatsWithPaths: p.ThreatsWithPaths, Unrated: p.Unrated, RiskCounts: p.RiskCounts,
+			DamagesWithThreats: p.DamagesWithThreats, ThreatsWithPaths: p.ThreatsWithPaths, Unrated: p.Unrated,
 		}
 		if p.HighestRisk > 0 {
 			body.Summary.MaxRisk = &p.HighestRisk

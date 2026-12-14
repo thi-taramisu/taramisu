@@ -7,7 +7,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
-	"slices"
 	"strings"
 	"testing"
 
@@ -250,14 +249,13 @@ func TestProjectExportPostgres(t *testing.T) {
 				continue
 			}
 			s := p.Summary
-			if s == nil || s.Items != 1 || s.Assets != 2 || s.Damages != 2 || s.Threats != 3 || s.Paths != 2 ||
+			if s == nil || s.Items != 1 || s.Assets != 2 || s.Damages != 2 || s.Threats != 3 ||
 				s.ItemsWithAssets != 1 || s.AssetsWithDamage != 1 || s.DamagesWithThreats != 2 || s.ThreatsWithPaths != 2 ||
-				s.MaxRisk == nil || *s.MaxRisk != 4 || s.Unrated != 1 || !slices.Equal(s.RiskCounts, []int64{0, 0, 0, 2, 0}) {
+				s.MaxRisk == nil || *s.MaxRisk != 4 || s.Unrated != 1 {
 				t.Fatalf("unexpected summary: %+v", s)
 			}
 			return
 		}
 		t.Fatal("missing fixture project")
 	})
-
 }

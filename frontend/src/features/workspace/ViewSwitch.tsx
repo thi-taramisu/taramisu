@@ -1,3 +1,4 @@
+import type { LucideIcon } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
@@ -16,11 +17,28 @@ export function ViewSwitch() {
   }
 
   return (
-    <fieldset className="flex shrink-0 rounded-lg border p-0.5">
+    <ViewOptions
+      options={[[false, t('navigation.details')], [true, t('navigation.graph')]]}
+      value={graph}
+      onChange={show}
+    />
+  )
+}
+
+export function ViewOptions({ options, value, onChange }: {
+  options: [value: boolean, label: string, compactIcon?: LucideIcon][]
+  value: boolean
+  onChange: (value: boolean) => void
+}) {
+  const { t } = useTranslation()
+  return (
+    <fieldset className="flex shrink-0 rounded-lg border bg-background p-px">
       <legend className="sr-only">{t('navigation.view')}</legend>
-      {([[false, 'navigation.details'], [true, 'navigation.graph']] as const).map(([value, label]) => (
-        <Button key={label} type="button" size="sm" variant={graph === value ? 'secondary' : 'ghost'} aria-pressed={graph === value} onClick={() => show(value)}>
-          {t(label)}
+      {options.map(([option, label, Icon]) => (
+        <Button key={label} type="button" size="sm" className="h-6 pointer-coarse:h-8"
+          variant={option === value ? 'secondary' : 'ghost'} aria-pressed={option === value} onClick={() => onChange(option)}>
+          {Icon && <Icon aria-hidden="true" className="@4xl:hidden" />}
+          <span className={Icon ? '@max-4xl:sr-only' : undefined}>{label}</span>
         </Button>
       ))}
     </fieldset>

@@ -2969,20 +2969,6 @@
               "null"
             ]
           },
-          "paths": {
-            "format": "int64",
-            "type": "integer"
-          },
-          "risk_counts": {
-            "description": "Threat counts for risk levels 1 through 5, using each threat’s highest score.",
-            "items": {
-              "format": "int64",
-              "type": "integer"
-            },
-            "maxItems": 5,
-            "minItems": 5,
-            "type": "array"
-          },
           "threats": {
             "format": "int64",
             "type": "integer"
@@ -2998,12 +2984,10 @@
           }
         },
         "required": [
-          "risk_counts",
           "items",
           "assets",
           "damages",
           "threats",
-          "paths",
           "items_with_assets",
           "assets_with_damage",
           "damages_with_threats",

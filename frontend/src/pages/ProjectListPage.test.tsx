@@ -1,6 +1,6 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 import { ApiError } from '@/api/errors'
 import { createMockItemApi } from '@/api/mocks/mockItemApi'
 import { createMockProjectApi } from '@/api/mocks/mockProjectApi'
@@ -15,7 +15,52 @@ async function renderAt(path: string) {
   await screen.findByRole('button', { name: 'Actions for Battery Security' })
 }
 
+/** What a project shows about itself, without its name and description. */
+async function facts() {
+  const card = (await screen.findByRole('link', { name: 'Headlamp System (example)' })).closest<HTMLElement>('[data-slot=card]')!
+  const row = within(card)
+  expect(row.getByRole('button', { name: 'TARA coverage' })).toBeVisible()
+  expect(row.getByRole('button', { name: 'Actions for Headlamp System' })).toBeVisible()
+  return [row.getByText(/^Gaps:/), row.getByText(/^Risk \d/), row.getByTitle('Threat scenarios without a risk score'),
+    row.getByText('Owner'), card.querySelector('time')!].map((element) => element.textContent)
+}
+
+function projectOrder() {
+  return within(screen.getByRole('main')).getAllByRole('link').map((link) => link.getAttribute('href'))
+}
+
 describe('Main Page project management', () => {
+  afterEach(() => localStorage.removeItem('taramisu.projects.view'))
+
+  it('waits for projects before showing an empty archive', async () => {
+    const projects = createMockProjectApi([])
+    const gate = deferred()
+    projects.list = async () => { await gate.promise; return [] }
+    const { user } = renderApp('/projects', createMockItemApi(), projects)
+    await user.click(screen.getByRole('button', { name: 'Archive' }))
+    expect(screen.queryByText('No archived projects.')).not.toBeInTheDocument()
+    gate.release()
+    expect(await screen.findByText('No archived projects.')).toBeVisible()
+    await user.click(screen.getByRole('button', { name: 'Projects' }))
+    expect(screen.getByText('No active projects')).toBeVisible()
+  })
+
+  it('shows the same project facts in the list and the grid and remembers the chosen view', async () => {
+    const { user } = renderApp('/projects')
+    const listFacts = await facts()
+    const listOrder = projectOrder()
+
+    await user.click(screen.getByRole('button', { name: 'Grid view' }))
+    expect(await facts()).toEqual(listFacts)
+    expect(projectOrder()).toEqual(listOrder)
+    expect(screen.getByRole('button', { name: 'Not started' })).toBeVisible()
+    expect(screen.getAllByRole('button', { name: 'Define the first item' }).length).toBeGreaterThan(0)
+
+    cleanup()
+    renderApp('/projects')
+    expect(await screen.findByRole('button', { name: 'Grid view' })).toHaveAttribute('aria-pressed', 'true')
+  })
+
   it('filters projects and opens the matching grid card', async () => {
     const user = userEvent.setup()
     await renderAt('/projects')
@@ -27,35 +72,57 @@ describe('Main Page project management', () => {
     ])
     await user.keyboard('{Escape}')
     await user.click(main.getByRole('button', { name: 'Grid view' }))
-    expect(main.getByRole('list', { name: 'Risk distribution' })).toBeVisible()
-    const card = main.getByRole('link', { name: 'Open Headlamp System' }).closest<HTMLElement>('[data-slot=card]')!
-    expect(within(card).getByText('Risk distribution')).toBeVisible()
-    expect(within(card).getByRole('figure', { name: /Not rated: 2/ })).toBeVisible()
     expect(main.getByRole('button', { name: 'Grid view' })).toHaveAttribute('aria-pressed', 'true')
-    await user.type(main.getByRole('textbox', { name: 'Filter projects…' }), 'headlamp')
+    const filter = main.getByRole('textbox', { name: 'Filter projects…' })
+    await user.type(filter, 'xyz')
+    await user.click(main.getByRole('button', { name: 'Clear filters' }))
+    expect(filter).toHaveValue('')
+    await user.type(filter, 'headlamp')
     expect(main.queryByText('Battery Security')).not.toBeInTheDocument()
-    await user.click(main.getByRole('link', { name: 'Open Headlamp System' }))
+    await user.click(main.getByRole('link', { name: 'Headlamp System (example)' }))
     await waitFor(() => expect(screen.getByTestId('location').textContent).toMatch(/^\/projects\/headlamp/))
   })
 
-  it('previews three empty projects and expands the rest in the workspace', async () => {
-    const projects = createMockProjectApi([])
-    for (let i = 1; i <= 5; i++) await projects.create({ name: `Empty project ${i}` })
-    const { user } = renderApp('/projects', createMockItemApi(projects))
-    const heading = await screen.findByRole('heading', { name: 'Not started · 5' })
-    const group = within(heading.parentElement!)
-    expect(group.getAllByText('No item yet')).toHaveLength(3)
-    await user.click(group.getByRole('button', { name: '+2 more not started' }))
-    expect(group.getAllByText('No item yet')).toHaveLength(5)
-    await user.click(group.getByRole('button', { name: 'Show fewer' }))
-    expect(group.getAllByText('No item yet')).toHaveLength(3)
+  it('reverses each sort and keeps unrated projects last', async () => {
+    const api = createMockItemApi()
+    const sample = (await api.projects.list()).find(project => project.id === 'headlamp')!
+    const project = (name: string, updatedAt: string, risk: number | null) => ({
+      ...sample, id: name, name, updatedAt, summary: { ...sample.summary!, max_risk: risk },
+    })
+    const projects = createMockProjectApi([
+      project('Beta', '2026-12-01', 2), project('alpha', '2026-12-03', null), project('Gamma', '2026-12-02', 4),
+    ])
+    const { user } = renderApp('/projects', api, projects)
+    const sort = (name: string) => user.click(screen.getByRole('button', { name }))
+    await within(screen.getByRole('main')).findByRole('link', { name: 'Beta' })
+    expect(projectOrder()).toEqual(['/projects/Gamma', '/projects/Beta', '/projects/alpha'])
+    await sort('Max. risk sorted descending')
+    expect(projectOrder()).toEqual(['/projects/Beta', '/projects/Gamma', '/projects/alpha'])
+    await sort('Updated')
+    expect(projectOrder()).toEqual(['/projects/alpha', '/projects/Gamma', '/projects/Beta'])
+    await sort('Updated sorted descending')
+    expect(projectOrder()).toEqual(['/projects/Beta', '/projects/Gamma', '/projects/alpha'])
+    await sort('Project')
+    expect(projectOrder()).toEqual(['/projects/alpha', '/projects/Beta', '/projects/Gamma'])
+    await sort('Project sorted ascending')
+    expect(projectOrder()).toEqual(['/projects/Gamma', '/projects/Beta', '/projects/alpha'])
   })
 
-  it('creates the first item from a project in the not-started group', async () => {
+  it('sorts all projects together and filters the full collection by status', async () => {
     const { user } = renderApp('/projects')
-    const heading = await screen.findByRole('heading', { name: /^Not started ·/ })
-    const group = within(heading.parentElement!)
-    const project = group.getAllByRole('link')[0]
+    await screen.findByRole('link', { name: 'Headlamp System (example)' })
+    await user.click(screen.getByRole('button', { name: 'Project' }))
+    expect(projectOrder()).toEqual(['/projects/battery-security', '/projects/headlamp', '/projects/vehicle-gateway'])
+    await user.click(screen.getByRole('button', { name: 'Not started' }))
+    expect(projectOrder()).toEqual(['/projects/battery-security', '/projects/vehicle-gateway'])
+    await user.click(screen.getByRole('button', { name: 'Projects' }))
+    expect(projectOrder()).toHaveLength(3)
+  })
+
+  it('creates the first item from a project in the not-started view', async () => {
+    const { user } = renderApp('/projects')
+    await user.click(screen.getByRole('button', { name: 'Not started' }))
+    const project = await within(screen.getByRole('main')).findByRole('link', { name: 'Battery Security' })
     const path = project.getAttribute('href')
     const row = within(project.closest<HTMLElement>('[data-slot=card]')!)
     await user.click(row.getByRole('button', { name: 'Define the first item' }))
@@ -67,7 +134,7 @@ describe('Main Page project management', () => {
 
   it('opens coverage details in place and shows the unrated threat count', async () => {
     const { user } = renderApp('/projects')
-    const row = (await screen.findByRole('link', { name: 'Open Headlamp System' })).closest('[data-slot=card]')!
+    const row = (await screen.findByRole('link', { name: 'Headlamp System (example)' })).closest('[data-slot=card]')!
     const controls = within(row as HTMLElement)
     expect(controls.getByTitle('Threat scenarios without a risk score')).toHaveTextContent('2')
     await user.click(controls.getByRole('button', { name: 'TARA coverage' }))
@@ -398,7 +465,7 @@ describe('Main Page project management', () => {
 
   it('opens the project directly from its row', async () => {
     const { user } = renderApp('/projects')
-    const row = await screen.findByRole('link', { name: 'Open Headlamp System' })
+    const row = await screen.findByRole('link', { name: 'Headlamp System (example)' })
     await user.click(within(row).getByText('Headlamp System'))
     await waitFor(() => expect(screen.getByTestId('location').textContent).toMatch(/^\/projects\/headlamp/))
   })

@@ -46,7 +46,7 @@ export function EntityPage({ type, name, code, actions, tabLabels = {}, tabCount
       <EntityBreadcrumbs projectId={projectId} paths={paths} path={path ?? [{
         type, id: entityId, name: isPending ? t('ui:loading') : t('ui:pathUnavailable'),
       }]} />
-      <div className="flex flex-wrap items-start gap-4">
+      <div className="flex flex-wrap items-start gap-x-4 gap-y-2">
         <div className="min-w-40 flex-1">
           <p className="text-xs uppercase tabular-nums text-muted-foreground">{typeAndId}</p>
           <h1 className="text-xl font-semibold">
@@ -55,8 +55,10 @@ export function EntityPage({ type, name, code, actions, tabLabels = {}, tabCount
             {displayCode && <span className="sr-only">, {typeAndId}</span>}
           </h1>
         </div>
-        <ViewSwitch />
-        {actions}
+        <div className="flex flex-wrap items-center gap-2">
+          <ViewSwitch />
+          {actions}
+        </div>
       </div>
       {searchParams.get('view') === 'graph' ? (
         <Suspense fallback={<output>{t('ui:loadingGraph')}</output>}><RelationGraphView type={type} /></Suspense>

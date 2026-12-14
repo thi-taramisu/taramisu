@@ -1868,10 +1868,6 @@ export interface components {
              */
             max_risk: number | null;
             /** Format: int64 */
-            paths: number;
-            /** @description Threat counts for risk levels 1 through 5, using each threat’s highest score. */
-            risk_counts: number[];
-            /** Format: int64 */
             threats: number;
             /** Format: int64 */
             threats_with_paths: number;
