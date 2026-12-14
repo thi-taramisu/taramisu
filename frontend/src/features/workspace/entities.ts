@@ -46,6 +46,9 @@ export function formatEntityId(code: string | undefined) {
   return `${match[1]}-${match[2].replace(/^0+(?=\d)/, '')}`
 }
 
+/** Display IDs of several elements for a running text, e.g. "DS-1, DS-2". */
+export const entityCodes = (entities: { code: string }[]) => entities.map(({ code }) => formatEntityId(code)).join(', ')
+
 export function entityPath(projectId: string, type: EntityType, id: string) {
   return `/projects/${projectId}/${type}/${id}`
 }

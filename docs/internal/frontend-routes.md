@@ -81,14 +81,15 @@ Coverage follows the steps of a TARA, which are done in breadth: all items, then
 attack paths, feasibility ratings and treatment decisions. A step counts how many elements of the step before lead on, e.g. assets with a
 damage scenario, and lists those without one by item, with a link to the tab where they are added. Items count once the
 fields marked * are filled in. The first step with gaps is selected, and going back from an element returns to its step; later
-steps without any progress are "Not started". A warning sign marks notes that the fraction does not count: unassigned elements and
-cybersecurity properties that lead to no damage scenario. There is no overall percentage, as it is not agreed when a TARA is complete (#458).
+steps without any progress are "Not started". A warning sign marks notes that the fraction does not count: unassigned elements,
+cybersecurity properties that lead to no damage scenario, and threat scenarios whose targets do not lead to a linked damage scenario. There is no overall percentage, as it is not agreed when a TARA is complete (#458).
 
 Risk Overview replaces the Risks tab of the items. It places every threat scenario in the risk matrix by its highest risk value, next to the
 number of threat scenarios per risk value; selecting a field or a value filters the list below. "Treatment open" narrows both to the threat scenarios without a treatment decision. The list has one row per threat scenario,
 grouped by item and sorted by risk, which opens the assets, the damage scenario and the decisive attack path behind the value. A warning sign marks a
 value that open work can still change (partial or unrated attack path, unrated impact category); its tooltip and the opened row say why. Threat scenarios
-without a risk value are folded at the end of their item. The values are those of the threat scenario's Risks tab; a treatment is
+without a risk value are folded at the end of their item as "not rated", and those whose risk values do not count, because their targets lead to none of the
+damage scenarios behind them, as "not counted" with the reason; they are in neither the matrix nor the treatment count. The values are those of the threat scenario's Risks tab; a treatment is
 open until every risk value has a decision, or the threat scenario has one without a risk value.
 
 Both subpages load the same analysis of each item (`content.analysis`, `frontend/src/api/itemAnalysis.ts`). In projects from the backend it

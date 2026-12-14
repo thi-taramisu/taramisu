@@ -3,7 +3,7 @@ import type { ImpactCategory } from '../../api/models/damageScenario'
 import type { EntityRef, EntityType } from '../../api/models/tree'
 import type { ItemAnalysis } from '../../api/models/analysis'
 import { IMPACT_CATEGORIES } from '../damage-scenarios/impactScale'
-import { isTreatmentOpen, rateThreat } from '../risk-overview/riskOverview'
+import { isTreatmentOpen, rateThreat, untargetedDamage } from '../risk-overview/riskOverview'
 
 /** The steps of a TARA in their order. Each is done for all items before the next one starts. */
 export const STEPS = ['items', 'assets', 'damageScenarios', 'impact', 'threatScenarios', 'attackPaths', 'feasibility', 'treatment'] as const
@@ -23,7 +23,7 @@ export interface Finding {
   /** Tab of the element where the step is done. */
   tab: string
   /** What exactly is missing, if the step alone does not say it. */
-  detail?: { kind: 'INCOMPLETE'; fields: string[] } | { kind: 'UNRATED'; categories: ImpactCategory[] } | { kind: 'UNUSED_PROPERTIES'; properties: CiaProperty[] } | { kind: 'UNASSIGNED' } | { kind: 'PARTLY_OPEN' }
+  detail?: { kind: 'INCOMPLETE'; fields: string[] } | { kind: 'UNRATED'; categories: ImpactCategory[] } | { kind: 'UNUSED_PROPERTIES'; properties: CiaProperty[] } | { kind: 'UNASSIGNED' } | { kind: 'UNTARGETED'; damageScenarios: EntityRef[] } | { kind: 'PARTLY_OPEN' }
 }
 
 export interface StepCoverage {
@@ -84,7 +84,14 @@ function stepsOf({ item, definition, assets, damageScenarios, threatScenarios, a
       total: damageScenarios.length,
       elements: threatScenarios.length,
       gaps: damageScenarios.filter((damage) => damage.threatScenarioIds.length === 0).map(finding('damage-scenarios', 'relations')),
-      hints: unassigned('threat-scenarios', threatScenarios.filter(({ risks }) => risks.damageScenarios.length === 0)),
+      hints: [
+        ...unassigned('threat-scenarios', threatScenarios.filter(({ risks }) => risks.damageScenarios.length === 0)),
+        // The targets are chosen on the Definition tab.
+        ...threatScenarios.flatMap((threat): Finding[] => {
+          const damage = untargetedDamage(threat)
+          return damage.length ? [{ type: 'threat-scenarios', entity: threat, tab: '', detail: { kind: 'UNTARGETED', damageScenarios: damage } }] : []
+        }),
+      ],
     },
     attackPaths: {
       total: threatScenarios.length,

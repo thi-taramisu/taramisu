@@ -606,6 +606,8 @@
     "field_other": "{{impact}}, {{feasibility}}: {{count, number}} Bedrohungsszenarien mit Risiko {{risk}}",
     "level_one": "Risiko {{risk}}: {{count, number}} Bedrohungsszenario",
     "level_other": "Risiko {{risk}}: {{count, number}} Bedrohungsszenarien",
+    "notCounted_one": "{{count, number}} nicht berücksichtigt",
+    "notCounted_other": "{{count, number}} nicht berücksichtigt",
     "notRated_one": "{{count, number}} nicht bewertet",
     "notRated_other": "{{count, number}} nicht bewertet",
     "showAll": "Alle anzeigen",
@@ -632,6 +634,7 @@
     "hintTitle_other": "{{count, number}} Hinweise",
     "unrated": "Nicht bewertet: {{categories}}",
     "unusedProperties": "Ohne Schadensszenario: {{properties}}",
+    "untargeted": "Ziele führen nicht zu {{damageScenarios}}",
     "stepHeading": "Schritt",
     "coveredHeading": "Abgedeckt",
     "next": "Nächster Schritt",
@@ -669,7 +672,7 @@
         "measure": "Schadensszenarien mit Bedrohungsszenario",
         "gap": "Schadensszenarien ohne Bedrohungsszenario",
         "description": "Mögliche Ursachen der Kompromittierung, die zu einem Schadensszenario führt",
-        "hint": "Ein Bedrohungsszenario ist keinem Schadensszenario zugeordnet."
+        "hint": "Ein Bedrohungsszenario ist keinem Schadensszenario zugeordnet, oder seine Ziele führen nicht zum verknüpften Schadensszenario."
       },
       "attackPaths": {
         "label": "Angriffspfade",

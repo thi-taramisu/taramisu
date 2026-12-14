@@ -3,8 +3,7 @@ import { Link } from 'react-router-dom'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import type { AssetRelations, CiaProperty } from '../../api/models/asset'
-import type { EntityRef } from '../../api/models/tree'
-import { formatEntityId } from '../workspace/entities'
+import { entityCodes } from '../workspace/entities'
 import { CIA_PROPERTIES } from './ciaProperties'
 
 /** One C / I / A property in the form; `description` is kept while the property is not declared. */
@@ -23,10 +22,6 @@ interface AssetPropertiesFieldProps {
   relationsPath: string
   /** Whether the damage scenarios a property leads to are known; without the scenarios no usage is shown. */
   showUsage?: boolean
-}
-
-function codes(entities: EntityRef[]) {
-  return entities.map((entity) => formatEntityId(entity.code)).join(', ')
 }
 
 /** Part of the Definition form ("Asset Definition" wireframe): the declared cybersecurity properties [RQ-15-02, WP-15-02]. */
@@ -87,8 +82,8 @@ export function AssetPropertiesField({ idPrefix, value, onChange, relations, rel
                     ) : (
                       <>
                         {threats.length > 0
-                          ? t('ui:assetPage.leadsToTargeted', { codes: codes(damageScenarios), threats: codes(threats) })
-                          : t('ui:assetPage.leadsTo', { codes: codes(damageScenarios) })}{' '}
+                          ? t('ui:assetPage.leadsToTargeted', { codes: entityCodes(damageScenarios), threats: entityCodes(threats) })
+                          : t('ui:assetPage.leadsTo', { codes: entityCodes(damageScenarios) })}{' '}
                         <Link to={relationsPath} className="underline">
                           {t('ui:assetPage.removeLinksFirst')}
                         </Link>

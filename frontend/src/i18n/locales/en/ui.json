@@ -606,6 +606,8 @@
     "field_other": "{{impact}}, {{feasibility}}: {{count, number}} threat scenarios with risk {{risk}}",
     "level_one": "Risk {{risk}}: {{count, number}} threat scenario",
     "level_other": "Risk {{risk}}: {{count, number}} threat scenarios",
+    "notCounted_one": "{{count, number}} not counted",
+    "notCounted_other": "{{count, number}} not counted",
     "notRated_one": "{{count, number}} not rated",
     "notRated_other": "{{count, number}} not rated",
     "showAll": "Show all",
@@ -632,6 +634,7 @@
     "hintTitle_other": "{{count, number}} notes",
     "unrated": "Not rated: {{categories}}",
     "unusedProperties": "No damage scenario: {{properties}}",
+    "untargeted": "Targets do not lead to {{damageScenarios}}",
     "stepHeading": "Step",
     "coveredHeading": "Covered",
     "next": "Next step",
@@ -669,7 +672,7 @@
         "measure": "Damage scenarios with a threat scenario",
         "gap": "Damage scenarios without a threat scenario",
         "description": "Potential causes of the compromise that leads to a damage scenario",
-        "hint": "A threat scenario is not assigned to a damage scenario."
+        "hint": "A threat scenario is not assigned to a damage scenario, or its targets do not lead to the linked damage scenario."
       },
       "attackPaths": {
         "label": "Attack Paths",

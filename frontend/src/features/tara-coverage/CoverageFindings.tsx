@@ -3,7 +3,7 @@ import { ChevronRight, TriangleAlert } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { CIA_PROPERTIES } from '../assets/ciaProperties'
 import { categoryLabel } from '../damage-scenarios/impactScale'
-import { entityPath, formatEntityId } from '../workspace/entities'
+import { entityCodes, entityPath, formatEntityId } from '../workspace/entities'
 import type { Finding, StepCoverage } from './coverage'
 
 /** What the selected step is still missing, by item, with links to where it is done. */
@@ -45,6 +45,7 @@ function FindingRow({ projectId, finding: { type, entity, tab, detail }, hint = 
       case 'UNRATED': return t('ui:coverage.unrated', { categories: detail.categories.map((category) => t(categoryLabel(category) ?? '')).join(', ') })
       case 'UNUSED_PROPERTIES': return t('ui:coverage.unusedProperties', { properties: CIA_PROPERTIES.filter(({ value }) => detail.properties.includes(value)).map(({ label }) => t(label)).join(', ') })
       case 'UNASSIGNED': return t('navigation.unassigned')
+      case 'UNTARGETED': return t('ui:coverage.untargeted', { damageScenarios: entityCodes(detail.damageScenarios) })
       case 'PARTLY_OPEN': return t('ui:riskSummary.partlyOpen')
       default: return null
     }

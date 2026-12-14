@@ -60,9 +60,22 @@ describe('coverage', () => {
     await ready()
 
     await user.hover(step(/^Threat Scenarios: 2 notes/))
-    expect(await screen.findByRole('tooltip')).toHaveTextContent('A threat scenario is not assigned to a damage scenario.')
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('A threat scenario is not assigned to a damage scenario, or')
     await user.click(step(/^Threat Scenarios: 6/))
     expect(rows('No gaps')).toEqual([expect.stringMatching(/^TS-2 .*Unassigned$/), expect.stringMatching(/^TS-3 .*Unassigned$/)])
+  })
+
+  it('points out threat scenarios whose targets do not lead to the linked damage scenario', async () => {
+    const api = withTelematics()
+    await api.threatScenarios.setTargets('headlamp', 'ts-04', [])
+    const { user } = renderApp(page, api)
+    await ready()
+
+    // A note only: the damage scenario still has a threat scenario.
+    await user.click(step(/^Threat Scenarios: 6 of 6/))
+    const link = findings('No gaps').getByRole('link', { name: /^TS-4 / })
+    expect(link).toHaveTextContent('Targets do not lead to DS-2')
+    expect(link).toHaveAttribute('href', '/projects/headlamp/threat-scenarios/ts-04')
   })
 
   it('starts with the definition of the items', async () => {
