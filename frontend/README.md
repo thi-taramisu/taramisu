@@ -160,7 +160,7 @@ when the session ends before a request completes.
 
 ## Global search
 
-Open Search from the project-list sidebar or the project header, or press **Ctrl/Cmd + K** on any route. The centered dialog
+Open Search from the shared project header, or press **Ctrl/Cmd + K** on any route. The centered dialog
 focuses its input, searches names, titles and element display IDs (for example `TS-1`), and opens the selected result with Enter.
 Arrow Up/Down moves through results; Escape, the close button or an outside click closes the dialog and returns focus.
 The dialog stays anchored near the top with a fixed-height, scrollable results area. Input is debounced by 250 ms; filters apply

@@ -5,6 +5,7 @@ import { useProjectTree } from '../../api/queries/items'
 import type { EntityType } from '../../api/models/tree'
 import { ENTITY_TYPES, findNodePaths, selectedHierarchyPath, formatEntityId } from './entities'
 import { EntityBreadcrumbs } from './EntityBreadcrumbs'
+import { ViewSwitch } from './ViewSwitch'
 
 const RelationGraphView = lazy(() => import('../graph/RelationGraphView').then((module) => ({ default: module.RelationGraphView })))
 
@@ -45,8 +46,8 @@ export function EntityPage({ type, name, code, actions, tabLabels = {}, tabCount
       <EntityBreadcrumbs projectId={projectId} paths={paths} path={path ?? [{
         type, id: entityId, name: isPending ? t('ui:loading') : t('ui:pathUnavailable'),
       }]} />
-      <div className="flex items-start gap-4">
-        <div className="min-w-0 flex-1">
+      <div className="flex flex-wrap items-start gap-x-4 gap-y-2">
+        <div className="min-w-40 flex-1">
           <p className="text-xs uppercase tabular-nums text-muted-foreground">{typeAndId}</p>
           <h1 className="text-xl font-semibold">
             {name ?? node?.name ?? entityId}
@@ -54,7 +55,10 @@ export function EntityPage({ type, name, code, actions, tabLabels = {}, tabCount
             {displayCode && <span className="sr-only">, {typeAndId}</span>}
           </h1>
         </div>
-        {actions}
+        <div className="flex flex-wrap items-center gap-2">
+          <ViewSwitch />
+          {actions}
+        </div>
       </div>
       {searchParams.get('view') === 'graph' ? (
         <Suspense fallback={<output>{t('ui:loadingGraph')}</output>}><RelationGraphView type={type} /></Suspense>

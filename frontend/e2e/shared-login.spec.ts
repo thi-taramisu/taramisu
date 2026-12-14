@@ -29,7 +29,11 @@ async function changeStoredLogin(page: Page, change: (login: StoredLogin) => voi
   await page.evaluate(([key, value]) => localStorage.setItem(key, value), [LOGIN_KEY, JSON.stringify(login)] as const)
 }
 
-const signOutButton = (page: Page) => page.getByRole('banner').getByRole('button', { name: 'Sign out', exact: true })
+const accountButton = (page: Page) => page.getByRole('banner').locator('button[aria-haspopup="dialog"][title]')
+async function signOut(page: Page) {
+  await accountButton(page).click()
+  await page.getByRole('button', { name: 'Sign out', exact: true }).click()
+}
 const signInButton = (page: Page) => page.getByRole('main').getByRole('button', { name: 'Sign in', exact: true })
 
 async function enterPassword(page: Page) {
@@ -43,7 +47,7 @@ async function enterPassword(page: Page) {
 async function signInAsDev(page: Page) {
   await page.goto('/projects')
   await enterPassword(page)
-  await expect(signOutButton(page)).toBeVisible()
+  await expect(accountButton(page)).toBeVisible()
 }
 
 /** Counts the renewals and the sign-in redirects of all tabs of a browser. */
@@ -89,7 +93,7 @@ test('new and duplicated tabs share the login, and renewing it in several tabs s
 
   const newTab = await context.newPage()
   await newTab.goto('/projects')
-  await expect(signOutButton(newTab)).toBeVisible()
+  await expect(accountButton(newTab)).toBeVisible()
   // Browsers copy sessionStorage into a duplicated tab before its page starts; do the same once.
   const copy = await page.evaluate(() => JSON.stringify(Object.fromEntries(Object.entries(sessionStorage))))
   const duplicate = await context.newPage()
@@ -99,7 +103,7 @@ test('new and duplicated tabs share the login, and renewing it in several tabs s
     for (const [key, value] of Object.entries(JSON.parse(entries) as Record<string, string>)) sessionStorage.setItem(key, value)
   }, copy)
   await duplicate.goto(page.url())
-  await expect(signOutButton(duplicate)).toBeVisible()
+  await expect(accountButton(duplicate)).toBeVisible()
   const tabs = [page, newTab, duplicate]
 
   // All three are due at once; Authentik would end the login if two of them renewed with the same token.
@@ -108,7 +112,7 @@ test('new and duplicated tabs share the login, and renewing it in several tabs s
   await renewInTabs(tabs)
 
   for (const tab of tabs) {
-    await expect(signOutButton(tab)).toBeVisible()
+    await expect(accountButton(tab)).toBeVisible()
     await expectApiAccepts(tab)
   }
   expect(seen.renewals).toBe(2)
@@ -119,9 +123,9 @@ test('signing out in one tab signs out every tab and Authentik, and signing in a
   await signInAsDev(page)
   const other = await context.newPage()
   await other.goto('/projects')
-  await expect(signOutButton(other)).toBeVisible()
+  await expect(accountButton(other)).toBeVisible()
 
-  await signOutButton(page).click()
+  await signOut(page)
 
   await expect(signInButton(other)).toBeVisible()
   expect(await storedLogin(other)).toBeNull()
@@ -138,12 +142,12 @@ test('signing out in one tab signs out every tab and Authentik, and signing in a
   await signInButton(other).click()
   await expect(other.getByRole('textbox', { name: 'Email or Username' })).toBeVisible()
   await enterPassword(other)
-  await expect(signOutButton(other)).toBeVisible()
+  await expect(accountButton(other)).toBeVisible()
   await page.goto('/projects')
-  await expect(signOutButton(page)).toBeVisible()
+  await expect(accountButton(page)).toBeVisible()
   const watching = await context.newPage()
   await watching.goto('/projects')
-  await signOutButton(other).click()
+  await signOut(other)
   await expect(signInButton(watching)).toBeVisible()
 })
 
@@ -152,12 +156,12 @@ test('a signed-out tab follows a sign-in in another tab without reloading', asyn
   const signingIn = await context.newPage()
 
   await signingIn.goto('/projects')
-  await signOutButton(signingIn).click()
+  await signOut(signingIn)
   await expect(signInButton(page)).toBeVisible()
   await expect(signingIn).toHaveURL(/\/signed-out$/)
   await signInAsDev(signingIn)
 
-  await expect(signOutButton(page)).toBeVisible()
+  await expect(accountButton(page)).toBeVisible()
 })
 
 test('a reload keeps the login, a restarted browser starts signed out, and a restored browser session keeps it', async ({ page, context, browser }) => {
@@ -166,7 +170,7 @@ test('a reload keeps the login, a restarted browser starts signed out, and a res
   const before = (await storedLogin(page))!.tokens.refreshToken
 
   await page.reload()
-  await expect(signOutButton(page)).toBeVisible()
+  await expect(accountButton(page)).toBeVisible()
   expect((await storedLogin(page))?.tokens.refreshToken).toBe(before)
   expect(seen.authorizations).toBe(0)
 
@@ -185,7 +189,7 @@ test('a reload keeps the login, a restarted browser starts signed out, and a res
   const restored = await browser.newContext({ storageState: state })
   const afterRestore = await restored.newPage()
   await afterRestore.goto('/projects')
-  await expect(signOutButton(afterRestore)).toBeVisible()
+  await expect(accountButton(afterRestore)).toBeVisible()
   await restored.close()
 })
 
@@ -204,7 +208,7 @@ test('an access token the API rejects is renewed instead of signing out', async 
   // No further renewals: the new token is accepted.
   await page.waitForTimeout(3_000)
   expect(seen.renewals).toBe(1)
-  await expect(signOutButton(page)).toBeVisible()
+  await expect(accountButton(page)).toBeVisible()
   await expect(page.getByRole('main').getByRole('button', { name: 'Sign in' })).toHaveCount(0)
   await expectApiAccepts(page)
 })
@@ -229,9 +233,9 @@ test('a renewal Authentik does not answer is tried again instead of signing out'
   await page.reload()
 
   await expect.poll(() => refused).toBe(1)
-  await expect(signOutButton(page)).toBeVisible()
+  await expect(accountButton(page)).toBeVisible()
   await expect.poll(async () => (await storedLogin(page))?.tokens.refreshToken, { timeout: 30_000 }).not.toBe(before)
-  await expect(signOutButton(page)).toBeVisible()
+  await expect(accountButton(page)).toBeVisible()
   await expectApiAccepts(page)
 })
 
@@ -249,7 +253,7 @@ test('a tab that still holds a login of the per-tab version signs in again witho
 
   await legacyTab.goto('/projects?view=legacy')
 
-  await expect(signOutButton(legacyTab)).toBeVisible()
+  await expect(accountButton(legacyTab)).toBeVisible()
   await expect(legacyTab).toHaveURL(/\/projects\?view=legacy$/)
   expect(await legacyTab.evaluate(() => sessionStorage.getItem('taramisu.oidc.session'))).toBeNull()
 })

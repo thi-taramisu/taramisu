@@ -1,8 +1,11 @@
+import type { components } from '../schema'
 import type { Versioned } from '../versions'
+
+export type ProjectSummary = components['schemas']['ProjectSummary']
 
 /**
  * A project as the views use it. `id`, `name`, `description` and `role` come from `TaraProjectBody` of
- * `/api/v1/projects`, `updatedAt` from `created_at`, `archived` from `archived_at` and `favorite` from `is_favorite`.
+ * `/api/v1/projects`, `updatedAt` from `updated_at` (falling back to `created_at`), `archived` from `archived_at` and `favorite` from `is_favorite`.
  * `owner` and `image` are stored by `../mocks/mockProjectExtras.ts`.
  */
 export type Project = Versioned & {
@@ -17,6 +20,7 @@ export type Project = Versioned & {
   archived: boolean
   owner: string
   updatedAt: string
+  summary?: ProjectSummary
 }
 
 /** Body of a new project; `name` and `description` match `CreateTaraProjectInputBody`. */

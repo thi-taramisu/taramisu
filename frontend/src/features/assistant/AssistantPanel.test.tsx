@@ -272,7 +272,7 @@ describe('AssistantPanel on the project list', () => {
     )
     const user = renderAt('/projects', pages, signedIn)
 
-    await user.click(await screen.findByRole('button', { name: 'Assistant' }))
+    await user.click(await screen.findByRole('button', { name: 'Ask the assistant' }))
     const panel = screen.getByRole('complementary', { name: 'Assistant' })
     await user.type(within(panel).getByRole('textbox', { name: 'Message to the assistant' }), 'Which projects do I have?{Enter}')
 
@@ -284,21 +284,21 @@ describe('AssistantPanel on the project list', () => {
   it('stays open when a project is opened', async () => {
     const user = renderAt('/projects', pages, signedIn)
 
-    await user.click(await screen.findByRole('button', { name: 'Assistant' }))
+    await user.click(await screen.findByRole('button', { name: 'Ask the assistant' }))
     expect(screen.getByRole('complementary', { name: 'Assistant' })).toBeInTheDocument()
 
     const allProjects = (await screen.findByRole('heading', { name: 'All Projects' })).closest('section')
     await user.click(await within(allProjects!).findByRole('link', { name: 'Battery Security' }))
 
     expect(await screen.findByRole('navigation', { name: 'Project elements' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Assistant' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: 'Ask the assistant' })).toHaveAttribute('aria-pressed', 'true')
     expect(screen.getByRole('complementary', { name: 'Assistant' })).toBeInTheDocument()
   })
 
   it('keeps the conversation and an answer that is on its way when a project is opened', async () => {
     const { bodies, release } = holdSecondAnswer()
     const user = renderAt('/projects', pages, signedIn)
-    await user.click(await screen.findByRole('button', { name: 'Assistant' }))
+    await user.click(await screen.findByRole('button', { name: 'Ask the assistant' }))
     const input = screen.getByRole('textbox', { name: 'Message to the assistant' })
     await user.type(input, 'First{Enter}')
     await screen.findByText('Answer 1')
@@ -366,7 +366,7 @@ describe('AssistantPanel on the project list', () => {
     )
     const user = renderAt('/projects/headlamp', pages, signedIn)
 
-    await user.click(await screen.findByRole('button', { name: 'Assistant' }))
+    await user.click(await screen.findByRole('button', { name: 'Ask the assistant' }))
     await user.type(screen.getByRole('textbox', { name: 'Message to the assistant' }), 'Hi{Enter}')
     await screen.findByText('ok')
 
@@ -386,7 +386,7 @@ describe('AssistantPanel on the project list', () => {
 
     expect(await screen.findByRole('heading', { name: 'All Projects' })).toBeInTheDocument()
     await waitFor(() => expect(statusRead).toBe(true))
-    expect(screen.queryByRole('button', { name: 'Assistant' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Ask the assistant' })).not.toBeInTheDocument()
     expect(screen.queryByRole('complementary', { name: 'Assistant' })).not.toBeInTheDocument()
   })
 })
