@@ -85,14 +85,14 @@ export function AppHeader({ sidebar, projectContext, ask }: AppHeaderProps) {
   const { user, signOut } = useAuth()
 
   return (
-    <header className="grid min-h-15 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 border-b bg-background px-3 py-2 sm:grid-cols-[1fr_min(36vw,28rem)_minmax(max-content,1fr)] sm:px-5">
+    <header className="grid min-h-15 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 border-b bg-header px-3 py-2 sm:grid-cols-[1fr_min(36vw,28rem)_minmax(max-content,1fr)] sm:px-5">
       <div className="col-span-full flex min-w-0 items-center gap-2 sm:col-span-1 sm:min-w-[min(33rem,calc(64vw-7rem))] sm:gap-3">
         <Logo className="h-2.5 w-auto shrink-0 sm:h-3" />
         {sidebar && <SidebarToggle sidebar={sidebar} />}
         <span aria-hidden="true" className="h-5 w-px shrink-0 bg-border" />
         {projectContext ?? <span className="text-sm font-medium">{t('navigation.projects')}</span>}
       </div>
-      <div className="row-start-2 flex h-9 min-w-0 items-center rounded-lg border bg-muted/45 p-0.5 sm:col-start-2 sm:row-start-1">
+      <div className="row-start-2 flex h-9 min-w-0 items-center rounded-lg border bg-header-muted/45 p-0.5 sm:col-start-2 sm:row-start-1">
         <SearchTrigger />
         {ask && <>
           <span aria-hidden="true" className="mx-0.5 h-4 w-px shrink-0 bg-border" />

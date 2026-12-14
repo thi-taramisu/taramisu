@@ -3,6 +3,8 @@
 :root {
   --background: #ffffff;
   --foreground: #171717;
+  --header: var(--background);
+  --header-muted: var(--muted);
   --card: #ffffff;
   --card-foreground: #171717;
   --popover: #ffffff;
@@ -36,17 +38,19 @@
 }
 
 .dark {
-  --background: #171717;
+  --background: #111111;
   --foreground: #fafafa;
-  --card: #262626;
+  --header: #171717;
+  --header-muted: #404040;
+  --card: #1f1f1f;
   --card-foreground: #fafafa;
-  --popover: #262626;
+  --popover: #222222;
   --popover-foreground: #fafafa;
   --primary: #9db9f1;
   --primary-foreground: #172033;
-  --secondary: #404040;
+  --secondary: #333333;
   --secondary-foreground: #fafafa;
-  --muted: #404040;
+  --muted: #303030;
   --muted-foreground: #d4d4d4;
   --accent: #303b50;
   --accent-foreground: #e0eaff;
