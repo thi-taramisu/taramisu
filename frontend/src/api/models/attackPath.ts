@@ -1,25 +1,26 @@
+import type { components } from '../schema'
 import type { EntityRef } from './tree'
 
-// Attack paths follow `ATTACK_PATH`, `THREAT_ATTACK_PATH_LINK` and `ATTACK_FEASIBILITY_RATING` of the data model.
-// Not in the backend spec yet.
+type Schemas = components['schemas']
 
-export type AnalysisApproach = 'TOP_DOWN' | 'BOTTOM_UP'
+// Views normalize omitted API fields to null. The example project has no backend record versions.
+
+export type AnalysisApproach = NonNullable<Schemas['AttackPathBody']['analysis_approach']>
 
 /** One entry of the JSON column `attack_steps_and_weaknesses`, whose shape the data model leaves open. */
 export interface AttackStep {
   description: string
 }
 
-export interface AttackPath {
-  id: string
-  item_definition_id: string
-  /** Display ID such as AP-01; not in the DB schema yet (as for assets). */
+export interface AttackPath extends Pick<Schemas['AttackPathBody'], 'id' | 'item_definition_id' | 'title' | 'is_partial_early_stage'> {
+  version?: number
+  /** Backend display_id, e.g. AP-1. */
   code: string
-  title: string
   analysis_approach: AnalysisApproach | null
-  is_partial_early_stage: boolean
-  /** Null while the column has no value yet. */
+  /** Null while the column has no value yet, or while its format is unsupported. */
   attack_steps_and_weaknesses: AttackStep[] | null
+  /** The backend holds steps in a format the view cannot edit; they must not be sent on save. */
+  unsupported_steps?: true
 }
 
 /** POST body: title, owning item and the threat scenarios the attack path realizes; the other fields follow on its page. */
@@ -30,10 +31,12 @@ export type AttackPathBody = Pick<AttackPath, 'item_definition_id' | 'title'> & 
 /** PATCH body: only the given fields change. */
 export type PatchAttackPathBody = Partial<Pick<AttackPath, 'title' | 'analysis_approach' | 'is_partial_early_stage' | 'attack_steps_and_weaknesses'>>
 
-export type AttackFeasibility = 'HIGH' | 'MEDIUM' | 'LOW' | 'VERY_LOW'
+export type AttackFeasibility = NonNullable<Schemas['AttackFeasibilityRatingBody']['feasibility_rating']>
 
 /** Attack-potential-based rating of an attack path; at most one per attack path [RQ-15-10]. */
 export interface AttackFeasibilityRating {
+  version?: number
+  rating_method?: Schemas['AttackFeasibilityRatingBody']['rating_method']
   id: string
   attack_path_id: string
   ap_elapsed_time: number | null
@@ -48,7 +51,7 @@ export interface AttackFeasibilityRating {
 }
 
 /** PUT body: replaces the stored rating. */
-export type AttackFeasibilityRatingBody = Omit<AttackFeasibilityRating, 'id' | 'attack_path_id'>
+export type AttackFeasibilityRatingBody = Omit<AttackFeasibilityRating, 'id' | 'attack_path_id' | 'version'>
 
 export interface AttackPathRelations {
   threatScenarios: EntityRef[]

@@ -58,7 +58,7 @@ export function CreateDamageScenarioDialog({ projectId, projectName, open, onOpe
   const itemError = itemMissing && !itemId
     ? (tree.isPending ? 'ui:itemsLoading' : tree.isError ? 'ui:loadItemsError' : 'ui:itemRequired')
     : undefined
-  const { data: assets } = useItemAssets(projectId, itemId)
+  const { data: assets } = useItemAssets(projectId, itemId, { enabled: open && Boolean(itemId) })
   const createDamageScenario = useCreateDamageScenario(projectId)
   // Created, but `onCreated` failed; trying again must not create a second one with the same name.
   const [unfinished, setUnfinished] = useState<DamageScenario>()
@@ -82,7 +82,7 @@ export function CreateDamageScenarioDialog({ projectId, projectName, open, onOpe
       throw error
     }
     setUnfinished(undefined)
-    return { name: scenario.title, path: entityPath(projectId, 'damage-scenarios', scenario.id) }
+    return { name: scenario.title, path: `${entityPath(projectId, 'damage-scenarios', scenario.id)}?${new URLSearchParams({ itemId: scenario.item_definition_id })}` }
   }
 
   async function create(name: string) {

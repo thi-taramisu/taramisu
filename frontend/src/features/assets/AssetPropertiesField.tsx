@@ -21,6 +21,8 @@ interface AssetPropertiesFieldProps {
   onChange: (property: CiaProperty, value: PropertyValue) => void
   relations: AssetRelations
   relationsPath: string
+  /** Whether the damage scenarios a property leads to are known; without the scenarios no usage is shown. */
+  showUsage?: boolean
 }
 
 function codes(entities: EntityRef[]) {
@@ -28,7 +30,7 @@ function codes(entities: EntityRef[]) {
 }
 
 /** Part of the Definition form ("Asset Definition" wireframe): the declared cybersecurity properties [RQ-15-02, WP-15-02]. */
-export function AssetPropertiesField({ idPrefix, value, onChange, relations, relationsPath }: AssetPropertiesFieldProps) {
+export function AssetPropertiesField({ idPrefix, value, onChange, relations, relationsPath, showUsage = true }: AssetPropertiesFieldProps) {
   const { t } = useTranslation()
   return (
     <fieldset className="overflow-hidden rounded-lg border">
@@ -45,7 +47,8 @@ export function AssetPropertiesField({ idPrefix, value, onChange, relations, rel
           // Removing a property would remove its links, so they are removed on the Relations tab first.
           const locked = current.declared && damageScenarios.length > 0
           const checkboxId = `${idPrefix}-${property}`
-          const usageId = `${checkboxId}-usage`
+          const usage = !current.declared || showUsage
+          const usageId = usage ? `${checkboxId}-usage` : undefined
           return (
             <li key={property} className="grid gap-x-4 gap-y-2 px-4 py-3 sm:grid-cols-[10rem_minmax(0,1fr)] sm:items-center">
               <div className="flex items-center gap-2">
@@ -75,22 +78,24 @@ export function AssetPropertiesField({ idPrefix, value, onChange, relations, rel
                     onChange={(event) => onChange(property, { ...current, description: event.target.value })}
                   />
                 )}
-                <p id={usageId} className="text-xs text-muted-foreground">
-                  {!current.declared ? (
-                    t('ui:assetPage.notDeclared')
-                  ) : damageScenarios.length === 0 ? (
-                    t('ui:assetPage.leadsToNothing')
-                  ) : (
-                    <>
-                      {threats.length > 0
-                        ? t('ui:assetPage.leadsToTargeted', { codes: codes(damageScenarios), threats: codes(threats) })
-                        : t('ui:assetPage.leadsTo', { codes: codes(damageScenarios) })}{' '}
-                      <Link to={relationsPath} className="underline">
-                        {t('ui:assetPage.removeLinksFirst')}
-                      </Link>
-                    </>
-                  )}
-                </p>
+                {usage && (
+                  <p id={usageId} className="text-xs text-muted-foreground">
+                    {!current.declared ? (
+                      t('ui:assetPage.notDeclared')
+                    ) : damageScenarios.length === 0 ? (
+                      t('ui:assetPage.leadsToNothing')
+                    ) : (
+                      <>
+                        {threats.length > 0
+                          ? t('ui:assetPage.leadsToTargeted', { codes: codes(damageScenarios), threats: codes(threats) })
+                          : t('ui:assetPage.leadsTo', { codes: codes(damageScenarios) })}{' '}
+                        <Link to={relationsPath} className="underline">
+                          {t('ui:assetPage.removeLinksFirst')}
+                        </Link>
+                      </>
+                    )}
+                  </p>
+                )}
               </div>
             </li>
           )

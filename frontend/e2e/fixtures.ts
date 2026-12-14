@@ -7,7 +7,10 @@ export const test = base.extend({
       route.fulfill({ json: { enabled: false } }),
     )
     await page.addInitScript(() => {
-      sessionStorage.setItem('taramisu.oidc.session', JSON.stringify({
+      const name = location.protocol === 'https:' ? '__Host-taramisu_browser_session' : 'taramisu_browser_session'
+      document.cookie = `${name}=e2e; Path=/; SameSite=Strict${location.protocol === 'https:' ? '; Secure' : ''}`
+      localStorage.setItem('taramisu.oidc.login', JSON.stringify({
+        id: 'e2e', renewedAt: Date.now(),
         tokens: {
           accessToken: 'e2e-session',
           refreshToken: null,

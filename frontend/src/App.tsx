@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import { SessionData, type SessionDataOptions } from './api/SessionData'
 import { useAuth } from './auth/useAuth'
 import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom'
+import { Toaster } from '@/components/ui/sonner'
 import { AssetDefinitionTab } from './features/assets/AssetDefinitionTab'
 import { AssetPage } from './features/assets/AssetPage'
 import { AssetRelationsTab } from './features/assets/AssetRelationsTab'
@@ -21,6 +22,7 @@ import { ItemPage } from './features/items/ItemPage'
 import { ItemRisksTab } from './features/items/ItemRisksTab'
 import { GeneralSettings } from './features/project-settings/GeneralSettings'
 import { MembersSettings } from './features/project-settings/MembersSettings'
+import { AssistantProvider } from './features/assistant/AssistantProvider'
 import { SearchProvider } from './features/search/SearchProvider'
 import { ThreatScenarioDefinitionTab } from './features/threat-scenarios/ThreatScenarioDefinitionTab'
 import { ThreatScenarioPage } from './features/threat-scenarios/ThreatScenarioPage'
@@ -49,15 +51,17 @@ const PAGES: Partial<Record<EntityType, ReactNode>> = {
   'attack-paths': <AttackPathPage />,
 }
 
-// Tabs that already have content, everything else renders a placeholder. Item tabs that list elements below the item
-// show the placeholder in projects that do not have those elements yet; risks are the risk values of threat scenarios.
+// Tabs that already have content, everything else renders a placeholder. Tabs built on elements a project does not
+// have yet show the placeholder there; risks are the risk values of threat scenarios.
 const TAB_CONTENT: Partial<Record<`${EntityType}/${string}`, ReactNode>> = {
   'items/': <ItemDefinitionTab />,
-  'items/assets': <AvailableElementsOnly tab="assets" type="assets"><ItemAssetsTab /></AvailableElementsOnly>,
-  'items/risks': <AvailableElementsOnly tab="risks" type="threat-scenarios"><ItemRisksTab /></AvailableElementsOnly>,
+  'items/assets': <ItemAssetsTab />,
+  'items/risks': <AvailableElementsOnly tab="risks" types={['threat-scenarios']}><ItemRisksTab /></AvailableElementsOnly>,
   'assets/': <AssetDefinitionTab />,
-  'assets/risks': <AssetRisksTab />,
-  'assets/relations': <AssetRelationsTab />,
+  'assets/risks': <AvailableElementsOnly tab="risks" types={['threat-scenarios']}><AssetRisksTab /></AvailableElementsOnly>,
+  'assets/relations': (
+    <AvailableElementsOnly tab="relations" types={['damage-scenarios', 'threat-scenarios']}><AssetRelationsTab /></AvailableElementsOnly>
+  ),
   'damage-scenarios/': <DamageScenarioDefinitionTab />,
   'damage-scenarios/impact': <DamageScenarioImpactTab />,
   'damage-scenarios/relations': <DamageScenarioRelationsTab />,
@@ -78,7 +82,7 @@ export default function App(props: SessionDataOptions) {
     <Routes>
       <Route path="/signed-out" element={<SignedOutPage />} />
       <Route path="/auth/callback" element={<AuthCallbackPage />} />
-      <Route element={<SessionData key={dataSession} {...props}><SearchProvider><Outlet /></SearchProvider></SessionData>}>
+      <Route element={<SessionData key={dataSession} {...props}><AssistantProvider><SearchProvider><Outlet /><Toaster /></SearchProvider></AssistantProvider></SessionData>}>
         <Route path="/design-sheet.html" element={<Navigate to="/design-system/colors" replace />} />
         <Route path="/design-system/colors" element={<ColorSchemesPage />} />
         <Route path="/design-system/colors/:schemeId" element={<ColorSchemesPage />} />

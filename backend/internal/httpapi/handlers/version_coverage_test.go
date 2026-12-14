@@ -31,9 +31,11 @@ var versionedOperations = []string{
 }
 
 // unversioned change records that have nothing to overwrite: a link has no fields besides its two
-// ends, an attachment cannot be edited, and deleting one that is already gone returns 404.
+// ends, an attachment cannot be edited, and deleting one that is already gone returns 404. A
+// favourite is a personal flag without fields; setting and removing it is idempotent.
 var unversioned = []string{
 	"delete-threat-damage-link", "delete-threat-attack-path-link", "delete-attachment",
+	"add-tara-project-favorite", "remove-tara-project-favorite",
 }
 
 // TestEveryChangeIsDeclaredForVersions makes adding a PUT, PATCH, or DELETE a conscious decision about

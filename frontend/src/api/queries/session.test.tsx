@@ -65,10 +65,25 @@ function renderSession(hold: () => Promise<unknown> = async () => {}, endStatus:
       session = { ...defaultAuthContext, status: endStatus, dataSession: auth.dataSession + 1 }
       setAuth(session)
     }
+    function signIn() {
+      session = signedIn
+      setAuth(signedIn)
+    }
+    // Another tab signed out and the next user signed in, while this tab saw neither the sign-out nor a reload.
+    function switchUser() {
+      session = { ...signedIn, dataSession: auth.dataSession + 1, user: { sub: 'user-2', name: 'Other', email: 'other@test' }, accessToken: 'other' }
+      setAuth(session)
+    }
     return (
       <AuthContext.Provider value={auth}>
         <button type="button" onClick={endSession}>
           End session
+        </button>
+        <button type="button" onClick={switchUser}>
+          Switch user
+        </button>
+        <button type="button" onClick={signIn}>
+          Sign in
         </button>
         <SessionData key={auth.dataSession} api={{ projects }} retry={false}>
           <Projects onClient={onClient} />
@@ -82,6 +97,8 @@ function renderSession(hold: () => Promise<unknown> = async () => {}, endStatus:
     firstClient,
     click: (name: string) => fireEvent.click(screen.getByRole('button', { name })),
     endSession: () => fireEvent.click(screen.getByRole('button', { name: 'End session' })),
+    switchUser: () => fireEvent.click(screen.getByRole('button', { name: 'Switch user' })),
+    signIn: () => fireEvent.click(screen.getByRole('button', { name: 'Sign in' })),
   }
 }
 
@@ -109,6 +126,30 @@ describe('session query cache', () => {
     expect(await screen.findByText('Battery Security')).toBeInTheDocument()
 
     endSession()
+
+    expect(screen.queryByText('Battery Security')).not.toBeInTheDocument()
+  })
+
+  it('loads again what failed while signed out once the browser signs in, in this tab or another', async () => {
+    const { endSession, signIn } = renderSession()
+    expect(await screen.findByText('Battery Security')).toBeInTheDocument()
+    endSession()
+    await settle()
+    expect(screen.queryByText('Battery Security')).not.toBeInTheDocument()
+
+    signIn()
+
+    expect(await screen.findByText('Battery Security')).toBeInTheDocument()
+  })
+
+  it('drops the loaded projects when another user signs in without a sign-out in between', async () => {
+    const otherUsersProjects = deferred()
+    let switched = false
+    const { switchUser } = renderSession(() => (switched ? otherUsersProjects.promise : Promise.resolve()))
+    expect(await screen.findByText('Battery Security')).toBeInTheDocument()
+
+    switched = true
+    switchUser()
 
     expect(screen.queryByText('Battery Security')).not.toBeInTheDocument()
   })
