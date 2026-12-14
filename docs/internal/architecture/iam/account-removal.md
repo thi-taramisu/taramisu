@@ -7,9 +7,9 @@ Status: proposal for [#474](https://github.com/thi-taramisu/taramisu/issues/474)
 - When a person leaves, an Authentik administrator **deletes** their account. Taramisu then removes the person's project
   roles and favourites on its own within about two hours ([deleted accounts](project-roles.md#deleted-accounts)).
 - People cannot delete their own account; they ask an administrator.
-- Before the account is deleted, the person hands over the Owner role in projects where they are the only Owner.
+- Before the account is deleted, the person hands over the Owner role in projects where they are the only user Owner.
 - Access ends at the latest 10 minutes after the account is deleted. Owners can end direct access at once by removing the
-  person's project roles; access through Authentik groups ends only with the account.
+  person's project roles; access through Authentik groups cannot end sooner.
 
 ## Delete or deactivate
 
@@ -19,10 +19,12 @@ Status: proposal for [#474](https://github.com/thi-taramisu/taramisu/issues/474)
 | Undo | Not possible | Reactivating restores sign-in; project roles and group memberships are kept unless someone removed them |
 | Sign-in and token renewal | End at once; access tokens already issued stay valid for up to 10 minutes | Same |
 | Data in Taramisu | Roles and favourites removed within about two hours; uploaded files stay without an uploader | Kept |
-| Name and email address in Authentik | Removed | Kept |
+| Name and email address in Authentik | Removed from the directory; Authentik's event log keeps them until its events expire (one year by default) | Kept |
 | Registering again | Possible, but as a new user without the previous projects; Owners add them again | Not possible: the username and email address stay reserved |
 
-Delete a deactivated account once it is clear the person does not return; Taramisu then follows as for any deleted account.
+A deactivated account looks like a registration awaiting approval, so note in the account why it was deactivated, so that it is
+not approved by mistake. Delete it once it is clear the person does not return; Taramisu then follows as for any deleted
+account.
 
 ## Why people cannot delete their own account
 
@@ -32,7 +34,7 @@ account deleted ask an administrator instead. No unenrollment flow is configured
 
 ## Steps
 
-1. Ask the person to make another user (not a group) Owner in every project where they are the only Owner. The members
+1. Ask the person to make another user (not a group) Owner in every project where they are the only user Owner. The members
    page in each project's settings shows who is Owner.
 2. If access must end at once, the projects' Owners remove the person's roles; this takes effect with the next request.
    Otherwise, and for access through Authentik groups, access ends within 10 minutes of the next step.

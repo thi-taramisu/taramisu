@@ -35,8 +35,9 @@ Actions that need no project role:
 
 - **Create a project**: every active user. The creator becomes Owner. Import creates a new project in the first version, so the
   same rule applies to importing.
-- **Approve accounts**: done by Authentik administrators ([registration flow](registration-flow.md)). Authentik administrators get
-  no automatic access to projects; there is no application-wide admin role in Taramisu.
+- **Approve and remove accounts**: done by Authentik administrators ([registration flow](registration-flow.md),
+  [removing a person](account-removal.md)). Authentik administrators get no automatic access to projects; there is no
+  application-wide admin role in Taramisu.
 
 Not covered yet: comments, reviews, and approvals. See [Open questions](#open-questions).
 
