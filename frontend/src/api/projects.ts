@@ -1,5 +1,4 @@
 import type { ApiClient } from './client'
-import { ApiError } from './errors'
 import { isExampleProject } from './mocks/data/headlamp'
 import { createExampleProjectApi } from './mocks/mockProjectApi'
 import { createMockProjectExtras, type MockProjectExtras } from './mocks/mockProjectExtras'
@@ -7,12 +6,13 @@ import type { Project } from './models/project'
 import type { components } from './schema'
 import type { ProjectService } from './services/projects'
 import { unwrap } from './unwrap'
+import { ifMatch, type Versioned } from './versions'
 
 // REAL: the project service on `/api/v1/projects`. Fields the backend does not have yet come from the
 // mocked extras (`./mocks/mockProjectExtras.ts`); the example project comes from the mock project API
 // until it lives in the backend (#250).
 
-type ProjectBody = components['schemas']['TaraProjectBody']
+type ProjectBody = components['schemas']['TaraProjectBody'] & Versioned
 
 export interface ProjectApiOptions {
   extras?: MockProjectExtras
@@ -30,24 +30,19 @@ export function createProjectApi(
   function toProject(body: ProjectBody): Project {
     return {
       id: body.id,
+      version: body.version,
       name: body.name,
       description: body.description ?? '',
       role: body.role,
       updatedAt: body.created_at,
+      archived: body.archived_at != null,
+      favorite: body.is_favorite,
       ...extras.get(body.id),
     }
   }
 
   const fetchProject = (projectId: string) =>
     unwrap(client.GET('/api/v1/projects/{id}', { params: { path: { id: projectId } } }))
-
-  /** Checks the backend's role, as the archive endpoints (#233) do; they are connected with #361. */
-  async function setOwnedExtras(projectId: string, archived: boolean) {
-    const body = await fetchProject(projectId)
-    if (body.role !== 'OWNER') throw new ApiError(403, 'Only owners can do this.')
-    extras.set(projectId, { archived })
-    return toProject(body)
-  }
 
   return {
     list: async () => {
@@ -64,11 +59,12 @@ export function createProjectApi(
       if (image) extras.set(body.id, { image: URL.createObjectURL(image) })
       return toProject(body)
     },
-    update: async (projectId, { name, description }) => {
+    update: async (projectId, { name, description }, version) => {
       if (isExampleProject(projectId)) return example.update(projectId, { name, description })
       const body = await unwrap(
         client.PATCH('/api/v1/projects/{id}', {
           params: { path: { id: projectId } },
+          headers: ifMatch(version),
           body: { name: name.trim(), description },
         }),
       )
@@ -76,14 +72,25 @@ export function createProjectApi(
     },
     setFavorite: async (projectId, favorite) => {
       if (isExampleProject(projectId)) return example.setFavorite(projectId, favorite)
-      // Favorites have no backend route yet, so nothing is sent.
-      extras.set(projectId, { favorite })
+      const params = { params: { path: { id: projectId } } }
+      await unwrap(favorite
+        ? client.PUT('/api/v1/projects/{id}/favorite', params)
+        : client.DELETE('/api/v1/projects/{id}/favorite', params))
     },
-    archive: (projectId) => (isExampleProject(projectId) ? example.archive(projectId) : setOwnedExtras(projectId, true)),
-    restore: (projectId) => (isExampleProject(projectId) ? example.restore(projectId) : setOwnedExtras(projectId, false)),
-    delete: async (projectId) => {
+    archive: async (projectId) => {
+      if (isExampleProject(projectId)) return example.archive(projectId)
+      return toProject(await unwrap(client.POST('/api/v1/projects/{id}/archive', { params: { path: { id: projectId } } })))
+    },
+    restore: async (projectId) => {
+      if (isExampleProject(projectId)) return example.restore(projectId)
+      return toProject(await unwrap(client.POST('/api/v1/projects/{id}/unarchive', { params: { path: { id: projectId } } })))
+    },
+    delete: async (projectId, version) => {
       if (isExampleProject(projectId)) return example.delete(projectId)
-      await unwrap(client.DELETE('/api/v1/projects/{id}', { params: { path: { id: projectId } } }))
+      await unwrap(client.DELETE('/api/v1/projects/{id}', {
+        params: { path: { id: projectId } },
+        headers: ifMatch(version),
+      }))
       extras.remove(projectId)
     },
   }

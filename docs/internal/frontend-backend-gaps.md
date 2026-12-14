@@ -8,6 +8,8 @@
 A feature counts as **missing** if the current frontend or the wireframes need it and the database or data model cannot support it today.
 Compared on 2026-11-08 against `main` at `ae76b8d`.
 
+Project transfer has since been implemented. See the [import and export guide](../external/user-guide/import-export.md).
+
 ## Missing Features
 
 | Category | Feature | Priority | Remark | Ticket |
@@ -17,7 +19,6 @@ Compared on 2026-11-08 against `main` at `ae76b8d`.
 | Project | Archive and restore, archived projects are read-only for all members | Medium | | #233 |
 | Project | (Optional) Default feasibility method setting for new attack paths | Low | | #235 |
 | Project | Delete a project (that may contain items) with all its content | High | | #236 |
-| Project | Export and import as a file | High | Concept ticket to be created | #242 |
 | Item | Supporting files, several per item | Medium | | #237 |
 | Item | Delete an item with its assets and scenarios | High | | #238 |
 | All elements | Store IDs for elements | High | | #239 |

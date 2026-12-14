@@ -1,4 +1,5 @@
-import { createContext, useContext, useMemo, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useMemo, useRef, type ReactNode } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { createApiClient, type ApiClient } from './client'
 import { createItemApi } from './items'
 import { createSearchApi } from './search'
@@ -16,8 +17,8 @@ import type { ThreatScenarioService } from './services/threatScenarios'
 import { useAuth } from '@/auth/useAuth'
 
 /**
- * Signed-in search, projects and items use the backend client. Signed-out search uses example data.
- * Tests can supply service implementations through `api`.
+ * App services for projects, items, assets, damage scenarios and attack paths. The example
+ * project stays mocked. Tests pass mocks through `api`.
  */
 export interface Api {
   client: ApiClient
@@ -41,28 +42,51 @@ export function ApiProvider({
   api?: Partial<Api>
   children: ReactNode
 }) {
-  const { status, accessToken, signOut } = useAuth()
-  // Created once, so the mocked parts of the projects survive a new token (and with it a new client).
+  const { getAccessToken, recoverSession, status, user } = useAuth()
+  const queryClient = useQueryClient()
+  const session = status === 'authenticated' ? user?.sub ?? 'authenticated' : null
+  const previousSession = useRef(session)
+
+  useEffect(() => {
+    const previous = previousSession.current
+    previousSession.current = session
+    if (previous === null || previous === session) return
+    const filter = {
+      predicate: (query: { queryKey: readonly unknown[] }) =>
+        query.queryKey[0] === 'projects' || query.queryKey[0] === 'project-list' || query.queryKey[0] === 'search',
+    }
+    // Cancel first so a late response cannot restore private data after logout or an account switch.
+    void queryClient.cancelQueries(filter)
+    // Reset also notifies mounted views; removing alone leaves their last result visible.
+    for (const query of queryClient.getQueryCache().findAll(filter)) query.reset()
+    queryClient.removeQueries(filter)
+  }, [session, queryClient])
+  // Created once, so the mocked parts of the projects survive a new client.
   const projectMocks = useMemo(
     () => ({ extras: createMockProjectExtras(), example: createExampleProjectApi() }),
     [],
   )
-  // Created once, so edits in the item mocks survive a new token (and with it a new project service).
+  // Created once, so edits in the item mocks survive a new project service.
   const defaultMocks = useMemo(() => createMockItemApi(), [])
 
   const client = useMemo(
     () =>
       api?.client ??
       createApiClient({
-        getToken: () => accessToken,
-        onUnauthorized: () => {
-          void signOut({ localOnly: true })
+        // The token at request time, renewed first if needed: requests must not send a replaced or expired one.
+        getToken: getAccessToken,
+        // An expired token, or one another tab has replaced, is renewed first; the failed queries then load again.
+        onUnauthorized: (rejectedToken) => {
+          void recoverSession(rejectedToken).then((recovered) => {
+            // Several requests may fail with the same token; queries already loading again are not restarted.
+            if (recovered) void queryClient.invalidateQueries(undefined, { cancelRefetch: false })
+          })
         },
       }),
-    [accessToken, api?.client, signOut],
+    [api?.client, getAccessToken, queryClient, recoverSession],
   )
   const defaultProjects = useMemo(() => createProjectApi(client, projectMocks), [client, projectMocks])
-  const defaultItems = useMemo(() => createItemApi(client, defaultMocks), [client, defaultMocks])
+  const defaultItems = useMemo(() => createItemApi(client, defaultMocks, queryClient), [client, defaultMocks, queryClient])
 
   const projects = api?.projects ?? defaultProjects
   const search = useMemo(

@@ -32,7 +32,7 @@ export function SearchDialog({ sessionId, open, projectId, onOpenChange, returnF
   const navigate = useNavigate()
   const { status, user } = useAuth()
   const projects = useQuery({
-    queryKey: ['search-projects', sessionId, status, user?.sub],
+    queryKey: ['search', 'projects', sessionId, status, user?.sub],
     queryFn: ({ signal }) => api.search.listProjects(signal),
     enabled: open,
     gcTime: 0,
@@ -84,10 +84,7 @@ export function SearchDialog({ sessionId, open, projectId, onOpenChange, returnF
   function choose(result: SearchResult) {
     if (searching) return
     onOpenChange(false)
-    const state = backendSearch && result.type !== 'projects'
-      ? { backendSearch: true, searchItemId: result.item?.id }
-      : null
-    navigate(searchResultPath(result), { state })
+    navigate(searchResultPath(result))
   }
 
   function changeQuery(value: string, completedType?: SearchType) {

@@ -10,7 +10,7 @@ const createService = () => createSearchApi(createApiClient({ baseUrl }))
 const projectIds = ['00000000-0000-4000-8000-000000000001', '00000000-0000-4000-8000-000000000002']
 const options = { signal: new AbortController().signal }
 
-beforeAll(() => server.listen({ onUnhandledRequest: 'error' }))
+beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
 afterEach(() => server.resetHandlers())
 afterAll(() => server.close())
 

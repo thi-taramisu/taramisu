@@ -364,7 +364,7 @@ describe('Main Page project management', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
-  it('toggles a favorite back and forth on quick clicks, before the requests finish', async () => {
+  it('disables the stars until a favorite is saved', async () => {
     const user = userEvent.setup()
     const projects = createMockProjectApi()
     const setFavorite = projects.setFavorite
@@ -379,13 +379,27 @@ describe('Main Page project management', () => {
 
     await screen.findByRole('button', { name: 'Add Vehicle Gateway to favorites' })
     const allProjects = screen.getByRole('heading', { name: 'All Projects' }).closest('section')!
-    await user.click(within(allProjects).getByRole('button', { name: 'Add Vehicle Gateway to favorites' }))
-    await user.click(within(allProjects).getByRole('button', { name: 'Remove Vehicle Gateway from favorites' }))
+    const favorites = screen.getByRole('heading', { name: 'Favorites' }).closest('section')!
+    const star = within(allProjects).getByRole('button', { name: 'Add Vehicle Gateway to favorites' })
+    await user.click(star)
+
+    // The star shows the new state at once, but a second click must not overtake the first request.
+    expect(star).toHaveAttribute('aria-pressed', 'true')
+    expect(star).toHaveAttribute('aria-disabled', 'true')
+    const card = within(favorites).getByRole('button', { name: 'Remove Vehicle Gateway from favorites' })
+    expect(card).toHaveAttribute('aria-disabled', 'true')
+    await user.click(star)
+    await user.click(card)
+    await user.click(within(allProjects).getByRole('button', { name: 'Remove Battery Security from favorites' }))
     request.release()
 
+    await waitFor(() => expect(star).toHaveAttribute('aria-disabled', 'false'))
+    expect(sent).toEqual([true])
+    expect(star).toHaveAttribute('aria-pressed', 'true')
+    expect(await projects.get('vehicle-gateway')).toMatchObject({ favorite: true })
+
+    await user.click(star)
     await waitFor(() => expect(sent).toEqual([true, false]))
-    expect(within(allProjects).getByRole('button', { name: 'Add Vehicle Gateway to favorites' }))
-      .toHaveAttribute('aria-pressed', 'false')
     expect(await projects.get('vehicle-gateway')).toMatchObject({ favorite: false })
   })
 

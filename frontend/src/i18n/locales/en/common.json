@@ -27,6 +27,7 @@
     "entityTabs": "{{type}} tabs",
     "expandElement": "Expand {{name}}",
     "collapseElement": "Collapse {{name}}",
+    "dropToDelete": "Drop here to delete {{name}}",
     "assetsWithCount": "Assets ({{count, number}})",
     "tabs": {
       "definition": "Definition",

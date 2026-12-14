@@ -14,6 +14,8 @@ Validates:
    when they are applied after ours.
 10. deploy/roll.sh, which deployments run, replacing the LLM service, API, frontend and docs containers under load
     without a failed request, also without traffic and after an interrupted update left a broken version running next to the working one.
+11. The MCP login through NGINX: the 401 names the metadata, the metadata names Authentik, and a login with the
+    local callback of MCP clients gives a token for the read tools.
 
 Timing assumptions (resolver valid=, fail_timeout=) are read from proxy/nginx.conf.
 Usage: stack_test.py [--self-check | TEST ...]
@@ -243,6 +245,18 @@ def oidc_pkce_login(
     redirect_uri: str,
 ) -> str:
     """Performs an OIDC Authorization Code + PKCE login flow against Authentik via NGINX."""
+    return oidc_pkce_tokens(base_url, client_id, username, password, redirect_uri)["access_token"]
+
+
+def oidc_pkce_tokens(
+    base_url: str,
+    client_id: str,
+    username: str,
+    password: str,
+    redirect_uri: str,
+    scope: str = "openid profile email",
+) -> dict[str, Any]:
+    """Logs in like oidc_pkce_login and returns the whole token response."""
     jar = CookieJar()
     opener = urllib.request.build_opener(LocalhostHTTPHandler(), urllib.request.HTTPCookieProcessor(jar))
     base = base_url.rstrip("/")
@@ -300,7 +314,7 @@ def oidc_pkce_login(
         "client_id": client_id,
         "response_type": "code",
         "redirect_uri": redirect_uri,
-        "scope": "openid profile email",
+        "scope": scope,
         "code_challenge": challenge,
         "code_challenge_method": "S256",
         "state": state,
@@ -347,7 +361,7 @@ def oidc_pkce_login(
 
     if "access_token" not in token_res:
         raise RuntimeError(f"No access_token found in token response: {token_res}")
-    return token_res["access_token"]
+    return token_res
 
 
 def shown_login_title(base_url: str) -> str:
@@ -753,10 +767,105 @@ class TokenClaimsTest(unittest.TestCase):
         self.assertIn(validity, (599, 600), f"Expected token validity to be 600s (10 min), got {validity}s")
 
 
+def refresh_tokens(base_url: str, client_id: str, refresh_token: str) -> tuple[int, dict[str, Any]]:
+    """Renews a login at Authentik's token endpoint; returns the status and the JSON body, also for errors."""
+    req = urllib.request.Request(
+        f"{base_url.rstrip('/')}/auth/application/o/token/",
+        data=urllib.parse.urlencode({
+            "grant_type": "refresh_token",
+            "client_id": client_id,
+            "refresh_token": refresh_token,
+        }).encode("utf-8"),
+        headers={"Content-Type": "application/x-www-form-urlencoded"},
+        method="POST",
+    )
+    try:
+        with HTTP_OPENER.open(req, timeout=20) as resp:
+            return resp.status, json.loads(resp.read().decode("utf-8"))
+    except urllib.error.HTTPError as e:
+        return e.code, json.loads(e.read().decode("utf-8") or "{}")
+
+
+# Authentik's default for refresh_token_reuse_grace_period, which iam/blueprints/taramisu.yaml does not change.
+REFRESH_REUSE_GRACE_SECONDS = 30
+
+
+class RefreshTokenReuseTest(unittest.TestCase):
+    def test_provider_ends_logins_on_reuse(self) -> None:
+        """Our blueprint turns reuse detection on: Authentik 2026.11 only does so for providers created on it, not on upgrade."""
+        result = run_compose(
+            "exec", "-T", "authentik-db", "psql", "-U", "authentik", "-d", "authentik", "-Atc",
+            "SELECT p.refresh_token_revoke_family_on_reuse FROM authentik_providers_oauth2_oauth2provider p"
+            " JOIN authentik_core_provider c ON c.id = p.provider_ptr_id WHERE c.name = 'Taramisu'",
+        )
+        self.assertEqual(result.stdout.strip(), "t")
+
+    def test_reused_refresh_token_ends_the_login(self) -> None:
+        """Authentik ends a login whose renewed refresh token is used again, so the tabs renew their shared login one at a time."""
+        tokens = oidc_pkce_tokens(
+            STACK.base_url, STACK.client_id, "dev", STACK.dev_password, f"{STACK.base_url}/auth/callback",
+            scope="openid profile email offline_access",
+        )
+        first = tokens["refresh_token"]
+        status, renewed = refresh_tokens(STACK.base_url, STACK.client_id, first)
+        self.assertEqual(status, 200, f"Renewing a fresh login failed: {renewed}")
+        self.assertNotEqual(renewed.get("refresh_token"), first, "Authentik did not rotate the refresh token")
+
+        time.sleep(REFRESH_REUSE_GRACE_SECONDS + 1)
+        status, body = refresh_tokens(STACK.base_url, STACK.client_id, first)
+        self.assertEqual((status, body.get("error")), (400, "invalid_grant"), "Reusing a renewed token was accepted")
+        status, body = refresh_tokens(STACK.base_url, STACK.client_id, renewed["refresh_token"])
+        self.assertEqual(
+            (status, body.get("error")), (400, "invalid_grant"),
+            "The reuse did not end the login: its newest refresh token still works",
+        )
+
+
 class ProvisioningTest(unittest.TestCase):
     def test_login_shows_branding_title(self) -> None:
         """Authentik's own blueprints reset the title when they are applied after ours, as on a first start (#344)."""
         self.assertEqual(shown_login_title(STACK.base_url), read_login_title())
+
+
+def mcp_request(base_url: str, method: str, token: str | None = None) -> tuple[int, Any, dict | str]:
+    """Sends a JSON-RPC request to the MCP endpoint through NGINX; returns status, headers and body."""
+    body = json.dumps({"jsonrpc": "2.0", "id": 1, "method": method}).encode("utf-8")
+    req = urllib.request.Request(f"{base_url}/api/v1/mcp", data=body, method="POST", headers={
+        "Content-Type": "application/json", "Accept": "application/json, text/event-stream",
+    })
+    if token is not None:
+        req.add_header("Authorization", f"Bearer {token}")
+    try:
+        with HTTP_OPENER.open(req, timeout=10) as resp:
+            return resp.status, resp.headers, decode_body(resp.read().decode("utf-8"))
+    except urllib.error.HTTPError as e:
+        return e.code, e.headers, decode_body(e.read().decode("utf-8", errors="replace"))
+
+
+class MCPTest(unittest.TestCase):
+    def test_login_discovery(self) -> None:
+        """Verifies that an MCP client without a token finds the Authentik login through NGINX (#448)."""
+        status, headers, _ = mcp_request(STACK.base_url, "tools/list")
+        self.assertEqual(status, 401)
+        metadata_url = f"{STACK.base_url}/.well-known/oauth-protected-resource/api/v1/mcp"
+        self.assertIn(f'resource_metadata="{metadata_url}"', headers.get("WWW-Authenticate", ""))
+
+        with HTTP_OPENER.open(metadata_url, timeout=10) as resp:
+            metadata = json.loads(resp.read().decode("utf-8"))
+        self.assertEqual(metadata["resource"], f"{STACK.base_url}/api/v1/mcp")
+        self.assertEqual(metadata["authorization_servers"], [STACK.payload["iss"]])
+        # Without the 404, the frontend's index page would look like metadata to MCP clients.
+        status, _ = query_proxy(STACK.base_url, path="/.well-known/oauth-authorization-server/auth/application/o/taramisu")
+        self.assertEqual(status, 404)
+
+    def test_login_with_local_callback(self) -> None:
+        """Verifies that Authentik accepts the local callback of MCP clients and that the token reads the tools."""
+        token = oidc_pkce_login(STACK.base_url, STACK.client_id, "dev", STACK.dev_password, "http://localhost:33418/callback")
+        status, _, body = mcp_request(STACK.base_url, "tools/list", token)
+        self.assertEqual(status, 200, body)
+        tools = body["result"]["tools"]
+        self.assertIn("list_projects", [t["name"] for t in tools])
+        self.assertTrue(all(t["annotations"]["readOnlyHint"] for t in tools), "every MCP tool must be read-only")
 
 
 class MultiReplicaFailoverTest(unittest.TestCase):
@@ -1020,6 +1129,8 @@ def build_suite(names: list[str]) -> unittest.TestSuite | None:
         return unittest.TestSuite([
             loader.loadTestsFromTestCase(TokenClaimsTest),
             loader.loadTestsFromTestCase(ProvisioningTest),
+            loader.loadTestsFromTestCase(RefreshTokenReuseTest),
+            loader.loadTestsFromTestCase(MCPTest),
             loader.loadTestsFromTestCase(MultiReplicaFailoverTest),
             loader.loadTestsFromTestCase(RollingDeployTest),
         ])

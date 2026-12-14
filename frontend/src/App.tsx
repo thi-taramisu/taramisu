@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import type { ReactNode } from 'react'
 import { Navigate, Route, Routes } from 'react-router-dom'
+import { Toaster } from '@/components/ui/sonner'
 import { AssetDefinitionTab } from './features/assets/AssetDefinitionTab'
 import { AssetPage } from './features/assets/AssetPage'
 import { AssetRelationsTab } from './features/assets/AssetRelationsTab'
@@ -46,21 +47,26 @@ const PAGES: Partial<Record<EntityType, ReactNode>> = {
   'attack-paths': <AttackPathPage />,
 }
 
-// Tabs that already have content, everything else renders a placeholder. Item tabs that list elements below the item
-// show the placeholder in projects that do not have those elements yet; risks are the risk values of threat scenarios.
+// Tabs that already have content, everything else renders a placeholder. Tabs built on elements a project does not
+// have yet show the placeholder there; risks are the risk values of threat scenarios for the impact ratings of their
+// damage scenarios.
 const TAB_CONTENT: Partial<Record<`${EntityType}/${string}`, ReactNode>> = {
   'items/': <ItemDefinitionTab />,
-  'items/assets': <AvailableElementsOnly tab="assets" type="assets"><ItemAssetsTab /></AvailableElementsOnly>,
-  'items/risks': <AvailableElementsOnly tab="risks" type="threat-scenarios"><ItemRisksTab /></AvailableElementsOnly>,
+  'items/assets': <ItemAssetsTab />,
+  'items/risks': <AvailableElementsOnly tab="risks" types={['damage-scenarios', 'threat-scenarios']}><ItemRisksTab /></AvailableElementsOnly>,
   'assets/': <AssetDefinitionTab />,
-  'assets/risks': <AssetRisksTab />,
-  'assets/relations': <AssetRelationsTab />,
+  'assets/risks': <AvailableElementsOnly tab="risks" types={['damage-scenarios', 'threat-scenarios']}><AssetRisksTab /></AvailableElementsOnly>,
+  'assets/relations': (
+    <AvailableElementsOnly tab="relations" types={['damage-scenarios', 'threat-scenarios']}><AssetRelationsTab /></AvailableElementsOnly>
+  ),
   'damage-scenarios/': <DamageScenarioDefinitionTab />,
   'damage-scenarios/impact': <DamageScenarioImpactTab />,
   'damage-scenarios/relations': <DamageScenarioRelationsTab />,
   'threat-scenarios/': <ThreatScenarioDefinitionTab />,
-  'threat-scenarios/risks': <ThreatScenarioRisksTab />,
-  'threat-scenarios/relations': <ThreatScenarioRelationsTab />,
+  'threat-scenarios/risks': <AvailableElementsOnly tab="risks" types={['damage-scenarios']}><ThreatScenarioRisksTab /></AvailableElementsOnly>,
+  'threat-scenarios/relations': (
+    <AvailableElementsOnly tab="relations" types={['damage-scenarios', 'attack-paths']}><ThreatScenarioRelationsTab /></AvailableElementsOnly>
+  ),
   'attack-paths/': <AttackPathDefinitionTab />,
   'attack-paths/rating': <AttackPathRatingTab />,
   'attack-paths/relations': <AttackPathRelationsTab />,
@@ -100,6 +106,7 @@ export default function App() {
         </Route>
         <Route path="*" element={<NotFoundPage />} />
       </Routes>
+      <Toaster />
     </SearchProvider>
   )
 }

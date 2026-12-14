@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { setupServer } from 'msw/node'
@@ -18,41 +18,42 @@ const server = setupServer(
 )
 const project = { id: 'bba681c8-9bf4-45f8-8c06-93cd634c4671', name: 'Battery' }
 
-beforeAll(() => server.listen({ onUnhandledRequest: 'error' }))
+beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
 afterEach(() => server.resetHandlers())
 afterAll(() => server.close())
 
 function renderSearch(projectId: string) {
   const user = userEvent.setup()
+  const queries = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   render(
     <AuthContext.Provider value={{ ...defaultAuthContext, status: 'authenticated' }}>
-      <ApiProvider api={{ client: createApiClient({ baseUrl }) }}>
-        <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <QueryClientProvider client={queries}>
+        <ApiProvider api={{ client: createApiClient({ baseUrl }) }}>
           <MemoryRouter><Routes>
             <Route path="/" element={<SearchDialog sessionId={1} open projectId={projectId} onOpenChange={() => {}} returnFocus={() => {}} />} />
             <Route path="*" element={<App />} />
           </Routes></MemoryRouter>
-        </QueryClientProvider>
-      </ApiProvider>
+        </ApiProvider>
+      </QueryClientProvider>
     </AuthContext.Provider>,
   )
-  return user
+  return { user, queries }
 }
 
 it.each(['projects', 'items', 'assets', 'attack-paths', 'damage-scenarios', 'threat-scenarios'])('opens the backend %s result from a later page', async (type) => {
   const id = type === 'projects' ? project.id : '36b33ebb-085c-4093-a20d-2b109132de61'
+  const item = { id: type === 'items' ? id : 'parent', name: 'Live item', display_id: 'IT-1', version: 1, tara_project_id: project.id }
+  const element = { id, name: 'Live element', title: 'Live element', version: 1, item_definition_id: item.id }
+  const items = baseUrl + '/api/v1/projects/' + project.id + '/item-definitions'
+  const children = baseUrl + '/api/v1/item-definitions/' + item.id
   server.use(
-    http.get(baseUrl + '/api/v1/projects/' + project.id, () => HttpResponse.json({ ...project, name: 'Live project' })),
-    http.get(baseUrl + '/api/v1/projects/' + project.id + '/item-definitions/' + (type === 'items' ? id : 'parent'),
-      () => HttpResponse.json({ id: type === 'items' ? id : 'parent', name: 'Live item' })),
-    http.get(baseUrl + '/api/v1/item-definitions/parent/' + type + '/' + id,
-      () => HttpResponse.json({ id, name: 'Live element', title: 'Live element' })),
-    http.get(baseUrl + '/api/v1/projects/' + project.id + '/export', () => {
-      expect(type).toBe('threat-scenarios')
-      return HttpResponse.json({ project, items: [{ id: 'unrelated' }, {
-        id: 'parent', threat_scenarios: [{ id, title: 'Live element' }],
-      }] })
-    }),
+    http.get(baseUrl + '/api/v1/projects/' + project.id, () => HttpResponse.json({ ...project, role: 'EDITOR' })),
+    http.get(items, () => HttpResponse.json([item])),
+    http.get(items + '/' + item.id, () => HttpResponse.json(item)),
+    http.get(children + '/:collection', ({ params }) => HttpResponse.json(params.collection === type ? [element] : [])),
+    http.get(children + '/' + type + '/' + id, () => HttpResponse.json(element)),
+    http.get(children + '/:collection/:id/:relation', () => HttpResponse.json([])),
+    http.get(baseUrl + '/api/v1/threat-scenarios/:id/risks', () => HttpResponse.json([])),
     http.get(baseUrl + '/api/v1/projects', () => HttpResponse.json([project])),
     http.get(baseUrl + '/api/v1/search', ({ request }) => {
       const params = new URL(request.url).searchParams
@@ -65,21 +66,24 @@ it.each(['projects', 'items', 'assets', 'attack-paths', 'damage-scenarios', 'thr
       })
     }),
   )
-  const user = renderSearch(project.id)
+  const { user, queries } = renderSearch(project.id)
   await screen.findByRole('button', { name: 'Remove Battery filter' })
   await user.type(screen.getByRole('combobox'), 'Battery')
   await user.click(await screen.findByRole('button', { name: /load more/i }))
   await user.click(await screen.findByRole('option', { name: /Battery match/ }))
+  expect(await screen.findByRole('navigation', { name: 'Project elements' })).toBeInTheDocument()
   const destination = type === 'projects'
-    ? await screen.findByRole('navigation', { name: 'Project elements' })
+    ? await screen.findByText(project.name)
     : await screen.findByRole('heading', { name: type === 'items' ? 'Live item' : 'Live element' })
   expect(destination).toBeInTheDocument()
+  await waitFor(() => expect(queries.isFetching()).toBe(0))
 })
 
 it('searches from an example workspace even when the project directory fails', async () => {
   let searches = 0
   server.use(
     http.get(baseUrl + '/api/v1/projects/' + project.id, () => HttpResponse.json(project)),
+    http.get(baseUrl + '/api/v1/projects/' + project.id + '/item-definitions', () => HttpResponse.json([])),
     http.get(baseUrl + '/api/v1/projects', () => new HttpResponse(null, { status: 500 })),
     http.get(baseUrl + '/api/v1/search', ({ request }) => {
       const params = new URL(request.url).searchParams
@@ -89,7 +93,7 @@ it('searches from an example workspace even when the project directory fails', a
       return HttpResponse.json({ results: [{ ...project, project, type: 'projects', display_id: null }], total: 1, next_offset: null })
     }),
   )
-  const user = renderSearch('07e5803a-42d6-48f7-be7a-80b391a4cf41')
+  const { user } = renderSearch('07e5803a-42d6-48f7-be7a-80b391a4cf41')
   await screen.findByText('Enter a name, title, or display ID to search.')
   await screen.findByText('Project filters could not be loaded.')
   const input = screen.getByRole('combobox')
@@ -116,7 +120,7 @@ it('searches across live projects when the workspace UUID belongs only to a mock
       return HttpResponse.json({ results: [{ ...project, project, type: 'projects', display_id: null }], total: 1, next_offset: null })
     }),
   )
-  const user = renderSearch('07e5803a-42d6-48f7-be7a-80b391a4cf41')
+  const { user } = renderSearch('07e5803a-42d6-48f7-be7a-80b391a4cf41')
   await user.type(screen.getByRole('combobox'), 'Battery')
   expect(await screen.findByRole('option', { name: /Battery/ })).toBeInTheDocument()
 })
@@ -128,11 +132,11 @@ it('closes the search session when authentication expires', async () => {
   const queries = new QueryClient()
   function app(status: 'authenticated' | 'unauthenticated') {
     return <AuthContext.Provider value={{ ...defaultAuthContext, status }}>
-      <ApiProvider api={{ client }}>
-        <QueryClientProvider client={queries}>
+      <QueryClientProvider client={queries}>
+        <ApiProvider api={{ client }}>
           <MemoryRouter><SearchProvider><main /></SearchProvider></MemoryRouter>
-        </QueryClientProvider>
-      </ApiProvider>
+        </ApiProvider>
+      </QueryClientProvider>
     </AuthContext.Provider>
   }
   const view = render(app('authenticated'))

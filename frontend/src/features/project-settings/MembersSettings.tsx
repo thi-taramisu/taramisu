@@ -1,43 +1,100 @@
-import { useTranslation } from 'react-i18next'
 import { useState } from 'react'
+import { Navigate, useOutletContext, useParams } from 'react-router-dom'
+import { useTranslation } from 'react-i18next'
 import { CircleX } from 'lucide-react'
+import { useProjectMembers } from '@/api/queries/projectMembers'
+import { memberLabel, type Member } from '@/api/projectMembers'
+import { useProject } from '@/api/queries/projects'
+import { ApiError, isNotFound, isUnauthorized } from '@/api/errors'
+import { SignInPrompt } from '@/auth/SignInPrompt'
+import { exampleProject } from '@/api/mocks/data/headlamp'
+import { useAuth } from '@/auth/useAuth'
 import { Button } from '@/components/ui/button'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { PROJECT_ROLES, type ProjectMemberRole } from './roles'
 import { AddMemberDialog } from './AddMemberDialog'
-import { headlampMembers } from '../../api/mocks/data/projectSettings'
-import type { Member, ProjectRole } from '../../api/models/project'
-import { PROJECT_ROLES } from './roles'
 import { RemoveMemberDialog } from './RemoveMemberDialog'
 
+export interface MembershipAccessCheck {
+  checkingRemoval: boolean
+  setCheckingRemoval: (checking: boolean) => void
+}
+
 function isLastOwner(member: Member, members: Member[]) {
-  return member.role === 'OWNER' && members.filter((m) => m.role === 'OWNER').length === 1
+  return member.type === 'user' && member.role === 'OWNER' &&
+    members.filter((m) => m.type === 'user' && m.role === 'OWNER').length === 1
+}
+
+function LoadError({ message, retry }: { message: string; retry: () => void }) {
+  const { t } = useTranslation()
+  return <div role="alert">{message} <Button variant="outline" onClick={retry}>{t('ui:retry')}</Button></div>
+}
+
+function accessDenied(error: unknown) {
+  return error instanceof ApiError && [401, 403, 404].includes(error.status)
 }
 
 export function MembersSettings() {
   const { t } = useTranslation()
-  const [members, setMembers] = useState<Member[]>(headlampMembers)
+  const { projectId = '' } = useParams()
+  const { user } = useAuth()
+  const project = useProject(projectId)
+  return (
+    <section className="space-y-4">
+      <h1 className="text-lg font-semibold">{t('navigation.members')}</h1>
+      {projectId === exampleProject.id ? <p>{t('ui:exampleMembersHint')}</p>
+        : !user || isUnauthorized(project.error) ? <SignInPrompt>{t('ui:signInToSeeThisProject')}</SignInPrompt>
+        : project.isPending ? <p>{t('ui:loadingProject')}</p>
+        : <>
+          {project.isError && <LoadError message={project.error.message || t('ui:theProjectCouldNotBeLoaded')} retry={() => void project.refetch()} />}
+          {project.data && !accessDenied(project.error) && <MemberList key={JSON.stringify([user.sub, projectId])} projectId={projectId} owner={!project.isError && project.data.role === 'OWNER'} />}
+        </>}
+    </section>
+  )
+}
+
+function MemberList({ projectId, owner }: { projectId: string; owner: boolean }) {
+  const { t } = useTranslation()
+  const { checkingRemoval, setCheckingRemoval } = useOutletContext<MembershipAccessCheck>()
+  const { hasProjectAccess, add, write, list, identity, userId, savedRefreshError } = useProjectMembers(projectId)
   const [memberToRemove, setMemberToRemove] = useState<Member | null>(null)
-
-  function changeRole(id: string, role: ProjectRole) {
-    setMembers((prev) => prev.map((m) => (m.id === id && !isLastOwner(m, prev) ? { ...m, role } : m)))
-  }
-
-  function remove(member: Member) {
-    setMembers((prev) => (isLastOwner(member, prev) ? prev : prev.filter((m) => m.id !== member.id)))
+  function removeMember(member: Member) {
     setMemberToRemove(null)
+    if (!userId || member.user_id !== userId) {
+      write.mutate({ member })
+      return
+    }
+    setCheckingRemoval(true)
+    write.mutate({ member }, {
+      onError: () => setCheckingRemoval(false),
+      onSuccess: () => { if (hasProjectAccess()) setCheckingRemoval(false) },
+    })
   }
-
+  const loadError = list.isError && <>
+    {list.error === savedRefreshError && <output>{t('ui:membersChangeSaved')}</output>}
+    <LoadError message={list.error.message || t('ui:membersLoadError')} retry={() => void list.refetch()} />
+  </>
+  if (checkingRemoval && isNotFound(list.error)) return <Navigate to="/projects" replace />
+  if (list.isPending) return <p>{t('ui:loading')}</p>
+  if (!list.data || accessDenied(list.error)) return loadError
+  const members = list.data
+  // When names repeat, identify every row by its unique assignment ID. A display name
+  // can itself contain a parenthesized ID, so mixing raw and suffixed labels is ambiguous.
+  const showAssignmentIds = new Set(members.map((member) => memberLabel(member, t))).size < members.length
+  function assignmentLabel(member: Member) {
+    const label = memberLabel(member, t)
+    return showAssignmentIds ? `${label} (${member.id})` : label
+  }
+  const busy = add.isPending || write.isPending || list.isError
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between gap-4">
-        <h1 className="text-lg font-semibold">{t('navigation.members')}</h1>
-        <AddMemberDialog
-          onAdd={(member) =>
-            setMembers((prev) => [...prev, { ...member, id: crypto.randomUUID(), added: new Date().toISOString().slice(0, 10) }])
-          }
-        />
-      </div>
+      {loadError}
+      {!owner && !userId && identity.isError && <div role="alert">
+        {t('ui:memberIdentityUnavailable')} <Button variant="outline" onClick={() => void identity.refetch()}>{t('ui:retry')}</Button>
+      </div>}
+      {write.isError && <p role="alert">{write.error.message || t('ui:theChangeCouldNotBeSavedPleaseTryAgain')}</p>}
+      {owner && <AddMemberDialog disabled={busy} add={add} onSubmit={write.reset} />}
       <Table>
         <TableHeader>
           <TableRow>
@@ -52,13 +109,16 @@ export function MembersSettings() {
         <TableBody>
           {members.map((member) => (
             <TableRow key={member.id}>
-              <TableCell className="font-medium">{member.email}</TableCell>
+              <TableCell className="font-medium">{assignmentLabel(member)}</TableCell>
               <TableCell>
                 <NativeSelect
-                  aria-label={t('ui:memberRole', { email: member.email })}
+                  aria-label={t('ui:memberRole', { email: assignmentLabel(member) })}
                   value={member.role}
-                  disabled={isLastOwner(member, members)}
-                  onChange={(event) => changeRole(member.id, event.target.value as ProjectRole)}
+                  disabled={!owner || busy || isLastOwner(member, members)}
+                  onChange={(event) => {
+                    const role = event.currentTarget.value as ProjectMemberRole
+                    write.mutate({ member, role })
+                  }}
                 >
                   {PROJECT_ROLES.map(({ value, label }) => (
                     <NativeSelectOption key={value} value={value}>
@@ -68,14 +128,14 @@ export function MembersSettings() {
                 </NativeSelect>
               </TableCell>
               <TableCell>
-                <time dateTime={member.added}>{member.added}</time>
+                <time dateTime={member.assigned_at}>{member.assigned_at.slice(0, 10)}</time>
               </TableCell>
               <TableCell className="text-right">
                 <Button
                   variant="ghost"
                   size="icon"
-                  aria-label={t('ui:removeNamed', { name: member.email })}
-                  disabled={isLastOwner(member, members)}
+                  aria-label={t('ui:removeNamed', { name: assignmentLabel(member) })}
+                  disabled={(!owner && (!userId || member.user_id !== userId)) || busy || isLastOwner(member, members)}
                   onClick={() => setMemberToRemove(member)}
                 >
                   <CircleX aria-hidden="true" />
@@ -86,7 +146,7 @@ export function MembersSettings() {
         </TableBody>
       </Table>
       <p className="text-sm text-muted-foreground">{t('ui:ownerRequired')}</p>
-      <RemoveMemberDialog member={memberToRemove} onCancel={() => setMemberToRemove(null)} onConfirm={remove} />
+      <RemoveMemberDialog label={memberToRemove ? assignmentLabel(memberToRemove) : ''} member={memberToRemove} onCancel={() => setMemberToRemove(null)} onConfirm={removeMember} />
     </div>
   )
 }

@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import { useParams } from 'react-router-dom'
-import { exampleProject } from '../../api/mocks/data/headlamp'
 import type { AttackPath } from '../../api/models/attackPath'
+import { useProject } from '../../api/queries/projects'
 import { useAttackPath, useAttackPathRelations, useItemThreatScenarios, useSetAttackPathThreatLink } from '../../api/queries/items'
 import { RelationSection } from '../relations/RelationSection'
 import { RelationsQueryStatus } from '../relations/RelationsQueryStatus'
@@ -20,6 +20,7 @@ export function AttackPathRelationsTab() {
 function Relations({ projectId, path }: { projectId: string; path: AttackPath }) {
   const { t } = useTranslation()
   const relations = useAttackPathRelations(projectId, path.id)
+  const projectName = useProject(projectId).data?.name ?? ''
   // Links stay within the item that owns the attack path.
   const itemThreats = useItemThreatScenarios(projectId, path.item_definition_id)
   const link = useSetAttackPathThreatLink(projectId, path.id)
@@ -49,7 +50,7 @@ function Relations({ projectId, path }: { projectId: string; path: AttackPath })
           <CreateThreatScenarioDialog
             {...dialog}
             projectId={projectId}
-            projectName={exampleProject.name}
+            projectName={projectName}
             lockedItemId={path.item_definition_id}
             onCreated={(created) => link.mutateAsync({ id: created.id, linked: true })}
             onCreatedError={(created) => t('ui:createdLinkError', { code: formatEntityId(created.code) })}

@@ -1,0 +1,8 @@
+services:
+  k6:
+    image: grafana/k6:2.4.0
+    network_mode: ${K6_NETWORK_MODE:-bridge}
+    environment:
+      - BASE_URL
+      - API_TOKEN
+    command: ["run", "-"]

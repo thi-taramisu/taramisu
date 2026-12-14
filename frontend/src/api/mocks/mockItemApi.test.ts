@@ -271,6 +271,18 @@ describe('createMockItemApi', () => {
       await expect(api.threatScenarios.update(project, 'ts-01', { title: ' ' })).rejects.toMatchObject({ status: 422 })
     })
 
+    it('deletes a threat scenario with its links, so its attack paths become unassigned', async () => {
+      const api = createMockItemApi()
+
+      await api.threatScenarios.delete(project, 'ts-01')
+
+      await expect(api.threatScenarios.get(project, 'ts-01')).rejects.toMatchObject({ status: 404 })
+      expect((await treeBelow(api, 'a-01'))![0].children).toBeUndefined()
+      expect((await api.damageScenarios.relations(project, 'ds-01')).threatScenarios).toEqual([])
+      expect((await unassigned(api)).map((node) => node.code)).toEqual(expect.arrayContaining(['AP-1', 'AP-2']))
+      await expect(api.threatScenarios.delete(project, 'ts-01')).rejects.toMatchObject({ status: 404 })
+    })
+
     it('returns 404 for unknown threat scenarios and other projects', async () => {
       const { threatScenarios } = createMockItemApi()
 
@@ -556,6 +568,22 @@ describe('mock asset service', () => {
       status: 409,
     })
     expect(await api.assets.get(project, 'a-01')).toMatchObject({ name: 'Headlamp on/off command', properties: [{ property: 'I' }, { property: 'A' }] })
+  })
+
+  it('deletes an asset with its links, tree nodes and risk rows', async () => {
+    const api = createMockItemApi()
+    const [scenario] = (await api.content.damageScenarios(project, 'i-01'))
+    const linkedBefore = await api.damageScenarios.relations(project, scenario.id)
+    expect(linkedBefore.assets.map((asset) => asset.id)).toContain('a-01')
+
+    await api.assets.delete(project, 'a-01')
+
+    await expect(api.assets.get(project, 'a-01')).rejects.toMatchObject({ status: 404 })
+    expect(JSON.stringify(await api.content.children(project, 'i-01'))).not.toContain('"a-01"')
+    expect((await api.content.assets(project, 'i-01')).map((asset) => asset.id)).not.toContain('a-01')
+    expect((await api.content.risks(project, 'i-01')).map((group) => group.asset.id)).not.toContain('a-01')
+    expect((await api.damageScenarios.relations(project, scenario.id)).assets.map((asset) => asset.id)).not.toContain('a-01')
+    await expect(api.assets.delete(project, 'a-01')).rejects.toMatchObject({ status: 404 })
   })
 
   it('derives the relations from the damage scenario links and the threat targets', async () => {

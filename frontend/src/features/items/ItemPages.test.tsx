@@ -474,40 +474,44 @@ describe('review findings', () => {
 })
 
 describe('project from the backend', () => {
-  // Only items are connected for real projects so far; the example project keeps its mocked content (#250).
   const battery = '/projects/battery-security'
 
-  it('opens the workspace with the items of the project and offers only Item in the "+ New" menu', async () => {
+  it('opens the workspace with the items of the project and offers every element type in the "+ New" menu', async () => {
     const api = createMockItemApi()
     const item = await api.items.create('battery-security', { name: 'Battery ECU', scope_type: 'ITEM' })
     const { user } = renderApp(battery, api)
 
     expect(await within(tree()).findByRole('link', { name: 'Battery ECU' })).toHaveAttribute('href', `${battery}/items/${item.id}`)
     await user.click(within(tree()).getByRole('button', { name: 'New' }))
-    expect(screen.getAllByRole('menuitem').map((entry) => entry.textContent)).toEqual(['Item'])
+    expect(screen.getAllByRole('menuitem').map((entry) => entry.textContent)).toEqual(['Item', 'Asset', 'Damage Scenario', 'Threat Scenario', 'Attack Path'])
   })
 
-  it('warns before deleting that everything below the item is deleted too', async () => {
+  it('names what is deleted with the item, since the frontend loads every element type of the project', async () => {
     const api = createMockItemApi()
     const item = await api.items.create('battery-security', { name: 'Battery ECU', scope_type: 'ITEM' })
+    await api.content.addAsset('battery-security', item.id, { name: 'Cell voltages', properties: ['I'] })
+    await api.threatScenarios.create('battery-security', { item_definition_id: item.id, title: 'Forged cell voltages', damage_scenario_ids: [] })
     const { user } = renderApp(`${battery}/items/${item.id}`, api)
 
     await user.click(await screen.findByRole('button', { name: 'Delete item' }))
     const dialog = screen.getByRole('alertdialog', { name: 'Delete "Battery ECU"?' })
-    expect(dialog).toHaveTextContent('Everything below the item, such as its assets and scenarios, is deleted with it. This cannot be undone.')
+    await waitFor(() => expect(dialog).toHaveTextContent(/This also deletes its .*1 asset.*1 threat scenario.*This cannot be undone\./))
     await user.click(within(dialog).getByRole('button', { name: 'Delete item' }))
     await waitFor(async () => expect(await api.items.list('battery-security')).toEqual([]))
   })
 
-  it('shows Assets and Risks as placeholders, without the asset count', async () => {
+  it('shows the assets of the item with the columns of the scenarios but no component, and Risks as a placeholder', async () => {
     const api = createMockItemApi()
     const item = await api.items.create('battery-security', { name: 'Battery ECU', scope_type: 'ITEM' })
+    await api.content.addAsset('battery-security', item.id, { name: 'Cell voltages', properties: ['I'] })
     const { user } = renderApp(`${battery}/items/${item.id}/assets`, api)
 
-    expect(await screen.findByText('Assets: not implemented yet')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Add Asset' })).not.toBeInTheDocument()
+    const table = await screen.findByRole('table')
+    expect(await within(table).findByRole('link', { name: 'Cell voltages' })).toBeInTheDocument()
+    expect(within(table).getAllByRole('columnheader').map((cell) => cell.textContent)).toEqual(['ID', 'Asset', 'Properties', 'Damage', 'Threats', 'Max related'])
+    expect(screen.getByRole('link', { name: 'Assets (1)' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Add Asset' })).toBeInTheDocument()
     await user.click(screen.getByRole('link', { name: 'Risks' }))
     expect(await screen.findByText('Risks: not implemented yet')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Assets' })).toBeInTheDocument()
   })
 })
