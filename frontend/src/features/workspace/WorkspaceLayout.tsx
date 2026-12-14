@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { PanelLeft } from 'lucide-react'
 import { matchPath, Outlet, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
@@ -39,7 +40,9 @@ export function WorkspaceLayout() {
   // Only where the project shows assets, as elsewhere the loaded list would add a count to the Assets tab.
   const withoutProperties = useAssetsWithoutProperties(projectId, tree.data?.map((item) => item.id) ?? [], { enabled: canEdit && canShowElements(projectId, 'assets') })
   const [deleting, setDeleting] = useState<TreeNode>()
-  const { pathname } = useLocation()
+  const { pathname, key } = useLocation()
+  const [treeLocation, setTreeLocation] = useState<string | null>(null)
+  const treeOpen = treeLocation === key
   const navigate = useNavigate()
 
   /** Leaves the page only if it shows the deleted item or an element of it. */
@@ -54,6 +57,11 @@ export function WorkspaceLayout() {
   return (
     <div className="flex h-screen flex-col">
       <ProjectHeader projectId={projectId} projectName={project.data?.name ?? t('ui:loading')}>
+        <Button type="button" variant="ghost" size="sm" className="sm:hidden"
+          aria-controls="workspace-tree" aria-expanded={treeOpen}
+          onClick={() => setTreeLocation(treeOpen ? null : key)}>
+          <PanelLeft />{t('navigation.projectElements')}
+        </Button>
         <Switch
           id="graph-view"
           checked={graphView}
@@ -77,24 +85,26 @@ export function WorkspaceLayout() {
           <Button variant="outline" size="sm" onClick={() => void project.refetch()}>{t('ui:retry')}</Button>
         </div>
       )}
-      <div className="flex min-h-0 flex-1">
-        <ResizableSidebar label={t('navigation.projectElements')} resizeLabel={t('navigation.resizeProjectElements')} className="bg-sidebar p-2 text-sidebar-foreground">
-          <div className="mb-1 flex items-center justify-between gap-2 px-1.5">
-            <h2 className="text-xs font-medium text-muted-foreground">{t('navigation.projectElements')}</h2>
-            <NewElementMenu projectId={projectId} projectName={project.data?.name ?? t('search.types.projects')} disabled={!canEdit} />
-          </div>
-          {tree.data ? (
-            <Filetree
-              nodes={tree.data}
-              projectId={projectId}
-              onLink={canEdit ? linkFromTree : undefined}
-              onDelete={canEdit ? setDeleting : undefined}
-              canLinkTo={(target) => target.type !== 'assets' || !withoutProperties.has(target.id)}
-            />
-          ) : (
-            <p className="px-2 py-3 text-sm text-muted-foreground">{tree.isError ? t('ui:loadElementsError') : t('ui:loading')}</p>
-          )}
-        </ResizableSidebar>
+      <div className="relative flex min-h-0 flex-1">
+        <div id="workspace-tree" className={treeOpen ? 'contents' : 'hidden sm:contents'}>
+          <ResizableSidebar label={t('navigation.projectElements')} resizeLabel={t('navigation.resizeProjectElements')} className="max-h-[50dvh] max-sm:absolute max-sm:inset-x-0 max-sm:top-0 max-sm:z-20 max-sm:w-full! border-b bg-sidebar p-2 text-sidebar-foreground sm:max-h-none sm:border-b-0 sm:p-3">
+            <div className="mb-1 flex items-center justify-between gap-2 px-1.5">
+              <h2 className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">{t('navigation.projectElements')}</h2>
+              <NewElementMenu projectId={projectId} projectName={project.data?.name ?? t('search.types.projects')} disabled={!canEdit} />
+            </div>
+            {tree.data ? (
+              <Filetree
+                nodes={tree.data}
+                projectId={projectId}
+                onLink={canEdit ? linkFromTree : undefined}
+                onDelete={canEdit ? setDeleting : undefined}
+                canLinkTo={(target) => target.type !== 'assets' || !withoutProperties.has(target.id)}
+              />
+            ) : (
+              <p className="px-2 py-3 text-sm text-muted-foreground">{tree.isError ? t('ui:loadElementsError') : t('ui:loading')}</p>
+            )}
+          </ResizableSidebar>
+        </div>
         {/* relative keeps absolutely positioned content such as sr-only text inside the scroll area; it would extend the page otherwise. */}
         <main className="relative min-w-0 flex-1 overflow-y-auto p-6">
           {project.data ? <Outlet /> : <output>{t('ui:loading')}</output>}
