@@ -1,3 +1,4 @@
+import { showToast } from '@/components/toast/showToast'
 import { FormSkeleton } from '@/components/loading/ContentSkeletons'
 import { isVersionConflict } from '../../api/versions'
 import { useTranslation } from 'react-i18next'
@@ -130,6 +131,7 @@ function ImpactForm({ projectId, damageScenarioId, ratings }: { projectId: strin
       {
         // Takes over the saved values only where nothing was edited while saving.
         onSuccess: (updated) => {
+          showToast({ tone: 'success', title: t('feedback.impactSaved') })
           const persisted = toValues(updated)
           setValues((current) => current === values ? persisted : Object.fromEntries(IMPACT_CATEGORIES.map(({ value }) => [
             value, { ...current[value], version: persisted[value].version },
@@ -158,9 +160,6 @@ function ImpactForm({ projectId, damageScenarioId, ratings }: { projectId: strin
       {canEdit && (
         <div className="flex items-center gap-3">
           <Button type="submit" disabled={!dirty || update.isPending}>{t('ui:save')}</Button>
-          <output aria-live="polite" className="text-sm text-muted-foreground">
-            {update.isSuccess && !dirty && t('ui:saved')}
-          </output>
           {update.isError && (
             <p role="alert" className="text-sm text-destructive">{t(isVersionConflict(update.error) ? 'ui:concurrentChange' : 'ui:partialRatingsError')}</p>
           )}
