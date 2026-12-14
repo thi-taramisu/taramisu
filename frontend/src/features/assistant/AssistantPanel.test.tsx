@@ -381,6 +381,52 @@ describe('AssistantPanel on the project list', () => {
     ])
   })
 
+  it('names the element open in the workspace with the open project and suggests questions about it', async () => {
+    const project = '11111111-1111-4111-8111-111111111111'
+    const asset = '33333333-3333-4333-8333-333333333333'
+    const bodies: unknown[] = []
+    server.use(
+      http.post(assistantUrl, async ({ request }) => {
+        bodies.push(await request.json())
+        return HttpResponse.json({ answer: 'ok', tools_used: [], usage: noUsage })
+      }),
+    )
+    const user = renderAt(`/projects/${project}/assets/${asset}/relations`, projectPanel(project), signedIn)
+
+    expect(screen.queryByRole('button', { name: 'What is this project about?' })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Which cybersecurity properties does this asset have?' }))
+    await screen.findByText('ok')
+
+    expect(bodies).toEqual([
+      {
+        messages: [{ role: 'user', content: 'Which cybersecurity properties does this asset have?' }],
+        project_id: project,
+        open_element: { type: 'asset', id: asset },
+      },
+    ])
+  })
+
+  it.each([
+    ['an element the assistant cannot read yet', '/threat-scenarios/33333333-3333-4333-8333-333333333333'],
+    ['an element of the example project', '/items/headlamp-ecu'],
+    ['no element', ''],
+  ])('names only the open project with %s', async (_, elementPath) => {
+    const project = '11111111-1111-4111-8111-111111111111'
+    const bodies: unknown[] = []
+    server.use(
+      http.post(assistantUrl, async ({ request }) => {
+        bodies.push(await request.json())
+        return HttpResponse.json({ answer: 'ok', tools_used: [], usage: noUsage })
+      }),
+    )
+    const user = renderAt(`/projects/${project}${elementPath}`, projectPanel(project), signedIn)
+
+    await user.click(screen.getByRole('button', { name: 'What is this project about?' }))
+    await screen.findByText('ok')
+
+    expect(bodies).toEqual([{ messages: [{ role: 'user', content: 'What is this project about?' }], project_id: project }])
+  })
+
   it('does not name the example project, which only the frontend knows', async () => {
     const bodies: unknown[] = []
     server.use(

@@ -1,5 +1,5 @@
 import { createContext, useContext } from 'react'
-import type { AssistantMessage } from '../../api/queries/assistant'
+import type { AssistantMessage, AssistantOpenElement } from '../../api/queries/assistant'
 
 export type ChatEntry = AssistantMessage & { toolsUsed?: string[]; usage?: { input_tokens: number; output_tokens: number } }
 
@@ -11,10 +11,10 @@ export interface AssistantConversation {
   pending: boolean
   error: Error | null
   /**
-   * Sends a question, with the project open in the workspace if there is one; without text, signed out or while
-   * another question is being answered it does nothing.
+   * Sends a question, with the project and the element open in the workspace if there are any; without text, signed
+   * out or while another question is being answered it does nothing.
    */
-  ask: (text: string, projectId?: string) => void
+  ask: (text: string, projectId?: string, openElement?: AssistantOpenElement) => void
   /** Empties the conversation and drops an answer that is still on its way. */
   startOver: () => void
 }

@@ -19,7 +19,7 @@ export interface paths {
         put?: never;
         /**
          * Ask the AI assistant about the caller's projects (prototype)
-         * @description Read-only. The assistant reads the projects the caller can read through tools and answers; nothing is stored. With project_id, "this project" means the open project.
+         * @description Read-only. The assistant reads the projects the caller can read through tools and answers; nothing is stored. With project_id, "this project" means the open project; with open_element, "this asset" and the like mean the open element.
          */
         post: operations["ask-assistant"];
         delete?: never;
@@ -954,6 +954,8 @@ export interface components {
         };
         AssistantInputBody: {
             messages: components["schemas"]["AssistantMessage"][];
+            /** @description The element open in the workspace of project_id, if any. Only with project_id; it is ignored if it is not in that project or the caller cannot read it. */
+            open_element?: components["schemas"]["AssistantOpenElement"];
             /**
              * Format: uuid
              * @description The project open in the workspace, if any. It is ignored if the caller cannot read it.
@@ -965,6 +967,12 @@ export interface components {
             content: string;
             /** @enum {string} */
             role: "user" | "assistant";
+        };
+        AssistantOpenElement: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            type: "item_definition" | "asset" | "damage_scenario";
         };
         AssistantOutputBody: {
             answer: string;
