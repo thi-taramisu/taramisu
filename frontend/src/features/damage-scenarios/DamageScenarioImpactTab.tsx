@@ -1,3 +1,4 @@
+import { FormSkeleton } from '@/components/loading/ContentSkeletons'
 import { isVersionConflict } from '../../api/versions'
 import { useTranslation } from 'react-i18next'
 import { useId, useState, type FormEvent } from 'react'
@@ -73,7 +74,7 @@ export function DamageScenarioImpactTab() {
         {t('ui:loadImpactError')}
       </p>
     ) : (
-      <output className="text-sm text-muted-foreground">{t('ui:loadingImpact')}</output>
+      <FormSkeleton label={t('ui:loadingImpact')} fields={4} />
     )
   }
   // Remount on damage scenario change so the form starts from the saved values.

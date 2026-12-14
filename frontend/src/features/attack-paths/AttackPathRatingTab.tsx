@@ -1,3 +1,4 @@
+import { FormSkeleton } from '@/components/loading/ContentSkeletons'
 import { useTranslation } from 'react-i18next'
 import { useId, useState, type FormEvent } from 'react'
 import { Eraser } from 'lucide-react'
@@ -49,7 +50,7 @@ export function AttackPathRatingTab() {
     return rating.isError ? (
       <p role="alert" className="text-sm text-destructive">{t('ui:theRatingCouldNotBeLoaded')}</p>
     ) : (
-      <output className="text-sm text-muted-foreground">{t('ui:loadingRating')}</output>
+      <FormSkeleton label={t('ui:loadingRating')} fields={5} />
     )
   }
   if (rating.data?.rating_method && rating.data.rating_method !== 'ATTACK_POTENTIAL') {
