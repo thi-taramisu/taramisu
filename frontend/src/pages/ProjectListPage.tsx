@@ -2,11 +2,12 @@ import { ProjectFilterChip } from '@/features/projects/ProjectFilterChip'
 import { PROJECT_ROLES } from '@/features/project-settings/roles'
 import { ProjectListHeader } from '@/features/projects/ProjectListHeader'
 import { useEffect, useState } from 'react'
-import { ArchiveRestore, Info, List, LayoutGrid, Search, Star } from 'lucide-react'
+import { Archive, ArchiveRestore, FolderOpen, Info, List, LayoutGrid, Search, Star } from 'lucide-react'
 import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { AppHeader } from '@/components/layout/AppHeader'
 import { AppSidebar } from '@/components/layout/AppSidebar'
+import { SIDEBAR_ITEM, useSidebar } from '@/components/layout/useSidebar'
 import { ProjectImage } from '@/features/projects/ProjectImage'
 import { Link } from 'react-router-dom'
 import { CreateProjectDialog } from '@/features/projects/CreateProjectDialog'
@@ -47,7 +48,7 @@ export function ProjectListPage() {
   }, [])
 
   const { t, i18n } = useTranslation()
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
+  const sidebar = useSidebar()
   const [activeView, setActiveView] = useState<MainView>('projects')
   const [createDialogOpen, setCreateDialogOpen] = useState(false)
   const [createDialogOpener, setCreateDialogOpener] = useState<HTMLButtonElement | null>(null)
@@ -152,31 +153,51 @@ export function ProjectListPage() {
     // Fixed height like the workspace: the list scrolls in `main`, so the assistant panel keeps its input in view.
     <div className="flex h-screen flex-col">
       <AppHeader
-        collapsed={sidebarCollapsed}
-        onToggleSidebar={() => setSidebarCollapsed((previous) => !previous)}
-      >
-        <Link to="/design-system/colors" className="rounded-md px-2 py-1 text-sm text-muted-foreground hover:bg-muted">
-          {t('navigation.colourSchemes')}
-        </Link>
-        {assistantEnabled && (
-          <AssistantToggle open={assistantOpen} onToggle={() => setAssistantOpen(!assistantOpen)} />
-        )}
-      </AppHeader>
+        collapsed={!sidebar.open}
+        onToggleSidebar={sidebar.toggle}
+        ask={assistantEnabled && <AssistantToggle open={assistantOpen} onToggle={() => setAssistantOpen(!assistantOpen)} />}
+      />
 
-      <div className="flex min-h-0 flex-1">
+      <div className="relative flex min-h-0 flex-1">
         <AppSidebar
-          collapsed={sidebarCollapsed}
-          activeView={activeView}
-          onShowProjects={() => {
-            setActiveView('projects')
-            setTab('all')
-            setRole('')
-            setFilter('')
-          }}
-          onShowArchive={() => setActiveView('archive')}
-          archiveCount={archivedProjects.length}
+          open={sidebar.open}
+          label={t('navigation.mainNavigation')}
+          footer={
+            <Button
+              type="button"
+              variant={activeView === 'archive' ? 'secondary' : 'ghost'}
+              className={SIDEBAR_ITEM}
+              onClick={() => {
+                setActiveView('archive')
+                sidebar.close()
+              }}
+              aria-label={t('navigation.archive')}
+              aria-pressed={activeView === 'archive'}
+            >
+              <Archive className="size-[18px] text-muted-foreground" />
+              {t('navigation.archive')}
+              <small className="ml-auto text-xs tabular-nums text-muted-foreground">{archivedProjects.length}</small>
+            </Button>
+          }
         >
-          <section>
+          <Button
+            type="button"
+            variant={activeView === 'projects' ? 'secondary' : 'ghost'}
+            className={SIDEBAR_ITEM}
+            onClick={() => {
+              setActiveView('projects')
+              setTab('all')
+              setRole('')
+              setFilter('')
+              sidebar.close()
+            }}
+            aria-label={t('navigation.projects')}
+            aria-pressed={activeView === 'projects'}
+          >
+            <FolderOpen className="size-[18px]" />
+            {t('navigation.allProjects')}
+          </Button>
+          <section className="mt-8">
             <h2 className="mb-3 px-2 text-xs font-semibold tracking-wider text-muted-foreground uppercase">
               {t('navigation.favorites')}
             </h2>

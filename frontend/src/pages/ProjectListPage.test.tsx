@@ -329,7 +329,7 @@ describe('Main Page project management', () => {
       within(favorites).queryByText('Battery Security'),
     ).not.toBeInTheDocument()
 
-    const sidebar = within(screen.getByRole('complementary', { name: 'Sidebar' }))
+    const sidebar = within(screen.getByRole('navigation', { name: 'Main navigation' }))
     expect(sidebar.getByRole('link', { name: 'Documentation' })).toHaveAttribute('href', '/docs/')
     expect(sidebar.getByRole('link', { name: 'Give feedback' })).toHaveAttribute(
       'href', 'https://github.com/thi-taramisu/taramisu/issues/new/choose',

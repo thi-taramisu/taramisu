@@ -1,82 +1,59 @@
+import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Archive, Book, FolderOpen, MessageSquare } from 'lucide-react'
+import { Book, MessageSquare, Settings } from 'lucide-react'
+import { NavLink } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
+import { ResizableSidebar } from '@/features/workspace/ResizableSidebar'
+import { SIDEBAR_ITEM } from './useSidebar'
 
 type AppSidebarProps = {
-  collapsed: boolean
-  activeView: 'projects' | 'archive'
-  onShowProjects: () => void
-  onShowArchive: () => void
-  children: React.ReactNode
-  archiveCount: number
+  open: boolean
+  label: string
+  resizeLabel?: string
+  /** Adds the link to the settings of this project. */
+  projectId?: string
+  /** Page-specific entries above the links shown on every page. */
+  footer?: ReactNode
+  children: ReactNode
 }
 
-export function AppSidebar({
-  collapsed,
-  activeView,
-  onShowProjects,
-  onShowArchive,
-  children,
-  archiveCount,
-}: AppSidebarProps) {
+/** The one sidebar of the app: project list, workspace and settings only differ in its content. */
+export function AppSidebar({ open, label, resizeLabel, projectId, footer, children }: AppSidebarProps) {
   const { t } = useTranslation()
-  const sidebarButton = `h-10 w-full gap-3 font-normal ${collapsed ? 'justify-center px-0' : 'justify-center px-0 sm:justify-start sm:px-2.5'}`
   return (
-    <aside
-      id="main-sidebar"
-      aria-label={t('navigation.sidebar')}
-      className={`flex shrink-0 flex-col border-r bg-sidebar p-2 sm:p-3 transition-[width] duration-200 ${
-        collapsed ? 'w-16' : 'w-14 sm:w-48 2xl:w-64'
-      }`}
-    >
-      <nav aria-label={t('navigation.mainNavigation')} className="flex flex-1 flex-col">
-        <Button
-          type="button"
-          variant={activeView === 'projects' ? 'secondary' : 'ghost'}
-          className={sidebarButton}
-          onClick={onShowProjects}
-          aria-label={t('navigation.projects')}
-          aria-pressed={activeView === 'projects'}
-          title={collapsed ? t('navigation.projects') : undefined}
-        >
-          <FolderOpen className="size-[18px]" />
-          {!collapsed && <span className="hidden sm:inline">{t('navigation.allProjects')}</span>}
-        </Button>
-
-        {!collapsed && <div className="mt-8 hidden min-w-0 sm:block">{children}</div>}
-        <div className="sticky bottom-0 mt-auto shrink-0 bg-sidebar pt-3">
+    <div className={open ? 'contents' : 'hidden'}>
+      <ResizableSidebar
+        id="main-sidebar"
+        label={label}
+        resizeLabel={resizeLabel ?? t('navigation.resizeSidebar')}
+        className="flex flex-col bg-sidebar p-3 text-sidebar-foreground max-sm:absolute max-sm:inset-0 max-sm:z-20 max-sm:w-full!"
+      >
+        <div className="flex-1">{children}</div>
+        <div className="sticky -bottom-3 -mb-3 shrink-0 bg-sidebar pt-3 pb-3">
           <div className="border-t pt-2">
-            <Button
-              type="button"
-              variant={activeView === 'archive' ? 'secondary' : 'ghost'}
-              className={sidebarButton}
-              onClick={onShowArchive}
-              aria-label={t('navigation.archive')}
-              aria-pressed={activeView === 'archive'}
-              title={t('navigation.archive')}
-            >
-              <Archive className="size-[18px] text-muted-foreground" />
-              {!collapsed && (
-                <>
-                  <span className="hidden sm:inline">{t('navigation.archive')}</span>
-                  <small className="ml-auto hidden text-xs tabular-nums text-muted-foreground sm:inline">{archiveCount}</small>
-                </>
-              )}
-            </Button>
+            {projectId && (
+              <Button asChild variant="ghost" className={`${SIDEBAR_ITEM} aria-[current=page]:bg-sidebar-accent aria-[current=page]:font-medium`}>
+                <NavLink to={`/projects/${projectId}/settings`}>
+                  <Settings className="size-[18px] text-muted-foreground" />
+                  {t('navigation.settings')}
+                </NavLink>
+              </Button>
+            )}
+            {footer}
             {([
               ['navigation.documentation', Book, '/docs/'],
               ['navigation.feedback', MessageSquare, 'https://github.com/thi-taramisu/taramisu/issues/new/choose'],
-            ] as const).map(([label, Icon, href]) => (
-              <Button key={label} asChild variant="ghost" className={sidebarButton}>
-                <a href={href} target="_blank" rel="noopener noreferrer" aria-label={t(label)} title={t(label)}>
+            ] as const).map(([key, Icon, href]) => (
+              <Button key={key} asChild variant="ghost" className={SIDEBAR_ITEM}>
+                <a href={href} target="_blank" rel="noopener noreferrer">
                   <Icon className="size-[18px] text-muted-foreground" />
-                  {!collapsed && <span className="hidden sm:inline">{t(label)}</span>}
+                  {t(key)}
                 </a>
               </Button>
             ))}
           </div>
         </div>
-      </nav>
-    </aside>
+      </ResizableSidebar>
+    </div>
   )
 }

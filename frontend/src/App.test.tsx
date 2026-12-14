@@ -65,13 +65,13 @@ describe('routing', () => {
     expect(within(tree).getByRole('link', { name: 'AS-1 Headlamp on/off command' })).toHaveAttribute('href', `${project}/assets/a-01?view=graph`)
   })
 
-  it('toggles the graph view with the header switch', async () => {
+  it('toggles the graph view with the view switch', async () => {
     const { user } = renderAt(`${project}/damage-scenarios/ds-01`)
 
-    await user.click(screen.getByRole('switch', { name: 'Graph' }))
+    await user.click(await screen.findByRole('button', { name: 'Graph' }))
     expect(await screen.findByRole('region', { name: 'Relation graph' })).toBeInTheDocument()
 
-    await user.click(screen.getByRole('switch', { name: 'Graph' }))
+    await user.click(screen.getByRole('button', { name: 'Details' }))
     expect(screen.getByRole('navigation', { name: 'Damage Scenario tabs' })).toBeInTheDocument()
   })
 

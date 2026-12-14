@@ -44,7 +44,7 @@ test('invalid saved values fall back to light without consulting the OS preferen
   await page.goto('/projects')
   await expect(page.getByRole('button', { name: 'Dark mode' })).toHaveAttribute('aria-pressed', 'false')
   await expect(page.locator('html')).not.toHaveClass(/dark/)
-  await page.getByRole('link', { name: 'Colour schemes', exact: true }).click()
+  await page.goto('/design-system/colors')
   await expect(page.getByRole('combobox', { name: 'Colour scheme' })).toHaveValue('neutral')
 })
 
@@ -70,7 +70,7 @@ test('selects all palettes globally, independently of dark mode, and restores th
   const select = page.getByRole('combobox', { name: 'Colour scheme' })
   const toggle = page.getByRole('button', { name: 'Dark mode' })
   await expect(select).toHaveCount(0)
-  await page.getByRole('link', { name: 'Colour schemes', exact: true }).click()
+  await page.goto('/design-system/colors')
   const backgrounds: string[] = []
   for (const scheme of ['neutral', 'ocean', 'iris']) {
     await select.selectOption(scheme)
@@ -85,7 +85,7 @@ test('selects all palettes globally, independently of dark mode, and restores th
   await expect(toggle).toHaveAttribute('aria-pressed', 'true')
   await expect(page.locator('html')).toHaveAttribute('data-color-scheme', 'iris')
   await expect(select).toHaveCount(0)
-  await page.getByRole('link', { name: 'Colour schemes', exact: true }).click()
+  await page.goto('/design-system/colors')
   await page.reload()
   await expect(select).toHaveValue('iris')
   await expect(page.locator('html')).toHaveClass(/dark/)

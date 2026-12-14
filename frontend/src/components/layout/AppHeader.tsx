@@ -9,18 +9,19 @@ import { Button } from '@/components/ui/button'
 import { useTranslation } from 'react-i18next'
 
 type AppHeaderProps = {
-  children?: ReactNode
+  /** Assistant button, shown inside the search field. */
+  ask?: ReactNode
   projectContext?: ReactNode
   collapsed?: boolean
   onToggleSidebar?: () => void
 }
 
-export function AppHeader({ collapsed, onToggleSidebar, projectContext, children }: AppHeaderProps) {
+export function AppHeader({ collapsed, onToggleSidebar, projectContext, ask }: AppHeaderProps) {
   const { t } = useTranslation()
   const { status, user, signIn, signOut } = useAuth()
 
   return (
-    <header className="grid min-h-16 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 border-b bg-background px-3 py-2 sm:px-5 lg:grid-cols-[minmax(0,1fr)_min(42vw,31.25rem)_minmax(0,1fr)]">
+    <header className="grid min-h-16 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 border-b bg-background px-3 py-2 sm:px-5 lg:grid-cols-[minmax(0,1fr)_min(36vw,31.25rem)_minmax(max-content,1fr)]">
       <div className="col-span-full flex min-w-0 items-center gap-2 sm:col-span-1">
         {onToggleSidebar && <Button
           variant="ghost"
@@ -38,10 +39,12 @@ export function AppHeader({ collapsed, onToggleSidebar, projectContext, children
         <span aria-hidden="true" className="ml-1 text-muted-foreground">/</span>
         {projectContext ?? <span className="text-sm sm:text-base">{t('navigation.projects')}</span>}
       </div>
-      <div className="min-w-0 row-start-2 sm:col-span-full lg:col-span-1 lg:col-start-2 lg:row-start-1">
-        <SearchTrigger label={t('search.title')} className="h-10 w-full min-w-0 justify-start gap-2.5 rounded-lg bg-muted/40 px-3 text-sm font-normal" />
+      <div className="relative min-w-0 row-start-2 sm:col-span-full lg:col-span-1 lg:col-start-2 lg:row-start-1">
+        <SearchTrigger label={t('search.title')} className={`h-10 w-full min-w-0 justify-start gap-2.5 rounded-lg bg-muted/40 px-3 text-sm font-normal ${ask ? 'pr-12 sm:pr-20' : ''}`} />
+        {ask && <div className="absolute inset-y-0 right-1 flex items-center">{ask}</div>}
       </div>
-      <div className="col-start-2 row-start-2 sm:row-start-1 flex min-w-0 flex-wrap items-center justify-end gap-2 lg:col-start-3">
+      {/* Signed out, the controls are too wide to share a phone row with the search. */}
+      <div className={`flex min-w-0 flex-wrap items-center justify-end gap-2 sm:col-start-2 sm:row-start-1 lg:col-start-3 ${status === 'authenticated' ? 'col-start-2 row-start-2' : 'max-sm:col-span-full'}`}>
         {status === 'authenticated' && user ? (
           <AccountMenu name={user.name} email={user.email} onSignOut={() => void signOut()} />
         ) : (
@@ -56,7 +59,6 @@ export function AppHeader({ collapsed, onToggleSidebar, projectContext, children
           </>
         )}
       </div>
-      {children && <div className="col-span-full flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2 border-t pt-2">{children}</div>}
     </header>
   )
 }

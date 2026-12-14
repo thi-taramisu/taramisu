@@ -39,11 +39,10 @@ test('keeps global search and account actions accessible across project routes o
 test('opens the project tree on a phone and returns the full width to the editor', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 800 })
   await page.goto('/projects/headlamp')
-  const toggle = page.getByRole('button', { name: 'Project elements' })
-  await toggle.click()
+  await page.getByRole('button', { name: 'Expand sidebar' }).click()
   const tree = page.getByRole('navigation', { name: 'Project elements' })
   await tree.getByRole('link', { name: 'Headlamp system', exact: true }).click()
-  await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+  await expect(page.getByRole('button', { name: 'Expand sidebar' })).toHaveAttribute('aria-expanded', 'false')
   await expect(tree).toBeHidden()
   expect((await page.getByRole('main').boundingBox())?.width).toBe(360)
 })
