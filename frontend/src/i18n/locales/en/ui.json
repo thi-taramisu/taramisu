@@ -179,6 +179,7 @@
   "createAnother": "Create & add another",
   "createOpen": "Create & open",
   "noElements": "No project elements yet.",
+  "loadingElements": "Loading project elements…",
   "loadElementsError": "The elements could not be loaded.",
   "loading": "Loading…",
   "pageNotFound": "Page not found",

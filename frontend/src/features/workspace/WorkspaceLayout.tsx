@@ -1,3 +1,5 @@
+import { EntityPageSkeleton } from '@/components/loading/ContentSkeletons'
+import { FiletreeSkeleton } from './FiletreeSkeleton'
 import { useState } from 'react'
 import { matchPath, Outlet, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
@@ -91,13 +93,13 @@ export function WorkspaceLayout() {
               onDelete={canEdit ? setDeleting : undefined}
               canLinkTo={(target) => target.type !== 'assets' || !withoutProperties.has(target.id)}
             />
-          ) : (
-            <p className="px-2 py-3 text-sm text-muted-foreground">{tree.isError ? t('ui:loadElementsError') : t('ui:loading')}</p>
-          )}
+          ) : tree.isError ? (
+            <p role="alert" className="px-2 py-3 text-sm text-destructive">{t('ui:loadElementsError')}</p>
+          ) : project.isError ? null : <FiletreeSkeleton />}
         </ResizableSidebar>
         {/* relative keeps absolutely positioned content such as sr-only text inside the scroll area; it would extend the page otherwise. */}
         <main className="relative min-w-0 flex-1 overflow-y-auto p-6">
-          {project.data ? <Outlet /> : <output>{t('ui:loading')}</output>}
+          {project.data ? <Outlet /> : project.isPending && <EntityPageSkeleton label={t('ui:loadingProject')} graph={graphView} />}
         </main>
         {assistantEnabled && <AssistantPanel open={assistantOpen} onClose={() => setAssistantOpen(false)} projectId={projectId} />}
       </div>

@@ -179,6 +179,7 @@
   "createAnother": "Erstellen und ein weiteres hinzufügen",
   "createOpen": "Erstellen und öffnen",
   "noElements": "Noch keine Projektelemente vorhanden.",
+  "loadingElements": "Projektelemente werden geladen…",
   "loadElementsError": "Die Elemente konnten nicht geladen werden.",
   "loading": "Wird geladen…",
   "pageNotFound": "Seite nicht gefunden",
