@@ -1,10 +1,7 @@
-import type { SearchPage, SearchRequest } from '../models/search'
+import type { SearchPage, SearchProject, SearchRequest } from '../models/search'
 
-/**
- * Global search scoped by the service to the current user's accessible projects.
- * A real adapter must rely on server-side authorization, never client-side filtering.
- * The endpoint and generated types are pending #240; this is a frontend service contract.
- */
+/** Search and filter choices share the current user's accessible project directory. */
 export interface SearchService {
+  listProjects(signal: AbortSignal): Promise<SearchProject[]>
   search(request: SearchRequest, options: { signal: AbortSignal }): Promise<SearchPage>
 }

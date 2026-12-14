@@ -11,6 +11,7 @@ export function createMockSearchService(
   documents: () => SearchDocument[],
 ): SearchService {
   return {
+    listProjects: () => projects.list(),
     async search({ query, projectIds, types, offset }, { signal }) {
       signal.throwIfAborted()
       // This allowlist models server-side scoping. Filter IDs cannot grant access to another project.

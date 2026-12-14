@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useMemo, useRef, type ReactNode }
 import { useQueryClient } from '@tanstack/react-query'
 import { createApiClient, type ApiClient } from './client'
 import { createItemApi } from './items'
+import { createSearchApi } from './search'
 import { createMockItemApi } from './mocks/mockItemApi'
 import { createExampleProjectApi } from './mocks/mockProjectApi'
 import { createMockProjectExtras } from './mocks/mockProjectExtras'
@@ -88,8 +89,12 @@ export function ApiProvider({
   const defaultItems = useMemo(() => createItemApi(client, defaultMocks, queryClient), [client, defaultMocks, queryClient])
 
   const projects = api?.projects ?? defaultProjects
-  // The mock search reads the user's projects, so it uses the current project service.
-  const search = useMemo(() => api?.search ?? defaultMocks.searchWith(projects), [api?.search, defaultMocks, projects])
+  const search = useMemo(
+    () => api?.search ?? (status === 'authenticated'
+      ? createSearchApi(client)
+      : defaultMocks.searchWith(api?.projects ?? projectMocks.example)),
+    [api?.projects, api?.search, client, defaultMocks, projectMocks, status],
+  )
 
   const value = useMemo<Api>(
     () => ({
