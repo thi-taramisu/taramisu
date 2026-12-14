@@ -479,6 +479,9 @@ export function useProjectAnalysis(projectId: string, items: readonly { id: stri
     items: queries.flatMap((query) => query.data ?? []),
     isPending: queries.some((query) => query.isPending),
     isError: queries.some((query) => query.isError && !query.data),
+    isFetching: queries.some((query) => query.isFetching),
+    /** Loads the items that failed again. */
+    retry: () => { for (const query of queries) if (query.isError) void query.refetch() },
   }
 }
 
