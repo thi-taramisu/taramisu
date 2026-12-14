@@ -31,10 +31,10 @@ erased ask an administrator instead. No unenrollment flow is configured in Authe
 
 ## Steps
 
-1. Ask the person to make another person Owner (a user, not a group) in every project where they are the only Owner. The
-   members page in each project's settings shows who is Owner.
+1. Ask the person to make another user (not a group) Owner in every project where they are the only Owner. The members
+   page in each project's settings shows who is Owner.
 2. If access must end at once, the projects' Owners remove the person's roles; this takes effect with the next request.
-   Access through Authentik groups, and otherwise all access, ends within 10 minutes of the next step.
+   Otherwise, and for access through Authentik groups, access ends within 10 minutes of the next step.
 3. In Authentik, open **Directory → Users**, select the account, and disable **Active**, or delete the account.
 4. If a project is left without an Owner who can act, its members ask an operator to
    [give it a new Owner](../../../../deploy/README.md#giving-a-project-a-new-owner).
