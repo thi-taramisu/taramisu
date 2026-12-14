@@ -80,6 +80,8 @@ Drag and drop in the tree (#349) adds links:
 - While an element is dragged, a delete zone appears at the bottom centre. Dropping the element there opens its delete confirmation, which
   stays a dialog because deleting cannot be undone. An item is deleted with everything in it; the elements linked to any other element
   remain and move to "Unassigned" if that was their only parent. The page is left only if it shows something that was deleted.
+  An element with several parents is deleted below all of them, which the confirmation says. After a version conflict, **Reload** in the
+  confirmation loads the current version, so the deletion can be confirmed again.
 - Dragging uses the native HTML drag and drop of the browser and is only offered in editable projects; the Relations tabs remain the way
   to link without dragging. `e2e/tree-drag-drop.spec.ts` covers the drag in Chromium.
 - Toasts go through `showToast` in `src/components/toast/` ([ADR 0008](../docs/internal/adr/0008-frontend-toasts.md)).

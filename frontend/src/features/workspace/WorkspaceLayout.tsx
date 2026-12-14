@@ -21,7 +21,7 @@ import { Filetree } from './Filetree'
 import { NewElementMenu } from './NewElementMenu'
 import { ProjectHeader } from './ProjectHeader'
 import { ResizableSidebar } from './ResizableSidebar'
-import type { TreeDrag } from './treeDragDrop'
+import { linkedParentIds, type TreeDrag } from './treeDragDrop'
 import { useTreeLinkToast } from './useTreeLinkToast'
 import { useTranslation } from 'react-i18next'
 
@@ -122,6 +122,7 @@ export function WorkspaceLayout() {
           projectId={projectId}
           element={{ type: deleting.node.type, id: deleting.node.id, itemId: deleting.item.id }}
           name={entityTitle(deleting.node)}
+          parentCount={linkedParentIds(deleting.item, deleting.node).size}
           onClose={() => setDeleting(undefined)}
           onDeleted={() => leaveDeleted(deleting)}
         />

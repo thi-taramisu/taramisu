@@ -182,6 +182,7 @@
   "noElements": "No project elements yet.",
   "loadElementsError": "The elements could not be loaded.",
   "loadElementError": "The element could not be loaded.",
+  "deleteSharedElement": "It is linked to {{parents}} parent elements and is deleted below all of them. To remove only one link, use its Relations tab. ",
   "deleteElementConflict": "This element was changed in the meantime. Reload it before deleting it.",
   "reload": "Reload",
   "loading": "Loading…",

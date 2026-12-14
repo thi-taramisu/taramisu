@@ -216,6 +216,7 @@ describe('deleting from the tree of a project from the backend', () => {
     fireEvent.dragStart(row(/^DS-1 /))
     fireEvent.drop(screen.getByText('Delete'))
     const confirm = await screen.findByRole('button', { name: 'Delete damage scenario' })
+    expect(screen.getByRole('alertdialog')).not.toHaveTextContent('parent elements')
     await waitFor(() => expect(confirm).toBeEnabled())
     fireEvent.click(confirm)
 
@@ -224,6 +225,16 @@ describe('deleting from the tree of a project from the backend', () => {
     expect(targets()).toEqual([])
     expect(within(tree()).getByRole('link', { name: /^TS-1 / })).toBeInTheDocument()
     expect(row(/^AS-1 /).parentElement!.querySelector('ul')).toBeNull()
+  })
+
+  it('says that an element with several parents is deleted below all of them', async () => {
+    await setup()
+    dragOnto(/^AP-1 /, /^TS-2 /)
+    await waitFor(() => expect(within(tree()).getAllByRole('link', { name: /^AP-1 / })).toHaveLength(2))
+
+    fireEvent.dragStart(below(/^TS-2 /).getByRole('link', { name: /^AP-1 / }).closest('[data-filetree-row]')!)
+    fireEvent.drop(screen.getByText('Delete'))
+    expect(await screen.findByRole('alertdialog')).toHaveTextContent('It is linked to 2 parent elements and is deleted below all of them.')
   })
 })
 

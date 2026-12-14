@@ -34,12 +34,14 @@ interface DeleteElementDialogProps {
   element: ElementRef
   /** The name in the tree, shown until the element is loaded. */
   name: string
+  /** How many elements it is linked to as a child; the tree shows it below each of them. */
+  parentCount: number
   onClose: () => void
   onDeleted: () => void
 }
 
 /** Confirmation after dropping an element below an item on the delete zone of the tree; items have `DeleteItemDialog`. */
-export function DeleteElementDialog({ projectId, element, name, onClose, onDeleted }: DeleteElementDialogProps) {
+export function DeleteElementDialog({ projectId, element, name, parentCount, onClose, onDeleted }: DeleteElementDialogProps) {
   const { t } = useTranslation()
   const texts = textsOf(t, element.type)
   const loaded = useElementVersion(projectId, element)
@@ -57,7 +59,10 @@ export function DeleteElementDialog({ projectId, element, name, onClose, onDelet
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>{t('ui:deleteItemTitle', { name: loaded.data ? entityTitle(loaded.data) : name })}</AlertDialogTitle>
-          <AlertDialogDescription>{texts.warning}</AlertDialogDescription>
+          <AlertDialogDescription>
+            {parentCount > 1 && t('ui:deleteSharedElement', { parents: parentCount })}
+            {texts.warning}
+          </AlertDialogDescription>
         </AlertDialogHeader>
         {loaded.isError && (
           <div className="flex items-center justify-between gap-2">
