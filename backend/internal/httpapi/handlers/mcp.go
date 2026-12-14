@@ -34,6 +34,7 @@ var mcpReadTools = []mcpTool{
 	{"get_project", "get-tara-project"},
 	{"list_project_members", "list-project-members"},
 	{"list_attachments", "list-attachments"},
+	{"list_item_attachments", "list-item-attachments"},
 	{"list_item_definitions", "list-item-definitions"},
 	{"get_item_definition", "get-item-definition"},
 	{"list_assets", "list-assets"},
