@@ -36,8 +36,12 @@ export function WorkspaceLayout() {
   const { projectId = '' } = useParams()
   const [searchParams, setSearchParams] = useSearchParams()
   const graphView = searchParams.get('view') === 'graph'
-  const [sidebarOpen, setSidebarOpen] = usePanelOpen('taramisu.workspace.sidebar.open', true)
+  const [dockedOpen, setDockedOpen] = usePanelOpen('taramisu.workspace.sidebar.open', true)
   const docked = useSyncExternalStore(subscribeDocked, isDocked)
+  const [overlayOpen, setOverlayOpen] = useState(false)
+  if (docked && overlayOpen) setOverlayOpen(false)
+  const sidebarOpen = docked ? dockedOpen : overlayOpen
+  const setSidebarOpen = docked ? setDockedOpen : setOverlayOpen
   const toggle = useRef<HTMLButtonElement>(null)
   const project = useProject(projectId)
   const tree = useProjectTree(projectId, { enabled: Boolean(project.data) })
