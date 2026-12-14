@@ -55,6 +55,7 @@ services:
     <<: *postgres
     healthcheck:
       disable: true
+    user: "${BACKUP_UID:-1000}:${BACKUP_GID:-1000}"
     entrypoint: ["/bin/sh", "/backup_restore.sh"]
     networks: [app-db]
     profiles: [tools]
@@ -65,7 +66,7 @@ services:
       VERIFY_RESTORE: "false"
       # Add public keys seperated by commas and no space in between, a.g. age1,age2,age3,...
       # When using one public key, do not add a comma at the end
-      BACKUP_PUBLIC_KEYS: age19x0dlltry5jcpe4kzvnle58w8968r8hk8ehnxetpwc6klpzp636spzeckx
+      BACKUP_PUBLIC_KEYS: ${BACKUP_PUBLIC_KEYS:?Set all (at least one) BACKUP_PUBLIC_KEYS in iam/.env;}
     volumes:
       - ../deploy/backup_restore.sh:/backup_restore.sh:ro
       - ../backups:/backups
