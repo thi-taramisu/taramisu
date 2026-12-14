@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './fixtures.js'
 
 test.describe('Workspace layout', () => {
   test('scrolls long pages inside the content area and not the whole window', async ({ page }) => {

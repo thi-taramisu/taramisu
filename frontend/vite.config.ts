@@ -28,6 +28,12 @@ export default defineConfig({
     proxy: {
       '/api': process.env.VITE_API_PROXY_TARGET ?? 'http://localhost',
       '/health': process.env.VITE_API_PROXY_TARGET ?? 'http://localhost',
+      // Authentik derives the issuer from Host when issuing tokens and validating logout.
+      // Keep login and callback on the browser origin.
+      '^/auth/application/o/(?:token|[^/]+/end-session)/(?:[?]|$)': {
+        target: process.env.VITE_AUTH_PROXY_TARGET ?? process.env.VITE_API_PROXY_TARGET ?? 'http://localhost',
+        changeOrigin: true,
+      },
       '/auth': {
         target: process.env.VITE_AUTH_PROXY_TARGET ?? process.env.VITE_API_PROXY_TARGET ?? 'http://localhost',
         bypass(req) {

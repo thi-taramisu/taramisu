@@ -11,8 +11,18 @@ export interface TreeNode {
   code?: string
   name: string
   children?: TreeNode[]
+  /**
+   * Ids of the parents the element is linked to, where its position does not show them: the elements of projects from
+   * the backend are all listed directly below their item.
+   */
+  linkedTo?: string[]
   /** Items only: elements of the item without links yet, shown in its "Unassigned" section. */
   unassigned?: TreeNode[]
+}
+
+/** The node with the parents it is linked to, if there are any. */
+export function withParents(node: TreeNode, parentIds: string[]): TreeNode {
+  return parentIds.length ? { ...node, linkedTo: parentIds } : node
 }
 
 /** Reference to an element with its display ID, e.g. in the asset and risk tables. */

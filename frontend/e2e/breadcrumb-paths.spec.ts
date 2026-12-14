@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './fixtures.js'
 
 test('selects shared hierarchy paths from the tree and breadcrumbs across tabs and history', async ({ page }, testInfo) => {
   await page.goto('/projects/headlamp/damage-scenarios/ds-01/relations')

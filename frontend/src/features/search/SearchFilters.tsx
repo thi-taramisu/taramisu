@@ -17,7 +17,7 @@ interface SearchFiltersProps {
 export function SearchFilters({ projects, projectIds, types, onProjectsChange, onTypesChange }: SearchFiltersProps) {
   const { t } = useTranslation()
   return (
-    <div className="shrink-0 space-y-3 border-b px-4 pb-3">
+    <div className="max-h-[28dvh] shrink-0 space-y-3 overflow-y-auto overscroll-contain border-b px-4 pb-3">
       <fieldset className="flex flex-wrap gap-1.5">
         <legend className="sr-only">{t('search.elementTypes')}</legend>
         {SEARCH_TYPES.map((value) => (

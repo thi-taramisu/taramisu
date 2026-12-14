@@ -46,6 +46,12 @@ describe('Spotlight search', () => {
     expect(screen.getByRole('button', { name: dialogName })).toHaveFocus()
   })
 
+  it('keeps global search closed on public routes while signed out', async () => {
+    const { user } = renderApp('/design-system/colors', undefined, undefined, { initialTokens: null })
+    await user.keyboard('{Control>}k{/Control}')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
   it.each(['Control', 'Meta'])('opens globally with %s+K and toggles closed again', async (modifier) => {
     const { user } = renderApp('/design-system/colors')
     await user.keyboard(`{${modifier}>}k{/${modifier}}`)
