@@ -2,11 +2,13 @@ import { expect, test } from '@playwright/test'
 import { stubAssetsApi } from './support/assetsApi.ts'
 import { stubItemsApi } from './support/itemsApi.ts'
 import { stubProjectsApi } from './support/projectsApi.ts'
+import { stubThreatScenariosApi } from './support/threatScenariosApi.ts'
 
 test('creates, edits and deletes an asset of a project from the backend', async ({ page }) => {
   await stubProjectsApi(page)
   await stubItemsApi(page)
   await stubAssetsApi(page)
+  await stubThreatScenariosApi(page)
   await page.route(/\/api\/v1\/item-definitions\/[^/]+\/(damage-scenarios|damage-scenario-asset-properties)(\?.*)?$/, (route) => route.fulfill({ json: [] }))
   await page.goto('/projects')
   await page.getByRole('button', { name: 'Create Project', exact: true }).click()
@@ -42,8 +44,8 @@ test('creates, edits and deletes an asset of a project from the backend', async 
   await expect(page.getByLabel('Identification Source')).toHaveValue('CATALOGUE')
   await expect(page.getByRole('checkbox', { name: /Integrity/ })).toBeChecked()
   await expect(page.getByLabel('Availability description')).toHaveValue('No braking without the signal')
-  await page.getByRole('link', { name: 'Relations' }).click()
-  await expect(page.getByText('Relations: not implemented yet')).toBeVisible()
+  await page.getByRole('link', { name: 'Relations 0' }).click()
+  await expect(page.getByRole('region', { name: 'Damage Scenarios' })).toBeVisible()
 
   await page.getByRole('button', { name: 'Delete asset' }).click()
   await page.getByRole('alertdialog').getByRole('button', { name: 'Delete asset' }).click()

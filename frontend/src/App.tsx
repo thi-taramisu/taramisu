@@ -48,13 +48,14 @@ const PAGES: Partial<Record<EntityType, ReactNode>> = {
 }
 
 // Tabs that already have content, everything else renders a placeholder. Tabs built on elements a project does not
-// have yet show the placeholder there; risks are the risk values of threat scenarios.
+// have yet show the placeholder there; risks are the risk values of threat scenarios for the impact ratings of their
+// damage scenarios.
 const TAB_CONTENT: Partial<Record<`${EntityType}/${string}`, ReactNode>> = {
   'items/': <ItemDefinitionTab />,
   'items/assets': <ItemAssetsTab />,
-  'items/risks': <AvailableElementsOnly tab="risks" types={['threat-scenarios']}><ItemRisksTab /></AvailableElementsOnly>,
+  'items/risks': <AvailableElementsOnly tab="risks" types={['damage-scenarios', 'threat-scenarios']}><ItemRisksTab /></AvailableElementsOnly>,
   'assets/': <AssetDefinitionTab />,
-  'assets/risks': <AvailableElementsOnly tab="risks" types={['threat-scenarios']}><AssetRisksTab /></AvailableElementsOnly>,
+  'assets/risks': <AvailableElementsOnly tab="risks" types={['damage-scenarios', 'threat-scenarios']}><AssetRisksTab /></AvailableElementsOnly>,
   'assets/relations': (
     <AvailableElementsOnly tab="relations" types={['damage-scenarios', 'threat-scenarios']}><AssetRelationsTab /></AvailableElementsOnly>
   ),
@@ -62,8 +63,10 @@ const TAB_CONTENT: Partial<Record<`${EntityType}/${string}`, ReactNode>> = {
   'damage-scenarios/impact': <DamageScenarioImpactTab />,
   'damage-scenarios/relations': <DamageScenarioRelationsTab />,
   'threat-scenarios/': <ThreatScenarioDefinitionTab />,
-  'threat-scenarios/risks': <ThreatScenarioRisksTab />,
-  'threat-scenarios/relations': <ThreatScenarioRelationsTab />,
+  'threat-scenarios/risks': <AvailableElementsOnly tab="risks" types={['damage-scenarios']}><ThreatScenarioRisksTab /></AvailableElementsOnly>,
+  'threat-scenarios/relations': (
+    <AvailableElementsOnly tab="relations" types={['damage-scenarios', 'attack-paths']}><ThreatScenarioRelationsTab /></AvailableElementsOnly>
+  ),
   'attack-paths/': <AttackPathDefinitionTab />,
   'attack-paths/rating': <AttackPathRatingTab />,
   'attack-paths/relations': <AttackPathRelationsTab />,

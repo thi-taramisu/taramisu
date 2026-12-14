@@ -16,9 +16,16 @@ function LocationDisplay() {
   return <output data-testid="location">{pathname}</output>
 }
 
-/** Renders the whole app at `path` with fresh mock item and project APIs and a fresh query cache. */
-export function renderApp(path: string, api = createMockItemApi(), projects: ProjectService = api.projects) {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+/**
+ * Renders the whole app at `path` with fresh mock item and project APIs and a fresh query cache. Pass the query client
+ * that a real item API (`createItemApi`) caches in, so the app's invalidations reach it as in `ApiProvider`.
+ */
+export function renderApp(
+  path: string,
+  api = createMockItemApi(),
+  projects: ProjectService = api.projects,
+  queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } }),
+) {
   const user = userEvent.setup()
   render(
     <QueryClientProvider client={queryClient}>
