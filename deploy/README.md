@@ -525,12 +525,13 @@ docker compose --env-file iam/.env -f deploy/compose.yaml run --rm --no-deps --e
 - A project marked as deleted must be [restored](#restoring-a-deleted-project) first.
 - The audit history records the change with the new Owner as the actor and your name as the operator, like a restore.
 
-To find the project by name, with the Authentik `uid` of its current Owners (projects marked as deleted are left out):
+To find the project by name, with the Authentik `uid` of its current user Owners (empty if it has none; projects marked as
+deleted are left out):
 
 ```sql
 SELECT p.id, p.name, u.external_iam_sub AS owner_uid FROM tara_project p
-JOIN project_role_assignment a ON a.tara_project_id = p.id AND a.project_role = 'OWNER'
-JOIN iam_user u ON u.id = a.user_id
+LEFT JOIN project_role_assignment a ON a.tara_project_id = p.id AND a.project_role = 'OWNER' AND a.user_id IS NOT NULL
+LEFT JOIN iam_user u ON u.id = a.user_id
 WHERE p.deleted_at IS NULL AND p.name ILIKE '%<name>%';
 ```
 
