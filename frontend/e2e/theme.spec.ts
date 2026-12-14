@@ -47,6 +47,17 @@ test('invalid saved values fall back to light without consulting the OS preferen
   await expect(page.getByRole('link', { name: 'Colour schemes', exact: true })).toHaveCount(0)
 })
 
+test('diagrams stay light in light mode even with a dark system preference', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'dark' })
+  for (const path of ['/projects/headlamp/items/i-01', '/projects/headlamp/threat-scenarios/ts-01?view=graph']) {
+    await page.goto(path)
+    const canvas = page.locator('.react-flow')
+    await expect(canvas).toBeVisible()
+    await expect(canvas).toHaveCSS('color-scheme', 'light')
+    await expect(canvas).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+  }
+})
+
 test('item diagram, settings and risk views remain usable in dark mode', async ({ page }) => {
   await page.addInitScript("localStorage.setItem('taramisu.theme', 'dark')")
   await page.goto('/projects/headlamp/items/i-01')
