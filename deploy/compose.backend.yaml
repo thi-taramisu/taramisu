@@ -62,8 +62,8 @@ services:
     environment:
       <<: *postgres-env
       DB_HOST: db
-      BACKUP_KEEP: 7
-      VERIFY_RESTORE: "false"
+      BACKUP_RETENTION_DAYS: ${BACKUP_RETENTION_DAYS}
+      VERIFY_RESTORE: ${VERIFY_RESTORE}
       # Add public keys seperated by commas and no space in between, a.g. age1,age2,age3,...
       # When using one public key, do not add a comma at the end
       BACKUP_PUBLIC_KEYS: ${BACKUP_PUBLIC_KEYS:?Set all (at least one) BACKUP_PUBLIC_KEYS in iam/.env;}
