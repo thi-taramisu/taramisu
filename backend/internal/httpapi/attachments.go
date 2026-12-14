@@ -49,18 +49,24 @@ func NewAttachments(queries *db.Queries, objects ObjectStore) *Attachments {
 }
 
 type attachmentMetadata struct {
-	ID          string    `json:"id" format:"uuid"`
-	ProjectID   string    `json:"project_id" format:"uuid"`
-	FileName    string    `json:"file_name"`
-	ContentType string    `json:"content_type"`
-	SizeBytes   int64     `json:"size_bytes"`
-	SHA256      string    `json:"sha256"`
-	UploadedBy  string    `json:"uploaded_by" format:"uuid"`
-	CreatedAt   time.Time `json:"created_at"`
+	ID          string `json:"id" format:"uuid"`
+	ProjectID   string `json:"project_id" format:"uuid"`
+	FileName    string `json:"file_name"`
+	ContentType string `json:"content_type"`
+	SizeBytes   int64  `json:"size_bytes"`
+	SHA256      string `json:"sha256"`
+	// UploadedBy is omitted once the uploader's account was deleted (account sync).
+	UploadedBy *string   `json:"uploaded_by,omitempty" format:"uuid"`
+	CreatedAt  time.Time `json:"created_at"`
 }
 
 func metadata(a db.Attachment) attachmentMetadata {
-	return attachmentMetadata{uuid.UUID(a.ID.Bytes).String(), uuid.UUID(a.ProjectID.Bytes).String(), a.FileName, a.ContentType, a.SizeBytes, a.Sha256, uuid.UUID(a.UploadedBy.Bytes).String(), a.CreatedAt.Time}
+	var uploadedBy *string
+	if a.UploadedBy.Valid {
+		id := uuid.UUID(a.UploadedBy.Bytes).String()
+		uploadedBy = &id
+	}
+	return attachmentMetadata{uuid.UUID(a.ID.Bytes).String(), uuid.UUID(a.ProjectID.Bytes).String(), a.FileName, a.ContentType, a.SizeBytes, a.Sha256, uploadedBy, a.CreatedAt.Time}
 }
 
 func registerAttachments(api huma.API, h *Attachments, access handlers.ProjectAccessStore) {

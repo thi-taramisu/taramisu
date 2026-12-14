@@ -504,7 +504,8 @@ docker compose --env-file iam/.env -f deploy/compose.yaml run --rm --no-deps --e
 - Deleted projects that can still be restored: `SELECT id, name, deleted_at FROM tara_project WHERE deleted_at IS NOT NULL;`
 - The actor is the `iam_user.id` recorded for the `project.restored` event, for example the Owner who asked for the
   restore: `actor_user_id` of the project's latest `project.deleted` event in `audit_event`
-  ([Audit and logging](../docs/internal/architecture/audit.md#who-may-read-the-history)).
+  ([Audit and logging](../docs/internal/architecture/audit.md#who-may-read-the-history)). If that account has been deleted
+  since, name another member.
 - The operator is your own name or user name (letters, digits, `.`, `_`, `@`, `-`). The event records it, because the
   actor alone does not show who ran the restore.
 - If no Owner of the restored project can act any more, [give it a new Owner](#giving-a-project-a-new-owner).
@@ -512,9 +513,11 @@ docker compose --env-file iam/.env -f deploy/compose.yaml run --rm --no-deps --e
 ## Giving a project a new Owner
 
 A project can lose every Owner who can act, for example when an Authentik administrator deletes or deactivates the account
-of its only Owner ([ownership](../docs/internal/architecture/iam/project-roles.md#ownership)). If the account was only
-deactivated, reactivating it is enough. Otherwise, at the request of the project's members, an operator makes a user Owner.
-The command is part of the API image since this feature; run it like the [restore command](#restoring-a-deleted-project):
+of its only Owner ([ownership](../docs/internal/architecture/iam/project-roles.md#ownership)). When the API removes a
+deleted account that was a project's only Owner, it logs the warning `projects without an Owner after removing deleted
+accounts` with the project IDs. If the account was only deactivated, reactivating it is enough. Otherwise, at the request
+of the project's members, an operator makes a user Owner. The command is part of the API image since this feature; run it
+like the [restore command](#restoring-a-deleted-project):
 
 ```bash
 docker compose --env-file iam/.env -f deploy/compose.yaml run --rm --no-deps --entrypoint /assign-project-owner api \

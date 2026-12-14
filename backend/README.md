@@ -172,6 +172,8 @@ project after `AUDIT_RETENTION_AFTER_DELETE` (default `8760h`, one year). In the
 Until the grace period ends, operators can restore a project with `cmd/restore-project`
 ([deployment guide](../deploy/README.md#restoring-a-deleted-project)). When no Owner of a project can act any more,
 operators make a user Owner with `cmd/assign-project-owner` ([deployment guide](../deploy/README.md#giving-a-project-a-new-owner)).
+With the Authentik directory configured, the API also deletes, at start and every hour, the users whose Authentik account
+was deleted ([deleted accounts](../docs/internal/architecture/iam/project-roles.md#deleted-accounts)).
 
 Changes of a record can send its version as `If-Match`; an outdated one is rejected with `412`. With `REQUIRE_IF_MATCH=true`
 (default `false`; in the Compose stack in `iam/.env`), a change without it is rejected with `428`

@@ -85,6 +85,7 @@ erDiagram
     IAM_USER {
         uuid id PK "Internal UUID"
         string external_iam_sub UK "Authentik 'sub' claim"
+        timestamptz missing_since "Account missing in Authentik since"
     }
 
     IAM_GROUP {
