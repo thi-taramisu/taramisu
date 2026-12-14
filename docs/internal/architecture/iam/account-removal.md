@@ -19,10 +19,10 @@ Status: proposal for [#474](https://github.com/thi-taramisu/taramisu/issues/474)
 | Undo | Not possible | Reactivating restores sign-in; project roles and group memberships are kept unless someone removed them |
 | Sign-in and token renewal | End at once; access tokens already issued stay valid for up to 10 minutes | Same |
 | Data in Taramisu | Roles and favourites removed within about two hours; uploaded files stay without an uploader | Kept |
-| Name and email address in Authentik | Removed from the directory; Authentik's event log keeps them until its events expire (one year by default) | Kept |
+| Name and email address in Authentik | Removed from the directory; Authentik's event log keeps the username and email address until its events expire (one year by default) | Kept |
 | Registering again | Possible, but as a new user without the previous projects; Owners add them again | Not possible: the username and email address stay reserved |
 
-A deactivated account looks like a registration awaiting approval, so note in the account why it was deactivated, so that it is
+A deactivated account looks like a registration awaiting approval; note in the account why it was deactivated, so that it is
 not approved by mistake. Delete it once it is clear the person does not return; Taramisu then follows as for any deleted
 account.
 
