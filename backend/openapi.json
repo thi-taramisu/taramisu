@@ -182,6 +182,10 @@
             "minItems": 1,
             "type": "array"
           },
+          "open_element": {
+            "$ref": "#/components/schemas/AssistantOpenElement",
+            "description": "The element open in the workspace of project_id, if any. Only with project_id; it is ignored if it is not in that project or the caller cannot read it."
+          },
           "project_id": {
             "description": "The project open in the workspace, if any. It is ignored if the caller cannot read it.",
             "format": "uuid",
@@ -213,6 +217,28 @@
         "required": [
           "role",
           "content"
+        ],
+        "type": "object"
+      },
+      "AssistantOpenElement": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "type": {
+            "enum": [
+              "item_definition",
+              "asset",
+              "damage_scenario"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "id"
         ],
         "type": "object"
       },
@@ -3839,7 +3865,7 @@
         ]
       },
       "post": {
-        "description": "Read-only. The assistant reads the projects the caller can read through tools and answers; nothing is stored. With project_id, \"this project\" means the open project.",
+        "description": "Read-only. The assistant reads the projects the caller can read through tools and answers; nothing is stored. With project_id, \"this project\" means the open project; with open_element, \"this asset\" and the like mean the open element.",
         "operationId": "ask-assistant",
         "requestBody": {
           "content": {
