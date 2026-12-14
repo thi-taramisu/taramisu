@@ -1,3 +1,4 @@
+import { showToast } from '@/components/toast/showToast'
 import { ListSkeleton } from '@/components/loading/ContentSkeletons'
 import { useState } from 'react'
 import { Navigate, useOutletContext, useParams } from 'react-router-dom'
@@ -59,13 +60,18 @@ function MemberList({ projectId, owner }: { projectId: string; owner: boolean })
   function removeMember(member: Member) {
     setMemberToRemove(null)
     if (!userId || member.user_id !== userId) {
-      write.mutate({ member })
+      write.mutate({ member }, {
+        onSuccess: () => showToast({ tone: 'success', title: t('feedback.memberRemoved', { name: memberLabel(member, t) }) }),
+      })
       return
     }
     setCheckingRemoval(true)
     write.mutate({ member }, {
       onError: () => setCheckingRemoval(false),
-      onSuccess: () => { if (hasProjectAccess()) setCheckingRemoval(false) },
+      onSuccess: () => {
+        showToast({ tone: 'success', title: t('feedback.memberRemoved', { name: memberLabel(member, t) }) })
+        if (hasProjectAccess()) setCheckingRemoval(false)
+      },
     })
   }
   const loadError = list.isError && <>
@@ -114,7 +120,9 @@ function MemberList({ projectId, owner }: { projectId: string; owner: boolean })
                   disabled={!owner || busy || isLastOwner(member, members)}
                   onChange={(event) => {
                     const role = event.currentTarget.value as ProjectMemberRole
-                    write.mutate({ member, role })
+                    write.mutate({ member, role }, {
+                      onSuccess: () => showToast({ tone: 'success', title: t('feedback.memberRoleChanged', { name: memberLabel(member, t) }) }),
+                    })
                   }}
                 >
                   {PROJECT_ROLES.map(({ value, label }) => (
