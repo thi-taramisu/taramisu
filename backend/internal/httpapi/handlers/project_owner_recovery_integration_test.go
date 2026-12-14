@@ -91,8 +91,8 @@ func TestAssignProjectOwnerPostgres(t *testing.T) {
 	call(editor, http.MethodDelete, path+"/members/"+ownerMember.ID, "", http.StatusForbidden)
 	before := len(auditEvents(t, ctx, tx, project.ID))
 
-	// The operator makes the Editor Owner. The Editor is the actor; the event and its log line name
-	// the operator.
+	// The operator makes the Editor Owner. The Editor is the actor; the event names the operator, and
+	// its log line keeps to IDs and roles.
 	var changed bool
 	logLines := captureLog(t, "audit", func() {
 		changed, err = store.AssignProjectOwner(ctx, projectID, "recovery-editor", "jane.doe")
@@ -101,8 +101,8 @@ func TestAssignProjectOwnerPostgres(t *testing.T) {
 		t.Fatalf("assign Owner to the Editor: changed = %v, %v", changed, err)
 	}
 	if len(logLines) != 1 || logLines[0]["actor"] != editorID || logLines[0]["before_role"] != "EDITOR" ||
-		logLines[0]["after_role"] != "OWNER" || logLines[0]["operator"] != "jane.doe" {
-		t.Fatalf("audit log lines = %v, want one role change from EDITOR to OWNER by the Editor, run by jane.doe", logLines)
+		logLines[0]["after_role"] != "OWNER" || logLines[0]["operator"] != nil {
+		t.Fatalf("audit log lines = %v, want one role change from EDITOR to OWNER by the Editor, without the operator", logLines)
 	}
 	events := auditEvents(t, ctx, tx, project.ID)
 	want := storedEvent{editorID, db.EventMemberRoleChanged, db.TargetProjectMember, editorMember.ID,

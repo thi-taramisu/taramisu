@@ -513,7 +513,8 @@ docker compose --env-file iam/.env -f deploy/compose.yaml run --rm --no-deps --e
 
 A project can lose every Owner who can act, for example when an Authentik administrator deletes or deactivates the account
 of its only Owner ([ownership](../docs/internal/architecture/iam/project-roles.md#ownership)). If the account was only
-deactivated, reactivating it is enough. Otherwise, at the request of the project's members, an operator makes a user Owner:
+deactivated, reactivating it is enough. Otherwise, at the request of the project's members, an operator makes a user Owner.
+The command is part of the API image since this feature; run it like the [restore command](#restoring-a-deleted-project):
 
 ```bash
 docker compose --env-file iam/.env -f deploy/compose.yaml run --rm --no-deps --entrypoint /assign-project-owner api \

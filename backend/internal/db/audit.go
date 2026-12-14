@@ -209,7 +209,8 @@ func logEvent(ctx context.Context, actor Actor, c Change) {
 	case MemberState:
 		attrs = append(attrs, "after_role", after.Role)
 	case OperatorMemberState:
-		attrs = append(attrs, "after_role", after.Role, "operator", after.Operator)
+		// The operator's name is stored with the event only, like for a restore.
+		attrs = append(attrs, "after_role", after.Role)
 	}
 	slog.InfoContext(ctx, "audit", attrs...)
 }
