@@ -47,7 +47,13 @@ export function WorkspaceLayout() {
   // Only where the project shows assets, as elsewhere the loaded list would add a count to the Assets tab.
   const withoutProperties = useAssetsWithoutProperties(projectId, tree.data?.map((item) => item.id) ?? [], { enabled: canEdit && canShowElements(projectId, 'assets') })
   const [deleting, setDeleting] = useState<TreeNode>()
-  const { pathname } = useLocation()
+  const location = useLocation()
+  const { pathname } = location
+  const [field, setField] = useState<{ location: typeof location; key?: string }>()
+  const damageScenario = matchPath('/projects/:projectId/damage-scenarios/:entityId/*', pathname)
+  const guidanceKey = damageScenario
+    ? (field?.location === location && field.key) || 'damage-scenario'
+    : undefined
   const navigate = useNavigate()
 
   /** Leaves the page only if it shows the deleted item or an element of it. */
@@ -105,10 +111,10 @@ export function WorkspaceLayout() {
           )}
         </ResizableSidebar>
         {/* relative keeps absolutely positioned content such as sr-only text inside the scroll area; it would extend the page otherwise. */}
-        <main className="relative min-w-0 flex-1 overflow-y-auto p-6">
+        <main onFocusCapture={event => setField({ location, key: event.target.dataset.guidance })} className="relative min-w-0 flex-1 overflow-y-auto p-6">
           {project.data ? <Outlet /> : <output>{t('ui:loading')}</output>}
         </main>
-        <MetaSidebar projectId={projectId} open={sidebarOpen} overlay={!docked} onClose={() => {
+        <MetaSidebar guidanceKey={guidanceKey} projectId={projectId} open={sidebarOpen} overlay={!docked} onClose={() => {
           setSidebarOpen(false)
           requestAnimationFrame(() => toggle.current?.focus())
         }} />

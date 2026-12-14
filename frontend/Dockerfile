@@ -5,6 +5,7 @@ COPY ./package* ./
 RUN --mount=type=cache,target=/root/.npm \
     npm ci
 COPY . .
+COPY --from=public-docs /user-guide/damage-scenarios.md /docs/external/user-guide/damage-scenarios.md
 ARG VITE_SENTRY_DSN=
 ARG VITE_SENTRY_ENVIRONMENT=production
 ARG VITE_SENTRY_RELEASE=

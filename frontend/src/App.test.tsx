@@ -47,6 +47,19 @@ describe('routing', () => {
     expect(within(tabs).getByRole('link', { name: new RegExp(`^${label}`) })).toHaveAttribute('aria-current', 'page')
   })
 
+  it('shows documentation for the scenario, then the focused field', async () => {
+    const { user } = renderAt(`${project}/damage-scenarios/ds-01`)
+    const harm = await screen.findByRole('textbox', { name: 'Harm To Road User' })
+    await user.click(screen.getByRole('tab', { name: 'Guidance' }))
+    expect(screen.getByRole('heading', { name: 'Describe the damage scenario' })).toBeVisible()
+    await user.click(harm)
+    expect(screen.getByRole('heading', { name: 'Describe harm to a road user' })).toBeVisible()
+    await user.click(screen.getByRole('tab', { name: 'Guidance' }))
+    expect(screen.getByText(/pedestrian too late to stop/)).toBeVisible()
+    await user.click(within(screen.getByRole('navigation', { name: 'Project elements' })).getByRole('link', { name: 'Headlamp system' }))
+    expect(screen.getByText('No guidance available yet.')).toBeVisible()
+  })
+
   it('switches between tabs', async () => {
     const { user } = renderAt(`${project}/threat-scenarios/ts-01`)
 

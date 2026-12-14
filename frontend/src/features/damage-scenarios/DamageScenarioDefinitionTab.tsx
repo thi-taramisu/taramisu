@@ -108,6 +108,7 @@ function DefinitionForm({ projectId, scenario }: { projectId: string; scenario: 
           <div key={field.key} className="grid gap-2">
             <Label htmlFor={`${id}-${field.key}`}>{t(field.label)}</Label>
             <Textarea
+              data-guidance={field.key === 'road_user_harm_description' ? 'damage-scenario.road-user-harm' : undefined}
               id={`${id}-${field.key}`}
               value={values[field.key]}
               placeholder={t(field.placeholder)}
