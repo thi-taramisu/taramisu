@@ -21,13 +21,14 @@ describe('ApiProvider', () => {
   })
 
   it('preserves mock service instances and created data across access-token changes', async () => {
+    let status: AuthContextValue['status'] = 'authenticated'
     let currentToken = 'initial-token'
     const queryClient = new QueryClient()
 
     function TestWrapper({ children }: { children: ReactNode }) {
       const authValue: AuthContextValue = {
         dataSession: 0,
-        status: 'authenticated',
+        status,
         user: { sub: 'user-1', name: 'User', email: 'user@test' },
         accessToken: currentToken,
         getAccessToken: async () => currentToken,
@@ -59,7 +60,11 @@ describe('ApiProvider', () => {
 
     queryClient.setQueryData(['projects', 'private', 'details'], { name: 'Private project' })
 
-    // Simulate token refresh (accessToken change)
+    status = 'refreshing'
+    rerender()
+    expect(queryClient.getQueryData(['projects', 'private', 'details'])).toEqual({ name: 'Private project' })
+
+    status = 'authenticated'
     currentToken = 'refreshed-token-123'
     rerender()
 

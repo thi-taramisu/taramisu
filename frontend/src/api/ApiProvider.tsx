@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useMemo, useRef, type ReactNode } from 'react'
+import { createContext, useContext, useMemo, type ReactNode } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { createApiClient, type ApiClient } from './client'
 import { createItemApi } from './items'
@@ -41,25 +41,8 @@ export function ApiProvider({
   api?: Partial<Api>
   children: ReactNode
 }) {
-  const { getAccessToken, recoverSession, status, user } = useAuth()
+  const { getAccessToken, recoverSession } = useAuth()
   const queryClient = useQueryClient()
-  const session = status === 'authenticated' ? user?.sub ?? 'authenticated' : null
-  const previousSession = useRef(session)
-
-  useEffect(() => {
-    const previous = previousSession.current
-    previousSession.current = session
-    if (previous === null || previous === session) return
-    const filter = {
-      predicate: (query: { queryKey: readonly unknown[] }) =>
-        query.queryKey[0] === 'projects' || query.queryKey[0] === 'project-list' || query.queryKey[0] === 'search',
-    }
-    // Cancel first so a late response cannot restore private data after logout or an account switch.
-    void queryClient.cancelQueries(filter)
-    // Reset also notifies mounted views; removing alone leaves their last result visible.
-    for (const query of queryClient.getQueryCache().findAll(filter)) query.reset()
-    queryClient.removeQueries(filter)
-  }, [session, queryClient])
   // Created once, so the mocked parts of the projects survive a new client.
   const projectMocks = useMemo(
     () => ({ extras: createMockProjectExtras(), example: createExampleProjectApi() }),
