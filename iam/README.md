@@ -61,7 +61,7 @@ for validation, approval, and tests.
 
 ## Login theme
 
-The login and enrollment screens use the frontend’s Neutral, Ocean and Iris palettes in light and dark mode.
+The login and enrollment screens use the frontend’s Neutral palette in light and dark mode.
 The frontend and Authentik share a browser origin through the Compose proxy. The flow template loads
 the frontend’s shared palette and font stylesheet and the same preference initializer as the app. An open login tab
 picks up preference changes made in another tab. A fresh browser uses light Neutral.

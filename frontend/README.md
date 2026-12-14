@@ -40,7 +40,6 @@ src/
   features/relations/          # shared Relations tab parts: section with linked elements, "+ Add …" dialog, read-only section
   features/search/             # global Spotlight overlay, project/type filters and keyboard navigation
   features/project-settings/   # project settings sections
-  features/design-system/      # colour scheme data and reusable palette previews
   features/item-definition/    # Item definition diagram (React Flow example, headlamp system)
   test/setup.ts                # jest-dom matchers, browser API mocks for jsdom
   test/renderApp.tsx           # renders the app with fresh mock item and project APIs and query cache
@@ -219,15 +218,12 @@ npx shadcn@latest add select
 ```
 
 Import them via the `@/` alias, e.g. `import { Button } from '@/components/ui/button'`. The CSS entry point is `src/index.css`; the Tailwind
-v4 configuration, three colour schemes and shared TARA rating tokens are split into `src/styles/`. See the [colour
-sheet](src/styles/README.md) and the [palette comparison](http://localhost:5173/design-system/colors). The project list and workspace link
-to it; each palette has a dedicated URL for sharing. Reference screenshots: [Filetree](../docs/internal/assets/frontend/filetree.png),
-[palette comparison](../docs/internal/assets/frontend/color-schemes.png) and [Ocean detail](../docs/internal/assets/frontend/ocean.png).
+v4 configuration, the Neutral palette and semantic TARA rating tokens are split into `src/styles/`. See the [colour sheet](src/styles/README.md).
 
 ## Client rendering and deployment
 
 The frontend is a client-rendered React application. `src/main.tsx` mounts it with `createRoot`, and React Router handles navigation in the
-browser. The Filetree, colour previews and existing shadcn controls use this same setup. The item diagram is loaded on demand to keep
+browser. The Filetree and existing shadcn controls use this same setup. The item diagram is loaded on demand to keep
 React Flow out of the initial bundle.
 
 Build with Node 24 and `npm run build`, then serve the static `dist/` directory. Configure the web server to serve `index.html` for
