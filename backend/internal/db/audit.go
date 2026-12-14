@@ -147,6 +147,14 @@ type RestoredProjectState struct {
 	Operator string `json:"operator"`
 }
 
+// OperatorMemberState is a role assignment that an operator changed outside the application
+// (Store.AssignProjectOwner). Like RestoredProjectState, it names the operator, because the actor is
+// the user who got the role.
+type OperatorMemberState struct {
+	MemberState
+	Operator string `json:"operator"`
+}
+
 func insertEvent(ctx context.Context, q *Queries, actor Actor, c Change) error {
 	before, err := encodeState(c.Before)
 	if err != nil {

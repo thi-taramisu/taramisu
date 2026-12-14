@@ -285,6 +285,54 @@ func (s *Store) DeleteProjectMember(ctx context.Context, actor Actor, arg Delete
 	return row, err
 }
 
+// AssignProjectOwner gives a user the Owner role in a project, outside the application. Operators use
+// it when no Owner of the project can act any more, for example because an Authentik administrator
+// deleted the account of its only Owner (docs/internal/architecture/iam/project-roles.md#ownership).
+// userSubject is the user's Authentik token subject. The user is the actor of the audit event, which
+// also records the operator. An existing assignment of the user is raised to Owner; changed is false if
+// it already was one. It returns ErrProjectNotFound if the project does not exist or is marked as deleted.
+func (s *Store) AssignProjectOwner(ctx context.Context, projectID pgtype.UUID, userSubject, operator string) (changed bool, err error) {
+	// Like a first sign-in, this creates the internal ID of a user who has not used Taramisu yet.
+	rawID, err := s.UpsertIAMUser(ctx, userSubject)
+	if err != nil {
+		return false, err
+	}
+	var userID pgtype.UUID
+	if err := userID.Scan(rawID); err != nil {
+		return false, fmt.Errorf("parse iam_user id: %w", err)
+	}
+	owner := MemberState{Role: ProjectRoleOWNER, UserID: userID}
+	err = s.Audit(ctx, Actor{UserID: userID}, func(ctx context.Context) (Change, error) {
+		if err := s.lockProject(ctx, projectID); err != nil {
+			return Change{}, err
+		}
+		existing, err := s.GetUserMember(ctx, GetUserMemberParams{ProjectID: projectID, UserID: userID})
+		switch {
+		case errors.Is(err, pgx.ErrNoRows):
+			id, err := s.CreateUserMember(ctx, CreateUserMemberParams{ProjectID: projectID, UserID: userID, Role: ProjectRoleOWNER})
+			if err != nil {
+				return Change{}, err
+			}
+			changed = true
+			return Change{Event: EventMemberAdded, ProjectID: projectID, TargetType: TargetProjectMember, TargetID: id,
+				After: OperatorMemberState{MemberState: owner, Operator: operator}}, nil
+		case err != nil:
+			return Change{}, err
+		case existing.ProjectRole == ProjectRoleOWNER:
+			return Change{}, nil
+		}
+		// Raising a role never removes an Owner, so the last-Owner guard of the query always passes.
+		if _, err := s.Queries.UpdateProjectMemberRole(ctx, UpdateProjectMemberRoleParams{ProjectID: projectID, ID: existing.ID, Role: ProjectRoleOWNER}); err != nil {
+			return Change{}, err
+		}
+		changed = true
+		return Change{Event: EventMemberRoleChanged, ProjectID: projectID, TargetType: TargetProjectMember, TargetID: existing.ID,
+			Before: MemberState{Role: existing.ProjectRole, UserID: userID},
+			After:  OperatorMemberState{MemberState: owner, Operator: operator}}, nil
+	})
+	return changed, err
+}
+
 // DeleteTaraProject marks the project as deleted and records its name and role assignments. From
 // then on the project is hidden from everyone; PurgeDeletedProjects deletes it for good after the
 // grace period, unless RestoreTaraProject takes the mark back. It returns ErrProjectNotFound if the
