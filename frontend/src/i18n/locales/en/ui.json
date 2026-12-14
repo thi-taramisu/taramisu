@@ -430,7 +430,7 @@
   "in": "in",
   "notDeterminedYet": "Not determined yet",
   "max": "max.",
-  "noneOfTheTargetsOfThisThreatScenarioLeadsToThisDamageScenarioSoItsRiskValuesDoNotCountForTheThreatScenario": "None of the targets of this threat scenario leads to this damage scenario, so its risk values do not count for the threat scenario.",
+  "noTargetLeadsToThisDamageScenario": "None of the targets of this threat scenario leads to this damage scenario. Its risk values still count for the threat scenario.",
   "checkTheTargets": "Check the targets",
   "riskValuesPerImpactCategory": "Risk values per impact category",
   "impact": "impact",
@@ -595,8 +595,6 @@
     "field_other": "{{impact}}, {{feasibility}}: {{count, number}} threat scenarios with risk {{risk}}",
     "level_one": "Risk {{risk}}: {{count, number}} threat scenario",
     "level_other": "Risk {{risk}}: {{count, number}} threat scenarios",
-    "notCounted_one": "{{count, number}} not counted",
-    "notCounted_other": "{{count, number}} not counted",
     "notRated_one": "{{count, number}} not rated",
     "notRated_other": "{{count, number}} not rated",
     "showAll": "Show all",
@@ -604,6 +602,7 @@
     "treatmentOpen": "Treatment open",
     "canChange": "Risk can still change",
     "unratedImpact": "is not rated yet for: {{categories}}.",
+    "untargetedDamage": "is not reached by any target of the threat scenario. Check the targets and the link.",
     "partlyOpen": "Partly open"
   },
   "treatmentOptions": {

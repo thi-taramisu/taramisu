@@ -28,9 +28,9 @@ export function RiskOverviewTab() {
   const active = counted.some((threat) => matchesFilter(threat, filter)) ? filter : null
   const shown = items
     .map((item) => (active || openOnly
-      ? { ...item, rated: item.rated.filter((threat) => counted.includes(threat) && matchesFilter(threat, active)), notCounted: [], notRated: [] }
+      ? { ...item, rated: item.rated.filter((threat) => counted.includes(threat) && matchesFilter(threat, active)), notRated: [] }
       : item))
-    .filter((item) => item.rated.length + item.notCounted.length + item.notRated.length > 0)
+    .filter((item) => item.rated.length + item.notRated.length > 0)
 
   return (
     <div className="max-w-3xl space-y-6 pb-6">

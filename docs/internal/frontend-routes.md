@@ -88,10 +88,10 @@ cybersecurity properties that lead to no damage scenario, and threat scenarios w
 Risk Overview replaces the Risks tab of the items. It places every threat scenario in the risk matrix by its highest risk value, next to the
 number of threat scenarios per risk value; selecting a field or a value filters the list below. "Treatment open" narrows both to the threat scenarios without a treatment decision. The list has one row per threat scenario,
 grouped by item and sorted by risk, which opens the assets, the damage scenario and the decisive attack path behind the value. A warning sign marks a
-value that open work can still change (partial or unrated attack path, unrated impact category); its tooltip and the opened row say why. Threat scenarios
-without a risk value are folded at the end of their item as "not rated", and those whose risk values do not count, because their targets lead to none of the
-damage scenarios behind them, as "not counted" with the reason; they are in neither the matrix nor the treatment count. The values are those of the threat scenario's Risks tab; a treatment is
-open until every risk value has a decision, or the threat scenario has one without a risk value.
+value that open work can still change (partial or unrated attack path, unrated impact category, a damage scenario that no target leads to); its tooltip and the opened row say why. Threat scenarios
+without a risk value are folded at the end of their item as "not rated". The values are those of the threat scenario's Risks tab and the backend: every linked damage scenario
+counts (see [risk calculation](architecture/risk-calculation.md)). A treatment is open until every risk value has a decision. A decision without a
+risk value leaves it partly open, as it may have lost its risk value and cannot be told from one for the whole threat scenario.
 
 Both subpages load the same analysis of each item (`content.analysis`, `frontend/src/api/itemAnalysis.ts`). In projects from the backend it
 reads the lists and links once per item, and the impact ratings, feasibility ratings, risks and treatment decisions with one request per

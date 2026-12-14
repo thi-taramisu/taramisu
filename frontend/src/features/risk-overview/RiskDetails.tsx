@@ -17,7 +17,7 @@ export function RiskDetails({ projectId, row }: { projectId: string; row: RatedT
     <div className="@container bg-muted/30">
       {/* Side by side where the list is wide enough, whatever the width of the window. */}
       <dl className="grid divide-y border-t @lg:grid-cols-3 @lg:divide-x @lg:divide-y-0">
-        <Detail label={t('entities.assets')} value={properties.map(({ label }) => t(label)).join(', ')}>
+        <Detail label={t('entities.assets')} value={properties.map(({ label }) => t(label)).join(', ') || '–'}>
           {[...assets.values()].map((asset) => <EntityLink key={asset.id} projectId={projectId} type="assets" entity={asset} />)}
         </Detail>
         <Detail label={t('entities.damage-scenarios')} dot={IMPACT_DOT_CLASSES[row.impact]} value={t(impactLabel(row.impact) ?? '')}>

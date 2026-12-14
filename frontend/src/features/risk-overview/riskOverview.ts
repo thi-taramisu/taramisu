@@ -10,6 +10,7 @@ import { isRated, riskView, type RatedFeasibility, type RiskGroup } from '../thr
 /** Open work that can still change a risk value. */
 export type Uncertainty =
   | { kind: 'PARTIAL_PATH' | 'UNRATED_PATH'; attackPath: EntityRef }
+  | { kind: 'UNTARGETED_DAMAGE'; damageScenario: EntityRef }
   | { kind: 'UNRATED_IMPACT'; damageScenario: EntityRef; categories: ImpactCategory[] }
 
 /** Selected treatment options; open until every risk value has a decision [RQ-15-17]. */
@@ -37,17 +38,10 @@ export interface RatedThreat {
   uncertainties: Uncertainty[]
 }
 
-/** A threat scenario whose risk values do not count, as its targets lead to none of the damage scenarios they come from. */
-export interface UncountedThreat {
-  threat: EntityRef
-  damageScenarios: EntityRef[]
-}
-
-/** The threat scenarios of one item: the rated ones from the highest risk down, then those whose risk values do not count and those without one. */
+/** The threat scenarios of one item: the rated ones from the highest risk down, then those without a risk value. */
 export interface ItemRisks {
   item: EntityRef
   rated: RatedThreat[]
-  notCounted: UncountedThreat[]
   notRated: EntityRef[]
 }
 
@@ -61,7 +55,10 @@ function uncertaintiesOf(risk: number, impact: RatedImpact, { feasibility, decis
   const pathCanChange = RISK_MATRIX[impact].VERY_LOW !== RISK_MATRIX[impact].HIGH
   const pathCanRaise = RISK_MATRIX[impact].HIGH > risk && feasibility !== 'HIGH'
   const impactCanRaise = RISK_MATRIX.SEVERE[feasibility] > risk
+  const highest = groups.filter((group) => group.max === risk)
   return [
+    // Removing a link that is in doubt only lowers the value if no other damage scenario has it too.
+    ...(highest.every(({ targetedCauses }) => targetedCauses.length === 0) ? highest.map(({ damageScenario }) => ({ kind: 'UNTARGETED_DAMAGE' as const, damageScenario })) : []),
     ...(decisive.isPartial && pathCanChange ? [{ kind: 'PARTIAL_PATH' as const, attackPath: decisive }] : []),
     ...(pathCanRaise ? unrated.map((attackPath) => ({ kind: 'UNRATED_PATH' as const, attackPath })) : []),
     ...(impactCanRaise ? groups : []).flatMap(({ damageScenario, rows }) => {
@@ -71,9 +68,12 @@ function uncertaintiesOf(risk: number, impact: RatedImpact, { feasibility, decis
   ]
 }
 
-/** A decision without a risk value applies to the whole threat scenario. */
+/**
+ * A decision without a risk value decides none of them: the backend clears the reference when the risk value disappears and
+ * does not restore it, so it cannot be told from a decision made for the whole threat scenario. The treatment stays partly open.
+ */
 function treatmentOf({ risks, decisions }: AnalysedThreat): Treatment {
-  const decided = (riskValueId: string) => decisions.some((decision) => decision.riskValueId === null || decision.riskValueId === riskValueId)
+  const decided = (riskValueId: string) => decisions.some((decision) => decision.riskValueId === riskValueId)
   return { options: [...new Set(decisions.map(({ option }) => option))], open: !risks.riskValues.every(({ id }) => decided(id)) }
 }
 
@@ -82,7 +82,7 @@ export function rateThreat(threat: AnalysedThreat): RatedThreat | null {
   const result = riskView(threat.risks)
   if (result.missing !== null || result.max === null) return null
   const { feasibility, decisive } = result.feasibility
-  const groups = result.groups.filter((group) => group.counts && group.max === result.max)
+  const groups = result.groups.filter((group) => group.max === result.max)
   const top = groups.flatMap((group) => group.rows).filter(isRated).filter((row) => row.risk === result.max)
   // Several impacts can share a risk value; the highest one decides the field in the matrix.
   const [{ impact }] = top.toSorted((a, b) => impactRank(a.impact) - impactRank(b.impact))
@@ -97,20 +97,19 @@ export function rateThreat(threat: AnalysedThreat): RatedThreat | null {
     attackPath: decisive,
     causes: [...causes.values()],
     treatment: treatmentOf(threat),
-    uncertainties: uncertaintiesOf(result.max, impact, result.feasibility, result.groups.filter((group) => group.counts)),
+    uncertainties: uncertaintiesOf(result.max, impact, result.feasibility, result.groups),
   }
 }
 
-/** Linked damage scenarios that none of the targets leads to [RQ-15-03]; the Risks tab shows their risk values, but they do not count. */
+/** Linked damage scenarios that none of the targets leads to [RQ-15-03]. Their risk values count, but the link is in doubt. */
 export const untargetedDamage = ({ risks }: AnalysedThreat): EntityRef[] => risks.damageScenarios.filter(({ targetedCauses }) => targetedCauses.length === 0)
 
 /** Sorts the threat scenarios of an item by what is known about their risk. */
 export function itemRisks({ item, threatScenarios }: Pick<ItemAnalysis, 'item' | 'threatScenarios'>): ItemRisks {
-  const result: ItemRisks = { item, rated: [], notCounted: [], notRated: [] }
+  const result: ItemRisks = { item, rated: [], notRated: [] }
   for (const threat of threatScenarios) {
     const row = rateThreat(threat)
     if (row) result.rated.push(row)
-    else if (threat.risks.riskValues.length > 0) result.notCounted.push({ threat, damageScenarios: untargetedDamage(threat) })
     else result.notRated.push(threat)
   }
   result.rated.sort(compareRisk)

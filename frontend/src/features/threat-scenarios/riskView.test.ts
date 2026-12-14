@@ -52,7 +52,7 @@ describe('riskView', () => {
     expect(result.feasibility.unrated.map((path) => path.id)).toEqual(['ap-03'])
   })
 
-  it('leaves damage scenarios without a target out of the highest risk', () => {
+  it('counts damage scenarios that no target leads to, as the backend does', () => {
     const result = riskView({
       damageScenarios: [ds('ds-01', [rating('ir-1', 'SAFETY', 'MODERATE')]), ds('ds-02', [rating('ir-2', 'SAFETY', 'SEVERE')], false)],
       attackPaths: [ap('ap-01', 'HIGH')],
@@ -60,11 +60,11 @@ describe('riskView', () => {
       riskValues: [riskValue('ir-1', 3), riskValue('ir-2', 5)],
     })
 
-    expect(result.groups.map((group) => [group.damageScenario.code, group.counts, group.max])).toEqual([
-      ['DS-1', true, 3],
-      ['DS-2', false, 5],
+    expect(result.groups.map((group) => [group.damageScenario.code, group.max])).toEqual([
+      ['DS-1', 3],
+      ['DS-2', 5],
     ])
-    expect(result.max).toBe(3)
+    expect(result.max).toBe(5)
   })
 
   it('has no highest risk while no category is rated', () => {

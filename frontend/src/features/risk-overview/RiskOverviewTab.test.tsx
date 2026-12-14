@@ -140,18 +140,33 @@ describe('risk overview', () => {
     expect(listed()).toEqual(['TS-1', 'TS-2', 'TS-3'])
   })
 
-  it('lists risk values that do not count apart from missing ones and says why', async () => {
+  it('counts a risk whose damage scenario no target leads to and points it out', async () => {
     const api = withTelematics()
     await api.threatScenarios.setTargets('headlamp', 'ts-04', [])
     const { user } = renderApp(page, api)
     await ready()
 
-    expect(listed()).not.toContain('TS-4')
-    expect(main().getByRole('button', { name: 'Risk 5: 0 threat scenarios' })).toBeDisabled()
-    await user.click(main().getByRole('button', { name: 'Expand 1 not counted, Telematics unit' }))
-    expect(main().getByRole('link', { name: /^TS-4 / }).closest('tr')).toHaveTextContent('Targets do not lead to DS-2')
-    await user.click(main().getByRole('button', { name: 'Expand 1 not rated, Telematics unit' }))
-    expect(main().getByRole('link', { name: /^TS-12 / }).closest('tr')).not.toHaveTextContent('Targets')
+    expect(main().getByRole('button', { name: 'Risk 5: 1 threat scenario' })).toBeEnabled()
+    const row = within(main().getByRole('link', { name: /^TS-4 / }).closest('tr')!)
+    expect(row.getByRole('button', { name: 'Risk can still change' })).toBeInTheDocument()
+    await user.click(row.getByRole('button', { name: /^Expand TS-4 / }))
+    const notes = within(main().getByRole('list', { name: 'Notes on the risk values' }))
+    expect(notes.getByRole('listitem')).toHaveTextContent('is not reached by any target of the threat scenario.')
+    expect(notes.getByRole('link', { name: /^DS-2 / })).toHaveAttribute('href', '/projects/headlamp/damage-scenarios/ds-02/relations')
+  })
+
+  it('keeps the treatment partly open when a decision names no risk value', async () => {
+    const api = createMockItemApi()
+    const { analysis } = api.content
+    api.content.analysis = async (projectId, id) => {
+      const item = await analysis(projectId, id)
+      return { ...item, threatScenarios: item.threatScenarios.map((threat) => ({ ...threat, decisions: [{ option: 'REDUCING' as const, riskValueId: null }] })) }
+    }
+    renderApp(page, api)
+    await ready()
+
+    expect(main().getByText('Partly open')).toBeInTheDocument()
+    expect(main().getByRole('button', { name: 'Treatment open 1' })).toBeEnabled()
   })
 
   it('follows the calculated risk when a rating changes', async () => {
