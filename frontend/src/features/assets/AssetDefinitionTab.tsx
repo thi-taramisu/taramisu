@@ -1,3 +1,4 @@
+import { FormSkeleton } from '@/components/loading/ContentSkeletons'
 import { useTranslation } from 'react-i18next'
 import { useId, useState, type FormEvent } from 'react'
 import { useParams } from 'react-router-dom'
@@ -62,7 +63,7 @@ export function AssetDefinitionTab() {
     return relations.isError ? (
       <p role="alert" className="text-sm text-destructive">{t('ui:assetPage.propertiesLoadError')}</p>
     ) : (
-      <output className="text-sm text-muted-foreground">{t('ui:assetPage.loadingProperties')}</output>
+      <FormSkeleton label={t('ui:assetPage.loadingProperties')} />
     )
   }
   // Remount on asset change so the form starts from the saved values.
