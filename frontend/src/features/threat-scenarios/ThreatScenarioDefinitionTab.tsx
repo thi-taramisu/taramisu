@@ -1,3 +1,4 @@
+import { FormSkeleton } from '@/components/loading/ContentSkeletons'
 import { useTranslation } from 'react-i18next'
 import { useId, useState, type FormEvent } from 'react'
 import { useParams } from 'react-router-dom'
@@ -57,7 +58,7 @@ export function ThreatScenarioDefinitionTab() {
     return relations.isError ? (
       <p role="alert" className="text-sm text-destructive">{t('ui:loadTargetsError')}</p>
     ) : (
-      <output className="text-sm text-muted-foreground">{t('ui:loadingTargets')}</output>
+      <FormSkeleton label={t('ui:loadingTargets')} />
     )
   }
   // Remount on threat scenario change so the form starts from the saved values.
