@@ -17,6 +17,13 @@ test.describe('Workspace layout', () => {
     await expect(toggle).toBeFocused()
     await page.keyboard.press('Enter')
     await expect(close).toBeFocused()
+    for (const shortcut of ['Control+k', 'Meta+k']) {
+      await page.keyboard.press(shortcut)
+      await expect(page.locator('[role="dialog"]')).toHaveCount(0)
+      await expect(close).toBeFocused()
+    }
+    await close.click()
+    await expect(dialog).toHaveCount(0)
   })
 
   test('keeps the docked preference separate from the temporary overlay', async ({ page }) => {
