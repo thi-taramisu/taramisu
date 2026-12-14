@@ -5,6 +5,7 @@ import { ApiError } from '@/api/errors'
 import { createMockItemApi } from '@/api/mocks/mockItemApi'
 import { createMockProjectApi } from '@/api/mocks/mockProjectApi'
 import { deferred } from '@/test/deferred'
+import { notifications } from '@/test/notifications'
 import { renderApp } from '@/test/renderApp'
 
 const confirmLabel = 'To confirm, type "Battery Security" in the box below'
@@ -37,13 +38,32 @@ describe('Main Page project management', () => {
 
     await user.click(createButton)
 
-    expect(screen.queryByRole('dialog', { name: 'Create Project' })).not.toBeInTheDocument()
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Create Project' })).not.toBeInTheDocument())
+    expect(await notifications().findByText('Project “My New TARA Project” created')).toBeVisible()
 
     const allProjects = screen.getByRole('heading', { name: 'All Projects' }).closest('section')
 
     expect(allProjects).not.toBeNull()
     const row = (await within(allProjects!).findByText('My New TARA Project')).closest<HTMLElement>('[data-slot=card]')
     expect(within(row!).getByAltText('')).toHaveAttribute('src', expect.stringMatching(/^data:image\/svg\+xml[;,]/))
+  })
+
+  it('keeps the form open after a failed create so the user can retry', async () => {
+    const projects = createMockProjectApi()
+    const create = projects.create
+    projects.create = async () => { throw new ApiError(500, 'Offline') }
+    const { user } = renderApp('/projects', createMockItemApi(), projects)
+    await user.click(screen.getByRole('button', { name: 'Create Project' }))
+    const dialog = within(screen.getByRole('dialog', { name: 'Create Project' }))
+    await user.type(dialog.getByLabelText('Project name'), 'Retry project')
+    await user.click(dialog.getByRole('button', { name: 'Create' }))
+    expect(await dialog.findByRole('alert')).toHaveTextContent('Could not create the project')
+    expect(dialog.getByLabelText('Project name')).toHaveValue('Retry project')
+
+    projects.create = create
+    await user.click(dialog.getByRole('button', { name: 'Create' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(await notifications().findByText('Project “Retry project” created')).toBeVisible()
   })
 
   it('adds and removes a project from favorites', async () => {
@@ -400,7 +420,7 @@ describe('Main Page project management', () => {
 
     await user.click(await screen.findByRole('button', { name: 'Add Vehicle Gateway to favorites' }))
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('The change could not be saved.')
+    expect(await notifications().findByText('Could not change the favorite for “Vehicle Gateway”. Please try again.')).toBeVisible()
     expect(screen.getByRole('button', { name: 'Add Vehicle Gateway to favorites' }))
       .toHaveAttribute('aria-pressed', 'false')
   })
