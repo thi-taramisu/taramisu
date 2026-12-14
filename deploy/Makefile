@@ -1,7 +1,7 @@
 COMPOSE := docker compose --env-file ../iam/.env -f compose.yaml -f compose.dev.yaml
 
 .DEFAULT_GOAL := up
-.PHONY: init up down reset db pgadmin migrate migrate-diff migrate-validate test test-stack check-networks
+.PHONY: init up down reset db backup pgadmin migrate migrate-diff migrate-validate test test-stack check-networks
 init:
 	./dev.sh --init
 up:
