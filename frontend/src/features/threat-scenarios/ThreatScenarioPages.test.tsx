@@ -1,3 +1,4 @@
+import { notifications } from '@/test/notifications'
 import { act, screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { ApiError } from '../../api/errors'
@@ -186,7 +187,7 @@ describe('threat scenario definition', () => {
     await user.type(screen.getByLabelText('Technical Notes'), 'Attacker with OBD access')
     await user.click(screen.getByRole('button', { name: 'Save' }))
 
-    expect(await screen.findByText('Saved.')).toBeInTheDocument()
+    expect((await notifications().findAllByText(/^Threat scenario .+ saved$/)).at(-1)).toBeInTheDocument()
     expect(await screen.findByRole('heading', { name: 'Forged low beam command, Threat Scenario TS-1' })).toBeInTheDocument()
     expect(await within(tree()).findByRole('link', { name: /TS-1 Forged low beam command/ })).toBeInTheDocument()
     expect(await api.threatScenarios.get('headlamp', 'ts-01')).toMatchObject({ title: 'Forged low beam command', cause_of_compromise: null, elicitation_method: null, technical_notes: 'Attacker with OBD access' })
@@ -299,7 +300,7 @@ describe('threat scenario definition', () => {
 
     await user.click(save)
 
-    expect(await screen.findByText('Saved.')).toBeInTheDocument()
+    expect((await notifications().findAllByText(/^Threat scenario .+ saved$/)).at(-1)).toBeInTheDocument()
     expect((await api.threatScenarios.relations('headlamp', 'ts-01')).targets).toEqual([
       { assetId: 'a-01', property: 'I' },
       { assetId: 'a-01', property: 'A' },
@@ -326,7 +327,7 @@ describe('threat scenario definition', () => {
 
     expect(field.getByRole('checkbox', { name: /· Integrity/ })).not.toBeChecked()
     await user.click(screen.getByRole('button', { name: 'Save' }))
-    expect(await screen.findByText('Saved.')).toBeInTheDocument()
+    expect((await notifications().findAllByText(/^Threat scenario .+ saved$/)).at(-1)).toBeInTheDocument()
     expect((await api.threatScenarios.relations('headlamp', 'ts-01')).targets).toEqual([])
   })
 
@@ -343,7 +344,7 @@ describe('threat scenario definition', () => {
     await user.type(await screen.findByLabelText('Cause of Compromise'), ' via gateway')
     await user.click(screen.getByRole('button', { name: 'Save' }))
 
-    expect(await screen.findByText('Saved.')).toBeInTheDocument()
+    expect((await notifications().findAllByText(/^Threat scenario .+ saved$/)).at(-1)).toBeInTheDocument()
   })
 
   it('points to the Relations tab while no damage scenario is linked', async () => {
@@ -386,7 +387,7 @@ describe('threat scenario definition', () => {
     api.threatScenarios.setTargets = setTargets
     await user.click(screen.getByRole('button', { name: 'Save' }))
 
-    expect(await screen.findByText('Saved.')).toBeInTheDocument()
+    expect((await notifications().findAllByText(/^Threat scenario .+ saved$/)).at(-1)).toBeInTheDocument()
     expect((await api.threatScenarios.relations('headlamp', 'ts-01')).targets).toEqual([{ assetId: 'a-01', property: 'I' }])
   })
 
@@ -421,7 +422,7 @@ describe('threat scenario definition', () => {
 
     await user.click(screen.getByRole('button', { name: 'Save' }))
 
-    expect(await screen.findByText('Saved.')).toBeInTheDocument()
+    expect((await notifications().findAllByText(/^Threat scenario .+ saved$/)).at(-1)).toBeInTheDocument()
   })
 
   it('keeps the saved fields when only the targets fail and retries only the targets', async () => {
@@ -444,7 +445,7 @@ describe('threat scenario definition', () => {
     api.threatScenarios.setTargets = setTargets
     await user.click(screen.getByRole('button', { name: 'Save' }))
 
-    expect(await screen.findByText('Saved.')).toBeInTheDocument()
+    expect((await notifications().findAllByText(/^Threat scenario .+ saved$/)).at(-1)).toBeInTheDocument()
     expect((await api.threatScenarios.relations('headlamp', 'ts-01')).targets).toEqual([
       { assetId: 'a-01', property: 'I' },
       { assetId: 'a-01', property: 'A' },

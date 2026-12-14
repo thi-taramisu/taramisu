@@ -37,7 +37,7 @@ test('creates, edits and deletes a threat scenario of a project from the backend
   await page.getByLabel('Cause of Compromise').fill('Spoofing of CAN messages')
   await page.getByLabel('Elicitation').selectOption('STRIDE')
   await page.getByRole('button', { name: 'Save' }).click()
-  await expect(page.getByText('Saved.')).toBeVisible()
+  await expect(page.getByText(/^Threat scenario .+ saved$/)).toBeVisible()
 
   // The values come back from the (stubbed) backend after a reload.
   await page.reload()

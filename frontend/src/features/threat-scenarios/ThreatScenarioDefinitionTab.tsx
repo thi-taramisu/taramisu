@@ -1,3 +1,4 @@
+import { useActionToast } from '@/components/toast/useActionToast'
 import { FormSkeleton } from '@/components/loading/ContentSkeletons'
 import { useTranslation } from 'react-i18next'
 import { useId, useState, type FormEvent } from 'react'
@@ -30,7 +31,7 @@ interface FormValues {
 }
 
 /** "fields-failed" and "targets-failed" name the request that failed; the fields are saved first. */
-type SaveStatus = 'idle' | 'pending' | 'saved' | 'fields-failed' | 'targets-failed'
+type SaveStatus = 'idle' | 'pending' | 'fields-failed' | 'targets-failed'
 
 function toValues(scenario: ThreatScenario): FormValues {
   return {
@@ -72,6 +73,7 @@ function DefinitionForm({ projectId, scenario, relations, withTargets }: {
   withTargets: boolean
 }) {
   const { t } = useTranslation()
+  const notify = useActionToast()
   const id = useId()
   const [values, setValues] = useState(() => toValues(scenario))
   // Last saved state; kept here so a failed refetch cannot make the form dirty again.
@@ -158,7 +160,8 @@ function DefinitionForm({ projectId, scenario, relations, withTargets }: {
         return
       }
     }
-    setStatus('saved')
+    setStatus('idle')
+    notify({ tone: 'success', title: t('feedback.threatSaved', { name: title }) })
   }
 
   return (
@@ -231,9 +234,6 @@ function DefinitionForm({ projectId, scenario, relations, withTargets }: {
       {canEdit && (
         <div className="flex items-center gap-3">
           <Button type="submit" disabled={!dirty || status === 'pending'}>{t('ui:save')}</Button>
-          <output aria-live="polite" className="text-sm text-muted-foreground">
-            {status === 'saved' && !dirty && t('ui:saved')}
-          </output>
           {status === 'fields-failed' && (
             <p role="alert" className="text-sm text-destructive">
               {t(isVersionConflict(updateScenario.error) ? 'ui:recordVersionConflict' : 'ui:saveThreatError')}
