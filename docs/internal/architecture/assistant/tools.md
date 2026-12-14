@@ -47,12 +47,11 @@ list_projects
    └─ list_damage_scenario_property_links
 ```
 
-The longest path does not have a fixed length. A link names only the cybersecurity property, not its asset, so to name the
-asset of a property that a damage scenario compromises, the model reads `list_projects`, `list_item_definitions`,
-`list_damage_scenarios`, `list_damage_scenario_property_links` and `list_assets`, then `list_cybersecurity_properties` for each
-asset until it finds the property. Reading one asset per model call, that fits four assets within 10 model calls; reading all
-assets in one call, it fits 15 within 20 tool calls. Every further page of a list takes one call more.
-[#522](https://github.com/thi-taramisu/taramisu/issues/522) adds the asset to the links.
+The longest path does not have a fixed length. A link names the cybersecurity property's ID and its asset, but not the
+property's type, so to name the property that a damage scenario compromises, the model reads `list_projects`,
+`list_item_definitions`, `list_damage_scenarios` and `list_damage_scenario_property_links`, then
+`list_cybersecurity_properties` for each linked asset. Reading one asset per model call, that fits five assets within 10 model
+calls; reading all assets in one call, it fits 16 within 20 tool calls. Every further page of a list takes one call more.
 
 There is no tool yet for threat scenarios, attack paths, or risk values, and no tool that writes.
 
