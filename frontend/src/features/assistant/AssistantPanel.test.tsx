@@ -108,10 +108,10 @@ describe('AssistantPanel', () => {
           answer: 'ok',
           tools_used: [
             'list_assets',
-            'list_cybersecurity_properties',
+            'list_asset_cybersecurity_properties',
             'list_damage_scenarios',
             'list_impact_ratings',
-            'list_damage_scenario_property_links',
+            'list_damage_scenario_asset_properties',
           ],
           usage: { input_tokens: 0, output_tokens: 0 },
         }),
