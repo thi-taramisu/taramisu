@@ -137,7 +137,6 @@
     "memberRemoved": "„{{name}}“ entfernt",
     "memberRoleChanged": "Rolle für „{{name}}“ aktualisiert",
     "elementDeleted": "„{{name}}“ gelöscht",
-    "ratingDeleted": "Machbarkeitsbewertung gelöscht",
-    "saveFailed": "Die Änderungen konnten nicht gespeichert werden. Bitte erneut versuchen."
+    "ratingDeleted": "Machbarkeitsbewertung gelöscht"
   }
 }

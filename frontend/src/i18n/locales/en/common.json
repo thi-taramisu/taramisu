@@ -137,7 +137,6 @@
     "memberRemoved": "“{{name}}” removed",
     "memberRoleChanged": "Role for “{{name}}” updated",
     "elementDeleted": "“{{name}}” deleted",
-    "ratingDeleted": "Feasibility rating deleted",
-    "saveFailed": "Could not save your changes. Please try again."
+    "ratingDeleted": "Feasibility rating deleted"
   }
 }
