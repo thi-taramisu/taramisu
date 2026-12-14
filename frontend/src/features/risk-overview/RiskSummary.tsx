@@ -31,36 +31,39 @@ export function RiskSummary({ threats, filter, onFilter, open, openOnly, onOpenO
 
   return (
     <section aria-label={t('ui:riskOverview')} className="flex flex-wrap items-center gap-x-10 gap-y-6 rounded-lg border p-5">
-      <MatrixGrid
-        caption={t('ui:riskSummary.matrix')}
-        className="border-spacing-1 text-xs"
-        renderCell={(impact, feasibility) => {
-          const risk = RISK_MATRIX[impact][feasibility]
-          const field = { impact, feasibility }
-          const threatsInField = count(field)
-          const selected = isSameFilter(filter, field)
-          return (
-            <td key={feasibility} className="p-0">
-              {threatsInField > 0 ? (
-                <button
-                  type="button"
-                  aria-pressed={selected}
-                  aria-label={t('ui:riskSummary.field', { impact: t(impactLabel(impact) ?? ''), feasibility: t(FEASIBILITY[feasibility].label), risk, count: threatsInField })}
-                  onClick={() => toggle(field)}
-                  className={cn('flex h-10 w-18 cursor-pointer items-center justify-center rounded-md border transition-shadow hover:shadow-sm', focusRing, RISK_CLASSES[risk], selected && 'ring-2 ring-foreground')}
-                >
-                  {/* A counter on the field, so it is not read as the risk value. */}
-                  <span className="flex size-6 items-center justify-center rounded-full border border-current/25 bg-background text-xs font-semibold text-foreground tabular-nums">
-                    {threatsInField}
-                  </span>
-                </button>
-              ) : (
-                <div className={cn('h-10 w-18 rounded-md border opacity-45', RISK_CLASSES[risk])} />
-              )}
-            </td>
-          )
-        }}
-      />
+      {/* Scrolls on narrow screens like the list below; the padding keeps the focus ring visible. */}
+      <div className="-m-1 max-w-[calc(100%+0.5rem)] overflow-x-auto p-1">
+        <MatrixGrid
+          caption={t('ui:riskSummary.matrix')}
+          className="border-spacing-1 text-xs"
+          renderCell={(impact, feasibility) => {
+            const risk = RISK_MATRIX[impact][feasibility]
+            const field = { impact, feasibility }
+            const threatsInField = count(field)
+            const selected = isSameFilter(filter, field)
+            return (
+              <td key={feasibility} className="p-0">
+                {threatsInField > 0 ? (
+                  <button
+                    type="button"
+                    aria-pressed={selected}
+                    aria-label={t('ui:riskSummary.field', { impact: t(impactLabel(impact) ?? ''), feasibility: t(FEASIBILITY[feasibility].label), risk, count: threatsInField })}
+                    onClick={() => toggle(field)}
+                    className={cn('flex h-10 w-18 cursor-pointer items-center justify-center rounded-md border transition-shadow hover:shadow-sm', focusRing, RISK_CLASSES[risk], selected && 'ring-2 ring-foreground')}
+                  >
+                    {/* A counter on the field, so it is not read as the risk value. */}
+                    <span className="flex size-6 items-center justify-center rounded-full border border-current/25 bg-background text-xs font-semibold text-foreground tabular-nums">
+                      {threatsInField}
+                    </span>
+                  </button>
+                ) : (
+                  <div className={cn('h-10 w-18 rounded-md border opacity-45', RISK_CLASSES[risk])} />
+                )}
+              </td>
+            )
+          }}
+        />
+      </div>
       <div className="min-w-52 flex-1 space-y-1">
         {/* A fixed height, so nothing moves when a filter is set. */}
         <div className="flex h-6 items-center justify-between px-2">
