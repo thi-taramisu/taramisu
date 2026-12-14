@@ -6,6 +6,7 @@ import { mockProjects } from '@/api/mocks/data/projects'
 import { createMockItemApi } from '@/api/mocks/mockItemApi'
 import { createMockProjectApi } from '@/api/mocks/mockProjectApi'
 import type { ProjectRole } from '@/api/models/project'
+import { notifications } from '@/test/notifications'
 import { renderApp } from '@/test/renderApp'
 import { MAX_IMAGE_SIZE } from '@/lib/imageUpload'
 
@@ -46,12 +47,13 @@ describe('GeneralSettings', () => {
     await user.type(screen.getByLabelText('Description'), 'Pack TARA')
     await user.click(screen.getByRole('button', { name: 'Save' }))
 
-    expect(await screen.findByText('Saved.')).toBeInTheDocument()
+    expect(await notifications().findByText('Project “Battery Pack” saved')).toBeInTheDocument()
     expect(within(screen.getByRole('banner')).getByText('Battery Pack')).toBeInTheDocument()
     expect(await projects.get('battery-security')).toMatchObject({ name: 'Battery Pack', description: 'Pack TARA' })
 
     await user.type(screen.getByLabelText('Name'), ' 2')
-    expect(screen.queryByText('Saved.')).not.toBeInTheDocument()
+    expect(screen.getByLabelText('Name')).toHaveValue('Battery Pack 2')
+    expect(notifications().queryByText('Project “Battery Pack 2” saved')).not.toBeInTheDocument()
   })
 
   it('shows saving while the request runs and an error when it fails', async () => {
@@ -105,7 +107,7 @@ describe('GeneralSettings', () => {
     await within(lifecycle).findByRole('button', { name: 'Archive Project' })
     await user.click(screen.getByRole('button', { name: 'Save' }))
 
-    expect(await screen.findByText('Saved.')).toBeInTheDocument()
+    expect(await notifications().findByText('Project “Battery Security” saved')).toBeInTheDocument()
     expect(update).toHaveBeenCalledWith('battery-security', expect.objectContaining({ name: 'Battery Security' }), 5)
   })
 
