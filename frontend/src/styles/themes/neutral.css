@@ -1,7 +1,6 @@
 /* UI palette only. Risk and impact colours are shared in ../tara.css. */
 
-:root,
-[data-color-scheme] {
+:root {
   --background: #ffffff;
   --foreground: #171717;
   --card: #ffffff;
