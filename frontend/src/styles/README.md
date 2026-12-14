@@ -1,6 +1,7 @@
 # Frontend colour sheet
 
-TARAmisu uses the Neutral palette in light and dark mode. The shared colours live in the Tailwind v4 / shadcn theme.
+TARAmisu uses neutral surfaces with blue controls, selected states and focus rings. Light mode uses the Ocean blue accent; dark mode
+uses a softer blue on charcoal surfaces. Both modes use the same semantic TARA rating tokens.
 
 ## Configuration
 
