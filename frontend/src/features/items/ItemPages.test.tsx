@@ -1,3 +1,4 @@
+import { notifications } from '@/test/notifications'
 import { screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { renderApp } from '../../test/renderApp'
@@ -217,7 +218,7 @@ describe('item page', () => {
     await user.type(boundary, 'Lamps only')
     await user.click(screen.getByRole('button', { name: 'Save' }))
 
-    expect(await screen.findByText('Saved.')).toBeInTheDocument()
+    expect((await notifications().findAllByText(/^Item .+ saved$/)).at(-1)).toBeInTheDocument()
     expect((await api.items.get('headlamp', 'i-01')).boundary).toBe('Lamps only')
   })
 
@@ -232,7 +233,7 @@ describe('item page', () => {
     await user.selectOptions(scope, 'COMPONENT')
     await user.selectOptions(phase, 'Product development')
     await user.click(screen.getByRole('button', { name: 'Save' }))
-    expect(await screen.findByText('Saved.')).toBeInTheDocument()
+    expect((await notifications().findAllByText(/^Item .+ saved$/)).at(-1)).toBeInTheDocument()
     const saved = await api.items.get('headlamp', 'i-01')
     expect([saved.scope_type, saved.lifecycle_phase]).toEqual(['COMPONENT', 'Product development'])
 
@@ -254,7 +255,7 @@ describe('item page', () => {
     await user.type(screen.getByLabelText('Architectural design'), 'Lamp ECU on CAN')
     await user.click(screen.getByRole('button', { name: 'Save' }))
 
-    expect(await screen.findByText('Saved.')).toBeInTheDocument()
+    expect((await notifications().findAllByText(/^Item .+ saved$/)).at(-1)).toBeInTheDocument()
     const saved = await api.items.get('headlamp', 'i-01')
     expect([saved.item_definition_wp_09_01, saved.cybersecurity_specs_wp_10_01, saved.architectural_design]).toEqual([
       'Imported definition',
@@ -277,7 +278,7 @@ describe('item page', () => {
     await user.type(boundary, ' and wiring')
     await user.click(screen.getByRole('button', { name: 'Save' }))
 
-    expect(await screen.findByText('Saved.')).toBeInTheDocument()
+    expect((await notifications().findAllByText(/^Item .+ saved$/)).at(-1)).toBeInTheDocument()
     expect((await api.items.get('headlamp', 'i-01')).lifecycle_phase).toBe('Production')
   })
 
@@ -298,7 +299,7 @@ describe('item page', () => {
     await user.click(screen.getByRole('button', { name: 'Save' }))
 
     expect(screen.getByText('* Required for a complete item definition.')).toBeInTheDocument()
-    expect(await screen.findByText('Saved.')).toBeInTheDocument()
+    expect((await notifications().findAllByText(/^Item .+ saved$/)).at(-1)).toBeInTheDocument()
     expect((await api.items.get('headlamp', 'i-01')).boundary).toBeNull()
   })
 
@@ -409,7 +410,7 @@ describe('review findings', () => {
     expect(await screen.findByRole('heading', { name: 'Headlamp system' })).toBeInTheDocument()
   })
 
-  it('shows "Saved." after saving a name with surrounding spaces', async () => {
+  it('shows a toast after saving a name with surrounding spaces', async () => {
     const { user, api } = renderApp(`${project}/items/i-01`)
 
     const name = await screen.findByLabelText(/Name/)
@@ -417,7 +418,7 @@ describe('review findings', () => {
     await user.type(name, '  Front lighting  ')
     await user.click(screen.getByRole('button', { name: 'Save' }))
 
-    expect(await screen.findByText('Saved.')).toBeInTheDocument()
+    expect((await notifications().findAllByText(/^Item .+ saved$/)).at(-1)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
     expect((await api.items.get('headlamp', 'i-01')).name).toBe('Front lighting')
   })
@@ -432,7 +433,7 @@ describe('review findings', () => {
     api.items.get = () => Promise.reject(new Error('network'))
     await user.click(screen.getByRole('button', { name: 'Save' }))
 
-    expect(await screen.findByText('Saved.')).toBeInTheDocument()
+    expect((await notifications().findAllByText(/^Item .+ saved$/)).at(-1)).toBeInTheDocument()
     expect(await screen.findByRole('alert')).toHaveTextContent('could not be refreshed')
     expect(screen.getByLabelText(/Boundary/)).toHaveDisplayValue(/ saved$/)
   })
