@@ -442,7 +442,7 @@
   "in": "in",
   "notDeterminedYet": "Noch nicht bestimmt",
   "max": "max.",
-  "noneOfTheTargetsOfThisThreatScenarioLeadsToThisDamageScenarioSoItsRiskValuesDoNotCountForTheThreatScenario": "Keines der Ziele dieses Bedrohungsszenarios führt zu diesem Schadensszenario. Daher fließen dessen Risikowerte nicht in das Bedrohungsszenario ein.",
+  "noTargetLeadsToThisDamageScenario": "Keines der Ziele dieses Bedrohungsszenarios führt zu diesem Schadensszenario. Dessen Risikowerte zählen trotzdem für das Bedrohungsszenario.",
   "checkTheTargets": "Ziele prüfen",
   "riskValuesPerImpactCategory": "Risikowerte je Auswirkungskategorie",
   "impact": "Auswirkung",
@@ -606,8 +606,6 @@
     "field_other": "{{impact}}, {{feasibility}}: {{count, number}} Bedrohungsszenarien mit Risiko {{risk}}",
     "level_one": "Risiko {{risk}}: {{count, number}} Bedrohungsszenario",
     "level_other": "Risiko {{risk}}: {{count, number}} Bedrohungsszenarien",
-    "notCounted_one": "{{count, number}} nicht berücksichtigt",
-    "notCounted_other": "{{count, number}} nicht berücksichtigt",
     "notRated_one": "{{count, number}} nicht bewertet",
     "notRated_other": "{{count, number}} nicht bewertet",
     "showAll": "Alle anzeigen",
@@ -615,6 +613,7 @@
     "treatmentOpen": "Behandlung offen",
     "canChange": "Risiko kann sich noch ändern",
     "unratedImpact": "ist noch nicht bewertet für: {{categories}}.",
+    "untargetedDamage": "wird von keinem Ziel des Bedrohungsszenarios erreicht. Ziele und Verknüpfung prüfen.",
     "partlyOpen": "Teilweise offen"
   },
   "treatmentOptions": {

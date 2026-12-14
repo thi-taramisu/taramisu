@@ -6,11 +6,11 @@ import { findItem, linkedThreatScenarios, titleRef, type StoredItem } from './mo
 export function createMockAnalysis(db: Map<string, StoredItem>, threatScenarios: ThreatScenarioService) {
   return async (projectId: string, itemId: string): Promise<ItemAnalysis> => {
     const entry = findItem(db, projectId, itemId)
-    const threats = await Promise.all(entry.threatScenarios.map(async (threat) => ({
-      ...titleRef(threat),
-      risks: await threatScenarios.risks(projectId, threat.id),
-      decisions: structuredClone(entry.decisions[threat.id] ?? []),
-    })))
+    const threats = await Promise.all(entry.threatScenarios.map(async (threat) => {
+      const risks = await threatScenarios.risks(projectId, threat.id)
+      const option = entry.decisions[threat.id]
+      return { ...titleRef(threat), risks, decisions: option ? risks.riskValues.map(({ id }) => ({ option, riskValueId: id })) : [] }
+    }))
     return structuredClone({
       item: { id: itemId, code: '', name: entry.item.name },
       definition: entry.item,

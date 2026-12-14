@@ -70,8 +70,7 @@ decided later, separately from #360:
 - Should a treatment decision be linked again automatically when its lost risk value comes back (e.g. an impact set to
   *omitted* and rated again)?
 
-## Follow-up work
+## Frontend
 
-The Risks tab in the frontend still calculates its own risks and leaves damage scenarios that none of the threat's
-targets lead to out of its maximum. The backend counts every linked damage scenario, as agreed; the frontend should only
-warn. Switching the tab to the backend's values is a follow-up.
+The views take the risk values and the highest risk from the backend's values, so every linked damage scenario counts there too.
+If none of the threat's targets leads to a damage scenario, they only warn that the link is in doubt.

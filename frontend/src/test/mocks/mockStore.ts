@@ -1,11 +1,10 @@
 import { ApiError } from '../../api/errors'
-import type { TreatmentDecision } from '../../api/models/analysis'
 import type { CiaProperty, IdentificationSource, ItemAsset } from '../../api/models/asset'
 import type { AttackFeasibilityRating, AttackPath } from '../../api/models/attackPath'
 import type { DamageScenario, DamageScenarioAssetProperty, ImpactRating } from '../../api/models/damageScenario'
 import type { ItemDefinition } from '../../api/models/item'
 import type { RiskGroup } from '../../api/models/risk'
-import type { RiskValue, ThreatAttackPathLink, ThreatDamageLink, ThreatScenario, ThreatScenarioAssetProperty } from '../../api/models/threatScenario'
+import type { RiskValue, ThreatAttackPathLink, ThreatDamageLink, ThreatScenario, ThreatScenarioAssetProperty, TreatmentOption } from '../../api/models/threatScenario'
 import type { EntityRef, TreeNode } from '../../api/models/tree'
 
 // MOCK: stored data of the in-memory item API and the helpers its services share.
@@ -34,8 +33,8 @@ export interface StoredItem {
   attackFeasibilityRatings: AttackFeasibilityRating[]
   /** Risk values as the backend stores them, so their ids stay the same across recalculations. */
   riskValues: RiskValue[]
-  /** Risk treatment decisions by threat scenario id; none while the treatment is open. */
-  decisions: Record<string, TreatmentDecision[]>
+  /** Treatment option of every risk value of a threat scenario, by its id; none while the treatment is open. */
+  decisions: Record<string, TreatmentOption>
 }
 
 export function validateTitle(title: string | undefined) {

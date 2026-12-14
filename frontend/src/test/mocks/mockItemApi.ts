@@ -54,7 +54,7 @@ function seed(moreItems: StoredItem[]): Map<string, StoredItem> {
     attackFeasibilityRatings: headlampAttackFeasibilityRatings,
     threatTargets: headlampThreatTargets,
     riskValues: [],
-    decisions: { 'ts-01': [{ option: 'REDUCING' as const, riskValueId: null }] },
+    decisions: { 'ts-01': 'REDUCING' as const },
   })
   return new Map([entry, ...moreItems].map((stored) => [stored.item.id, stored]))
 }

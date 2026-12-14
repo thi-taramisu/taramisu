@@ -15,6 +15,7 @@ function useReason() {
     switch (uncertainty.kind) {
       case 'PARTIAL_PATH': return t('ui:isAPartialAttackPathSoTheFeasibilityCanStillChange')
       case 'UNRATED_PATH': return t('ui:isNotRatedYetAndCanRaiseTheFeasibility')
+      case 'UNTARGETED_DAMAGE': return t('ui:riskSummary.untargetedDamage')
       case 'UNRATED_IMPACT': return t('ui:riskSummary.unratedImpact', { categories: uncertainty.categories.map((category) => t(categoryLabel(category) ?? '')).join(', ') })
     }
   }
@@ -57,7 +58,7 @@ export function UncertaintyNotes({ projectId, uncertainties }: { projectId: stri
           <span>
             {'attackPath' in uncertainty
               ? <EntityLink projectId={projectId} type="attack-paths" entity={uncertainty.attackPath} tab={uncertainty.kind === 'UNRATED_PATH' ? 'rating' : ''} />
-              : <EntityLink projectId={projectId} type="damage-scenarios" entity={uncertainty.damageScenario} tab="impact" />}{' '}
+              : <EntityLink projectId={projectId} type="damage-scenarios" entity={uncertainty.damageScenario} tab={uncertainty.kind === 'UNTARGETED_DAMAGE' ? 'relations' : 'impact'} />}{' '}
             {reason(uncertainty)}
           </span>
         </li>
