@@ -3,7 +3,7 @@ import type { ReactNode } from 'react'
 import { SessionData, type SessionDataOptions } from './api/SessionData'
 import { useAuth } from './auth/useAuth'
 import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom'
-import { Toaster } from '@/components/ui/sonner'
+import { ToastNotifications } from '@/components/toast/ToastNotifications'
 import { AssetDefinitionTab } from './features/assets/AssetDefinitionTab'
 import { AssetPage } from './features/assets/AssetPage'
 import { AssetRelationsTab } from './features/assets/AssetRelationsTab'
@@ -84,7 +84,7 @@ export default function App(props: SessionDataOptions) {
     <Routes>
       <Route path="/signed-out" element={<SignedOutPage />} />
       <Route path="/auth/callback" element={<AuthCallbackPage />} />
-      <Route element={<SessionData key={dataSession} {...props}><AssistantProvider><SearchProvider><Outlet /><Toaster /></SearchProvider></AssistantProvider></SessionData>}>
+      <Route element={<SessionData key={dataSession} {...props}><AssistantProvider><SearchProvider><Outlet /><ToastNotifications /></SearchProvider></AssistantProvider></SessionData>}>
         <Route element={<RequireSession />}>
           <Route path="/" element={<Navigate to={{ pathname: '/projects', search }} replace />} />
           <Route path="/projects" element={<ProjectListPage />} />
