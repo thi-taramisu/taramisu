@@ -45,12 +45,11 @@ export function ApiProvider({
   const { getAccessToken, recoverSession, status } = useAuth()
   const queryClient = useQueryClient()
   // Created once, so the mocked parts of the projects survive a new client.
+  const defaultMocks = useMemo(() => createMockItemApi(createExampleProjectApi()), [])
   const projectMocks = useMemo(
-    () => ({ extras: createMockProjectExtras(), example: createExampleProjectApi() }),
-    [],
+    () => ({ extras: createMockProjectExtras(), example: defaultMocks.projects }),
+    [defaultMocks],
   )
-  // Created once, so edits in the item mocks survive a new project service.
-  const defaultMocks = useMemo(() => createMockItemApi(), [])
 
   const client = useMemo(
     () =>

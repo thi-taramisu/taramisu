@@ -34,7 +34,7 @@ export function useProjectAccess(projectId: string) {
   }
 }
 
-/** Writes a changed or new project into its query and the list, without refetching the list. */
+/** Keep edits visible immediately and refresh the list-only coverage data. */
 function useStoreProject() {
   const queryClient = useQueryClient()
   return (project: Project) => {
@@ -43,9 +43,10 @@ function useStoreProject() {
     queryClient.setQueryData<Project[]>(projectKeys.list, (projects) => {
       if (!projects) return projects
       return projects.some((p) => p.id === project.id)
-        ? projects.map((p) => (p.id === project.id ? project : p))
+        ? projects.map((p) => (p.id === project.id ? { ...project, summary: project.summary ?? p.summary } : p))
         : [...projects, project]
     })
+    void queryClient.invalidateQueries({ queryKey: projectKeys.list })
   }
 }
 

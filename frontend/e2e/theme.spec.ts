@@ -1,5 +1,10 @@
 import { expect, test } from './fixtures.js'
+import type { Page } from '@playwright/test'
 import { stubProjectsApi } from './support/projectsApi.ts'
+
+async function openAppearance(page: Page) {
+  await page.getByRole('banner').getByRole('button', { name: 'Authenticated User' }).click()
+}
 
 // `vite preview` runs without the backend; the example project is listed once the project list loads.
 test.beforeEach(async ({ page }) => {
@@ -9,21 +14,28 @@ test.beforeEach(async ({ page }) => {
 test('defaults to light even with a dark system preference; persists across pages and reloads', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'dark' })
   await page.goto('/projects')
-  const toggle = page.getByRole('button', { name: 'Dark mode' })
+  const toggle = page.getByRole('button', { name: 'Dark', exact: true })
+  await openAppearance(page)
   await expect(toggle).toHaveAttribute('aria-pressed', 'false')
   await expect(page.locator('html')).not.toHaveClass(/dark/)
   await toggle.click()
   await expect(page.locator('html')).toHaveClass(/dark/)
   expect(await page.evaluate("localStorage.getItem('taramisu.theme')")).toBe('dark')
   await page.reload()
+  await openAppearance(page)
   await expect(toggle).toHaveAttribute('aria-pressed', 'true')
+  await page.keyboard.press('Escape')
   await page.getByRole('link', { name: 'Headlamp System (example)' }).click()
+  await openAppearance(page)
   await expect(toggle).toHaveAttribute('aria-pressed', 'true')
+  await page.keyboard.press('Escape')
   await page.getByRole('link', { name: 'Settings', exact: true }).click()
+  await openAppearance(page)
   await expect(toggle).toHaveAttribute('aria-pressed', 'true')
-  await toggle.click()
+  await page.getByRole('button', { name: 'Light', exact: true }).click()
   await expect(page.locator('html')).not.toHaveClass(/dark/)
   await page.reload()
+  await openAppearance(page)
   await expect(toggle).toHaveAttribute('aria-pressed', 'false')
 })
 
@@ -42,9 +54,10 @@ test('invalid saved values fall back to light without consulting the OS preferen
   await page.emulateMedia({ colorScheme: 'dark' })
   await page.addInitScript("localStorage.setItem('taramisu.theme', 'invalid'); localStorage.setItem('taramisu.colorScheme', 'invalid')")
   await page.goto('/projects')
-  await expect(page.getByRole('button', { name: 'Dark mode' })).toHaveAttribute('aria-pressed', 'false')
+  await openAppearance(page)
+  await expect(page.getByRole('button', { name: 'Dark', exact: true })).toHaveAttribute('aria-pressed', 'false')
   await expect(page.locator('html')).not.toHaveClass(/dark/)
-  await expect(page.getByRole('link', { name: 'Colour schemes', exact: true })).toHaveCount(0)
+  await expect(page.getByRole('combobox', { name: 'Colour scheme' })).toHaveCount(0)
 })
 
 test('diagrams stay light in light mode even with a dark system preference', async ({ page }) => {
@@ -70,7 +83,30 @@ test('item diagram, settings and risk views remain usable in dark mode', async (
   await page.keyboard.press('Escape')
   await page.getByRole('link', { name: 'Risks', exact: true }).click()
   await expect(page.getByRole('table')).toBeVisible()
+  await page.keyboard.press('Escape')
   await page.getByRole('link', { name: 'Settings', exact: true }).click()
   await expect(page.getByRole('textbox', { name: /Name/ })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Dark mode' })).toHaveAttribute('aria-pressed', 'true')
+  await openAppearance(page)
+  await expect(page.getByRole('button', { name: 'Dark', exact: true })).toHaveAttribute('aria-pressed', 'true')
+})
+
+test('keeps coverage stages distinct in both modes and preserves the project image', async ({ page }) => {
+  await page.goto('/projects')
+  const coverage = page.getByRole('button', { name: 'TARA coverage', exact: true })
+  await expect(coverage).toBeVisible()
+  const stageColors = () => coverage.locator(':scope > span').evaluateAll(stages =>
+    stages.map(stage => getComputedStyle(stage).color),
+  )
+  const projectImage = page.locator('main img').first()
+  const lightImage = await projectImage.getAttribute('src')
+  const lightColors = await stageColors()
+  expect(new Set(lightColors).size).toBe(5)
+
+  await openAppearance(page)
+  await page.getByRole('button', { name: 'Dark', exact: true }).click()
+  await expect(page.locator('html')).toHaveClass(/dark/)
+  const darkColors = await stageColors()
+  expect(new Set(darkColors).size).toBe(5)
+  expect(darkColors).not.toEqual(lightColors)
+  await expect(projectImage).toHaveAttribute('src', lightImage!)
 })
