@@ -83,14 +83,18 @@ damage scenario, and lists those without one by item, with a link to the tab whe
 fields marked * are filled in. The first step with gaps is selected, and going back from an element returns to its step; later
 steps without any progress are "Not started". A warning sign marks notes that the fraction does not count: unassigned elements and
 cybersecurity properties that lead to no damage scenario. There is no overall percentage, as it is not agreed when a TARA is complete (#458).
-The example project loads its elements one by one; projects from the backend show a placeholder until an endpoint provides the counts and gaps.
 
 Risk Overview replaces the Risks tab of the items. It places every threat scenario in the risk matrix by its highest risk value, next to the
 number of threat scenarios per risk value; selecting a field or a value filters the list below. "Treatment open" narrows both to the threat scenarios without a treatment decision. The list has one row per threat scenario,
 grouped by item and sorted by risk, which opens the assets, the damage scenario and the decisive attack path behind the value. A warning sign marks a
 value that open work can still change (partial or unrated attack path, unrated impact category); its tooltip and the opened row say why. Threat scenarios
-without a risk value are folded at the end of their item. The values are those of the threat scenario's Risks tab; the treatment is mocked until
-the decisions are connected (#356). Projects from the backend show a placeholder until their threat scenarios are connected.
+without a risk value are folded at the end of their item. The values are those of the threat scenario's Risks tab; a treatment is
+open until every risk value has a decision, or the threat scenario has one without a risk value.
+
+Both subpages load the same analysis of each item (`content.analysis`, `frontend/src/api/itemAnalysis.ts`). In projects from the backend it
+reads the lists and links once per item, and the impact ratings, feasibility ratings, risks and treatment decisions with one request per
+element, so large projects take many requests until an endpoint returns them together. Decisions are only read; the Treatment tab of the
+threat scenario, where they are made, is still a placeholder (#356).
 
 Items (#250): projects from the backend show their items from `/api/v1/projects/{project_id}/item-definitions` in the tree. The Definition tab edits every field
 of the item: name, boundary, functions and operational environment (labelled as needed for a complete item definition), scope type,
