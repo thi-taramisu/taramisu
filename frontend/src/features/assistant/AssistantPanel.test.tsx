@@ -288,7 +288,7 @@ describe('AssistantPanel on the project list', () => {
     expect(screen.getByRole('complementary', { name: 'Assistant' })).toBeInTheDocument()
 
     const allProjects = (await screen.findByRole('heading', { name: 'All Projects' })).closest('section')
-    await user.click(await within(allProjects!).findByRole('link', { name: 'Battery Security' }))
+    await user.click(await within(allProjects!).findByRole('link', { name: 'Open Battery Security' }))
 
     expect(await screen.findByRole('navigation', { name: 'Project elements' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Assistant' })).toHaveAttribute('aria-pressed', 'true')
@@ -305,7 +305,7 @@ describe('AssistantPanel on the project list', () => {
     await user.type(input, 'Second{Enter}')
 
     const allProjects = (await screen.findByRole('heading', { name: 'All Projects' })).closest('section')
-    await user.click(await within(allProjects!).findByRole('link', { name: 'Battery Security' }))
+    await user.click(await within(allProjects!).findByRole('link', { name: 'Open Battery Security' }))
     await screen.findByRole('navigation', { name: 'Project elements' })
 
     // The workspace has a panel of its own. It shows what was asked on the project list.

@@ -19,7 +19,11 @@ export function SearchTrigger({ compact = false, className, label }: { compact?:
       onClick={openSearch}
     >
       <Search aria-hidden="true" className={cn('size-4 shrink-0', label && 'size-[18px]')} />
-      {!compact && <><span className="truncate">{label ?? t('ui:search')}</span><kbd className="ml-auto hidden shrink-0 rounded border px-1.5 py-0.5 text-xs sm:inline">{shortcut}</kbd></>}
+      {!compact && <>
+        <span className="truncate sm:hidden">{t('ui:search')}</span>
+        <span className="hidden truncate sm:inline">{label ?? t('ui:search')}</span>
+        <kbd className="ml-auto hidden shrink-0 rounded border px-1.5 py-0.5 text-xs sm:inline">{shortcut}</kbd>
+      </>}
     </Button>
   )
 }

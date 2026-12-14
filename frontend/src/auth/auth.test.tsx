@@ -182,7 +182,7 @@ describe('AuthProvider, AppHeader, and AuthCallbackPage', () => {
       </MemoryRouter>,
     )
 
-    expect(await screen.findByText('Dev User')).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Dev User' })).toBeInTheDocument()
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 

@@ -16,11 +16,11 @@ export function ProjectHeader({ projectId, projectName, children }: { projectId:
     </>}>
       <NavLink
         to={`/projects/${projectId}/settings`}
-        className={({ isActive }) => `text-sm hover:underline ${isActive ? 'font-medium' : 'text-muted-foreground'}`}
+        className={({ isActive }) => `rounded-md px-2 py-1 text-sm hover:bg-muted ${isActive ? 'bg-muted font-medium' : 'text-muted-foreground'}`}
       >
         {t('navigation.settings')}
       </NavLink>
-      <Link to="/design-system/colors" className="text-sm text-muted-foreground hover:underline">{t('navigation.colourSchemes')}</Link>
+      <Link to="/design-system/colors" className="rounded-md px-2 py-1 text-sm text-muted-foreground hover:bg-muted">{t('navigation.colourSchemes')}</Link>
       {children}
     </AppHeader>
   )

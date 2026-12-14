@@ -155,6 +155,9 @@ export function ProjectListPage() {
         collapsed={sidebarCollapsed}
         onToggleSidebar={() => setSidebarCollapsed((previous) => !previous)}
       >
+        <Link to="/design-system/colors" className="rounded-md px-2 py-1 text-sm text-muted-foreground hover:bg-muted">
+          {t('navigation.colourSchemes')}
+        </Link>
         {assistantEnabled && (
           <AssistantToggle open={assistantOpen} onToggle={() => setAssistantOpen(!assistantOpen)} />
         )}
