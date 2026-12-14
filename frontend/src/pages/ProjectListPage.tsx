@@ -279,7 +279,7 @@ export function ProjectListPage() {
                     />
                   </div>
                 </div>
-                {projectsQuery.isPending && <ProjectListSkeleton />}
+                {projectsQuery.isPending && <ProjectListSkeleton layout={grid ? 'grid' : 'list'} />}
                 {emptyState}
                 {visible.length > 0 && (
                   <div className={grid
@@ -317,7 +317,7 @@ export function ProjectListPage() {
               <section className="space-y-4">
                 <h1 className="text-xl font-semibold">{t('navigation.archive')}</h1>
 
-                {projectsQuery.isPending && <ProjectListSkeleton />}
+                {projectsQuery.isPending && <ProjectListSkeleton layout="archive" />}
                 {emptyState}
                 {visible.length > 0 && (
                   <div className="space-y-3">
