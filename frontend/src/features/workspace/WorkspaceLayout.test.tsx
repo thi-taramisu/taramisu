@@ -8,6 +8,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { ApiProvider } from '../../api/ApiProvider'
 import { createApiClient } from '../../api/client'
 import { createMockItemApi } from '../../api/mocks/mockItemApi'
+import { useDockedWorkspace } from '../../test/dockedWorkspace'
 import { AuthContext, defaultAuthContext, type AuthContextValue } from '../../auth/useAuth'
 import { AssistantProvider } from '../assistant/AssistantProvider'
 import { WorkspaceLayout } from './WorkspaceLayout'
@@ -51,6 +52,8 @@ async function waitForWorkspace() {
 
 // The assistant is behind the backend flag ASSISTANT_ENABLED (#393): the workspace shows it only when the API says so.
 describe('WorkspaceLayout assistant', () => {
+  useDockedWorkspace()
+
   it('shows the assistant when the API reports it as enabled', async () => {
     server.use(http.get(statusUrl, () => HttpResponse.json({ enabled: true })))
     renderWorkspace()

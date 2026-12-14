@@ -9,6 +9,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { ApiProvider } from '../../api/ApiProvider'
 import { createApiClient } from '../../api/client'
 import { createMockItemApi } from '../../api/mocks/mockItemApi'
+import { useDockedWorkspace } from '../../test/dockedWorkspace'
 import { AuthContext, defaultAuthContext, type AuthContextValue } from '../../auth/useAuth'
 import { ProjectListPage } from '../../pages/ProjectListPage'
 import { WorkspaceLayout } from '../workspace/WorkspaceLayout'
@@ -252,6 +253,8 @@ describe('AssistantPanel', () => {
 
 // The list page and the workspace share the conversation; both show it only when enabled (#393).
 describe('AssistantPanel on the project list', () => {
+  useDockedWorkspace()
+
   const pages = (
     <Routes>
       <Route path="/projects" element={<ProjectListPage />} />
