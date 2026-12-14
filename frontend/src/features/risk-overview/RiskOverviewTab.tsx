@@ -4,7 +4,7 @@ import { useParams } from 'react-router-dom'
 import { useProjectAnalysis, useProjectTree } from '../../api/queries/items'
 import { RiskList } from './RiskList'
 import { RiskSummary } from './RiskSummary'
-import { compareRisk, isTreatmentOpen, matchesFilter, rateThreat, type ItemRisks, type RatedThreat, type RiskFilter } from './riskOverview'
+import { isTreatmentOpen, itemRisks, matchesFilter, type RiskFilter } from './riskOverview'
 
 /** Risk Overview of the project page: the risk matrix with all threat scenarios and the list of them per item. */
 export function RiskOverviewTab() {
@@ -19,16 +19,7 @@ export function RiskOverviewTab() {
   // Shown at once, so the counts do not change while the risks arrive.
   if (!tree.data || analysis.isPending) return <output className="text-sm text-muted-foreground">{t('ui:loadingRisks')}</output>
 
-  const items = analysis.items.map(({ item, threatScenarios }): ItemRisks => {
-    const rated: RatedThreat[] = []
-    const notRated: ItemRisks['notRated'] = []
-    for (const threat of threatScenarios) {
-      const row = rateThreat(threat)
-      if (row) rated.push(row)
-      else notRated.push(threat)
-    }
-    return { item, rated: rated.toSorted(compareRisk), notRated }
-  })
+  const items = analysis.items.map(itemRisks)
   const all = items.flatMap((item) => item.rated)
   const open = all.filter(isTreatmentOpen)
   // A filter without threat scenarios, e.g. once the last open treatment is decided, would leave an empty list that nothing explains.
@@ -37,9 +28,9 @@ export function RiskOverviewTab() {
   const active = counted.some((threat) => matchesFilter(threat, filter)) ? filter : null
   const shown = items
     .map((item) => (active || openOnly
-      ? { ...item, rated: item.rated.filter((threat) => counted.includes(threat) && matchesFilter(threat, active)), notRated: [] }
+      ? { ...item, rated: item.rated.filter((threat) => counted.includes(threat) && matchesFilter(threat, active)), notCounted: [], notRated: [] }
       : item))
-    .filter((item) => item.rated.length + item.notRated.length > 0)
+    .filter((item) => item.rated.length + item.notCounted.length + item.notRated.length > 0)
 
   return (
     <div className="max-w-3xl space-y-6 pb-6">

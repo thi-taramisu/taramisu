@@ -140,6 +140,20 @@ describe('risk overview', () => {
     expect(listed()).toEqual(['TS-1', 'TS-2', 'TS-3'])
   })
 
+  it('lists risk values that do not count apart from missing ones and says why', async () => {
+    const api = withTelematics()
+    await api.threatScenarios.setTargets('headlamp', 'ts-04', [])
+    const { user } = renderApp(page, api)
+    await ready()
+
+    expect(listed()).not.toContain('TS-4')
+    expect(main().getByRole('button', { name: 'Risk 5: 0 threat scenarios' })).toBeDisabled()
+    await user.click(main().getByRole('button', { name: 'Expand 1 not counted, Telematics unit' }))
+    expect(main().getByRole('link', { name: /^TS-4 / }).closest('tr')).toHaveTextContent('Targets do not lead to DS-2')
+    await user.click(main().getByRole('button', { name: 'Expand 1 not rated, Telematics unit' }))
+    expect(main().getByRole('link', { name: /^TS-12 / }).closest('tr')).not.toHaveTextContent('Targets')
+  })
+
   it('follows the calculated risk when a rating changes', async () => {
     const api = createMockItemApi()
     await api.threatScenarios.unlinkAttackPath('headlamp', 'ts-01', 'ap-02')

@@ -1,6 +1,6 @@
 import type { AttackFeasibility } from '../../api/models/attackPath'
 import type { ImpactCategory } from '../../api/models/damageScenario'
-import type { AnalysedThreat } from '../../api/models/analysis'
+import type { AnalysedThreat, ItemAnalysis } from '../../api/models/analysis'
 import type { ThreatCause, TreatmentOption } from '../../api/models/threatScenario'
 import type { EntityRef } from '../../api/models/tree'
 import { RISK_MATRIX, type RatedImpact } from '../../api/riskMatrix'
@@ -37,10 +37,17 @@ export interface RatedThreat {
   uncertainties: Uncertainty[]
 }
 
-/** The threat scenarios of one item: the rated ones from the highest risk down, then those without a risk value. */
+/** A threat scenario whose risk values do not count, as its targets lead to none of the damage scenarios they come from. */
+export interface UncountedThreat {
+  threat: EntityRef
+  damageScenarios: EntityRef[]
+}
+
+/** The threat scenarios of one item: the rated ones from the highest risk down, then those whose risk values do not count and those without one. */
 export interface ItemRisks {
   item: EntityRef
   rated: RatedThreat[]
+  notCounted: UncountedThreat[]
   notRated: EntityRef[]
 }
 
@@ -92,6 +99,22 @@ export function rateThreat(threat: AnalysedThreat): RatedThreat | null {
     treatment: treatmentOf(threat),
     uncertainties: uncertaintiesOf(result.max, impact, result.feasibility, result.groups.filter((group) => group.counts)),
   }
+}
+
+/** Linked damage scenarios that none of the targets leads to [RQ-15-03]; the Risks tab shows their risk values, but they do not count. */
+export const untargetedDamage = ({ risks }: AnalysedThreat): EntityRef[] => risks.damageScenarios.filter(({ targetedCauses }) => targetedCauses.length === 0)
+
+/** Sorts the threat scenarios of an item by what is known about their risk. */
+export function itemRisks({ item, threatScenarios }: Pick<ItemAnalysis, 'item' | 'threatScenarios'>): ItemRisks {
+  const result: ItemRisks = { item, rated: [], notCounted: [], notRated: [] }
+  for (const threat of threatScenarios) {
+    const row = rateThreat(threat)
+    if (row) result.rated.push(row)
+    else if (threat.risks.riskValues.length > 0) result.notCounted.push({ threat, damageScenarios: untargetedDamage(threat) })
+    else result.notRated.push(threat)
+  }
+  result.rated.sort(compareRisk)
+  return result
 }
 
 export function compareRisk(a: RatedThreat, b: RatedThreat) {
