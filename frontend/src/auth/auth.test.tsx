@@ -6,6 +6,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { AppHeader } from '@/components/layout/AppHeader'
 import { AuthCallbackPage } from '@/pages/AuthCallbackPage'
+import { RequireSession } from './RequireSession'
 import { AuthProvider } from './AuthContext'
 import { i18n } from '@/i18n'
 import {
@@ -38,7 +39,7 @@ const testOidcConfig: OidcConfig = {
   authority: 'http://auth.test/auth/application/o/taramisu',
   clientId: 'taramisu',
   redirectUri: 'http://localhost/auth/callback',
-  postLogoutRedirectUri: 'http://localhost/projects',
+  postLogoutRedirectUri: 'http://localhost/signed-out',
   authorizeEndpoint: 'http://auth.test/auth/application/o/authorize/',
   tokenEndpoint: 'http://auth.test/auth/application/o/token/',
   endSessionEndpoint: 'http://auth.test/auth/application/o/taramisu/end-session/',
@@ -150,25 +151,6 @@ describe('OIDC + PKCE helpers', () => {
 })
 
 describe('AuthProvider, AppHeader, and AuthCallbackPage', () => {
-  it('signing in from the header returns to the page the user is on', async () => {
-    const user = userEvent.setup()
-    const navigateExternal = vi.fn<(url: string) => void>()
-    window.history.replaceState({}, '', '/projects/p-1/items?view=graph#risk')
-    render(
-      <MemoryRouter>
-        <AuthProvider config={testOidcConfig} onNavigateExternal={navigateExternal}>
-          <AppHeader collapsed={false} onToggleSidebar={() => {}} />
-        </AuthProvider>
-      </MemoryRouter>,
-    )
-
-    await user.click(screen.getByRole('button', { name: 'Sign in' }))
-
-    await waitFor(() => expect(navigateExternal).toHaveBeenCalledOnce())
-    expect(JSON.parse(sessionStorage.getItem('taramisu.oidc.pkce') ?? '{}').returnTo).toBe('/projects/p-1/items?view=graph#risk')
-    window.history.replaceState({}, '', '/')
-  })
-
   it('a callback tab whose code was already used carries on to the projects if the browser is signed in', async () => {
     storeLogin({ accessToken: makeFakeJwt({ sub: 'sub-1', name: 'Dev User' }), expiresAt: Date.now() + 600_000 })
     render(
@@ -189,17 +171,19 @@ describe('AuthProvider, AppHeader, and AuthCallbackPage', () => {
   it('passes language selector changes to each sign-in request', async () => {
     const user = userEvent.setup()
     const navigateExternal = vi.fn<(url: string) => void>()
-    render(
+    const app = (requiresSignIn: boolean) => (
       <MemoryRouter>
         <AuthProvider config={testOidcConfig} onNavigateExternal={navigateExternal}>
-          <AppHeader collapsed={false} onToggleSidebar={() => {}} />
+          {requiresSignIn ? <RequireSession /> : <AppHeader collapsed={false} onToggleSidebar={() => {}} />}
         </AuthProvider>
-      </MemoryRouter>,
+      </MemoryRouter>
     )
+    const { rerender } = render(app(false))
 
     for (const language of ['de', 'en', 'de']) {
+      rerender(app(false))
       await user.selectOptions(screen.getByRole('combobox'), language)
-      await user.click(screen.getByRole('button', { name: language === 'de' ? 'Anmelden' : 'Sign in' }))
+      rerender(app(true))
       await waitFor(() => expect(navigateExternal).toHaveBeenCalledOnce())
       const url = new URL(navigateExternal.mock.calls[0]![0])
       expect(url.searchParams.get('ui_locales')).toBe(language)
@@ -292,7 +276,7 @@ describe('AuthProvider, AppHeader, and AuthCallbackPage', () => {
     expect(navigateExternal).toHaveBeenCalledWith(
       expect.stringContaining(testOidcConfig.endSessionEndpoint),
     )
-    expect(screen.getByRole('button', { name: /sign in/i })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /sign in/i })).not.toBeInTheDocument()
     expect(localStorage.getItem('taramisu.oidc.login')).toBeNull()
   })
 
@@ -452,7 +436,7 @@ describe('AuthProvider, AppHeader, and AuthCallbackPage', () => {
       await rejectedResult.current.signOut()
     })
 
-    expect(rejectedResult.current.status).toBe('unauthenticated')
+    expect(rejectedResult.current.status).toBe('signing-out')
     expect(localStorage.getItem('taramisu.oidc.login')).toBeNull()
     expect(navigateExternal).toHaveBeenCalledWith(
       expect.stringContaining(testOidcConfig.endSessionEndpoint),
@@ -491,7 +475,7 @@ describe('AuthProvider, AppHeader, and AuthCallbackPage', () => {
     })
 
     // Local authentication must be cleared immediately, even while revocation is still pending
-    expect(hangingResult.current.status).toBe('unauthenticated')
+    expect(hangingResult.current.status).toBe('signing-out')
     expect(localStorage.getItem('taramisu.oidc.login')).toBeNull()
 
     // Fast-forward beyond the revocation timeout

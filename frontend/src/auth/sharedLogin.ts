@@ -189,12 +189,12 @@ export function takeLegacySession(): boolean {
  * Calls onChange when another tab changed the login, and when the browser restores this page from its back/forward
  * cache, where it missed those changes.
  */
-export function watchLogin(onChange: () => void): () => void {
+export function watchLogin(onChange: (restored: boolean) => void): () => void {
   const onStorage = (event: StorageEvent) => {
-    if (event.key === LOGIN_KEY || event.key === null) onChange()
+    if (event.key === LOGIN_KEY || event.key === null) onChange(false)
   }
   const onPageShow = (event: PageTransitionEvent) => {
-    if (event.persisted) onChange()
+    if (event.persisted) onChange(true)
   }
   window.addEventListener('storage', onStorage)
   window.addEventListener('pageshow', onPageShow)

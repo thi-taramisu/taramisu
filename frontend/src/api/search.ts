@@ -4,6 +4,7 @@ import type { SearchService } from './services/search'
 
 export function createSearchApi(client: ApiClient): SearchService {
   return {
+    source: 'backend',
     async listProjects(signal) {
       const { data, response } = await client.GET('/api/v1/projects', { signal })
       if (!response.ok) throw new ApiError(response.status, response.statusText)

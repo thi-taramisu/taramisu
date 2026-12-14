@@ -24,14 +24,15 @@ afterAll(() => server.close())
 
 function renderSearch(projectId: string) {
   const user = userEvent.setup()
+  const client = createApiClient({ baseUrl })
   const queries = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   render(
     <AuthContext.Provider value={{ ...defaultAuthContext, status: 'authenticated' }}>
       <QueryClientProvider client={queries}>
-        <ApiProvider api={{ client: createApiClient({ baseUrl }) }}>
+        <ApiProvider api={{ client }}>
           <MemoryRouter><Routes>
             <Route path="/" element={<SearchDialog sessionId={1} open projectId={projectId} onOpenChange={() => {}} returnFocus={() => {}} />} />
-            <Route path="*" element={<App />} />
+            <Route path="*" element={<App api={{ client }} createQueryClient={() => queries} />} />
           </Routes></MemoryRouter>
         </ApiProvider>
       </QueryClientProvider>

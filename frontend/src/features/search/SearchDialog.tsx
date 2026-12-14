@@ -40,7 +40,7 @@ export function SearchDialog({ sessionId, open, projectId, onOpenChange, returnF
   })
   const [query, setQuery] = useState('')
   const [debouncedQuery, setDebouncedQuery] = useState('')
-  const backendSearch = status === 'authenticated'
+  const backendSearch = api.search.source === 'backend'
   const [selectedProjects, setProjectIds] = useState<string[]>()
   const hasRouteProject = projectId && (!backendSearch || projects.data?.some((p) => p.id === projectId))
   const projectIds = selectedProjects ?? (hasRouteProject ? [projectId] : [])

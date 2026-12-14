@@ -11,6 +11,7 @@ export function createMockSearchService(
   documents: () => SearchDocument[],
 ): SearchService {
   return {
+    source: 'mock',
     listProjects: () => projects.list(),
     async search({ query, projectIds, types, offset }, { signal }) {
       signal.throwIfAborted()

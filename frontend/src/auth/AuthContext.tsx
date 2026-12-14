@@ -46,6 +46,8 @@ export interface AuthProviderProps {
 }
 
 // Tokens are renewed this long before the access token expires.
+const manualRetryUntilKey = 'taramisu.oidc.manualRetryUntil'
+const requiresManualRetry = () => Number(sessionStorage.getItem(manualRetryUntilKey)) > Date.now()
 const REFRESH_LEAD_MS = 60_000
 // A request does not go out with an access token that expires sooner than this; it is renewed first (after sleep, say).
 const FRESH_MARGIN_MS = 5_000
@@ -120,6 +122,12 @@ export function AuthProvider({
     // A tab of the per-tab version signs in again; it shows nothing meanwhile instead of a signed-out page.
     return { login, legacyRedirect: legacy && !login && window.location.pathname !== callbackPath }
   })
+  const loginId = useRef(start.login?.id)
+  const [dataSession, setDataSession] = useState(0)
+  const [signInFailed, setSignInFailed] = useState(requiresManualRetry)
+  const [expired, setExpired] = useState(() => Boolean(start.login && start.login.tokens.expiresAt <= Date.now()))
+  const [signedOutInAnotherTab, setSignedOutInAnotherTab] = useState(false)
+  const [endingSession, setEndingSession] = useState(false)
   const [tokens, setTokens] = useState<TokenSet | null>(start.login?.tokens ?? null)
   const [user, setUser] = useState<AuthenticatedUser | null>(() =>
     deriveUserFromTokens(start.login?.tokens ?? null, start.login?.userId),
@@ -148,6 +156,11 @@ export function AuthProvider({
 
   /** Shows the given login, or signed out; does nothing if this tab already uses these tokens. */
   const apply = useCallback((login: StoredLogin | null) => {
+    if (loginId.current !== login?.id) {
+      loginId.current = login?.id
+      setDataSession(value => value + 1)
+      setEndingSession(false)
+    }
     const current = tokensRef.current
     if (!login) {
       if (current) generationRef.current += 1
@@ -160,6 +173,7 @@ export function AuthProvider({
       if (login.userId) setUser((prev) => (prev && prev.id !== login.userId ? { ...prev, id: login.userId } : prev))
       return
     }
+    setExpired(login.tokens.expiresAt <= Date.now())
     tokensRef.current = login.tokens
     setTokens(login.tokens)
     setUser(deriveUserFromTokens(login.tokens, login.userId))
@@ -167,7 +181,16 @@ export function AuthProvider({
 
   // Another tab signed in, renewed, or signed out. Read once more after subscribing, for a change in between.
   useEffect(() => {
-    const unwatch = watchLogin(() => apply(readLogin()))
+    const unwatch = watchLogin((restored) => {
+      const login = readLogin()
+      if (!restored && !login && tokensRef.current) setSignedOutInAnotherTab(true)
+      if (login || restored) setSignedOutInAnotherTab(false)
+      if (restored) setEndingSession(false)
+      setSignInFailed(!login && requiresManualRetry())
+      if (restored && login && login.tokens.expiresAt <= Date.now()) setRetries(-1)
+      setExpired(Boolean(login && login.tokens.expiresAt <= Date.now()))
+      apply(login)
+    })
     queueMicrotask(() => apply(readLogin()))
     return unwatch
   }, [apply])
@@ -191,7 +214,7 @@ export function AuthProvider({
           // Renewing again would not help, and signing every tab out for an API problem (a replica that cannot reach
           // Authentik yet, say) would be worse. Authentik decides at the next renewal whether the login is still valid.
           const age = now - stored.renewedAt
-          if (age >= 0 && age < RECENT_RENEWAL_MS) return { kind: 'login', login: stored }
+          if (stored.tokens.refreshToken && age >= 0 && age < RECENT_RENEWAL_MS) return { kind: 'login', login: stored }
         }
         // A tab sent the refresh token moments ago without getting an answer; wait instead of resending it.
         const sinceAttempt = stored.attemptedAt === undefined ? Infinity : now - stored.attemptedAt
@@ -237,7 +260,7 @@ export function AuthProvider({
   const settle = useCallback(
     (outcome: Outcome) => {
       if (outcome.kind === 'retry') {
-        setRetries((count) => count + 1)
+        setRetries((count) => Math.max(0, count) + 1)
         return
       }
       setRetries(0)
@@ -254,31 +277,6 @@ export function AuthProvider({
     [revokeQuietly],
   )
 
-  useEffect(() => {
-    if (!tokens?.refreshToken) return undefined
-    const generation = generationRef.current
-    let cancelled = false
-    let timer = 0
-    const schedule = (delayMs: number) => {
-      timer = window.setTimeout(async () => {
-        const outcome = await renew()
-        revokeOrphan(outcome)
-        if (cancelled || generationRef.current !== generation) return
-        // Not due by the stored login (a clock that stepped back, say): nothing changes, so wait for it again.
-        if (outcome.kind === 'login' && outcome.login.tokens.accessToken === tokens.accessToken) {
-          schedule(Math.max(1_000, outcome.login.tokens.expiresAt - Date.now() - REFRESH_LEAD_MS))
-          return
-        }
-        settle(outcome)
-      }, delayMs)
-    }
-    schedule(retries > 0 ? RETRY_DELAY_MS : Math.max(0, tokens.expiresAt - Date.now() - REFRESH_LEAD_MS))
-    return () => {
-      cancelled = true
-      window.clearTimeout(timer)
-    }
-  }, [renew, retries, revokeOrphan, settle, tokens])
-
   // One renewal per token at a time, however many requests of this tab ask for it.
   const pendingRef = useRef(new Map<string, Promise<Outcome>>())
   const renewOnce = useCallback(
@@ -292,13 +290,54 @@ export function AuthProvider({
     [renew],
   )
 
+  useEffect(() => {
+    if (!tokens) return undefined
+    const generation = generationRef.current
+    let cancelled = false
+    let timer = 0
+    const schedule = (delayMs: number) => {
+      timer = window.setTimeout(async () => {
+        const outcome = await renewOnce(tokens.accessToken)
+        revokeOrphan(outcome)
+        if (cancelled || generationRef.current !== generation) return
+        // Not due by the stored login (a clock that stepped back, say): nothing changes, so wait for it again.
+        if (outcome.kind === 'login' && outcome.login.tokens.accessToken === tokens.accessToken) {
+          schedule(Math.max(1_000, outcome.login.tokens.expiresAt - Date.now() - REFRESH_LEAD_MS))
+          return
+        }
+        settle(outcome)
+      }, delayMs)
+    }
+    const expire = () => {
+      if (tokensRef.current !== tokens) return
+      setExpired(true)
+    }
+    const expiryTimer = window.setTimeout(expire, Math.max(0, tokens.expiresAt - Date.now()))
+    // Recompute the timer when Back restores an overdue login.
+    schedule(retries > 0 ? RETRY_DELAY_MS : Math.max(0, tokens.expiresAt - Date.now() - (tokens.refreshToken ? REFRESH_LEAD_MS : 0)))
+    return () => {
+      cancelled = true
+      window.clearTimeout(expiryTimer)
+      window.clearTimeout(timer)
+    }
+  }, [renewOnce, retries, revokeOrphan, settle, tokens])
+
   const recoverSession = useCallback(
     async (rejectedAccessToken: string | null) => {
       if (!rejectedAccessToken || !tokensRef.current) return false
       const generation = generationRef.current
-      const outcome = await renewOnce(`rejected:${rejectedAccessToken}`, rejectedAccessToken)
+      const outcome = await renewOnce(rejectedAccessToken, rejectedAccessToken)
       revokeOrphan(outcome)
       if (generationRef.current !== generation) return false
+      if (outcome.kind === 'signed-out') {
+        const now = Date.now()
+        const previous = Number(sessionStorage.getItem('taramisu.oidc.lastRejection'))
+        if (previous && now - previous < 60_000) {
+          sessionStorage.setItem(manualRetryUntilKey, String(now + 60_000))
+          setSignInFailed(true)
+        }
+        sessionStorage.setItem('taramisu.oidc.lastRejection', String(now))
+      }
       settle(outcome)
       return outcome.kind === 'login' && outcome.login.tokens.accessToken !== rejectedAccessToken
     },
@@ -311,7 +350,7 @@ export function AuthProvider({
     if (!current) return null
     if (!current.refreshToken || current.expiresAt - Date.now() > FRESH_MARGIN_MS) return current.accessToken
     const generation = generationRef.current
-    const outcome = await renewOnce(`due:${current.accessToken}`)
+    const outcome = await renewOnce(current.accessToken)
     revokeOrphan(outcome)
     if (generationRef.current === generation) settle(outcome)
     return tokensRef.current?.accessToken ?? null
@@ -320,6 +359,9 @@ export function AuthProvider({
   const signOut = useCallback(
     async (options?: SignOutOptions) => {
       generationRef.current += 1
+      loginId.current = undefined
+      setDataSession(value => value + 1)
+      setEndingSession(!options?.localOnly)
       const local = tokensRef.current
       tokensRef.current = null
       setTokens(null)
@@ -422,14 +464,22 @@ export function AuthProvider({
         return returnTo
       }
       setRetries(0)
+      setSignInFailed(false)
+      sessionStorage.removeItem(manualRetryUntilKey)
       apply(login)
       const initialUser = deriveUserFromTokens(exchanged)
 
       // A 401 here is no reason to sign out: the claims of the token suffice until /api/v1/me answers.
       const callbackClient = createApiClient({ baseUrl: apiBaseUrl, getToken: () => exchanged.accessToken })
 
+      let rejected = false
       try {
-        const { data } = await callbackClient.GET('/api/v1/me')
+        const { data, response } = await callbackClient.GET('/api/v1/me')
+        if (response.status === 401 && !exchanged.refreshToken && readLogin()?.id === login.id) {
+          clearLogin()
+          apply(null)
+          rejected = true
+        }
         // Another tab may have signed in as someone else meanwhile.
         if (data && generationRef.current === generation && tokensRef.current?.accessToken === exchanged.accessToken) {
           await withLoginLock(locks, async () => {
@@ -447,6 +497,7 @@ export function AuthProvider({
         // Keep claims parsed from the JWT if /api/v1/me is temporarily unreachable
       }
 
+      if (rejected) throw new Error('Login rejected')
       return returnTo
     },
     [apiBaseUrl, apply, fetchImpl, locks, oidcConfig, revokeQuietly],
@@ -454,7 +505,9 @@ export function AuthProvider({
 
   const value = useMemo<AuthContextValue>(
     () => ({
-      status: tokens ? 'authenticated' : 'unauthenticated',
+      dataSession,
+      signedOutInAnotherTab,
+      status: endingSession ? 'signing-out' : tokens ? (expired ? 'refreshing' : 'authenticated') : signInFailed ? 'sign-in-failed' : 'unauthenticated',
       user,
       accessToken,
       getAccessToken,
@@ -463,7 +516,7 @@ export function AuthProvider({
       completeCallback,
       recoverSession,
     }),
-    [accessToken, completeCallback, getAccessToken, recoverSession, signIn, signOut, tokens, user],
+    [signedOutInAnotherTab, expired, signInFailed, dataSession, endingSession, accessToken, completeCallback, getAccessToken, recoverSession, signIn, signOut, tokens, user],
   )
 
   return <AuthContext.Provider value={value}>{start.legacyRedirect ? null : children}</AuthContext.Provider>

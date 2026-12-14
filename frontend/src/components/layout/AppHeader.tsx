@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { LogIn, LogOut, Menu, UserCircle } from 'lucide-react'
+import { LogOut, Menu, UserCircle } from 'lucide-react'
 import { useAuth } from '@/auth/useAuth'
 import { Button } from '@/components/ui/button'
 import { LanguageSelector } from './LanguageSelector'
@@ -15,7 +15,7 @@ type AppHeaderProps = {
 /** Top bar of the start page; page-specific controls go into `children` before the account controls. */
 export function AppHeader({ collapsed, onToggleSidebar, children }: AppHeaderProps) {
   const { t } = useTranslation()
-  const { status, user, signIn, signOut } = useAuth()
+  const { status, user, signOut } = useAuth()
 
   return (
     <header className="flex min-h-16 flex-wrap items-center gap-2 border-b px-4 py-2 sm:gap-4">
@@ -35,7 +35,7 @@ export function AppHeader({ collapsed, onToggleSidebar, children }: AppHeaderPro
         <LanguageSelector />
         <ThemeToggle />
         {children}
-        {status === 'authenticated' && user ? (
+        {status === 'authenticated' && user && (
           <>
             <span className="flex min-w-0 items-center gap-1.5 text-sm text-muted-foreground" title={user.email}>
               <UserCircle className="size-4 shrink-0" />
@@ -46,17 +46,6 @@ export function AppHeader({ collapsed, onToggleSidebar, children }: AppHeaderPro
               {t('navigation.signOut')}
             </Button>
           </>
-        ) : (
-          // Back to this page after signing in, as after a sign-out in another tab.
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => void signIn(`${window.location.pathname}${window.location.search}${window.location.hash}`)}
-          >
-            <LogIn className="size-4" />
-            {t('navigation.signIn')}
-          </Button>
         )}
       </div>
     </header>

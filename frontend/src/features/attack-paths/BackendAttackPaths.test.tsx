@@ -80,7 +80,7 @@ async function setup({ readOnly = false, steps, initialRating = null }: { readOn
   const real = createItemApi(createApiClient({ baseUrl }), api, queryClient)
   Object.assign(api, { items: real.items, content: real.content, attackPaths: real.attackPaths })
   const page = `/projects/${project.id}/attack-paths/path-1`
-  const renderPage = (path: string) => renderApp(path, api, api.projects, queryClient)
+  const renderPage = (path: string) => renderApp(path, api, api.projects, undefined, queryClient)
   return { api, page, renderPage, patches, pathsUrl, memberUrl, getRating: () => rating, project, item }
 }
 
