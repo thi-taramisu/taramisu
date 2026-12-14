@@ -17,7 +17,7 @@
     "test:e2e": "playwright test"
   },
   "dependencies": {
-    "@dicebear/core": "^10.7.0",
+    "@dicebear/core": "^11.2.0",
     "@dicebear/styles": "^10.6.0",
     "@fontsource-variable/geist": "^5.3.1",
     "@sentry/react": "^11.26.0",
