@@ -18,6 +18,10 @@ import { CreateProjectDialog } from '@/features/projects/CreateProjectDialog'
 import { ArchiveProjectDialog } from '@/features/projects/ArchiveProjectDialog'
 import { DeleteProjectDialog } from '@/features/projects/DeleteProjectDialog'
 import { isExampleProject } from '@/api/mocks/data/headlamp'
+import { AssistantPanel } from '@/features/assistant/AssistantPanel'
+import { AssistantToggle } from '@/features/assistant/AssistantToggle'
+import { useAssistantOpen } from '@/features/assistant/useAssistantOpen'
+import { useAssistantEnabled } from '@/api/queries/assistant'
 import { isUnauthorized } from '@/api/errors'
 import { isVersionConflict } from '@/api/versions'
 import { SignInPrompt } from '@/auth/SignInPrompt'
@@ -56,6 +60,8 @@ export function ProjectListPage() {
   const [archiveDialogOpener, setArchiveDialogOpener] =
     useState<HTMLButtonElement | null>(null)
   const [projectToArchive, setProjectToArchive] = useState<Project | null>(null)
+  const [assistantOpen, setAssistantOpen] = useAssistantOpen()
+  const assistantEnabled = useAssistantEnabled()
 
   const mutations = [createProject, setFavorite, archiveProject, restoreProject, deleteProject]
 
@@ -68,7 +74,8 @@ export function ProjectListPage() {
   }
 
   function handleToggleFavorite(project: Project) {
-    if (project.archived) return
+    // While a favorite is saved, a second request could overtake it and the backend would keep the older state.
+    if (project.archived || setFavorite.isPending) return
     resetFailed(...mutations)
     setFavorite.mutate({ projectId: project.id, favorite: !project.favorite })
   }
@@ -87,13 +94,18 @@ export function ProjectListPage() {
   const actionFailed = failedMutation !== undefined
 
   return (
-    <>
+    // Fixed height like the workspace: the list scrolls in `main`, so the assistant panel keeps its input in view.
+    <div className="flex h-screen flex-col">
       <AppHeader
         collapsed={sidebarCollapsed}
         onToggleSidebar={() => setSidebarCollapsed((previous) => !previous)}
-      />
+      >
+        {assistantEnabled && (
+          <AssistantToggle open={assistantOpen} onToggle={() => setAssistantOpen(!assistantOpen)} />
+        )}
+      </AppHeader>
 
-      <div className="flex min-h-[calc(100vh-4rem)]">
+      <div className="flex min-h-0 flex-1">
         <AppSidebar
           collapsed={sidebarCollapsed}
           activeView={activeView}
@@ -105,7 +117,7 @@ export function ProjectListPage() {
         }}
         />
 
-        <main className="min-w-0 flex-1 p-6">
+        <main className="min-w-0 flex-1 overflow-y-auto p-6">
           <div className="mx-auto max-w-4xl space-y-8">
             {projectsQuery.isPending && (
               <p className="text-sm text-muted-foreground">{t('ui:loadingProjects')}</p>
@@ -152,6 +164,7 @@ export function ProjectListPage() {
                           description={project.description}
                           image={project.image}
                           favorite={project.favorite}
+                          favoritePending={setFavorite.isPending}
                           onToggleFavorite={() =>
                             handleToggleFavorite(project)
                           }
@@ -190,7 +203,9 @@ export function ProjectListPage() {
                               type="button"
                               variant="ghost"
                               size="icon"
-                              className="shrink-0"
+                              className={`shrink-0 ${setFavorite.isPending ? 'opacity-50' : ''}`}
+                              // aria-disabled instead of disabled keeps the focus on the star while it is saved.
+                              aria-disabled={setFavorite.isPending}
                               onClick={() => handleToggleFavorite(project)}
                               aria-label={
                                 project.favorite
@@ -297,6 +312,7 @@ export function ProjectListPage() {
             )}
           </div>
         </main>
+        {assistantEnabled && <AssistantPanel open={assistantOpen} onClose={() => setAssistantOpen(false)} />}
       </div>
 
       <CreateProjectDialog
@@ -331,6 +347,6 @@ export function ProjectListPage() {
         onConfirm={handleDeleteProject}
         returnFocusTo={deleteDialogOpener}
       />
-    </>
+    </div>
   )
 }

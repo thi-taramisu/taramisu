@@ -36,6 +36,7 @@ export function GraphCanvas({ nodes: initialNodes, edges, onMove, onClearSelecti
       fitView
       fitViewOptions={fitViewOptions}
       nodesDraggable
+      zoomOnDoubleClick={false}
       nodeDragThreshold={4}
       nodesConnectable={false}
       nodesFocusable={false}
