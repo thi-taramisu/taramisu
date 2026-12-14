@@ -1,3 +1,4 @@
+import { notifications } from '@/test/notifications'
 import { act, screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { ApiError } from '../../api/errors'
@@ -68,7 +69,7 @@ describe('attack path definition', () => {
     await user.click(screen.getByRole('checkbox', { name: /Partial Attack Path/ }))
     await user.click(screen.getByRole('button', { name: 'Save' }))
 
-    expect(await screen.findByText('Saved.')).toBeInTheDocument()
+    expect((await notifications().findAllByText(/^(Attack path .+|Feasibility rating) saved$/)).at(-1)).toBeInTheDocument()
     expect(await within(tree()).findByRole('link', { name: /AP-1 Remote head unit exploit/ })).toBeInTheDocument()
     expect(await api.attackPaths.get('headlamp', 'ap-01')).toMatchObject({ title: 'Remote head unit exploit', analysis_approach: 'BOTTOM_UP', is_partial_early_stage: true })
   })
@@ -101,7 +102,7 @@ describe('attack path definition', () => {
 
     await user.click(screen.getByRole('button', { name: 'Save' }))
 
-    expect(await screen.findByText('Saved.')).toBeInTheDocument()
+    expect((await notifications().findAllByText(/^(Attack path .+|Feasibility rating) saved$/)).at(-1)).toBeInTheDocument()
     expect((await api.attackPaths.get('headlamp', 'ap-01')).attack_steps_and_weaknesses?.map((step) => step.description)).toEqual([
       'Send headlamp commands from the navigation ECU through the gateway.',
       'Glare the driver',
@@ -165,7 +166,7 @@ describe('attack path definition', () => {
     expect(name).toHaveDisplayValue('Compromised navigation ECU via cellular 23')
     expect(stepTexts()[0]).toBe('Compromise the navigation ECU via its cellular connection. Again.')
     expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled()
-    expect(screen.queryByText('Saved.')).not.toBeInTheDocument()
+    expect(await notifications().findByText('Attack path “Compromised navigation ECU via cellular 2” saved')).toBeVisible()
     expect(update.calls).toBe(1)
     expect((await api.attackPaths.get('headlamp', 'ap-01')).title).toBe('Compromised navigation ECU via cellular 2')
   })
@@ -198,7 +199,7 @@ describe('attack path rating', () => {
     await user.type(screen.getByLabelText('Rationale'), ' Tested in the lab ')
     await user.click(screen.getByRole('button', { name: 'Save' }))
 
-    expect(await screen.findByText('Saved.')).toBeInTheDocument()
+    expect((await notifications().findAllByText(/^(Attack path .+|Feasibility rating) saved$/)).at(-1)).toBeInTheDocument()
     expect(await api.attackPaths.rating('headlamp', 'ap-01')).toMatchObject({ ap_elapsed_time: 4, ap_total_score: 8, feasibility_rating: 'HIGH', rationale: 'Tested in the lab' })
   })
 
@@ -210,7 +211,7 @@ describe('attack path rating', () => {
     expect(screen.getByText('4 of 5 factors open')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Save' }))
 
-    expect(await screen.findByText('Saved.')).toBeInTheDocument()
+    expect((await notifications().findAllByText(/^(Attack path .+|Feasibility rating) saved$/)).at(-1)).toBeInTheDocument()
     expect(await api.attackPaths.rating('headlamp', 'ap-03')).toMatchObject({ ap_equipment: 7, ap_total_score: null, feasibility_rating: null })
   })
 

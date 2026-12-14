@@ -1,4 +1,5 @@
-import { cleanup, screen, within } from '@testing-library/react'
+import { notifications } from '@/test/notifications'
+import { cleanup, screen, waitFor, within } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
 import { setupServer } from 'msw/node'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
@@ -105,10 +106,10 @@ describe('backend attack path workspace', () => {
     await user.clear(await screen.findByLabelText(/Name/))
     await user.type(screen.getByLabelText(/Name/), 'Edited exploit')
     await user.click(screen.getByRole('button', { name: 'Save' }))
-    await screen.findByText('Saved.')
+    await notifications().findByText('Attack path “Edited exploit” saved')
     await user.type(screen.getByLabelText(/Name/), ' again')
     await user.click(screen.getByRole('button', { name: 'Save' }))
-    await screen.findByText('Saved.')
+    await notifications().findByText('Attack path “Edited exploit again” saved')
     cleanup()
     ;({ user } = renderPage(page))
     expect(await screen.findByLabelText(/Name/)).toHaveValue('Edited exploit again')
@@ -122,7 +123,7 @@ describe('backend attack path workspace', () => {
     expect(screen.queryByRole('button', { name: /Add step/i })).not.toBeInTheDocument()
     await user.type(screen.getByLabelText(/Name/), ' v2')
     await user.click(screen.getByRole('button', { name: 'Save' }))
-    await screen.findByText('Saved.')
+    await notifications().findByText('Attack path “Diagnostic exploit v2” saved')
     expect(patches).toEqual([expect.not.objectContaining({ attack_steps_and_weaknesses: expect.anything() })])
     expect(patches[0]).toMatchObject({ title: 'Diagnostic exploit v2' })
   })
@@ -145,11 +146,11 @@ describe('backend attack path workspace', () => {
       await user.click(group.getAllByRole('radio')[0]!)
     }
     await user.click(screen.getByRole('button', { name: 'Save' }))
-    await screen.findByText('Saved.')
+    await notifications().findByText('Feasibility rating saved')
     expect(getRating()).toMatchObject({ version: 1, ap_total_score: 0, feasibility_rating: 'HIGH' })
     await user.click(screen.getByRole('button', { name: 'Clear Elapsed Time' }))
     await user.click(screen.getByRole('button', { name: 'Save' }))
-    await screen.findByText('Saved.')
+    await waitFor(() => expect(getRating()).toMatchObject({ version: 2 }))
     expect(getRating()).not.toHaveProperty('ap_total_score')
     await user.click(screen.getByRole('button', { name: 'Delete rating' }))
     const dialog = await screen.findByRole('alertdialog')

@@ -1,3 +1,4 @@
+import { showToast } from '@/components/toast/showToast'
 import { FormSkeleton } from '@/components/loading/ContentSkeletons'
 import { useTranslation } from 'react-i18next'
 import { useId, useState, type FormEvent } from 'react'
@@ -88,6 +89,7 @@ function RatingForm({ projectId, attackPathId, rating }: { projectId: string; at
       {
         // Takes over the saved values only where nothing was edited while saving.
         onSuccess: (updated) => {
+          showToast({ tone: 'success', title: t('feedback.ratingSaved') })
           setValues((current) => (current === values ? toValues(updated) : current))
           setSaved(toValues(updated))
           setVersion(updated.version)
@@ -163,6 +165,7 @@ function RatingForm({ projectId, attackPathId, rating }: { projectId: string; at
                   <AlertDialogAction variant="destructive" disabled={remove.isPending} onClick={(event) => {
                     event.preventDefault()
                     remove.mutate(undefined, { onSuccess: () => {
+                      showToast({ tone: 'success', title: t('feedback.ratingDeleted') })
                       const empty = toValues(null)
                       setValues(empty); setSaved(empty); setVersion(undefined); setHasRating(false); setDeleteOpen(false); update.reset()
                     } })
@@ -171,9 +174,6 @@ function RatingForm({ projectId, attackPathId, rating }: { projectId: string; at
               </AlertDialogContent>
             </AlertDialog>
           )}
-          <output aria-live="polite" className="text-sm text-muted-foreground">
-            {update.isSuccess && !dirty && t('ui:saved')}
-          </output>
           {update.isError && (
             <p role="alert" className="text-sm text-destructive">{t(isVersionConflict(update.error) ? 'ui:attackPathApi.conflict' : 'ui:theRatingCouldNotBeSavedPleaseTryAgain')}</p>
           )}
