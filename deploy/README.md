@@ -20,6 +20,8 @@ make -C deploy down          # Stop the whole stack, preserving data and secrets
 make -C deploy check-networks # Check the network segmentation of the running stack
 make -C deploy backup        # run database backup for both db and authentik-db
 ```
+**NOTE**: Add at least one `BACKUP_PUBLIC_KEYS` in `.env.example` (See [Keys](#keys)). Otherwise the `.env` will not be fully complete and an error will be thus raised (When running `make -C deploy init`).
+If you encounter such error, you must add at least one `BACKUP_PUBLIC_KEYS` in `.env`, and then re-run `make -C deploy init`.
 
 The same commands remain available through `make -C backend`. Backend `run`, `test`, `sqlc`, `openapi`, `lint`, and `fmt`
 remain backend-specific. Both `down` commands now stop frontend and proxy as well as backend and IAM.
