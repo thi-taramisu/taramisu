@@ -137,10 +137,15 @@ describe('coverage', () => {
     const api = withTelematics()
     const { analysis } = api.content
     api.content.analysis = (projectId, id) => id === 'i-01' ? Promise.reject(new Error('network')) : analysis(projectId, id)
-    renderApp(page, api)
+    const { user } = renderApp(page, api)
 
     expect(await main().findByRole('alert')).toHaveTextContent('could not be loaded')
     expect(main().queryByRole('region', { name: 'Coverage' })).not.toBeInTheDocument()
+
+    api.content.analysis = analysis
+    await user.click(main().getByRole('button', { name: 'Retry' }))
+    expect(await ready()).toBeInTheDocument()
+    expect(main().queryByRole('alert')).not.toBeInTheDocument()
   })
 
   it('says so when there are no items', async () => {

@@ -2,14 +2,13 @@ import { useState, type MouseEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ChevronRight } from 'lucide-react'
 import { Link } from 'react-router-dom'
-import type { EntityRef } from '@/api/models/tree'
 import { Button } from '@/components/ui/button'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { cn } from '@/lib/utils'
 import { categoryLabel } from '../damage-scenarios/impactScale'
 import { RiskBadge } from '../items/RiskBadge'
 import { EntityLink } from '../workspace/EntityLink'
-import { entityCodes, entityPath, entityTitle } from '../workspace/entities'
+import { entityPath, entityTitle } from '../workspace/entities'
 import { RiskDetails } from './RiskDetails'
 import type { ItemRisks, RatedThreat } from './riskOverview'
 import { UncertaintyMark } from './Uncertainties'
@@ -30,7 +29,7 @@ export function RiskList({ projectId, items }: { projectId: string; items: ItemR
             <TableHead scope="col" className="w-11"><span className="sr-only">{t('ui:riskSummary.details')}</span></TableHead>
           </TableRow>
         </TableHeader>
-        {items.map(({ item, rated, notCounted, notRated }) => (
+        {items.map(({ item, rated, notRated }) => (
           <TableBody key={item.id} className="border-b last:border-b-0">
             <TableRow className="bg-muted/50 hover:bg-muted/50">
               <TableHead scope="rowgroup" colSpan={5} className="h-9 pl-5">
@@ -38,17 +37,7 @@ export function RiskList({ projectId, items }: { projectId: string; items: ItemR
               </TableHead>
             </TableRow>
             {rated.map((threat) => <ThreatRow key={threat.threat.id} projectId={projectId} row={threat} />)}
-            {notCounted.length > 0 && (
-              <FoldedRows
-                projectId={projectId}
-                item={item}
-                label={t('ui:riskSummary.notCounted', { count: notCounted.length })}
-                rows={notCounted.map(({ threat, damageScenarios }) => ({ threat, reason: t('ui:coverage.untargeted', { damageScenarios: entityCodes(damageScenarios) }) }))}
-              />
-            )}
-            {notRated.length > 0 && (
-              <FoldedRows projectId={projectId} item={item} label={t('ui:riskSummary.notRated', { count: notRated.length })} rows={notRated.map((threat) => ({ threat }))} />
-            )}
+            {notRated.length > 0 && <NotRatedRows projectId={projectId} item={item} threats={notRated} />}
           </TableBody>
         ))}
       </Table>
@@ -109,16 +98,11 @@ function ThreatRow({ projectId, row }: { projectId: string; row: RatedThreat }) 
   )
 }
 
-interface FoldedRowsProps {
-  projectId: string
-  item: EntityRef
-  label: string
-  rows: { threat: EntityRef; reason?: string }[]
-}
-
-/** Threat scenarios without a risk value that counts, folded at the end of their item; their page says what is missing. */
-function FoldedRows({ projectId, item, label, rows }: FoldedRowsProps) {
+/** Threat scenarios without a risk value, folded at the end of their item; their page says what is missing. */
+function NotRatedRows({ projectId, item, threats }: { projectId: string; item: ItemRisks['item']; threats: ItemRisks['notRated'] }) {
+  const { t } = useTranslation()
   const { open, onClick } = useRowToggle()
+  const label = t('ui:riskSummary.notRated', { count: threats.length })
   return (
     <>
       <TableRow onClick={onClick} className="cursor-pointer text-muted-foreground">
@@ -126,13 +110,12 @@ function FoldedRows({ projectId, item, label, rows }: FoldedRowsProps) {
         <TableCell colSpan={3}>{label}</TableCell>
         <TableCell><RowToggle open={open} name={`${label}, ${item.name}`} /></TableCell>
       </TableRow>
-      {open && rows.map(({ threat, reason }) => (
+      {open && threats.map((threat) => (
         <TableRow key={threat.id}>
           <TableCell className="pl-5 text-muted-foreground">–</TableCell>
-          <TableCell colSpan={reason ? 1 : 4} className="truncate" title={threat.name}>
+          <TableCell colSpan={4} className="truncate">
             <EntityLink projectId={projectId} type="threat-scenarios" entity={threat} tab="risks" />
           </TableCell>
-          {reason && <TableCell colSpan={3} className="whitespace-normal text-muted-foreground">{reason}</TableCell>}
         </TableRow>
       ))}
     </>
