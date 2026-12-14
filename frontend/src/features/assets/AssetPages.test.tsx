@@ -407,6 +407,6 @@ describe('asset relations', () => {
     await user.click((await findSection('Damage Scenarios')).getByRole('button', { name: 'Remove link to DS-1 Headlamp turns off while driving at night' }))
     await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Remove link' }))
 
-    expect(await section('Damage Scenarios').findByRole('alert')).toHaveTextContent('The link could not be changed. Please try again.')
+    expect(await notifications().findByText('The link could not be changed. Please try again.')).toBeVisible()
   })
 })
