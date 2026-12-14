@@ -106,6 +106,20 @@ describe('coverage', () => {
     expect(step(/^Impact: Not started/)).toBeDisabled()
   })
 
+  it('opens the impact once a category is rated, although no damage scenario is fully rated', async () => {
+    const api = createMockItemApi()
+    const { analysis } = api.content
+    api.content.analysis = async (projectId, id) => {
+      const item = await analysis(projectId, id)
+      return { ...item, damageScenarios: item.damageScenarios.map((damage) => ({ ...damage, impactRatings: damage.impactRatings.filter((rating) => rating.impact_category === 'SAFETY') })) }
+    }
+    const { user } = renderApp(page, api)
+    await ready()
+
+    await user.click(step(/^Impact: 0 of/))
+    expect(rows('Damage scenarios with open ratings')[0]).toMatch(/Not rated: Financial, Operational, Privacy$/)
+  })
+
   it('does not show gaps that come from a failed request', async () => {
     const api = withTelematics()
     const { analysis } = api.content

@@ -35,7 +35,7 @@ export interface StepCoverage {
   elements?: number
   items: { item: EntityRef; gaps: Finding[]; hints: Finding[] }[]
   hints: number
-  /** Not started: nothing is done and an earlier step is open, so its gaps are not due yet. */
+  /** Not started: nothing is done, not even partly, and an earlier step is open, so its gaps are not due yet. */
   status: 'DONE' | 'OPEN' | 'NOT_STARTED'
 }
 
@@ -103,6 +103,10 @@ function stepsOf({ item, definition, assets, damageScenarios, threatScenarios, a
   }
 }
 
+/** A gap with part of the work done: some categories are rated, or some risk values have a decision. */
+const isBegun = ({ detail }: Finding) =>
+  detail?.kind === 'PARTLY_OPEN' || (detail?.kind === 'UNRATED' && detail.categories.length < IMPACT_CATEGORIES.length)
+
 const sum = (numbers: number[]) => numbers.reduce((total, number) => total + number, 0)
 
 /** How far each step is over all items of the project. */
@@ -114,7 +118,8 @@ export function coverageOf(project: ItemAnalysis[]): StepCoverage[] {
     const items = byItem.map(({ item, steps }) => ({ item, gaps: steps[step].gaps, hints: steps[step].hints ?? [] }))
     const covered = total - sum(items.map(({ gaps }) => gaps.length))
     const done = total > 0 && covered === total
-    const status = done ? 'DONE' : covered === 0 && (earlierOpen || total === 0) ? 'NOT_STARTED' : 'OPEN'
+    const begun = covered > 0 || items.some(({ gaps }) => gaps.some(isBegun))
+    const status = done ? 'DONE' : !begun && (earlierOpen || total === 0) ? 'NOT_STARTED' : 'OPEN'
     earlierOpen ||= !done
     const elements = byItem.some(({ steps }) => steps[step].elements !== undefined) ? sum(byItem.map(({ steps }) => steps[step].elements ?? 0)) : undefined
     return { step, total, covered, elements, items: items.filter(({ gaps, hints }) => gaps.length + hints.length > 0), hints: sum(items.map(({ hints }) => hints.length)), status }
