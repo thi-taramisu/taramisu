@@ -1,4 +1,3 @@
-import { ToastNotifications } from './components/toast/ToastNotifications'
 import { useTranslation } from 'react-i18next'
 import type { ReactNode } from 'react'
 import { SessionData, type SessionDataOptions } from './api/SessionData'
@@ -75,40 +74,37 @@ export default function App(props: SessionDataOptions) {
   const { dataSession } = useAuth()
   const { search } = useLocation()
   return (
-    <>
-      <ToastNotifications key={dataSession} />
-      <Routes>
-        <Route path="/auth/callback" element={<AuthCallbackPage />} />
-        <Route element={<SessionData key={dataSession} {...props}><SearchProvider><Outlet /></SearchProvider></SessionData>}>
-          <Route path="/design-sheet.html" element={<Navigate to="/design-system/colors" replace />} />
-          <Route path="/design-system/colors" element={<ColorSchemesPage />} />
-          <Route path="/design-system/colors/:schemeId" element={<ColorSchemesPage />} />
-          <Route element={<RequireSession />}>
-            <Route path="/" element={<Navigate to={{ pathname: '/projects', search }} replace />} />
-            <Route path="/projects" element={<ProjectListPage />} />
-            <Route path="/projects/:projectId/settings" element={<ProjectSettingsPage />}>
-              <Route index element={<GeneralSettings />} />
-              <Route path="members" element={<MembersSettings />} />
-            </Route>
-            <Route path="/projects/:projectId" element={<WorkspaceLayout />}>
-              <Route index element={<Placeholder title={t('ui:selectTreeElement')} />} />
-              {(Object.keys(ENTITY_TYPES) as EntityType[]).map((type) => (
-                <Route key={type} path={`${type}/:entityId`} element={PAGES[type] ?? <EntityPage type={type} />}>
-                  {ENTITY_TYPES[type].tabs.map(({ path }) => {
-                    const element = TAB_CONTENT[`${type}/${path}`] ?? <Placeholder title={t(`navigation.tabs.${path || 'definition'}`)} />
-                    return path ? (
-                      <Route key={path} path={path} element={element} />
-                    ) : (
-                      <Route key="index" index element={element} />
-                    )
-                  })}
-                </Route>
-              ))}
-            </Route>
+    <Routes>
+      <Route path="/auth/callback" element={<AuthCallbackPage />} />
+      <Route element={<SessionData key={dataSession} {...props}><SearchProvider><Outlet /></SearchProvider></SessionData>}>
+        <Route path="/design-sheet.html" element={<Navigate to="/design-system/colors" replace />} />
+        <Route path="/design-system/colors" element={<ColorSchemesPage />} />
+        <Route path="/design-system/colors/:schemeId" element={<ColorSchemesPage />} />
+        <Route element={<RequireSession />}>
+          <Route path="/" element={<Navigate to={{ pathname: '/projects', search }} replace />} />
+          <Route path="/projects" element={<ProjectListPage />} />
+          <Route path="/projects/:projectId/settings" element={<ProjectSettingsPage />}>
+            <Route index element={<GeneralSettings />} />
+            <Route path="members" element={<MembersSettings />} />
           </Route>
-          <Route path="*" element={<NotFoundPage />} />
+          <Route path="/projects/:projectId" element={<WorkspaceLayout />}>
+            <Route index element={<Placeholder title={t('ui:selectTreeElement')} />} />
+            {(Object.keys(ENTITY_TYPES) as EntityType[]).map((type) => (
+              <Route key={type} path={`${type}/:entityId`} element={PAGES[type] ?? <EntityPage type={type} />}>
+                {ENTITY_TYPES[type].tabs.map(({ path }) => {
+                  const element = TAB_CONTENT[`${type}/${path}`] ?? <Placeholder title={t(`navigation.tabs.${path || 'definition'}`)} />
+                  return path ? (
+                    <Route key={path} path={path} element={element} />
+                  ) : (
+                    <Route key="index" index element={element} />
+                  )
+                })}
+              </Route>
+            ))}
+          </Route>
         </Route>
-      </Routes>
-    </>
+        <Route path="*" element={<NotFoundPage />} />
+      </Route>
+    </Routes>
   )
 }

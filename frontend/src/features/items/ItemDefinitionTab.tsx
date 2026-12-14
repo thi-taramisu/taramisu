@@ -1,4 +1,3 @@
-import { useActionToast } from '@/components/toast/useActionToast'
 import { useTranslation } from 'react-i18next'
 import { useId, useState, type FormEvent } from 'react'
 import { Upload } from 'lucide-react'
@@ -68,7 +67,6 @@ function DefinitionForm({ item }: { item: ItemDefinition }) {
   const [saved, setSaved] = useState(values)
   const [nameError, setNameError] = useState<string>()
   const update = useUpdateItem(item.tara_project_id, item.id)
-  const notify = useActionToast()
   const { canEdit } = useProjectAccess(item.tara_project_id)
   // A phase from elsewhere (e.g. an import) stays selectable, so saving other fields does not change it.
   const phases = LIFECYCLE_PHASES.map((phase) => ({ value: phase.value, label: t(phase.label) }))
@@ -82,7 +80,7 @@ function DefinitionForm({ item }: { item: ItemDefinition }) {
 
   function change(key: keyof FormValues, value: string) {
     setValues((prev) => ({ ...prev, [key]: value }))
-    if (!update.isPending) update.reset()
+    update.reset()
     if (key === 'name') setNameError(undefined)
   }
 
@@ -102,8 +100,7 @@ function DefinitionForm({ item }: { item: ItemDefinition }) {
       },
       {
         onSuccess: (updated) => {
-          notify({ tone: 'success', title: t('feedback.itemSaved', { name: updated.name }) })
-          setValues((current) => (current === values ? toValues(updated) : current))
+          setValues(toValues(updated))
           setSaved(toValues(updated))
         },
       },
@@ -181,6 +178,9 @@ function DefinitionForm({ item }: { item: ItemDefinition }) {
         {canEdit && (
           <div className="flex items-center gap-3">
             <Button type="submit" disabled={!dirty || update.isPending}>{t('ui:save')}</Button>
+            <output aria-live="polite" className="text-sm text-muted-foreground">
+              {update.isSuccess && !dirty && t('ui:saved')}
+            </output>
             {update.isError && (
               <p role="alert" className="text-sm text-destructive">{t('ui:saveItemError')}</p>
             )}

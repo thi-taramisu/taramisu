@@ -1,4 +1,3 @@
-import { notifications } from '@/test/notifications'
 import { act, screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { ApiError } from '../../api/errors'
@@ -69,7 +68,7 @@ describe('attack path definition', () => {
     await user.click(screen.getByRole('checkbox', { name: /Partial Attack Path/ }))
     await user.click(screen.getByRole('button', { name: 'Save' }))
 
-    expect(await notifications().findByText(/^Attack path “.*” saved$/)).toBeInTheDocument()
+    expect(await screen.findByText('Saved.')).toBeInTheDocument()
     expect(await within(tree()).findByRole('link', { name: /AP-1 Remote head unit exploit/ })).toBeInTheDocument()
     expect(await api.attackPaths.get('headlamp', 'ap-01')).toMatchObject({ title: 'Remote head unit exploit', analysis_approach: 'BOTTOM_UP', is_partial_early_stage: true })
   })
@@ -102,7 +101,7 @@ describe('attack path definition', () => {
 
     await user.click(screen.getByRole('button', { name: 'Save' }))
 
-    expect(await notifications().findByText(/^Attack path “.*” saved$/)).toBeInTheDocument()
+    expect(await screen.findByText('Saved.')).toBeInTheDocument()
     expect((await api.attackPaths.get('headlamp', 'ap-01')).attack_steps_and_weaknesses?.map((step) => step.description)).toEqual([
       'Send headlamp commands from the navigation ECU through the gateway.',
       'Glare the driver',
@@ -199,7 +198,7 @@ describe('attack path rating', () => {
     await user.type(screen.getByLabelText('Rationale'), ' Tested in the lab ')
     await user.click(screen.getByRole('button', { name: 'Save' }))
 
-    expect(await notifications().findByText('Feasibility rating saved')).toBeInTheDocument()
+    expect(await screen.findByText('Saved.')).toBeInTheDocument()
     expect(await api.attackPaths.rating('headlamp', 'ap-01')).toMatchObject({ ap_elapsed_time: 4, ap_total_score: 8, feasibility_rating: 'HIGH', rationale: 'Tested in the lab' })
   })
 
@@ -211,7 +210,7 @@ describe('attack path rating', () => {
     expect(screen.getByText('4 of 5 factors open')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Save' }))
 
-    expect(await notifications().findByText('Feasibility rating saved')).toBeInTheDocument()
+    expect(await screen.findByText('Saved.')).toBeInTheDocument()
     expect(await api.attackPaths.rating('headlamp', 'ap-03')).toMatchObject({ ap_equipment: 7, ap_total_score: null, feasibility_rating: null })
   })
 
@@ -327,7 +326,7 @@ describe('attack path relations', () => {
     await user.click((await findSection('Threat Scenarios')).getByRole('button', { name: 'Add Threat Scenario' }))
     await user.click(within(await screen.findByRole('dialog', { name: 'Add Threat Scenario' })).getByRole('button', { name: /TS-3/ }))
 
-    expect(await notifications().findByText('The link could not be changed. Please try again.')).toBeInTheDocument()
+    expect(await section('Threat Scenarios').findByRole('alert')).toHaveTextContent('The link could not be changed')
     expect(section('Threat Scenarios').getAllByRole('listitem')).toHaveLength(1)
   })
 

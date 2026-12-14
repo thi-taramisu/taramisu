@@ -1,4 +1,3 @@
-import { useActionToast } from '@/components/toast/useActionToast'
 import { useTranslation } from 'react-i18next'
 import { useId, useState, type FormEvent } from 'react'
 import { useParams } from 'react-router-dom'
@@ -56,7 +55,6 @@ function DefinitionForm({ projectId, path }: { projectId: string; path: AttackPa
   const [saved, setSaved] = useState(path)
   const [titleError, setTitleError] = useState<string>()
   const update = useUpdateAttackPath(projectId, path.id)
-  const notify = useActionToast()
   const { canEdit } = useProjectAccess(projectId)
   const dirty =
     values.title.trim() !== saved.title ||
@@ -88,7 +86,6 @@ function DefinitionForm({ projectId, path }: { projectId: string; path: AttackPa
       {
         // Takes over the saved values only where nothing was edited while saving.
         onSuccess: (updated) => {
-          notify({ tone: 'success', title: t('feedback.attackSaved', { name: updated.title }) })
           setValues((current) => (current === values ? toValues(updated) : current))
           setSteps((current) => (current === steps ? toDrafts(updated.attack_steps_and_weaknesses) : current))
           setSaved(updated)
@@ -150,6 +147,9 @@ function DefinitionForm({ projectId, path }: { projectId: string; path: AttackPa
       {canEdit && (
         <div className="flex items-center gap-3">
           <Button type="submit" disabled={!dirty || update.isPending}>{t('ui:save')}</Button>
+          <output aria-live="polite" className="text-sm text-muted-foreground">
+            {update.isSuccess && !dirty && t('ui:saved')}
+          </output>
           {update.isError && (
             <p role="alert" className="text-sm text-destructive">{t('ui:theAttackPathCouldNotBeSavedPleaseTryAgain')}</p>
           )}

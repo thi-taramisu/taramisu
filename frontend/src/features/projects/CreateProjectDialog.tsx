@@ -17,7 +17,7 @@ import { ProjectImageInput } from '@/features/project-settings/ProjectImageInput
 type CreateProjectDialogProps = {
   open: boolean
   onOpenChange: (open: boolean) => void
-  onCreateProject: (name: string, image?: File) => Promise<unknown> | void
+  onCreateProject: (name: string, image?: File) => void
   returnFocusTo?: HTMLButtonElement | null
 }
 
@@ -29,40 +29,27 @@ export function CreateProjectDialog({
 }: CreateProjectDialogProps) {
   const { t } = useTranslation()
   const [name, setName] = useState('')
-  const [pending, setPending] = useState(false)
-  const [failed, setFailed] = useState(false)
 
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
 
     const trimmedName = name.trim()
 
-    if (!trimmedName || pending) return
+    if (!trimmedName) return
 
     const imageInput = event.currentTarget.elements.namedItem('image') as HTMLInputElement | null
     const image = imageInput?.files?.[0]
-    setPending(true)
-    setFailed(false)
-    try {
-      await (image ? onCreateProject(trimmedName, image) : onCreateProject(trimmedName))
-      setName('')
-      onOpenChange(false)
-    } catch {
-      // Keep the entered name and selected file for a retry.
-      setFailed(true)
-    } finally {
-      setPending(false)
+    if (image) {
+      onCreateProject(trimmedName, image)
+    } else {
+      onCreateProject(trimmedName)
     }
-  }
-
-  function changeOpen(next: boolean) {
-    if (pending) return
-    if (!next) setFailed(false)
-    onOpenChange(next)
+    setName('')
+    onOpenChange(false)
   }
 
   return (
-    <Dialog open={open} onOpenChange={changeOpen}>
+    <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         onCloseAutoFocus={(event) => {
           if (returnFocusTo?.isConnected) {
@@ -93,18 +80,16 @@ export function CreateProjectDialog({
           <ProjectImageInput defaultValue={null} />
           <p className="text-xs text-muted-foreground">{t('ui:optionalUploadAPNGJPEGOrWebPUpTo5MBOrUseAnAutomaticallyGeneratedImage')}</p>
 
-          {failed && <p role="alert" className="text-sm text-destructive">{t('feedback.projectCreateFailed')}</p>}
           <DialogFooter>
             <Button
               type="button"
               variant="outline"
-              disabled={pending}
-              onClick={() => changeOpen(false)}
+              onClick={() => onOpenChange(false)}
             >
               {t('ui:cancel')}
             </Button>
 
-            <Button type="submit" disabled={!name.trim() || pending}>
+            <Button type="submit" disabled={!name.trim()}>
               {t('ui:create')}
             </Button>
           </DialogFooter>

@@ -1,4 +1,3 @@
-import { notifications } from '@/test/notifications'
 import { screen, waitFor, within } from '@testing-library/react'
 import { ApiError } from '../../api/errors'
 import { describe, expect, it } from 'vitest'
@@ -110,7 +109,7 @@ describe('create threat scenario', () => {
     await user.type(within(dialog).getByLabelText(/Name/), 'Forged dimming command')
     await user.click(within(dialog).getByRole('button', { name: 'Create & add another' }))
 
-    expect(await notifications().findByText('“Forged dimming command” created')).toBeInTheDocument()
+    expect(await within(dialog).findByRole('status')).toHaveTextContent('Forged dimming command created.')
     expect(within(dialog).getByLabelText(/Name/)).toHaveValue('')
     expect(within(dialog).getByRole('button', { name: `Remove ${DS01}` })).toBeInTheDocument()
     expect(location()).toHaveTextContent(`${project}/damage-scenarios/ds-01`)

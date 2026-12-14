@@ -1,4 +1,3 @@
-import { notifications } from '@/test/notifications'
 import { act, screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { holdRequest } from '../../test/holdRequest'
@@ -199,7 +198,7 @@ describe('create damage scenario', () => {
     await user.type(within(dialog).getByLabelText(/Name/), 'Manipulated firmware')
     await user.click(within(dialog).getByRole('button', { name: 'Create & add another' }))
 
-    expect(await notifications().findByText('“Manipulated firmware” created')).toBeInTheDocument()
+    expect(await within(dialog).findByRole('status')).toHaveTextContent('Manipulated firmware created.')
     expect(within(dialog).getByLabelText(/Name/)).toHaveValue('')
     expect(within(dialog).getByRole('button', { name: 'AS-2 Integrity' })).toHaveAttribute('aria-pressed', 'true')
     expect(location()).toHaveTextContent(`${project}/assets/a-02`)
@@ -285,7 +284,7 @@ describe('damage scenario page', () => {
     api.damageScenarios.get = () => Promise.reject(new Error('network'))
     await user.click(screen.getByRole('button', { name: 'Save' }))
 
-    expect(await notifications().findByText(/^Damage scenario “.*” saved$/)).toBeInTheDocument()
+    expect(await screen.findByText('Saved.')).toBeInTheDocument()
     expect(await screen.findByRole('alert')).toHaveTextContent('could not be refreshed')
     expect(screen.getByRole('heading', { name: 'Headlamp turns off while driving at night, Damage Scenario DS-1' })).toBeInTheDocument()
     expect(screen.getByLabelText('Harm To Road User')).toHaveDisplayValue(/ Glare\.$/)
@@ -313,7 +312,7 @@ describe('damage scenario definition', () => {
     await user.clear(screen.getByLabelText('Harm To Road User'))
     await user.click(screen.getByRole('button', { name: 'Save' }))
 
-    expect(await notifications().findByText(/^Damage scenario “.*” saved$/)).toBeInTheDocument()
+    expect(await screen.findByText('Saved.')).toBeInTheDocument()
     expect(await screen.findByRole('heading', { name: 'Low beam fails at night, Damage Scenario DS-1' })).toBeInTheDocument()
     expect(within(tree()).getByRole('link', { name: 'DS-1 Low beam fails at night' })).toBeInTheDocument()
     expect(await api.damageScenarios.get('headlamp', 'ds-01')).toMatchObject({
@@ -405,7 +404,7 @@ describe('damage scenario impact', () => {
     expect(screen.getByRole('button', { name: 'Clear Operational' })).toBeDisabled()
     await user.click(screen.getByRole('button', { name: 'Save' }))
 
-    expect(await notifications().findByText('Impact ratings saved')).toBeInTheDocument()
+    expect(await screen.findByText('Saved.')).toBeInTheDocument()
     const ratings = await api.damageScenarios.impactRatings('headlamp', 'ds-01')
     expect(ratings.find((r) => r.impact_category === 'OPERATIONAL')).toMatchObject({
       rating_value: null,
@@ -449,7 +448,7 @@ describe('damage scenario impact', () => {
     await user.click(radio('Operational', 'Omitted'))
     await user.click(screen.getByRole('button', { name: 'Save' }))
 
-    expect(await notifications().findByText('Impact ratings saved')).toBeInTheDocument()
+    expect(await screen.findByText('Saved.')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
     const ratings = await api.damageScenarios.impactRatings('headlamp', 'ds-01')
     expect(ratings.find((r) => r.impact_category === 'FINANCIAL')).toMatchObject({
@@ -474,7 +473,7 @@ describe('damage scenario impact', () => {
     await user.type(screen.getByRole('textbox', { name: 'Operational rationale' }), '   ')
     await user.click(screen.getByRole('button', { name: 'Save' }))
 
-    expect(await notifications().findByText('Impact ratings saved')).toBeInTheDocument()
+    expect(await screen.findByText('Saved.')).toBeInTheDocument()
     const ratings = await api.damageScenarios.impactRatings('headlamp', 'ds-01')
     expect(ratings.find((r) => r.impact_category === 'FINANCIAL')?.omission_or_rating_rationale).toBe('Recall of the vehicle series')
     expect(ratings.find((r) => r.impact_category === 'OPERATIONAL')?.omission_or_rating_rationale).toBeNull()
@@ -494,7 +493,7 @@ describe('damage scenario impact', () => {
     await user.type(rationale, 'Covered by the safety rating')
     await user.click(screen.getByRole('button', { name: 'Save' }))
 
-    expect(await notifications().findByText('Impact ratings saved')).toBeInTheDocument()
+    expect(await screen.findByText('Saved.')).toBeInTheDocument()
   })
 
   it('omits a category only in favour of a rated one', async () => {

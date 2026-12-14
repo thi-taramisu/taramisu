@@ -1,4 +1,3 @@
-import { useActionToast } from '@/components/toast/useActionToast'
 import { useTranslation } from 'react-i18next'
 import { useId, useState, type FormEvent } from 'react'
 import { useParams } from 'react-router-dom'
@@ -76,12 +75,11 @@ function DefinitionForm({ projectId, asset, relations }: { projectId: string; as
   const [saved, setSaved] = useState(values)
   const [nameError, setNameError] = useState<string>()
   const update = useUpdateAsset(projectId, asset.id)
-  const notify = useActionToast()
   const dirty = !isSame(values, saved)
 
   function change(next: Partial<FormValues>) {
     setValues((prev) => ({ ...prev, ...next }))
-    if (!update.isPending) update.reset()
+    update.reset()
     if ('name' in next) setNameError(undefined)
   }
 
@@ -104,8 +102,7 @@ function DefinitionForm({ projectId, asset, relations }: { projectId: string; as
       },
       {
         onSuccess: (updated) => {
-          notify({ tone: 'success', title: t('feedback.assetSaved', { name: updated.name }) })
-          setValues((current) => (current === values ? toValues(updated) : current))
+          setValues(toValues(updated))
           setSaved(toValues(updated))
         },
       },
@@ -169,6 +166,9 @@ function DefinitionForm({ projectId, asset, relations }: { projectId: string; as
         <Button type="submit" disabled={!dirty || update.isPending}>
           {t('ui:save')}
         </Button>
+        <output aria-live="polite" className="text-sm text-muted-foreground">
+          {update.isSuccess && !dirty && t('ui:saved')}
+        </output>
         {update.isError && (
           <p role="alert" className="text-sm text-destructive">
             {update.error instanceof ApiError && update.error.status === 409

@@ -1,14 +1,10 @@
 import '@testing-library/jest-dom/vitest'
-import { toast } from 'sonner'
 import { cleanup } from '@testing-library/react'
 import { afterEach, beforeEach } from 'vitest'
 import { i18n } from '../i18n'
 
 beforeEach(() => i18n.changeLanguage('en'))
-afterEach(() => {
-  cleanup()
-  toast.dismiss()
-})
+afterEach(cleanup)
 
 // React Flow needs these browser APIs, which jsdom does not provide.
 class ResizeObserverMock {
@@ -30,6 +26,3 @@ globalThis.DOMMatrixReadOnly = DOMMatrixReadOnlyMock as unknown as typeof DOMMat
 // Object URLs for file previews, which jsdom does not implement. Tests spy on these for return values.
 URL.createObjectURL = () => ''
 URL.revokeObjectURL = () => {}
-
-// Sonner captures the pointer for swipe-to-dismiss; jsdom does not implement it.
-Element.prototype.setPointerCapture = () => {}

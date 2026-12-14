@@ -1,4 +1,3 @@
-import { notifications } from '@/test/notifications'
 import { screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { renderApp } from '../../test/renderApp'
@@ -27,7 +26,7 @@ describe('ItemAssetsTab', () => {
     await user.click(within(dialog).getByRole('checkbox', { name: 'Integrity' }))
     await user.click(within(dialog).getByRole('button', { name: 'Create & add another' }))
 
-    expect(await notifications().findByText('“AS-5 LED driver config” created')).toBeInTheDocument()
+    expect(await within(dialog).findByText('AS-5 LED driver config created.')).toBeInTheDocument()
     expect(within(dialog).getByLabelText(/Name/)).toHaveDisplayValue('')
     expect(within(dialog).getByRole('checkbox', { name: 'Integrity' })).not.toBeChecked()
     await user.click(within(dialog).getByRole('button', { name: 'Cancel' }))

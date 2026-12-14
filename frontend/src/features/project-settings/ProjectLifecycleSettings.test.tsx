@@ -1,4 +1,3 @@
-import { notifications } from '@/test/notifications'
 import { act, screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { ApiError } from '@/api/errors'
@@ -144,7 +143,7 @@ describe('ProjectLifecycleSettings', () => {
     const dialog = await screen.findByRole('alertdialog', { name: 'Archive Headlamp System' })
     await user.click(within(dialog).getByRole('button', { name: 'Archive Project' }))
 
-    expect(await notifications().findByText('Could not archive “Headlamp System”. Please try again.')).toBeInTheDocument()
+    expect(await within(lifecycle).findByRole('alert')).toHaveTextContent('The change could not be saved.')
     expect(within(lifecycle).getByRole('button', { name: 'Archive Project' })).toBeEnabled()
   })
 
@@ -170,7 +169,7 @@ describe('ProjectLifecycleSettings', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
-  it('reports a failed attempt and a successful retry separately', async () => {
+  it('hides an earlier error once a retry succeeds', async () => {
     const projects = createMockProjectApi()
     const archive = projects.archive
     let fail = true
@@ -185,14 +184,12 @@ describe('ProjectLifecycleSettings', () => {
     }
 
     await archiveWithConfirmation()
-    expect(await notifications().findByText('Could not archive “Headlamp System”. Please try again.')).toBeInTheDocument()
-    await user.click(notifications().getByRole('button', { name: 'Dismiss notification' }))
+    expect(await within(lifecycle).findByRole('alert')).toBeInTheDocument()
 
     fail = false
     await archiveWithConfirmation()
 
     expect(await within(lifecycle).findByRole('button', { name: 'Unarchive Project' })).toBeInTheDocument()
-    expect(await notifications().findByText('Project “Headlamp System” archived')).toBeInTheDocument()
     expect(within(lifecycle).queryByRole('alert')).not.toBeInTheDocument()
   })
 })

@@ -1,4 +1,3 @@
-import { notifications } from '@/test/notifications'
 import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
@@ -33,8 +32,6 @@ describe('MembersSettings', () => {
 
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(screen.getByRole('combobox', { name: 'Role for lee@example.com' })).toHaveDisplayValue('Reviewer')
-    expect(await notifications().findByText('“lee@example.com” added')).toBeInTheDocument()
-    expect(notifications().getByText('Example data only. This change lasts until you leave the page.')).toBeInTheDocument()
   })
 
   it('removes a member only after confirmation', async () => {
