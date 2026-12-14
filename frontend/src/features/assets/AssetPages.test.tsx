@@ -122,21 +122,21 @@ async function renderRealAsset(path = '') {
 }
 
 describe('asset of a project from the backend', () => {
-  it('shows the properties without what they lead to, since the scenarios are not connected yet', async () => {
+  it('shows what the properties lead to, as in the example project', async () => {
     await renderRealAsset()
 
     expect(await screen.findByRole('checkbox', { name: /Integrity/ })).toBeChecked()
-    expect(screen.queryByText('Leads to no damage scenario yet.')).not.toBeInTheDocument()
-    expect(screen.getAllByText('Not declared.')).toHaveLength(2)
+    expect(await screen.findByText('Leads to no damage scenario yet.')).toBeInTheDocument()
   })
 
-  it('shows Relations and Risks as placeholders, without the number of relations', async () => {
+  it('shows Relations with their number and the Risks tab instead of placeholders', async () => {
     const { user } = await renderRealAsset('/relations')
 
-    expect(await screen.findByText('Relations: not implemented yet')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Relations' })).toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: 'Relations 0' })).toBeInTheDocument()
+    expect(screen.queryByText('Relations: not implemented yet')).not.toBeInTheDocument()
     await user.click(screen.getByRole('link', { name: 'Risks' }))
-    expect(await screen.findByText('Risks: not implemented yet')).toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: 'Link a damage scenario on the Relations tab.' })).toBeInTheDocument()
+    expect(screen.queryByText('Risks: not implemented yet')).not.toBeInTheDocument()
   })
 })
 

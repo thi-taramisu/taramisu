@@ -78,16 +78,24 @@ Favorites, owner and image are mocked in memory until they are connected (#375 f
 its settings, and the settings' Back link leads to the workspace.
 
 Items (#250): projects from the backend show their items from `/api/v1/projects/{project_id}/item-definitions` in the tree. The Risks tab
-is a placeholder until the scenarios are connected. The Definition tab edits every field
+stays a placeholder; it is not part of #254. The Definition tab edits every field
 of the item: name, boundary, functions and operational environment (marked * as needed for a complete item definition), scope type,
 lifecycle phase, and the optional unstructured item definition [WP-09-01], cybersecurity specifications [WP-10-01] and architectural
 design. The example project (`headlamp`) keeps its mocked content.
 
 Assets (#251): projects from the backend create, show, edit and delete their assets through
 `/api/v1/item-definitions/{item_definition_id}/assets` and the C / I / A properties through its `cybersecurity-properties`. "+ New"
-offers items and assets. The asset table of an item leaves out component, scenario counts and risk, and the asset's Risks and Relations
-tabs are placeholders until the scenarios are connected. The asset page has "Delete asset", which returns to the item. Real assets have
-no display ID yet; it follows with `display_id` from the backend.
+offers items and assets. The asset table of an item shows the scenario counts but no highest risk and no component column,
+and the asset's Risks and Relations tabs are derived from the scenario links (#254). The asset page has "Delete asset", which
+returns to the item. Real assets have no display ID yet; it follows with `display_id` from the backend.
+
+Threat scenarios (#254): projects from the backend create, show, edit and delete their threat scenarios through
+`/api/v1/item-definitions/{item_definition_id}/threat-scenarios`; saving and deleting send the version that was shown (`If-Match`), so a
+change made meanwhile is reported instead of overwritten. "+ New" offers every element type. A threat scenario linked to a damage scenario
+is listed below its item, otherwise as "Unassigned". The Definition tab edits the targets, the Relations tab links damage scenarios and
+attack paths (`threat-damage-links`, `threat-attack-path-links`) and the Risks tab shows the risk values the backend calculates
+(`/api/v1/threat-scenarios/{threat_scenario_id}/risks`, #413). The Treatment tab follows with #356. The threat scenario page has
+"Delete threat scenario", which returns to the item.
 
 Implemented with content: the item pages (#94): "+ New → Item" dialog, delete confirmation, and the Definition, Assets and Risks tabs.
 The local graph prototype (#184) adds a relation view for every element via `?view=graph`, with
@@ -100,15 +108,17 @@ The damage scenario Relations tab (#185) links assets (with C / I / A) and threa
 built from `frontend/src/features/relations/`, which the threat scenario and attack path Relations tabs can reuse. Elements without a
 link upwards are listed in the "Unassigned" section of their item (#258) until they are linked.
 Links can also be made by dragging an element in the tree onto a parent of the same item (#349), and elements can be moved that way
-through **Move** in the toast; the Relations tabs stay the way to link without dragging.
+through **Move** in the toast; the Relations tabs stay the way to link without dragging. In projects from the backend the tree lists
+every element directly below its item, so **Move** is only offered for an element with one parent there. Undoing a move also restores
+the targets of the threat scenarios that were removed with the old link.
 
 The threat scenario page (#194) has the Definition tab (name, cause, elicitation, technical notes, targets) and the Relations tab (damage
 scenarios, attack paths), both on the mock API. Its Risks tab calculates the risk values with the
 risk matrix from the impact of the linked damage scenarios and the most feasible linked attack path. Treatment is still a placeholder.
 
 The attack path page (#195) has the Definition tab (name, analysis approach, partial flag, steps), the Rating tab (attack potential with
-the five factors, total and feasibility) and the Relations tab (threat scenarios). Definition and rating use the backend for real
-projects (#253); Relations stays mocked in the example and shows a pending-integration notice for real projects.
+the five factors, total and feasibility) and the Relations tab (threat scenarios). All of them use the backend for real projects
+(#253, #254) and the mock API for the example project.
 
 The asset page (#196) has the Definition tab (name, identification source, description and the C / I / A properties with their
 description), the Risks tab (one row per damage scenario × threat scenario of the asset, with the risk calculated as on the threat
@@ -219,7 +229,7 @@ Attack path URLs remain flat: `/projects/:projectId/attack-paths/:entityId` with
 and Relations child tabs. The API resolves the owning item within the requested project's item list;
 it does not infer ownership from a display ID or fetch another project's content.
 
-Until the threat scenario integration is available, real attack paths are listed directly under their
-item and can be created without a threat link. Definition, attack-potential rating and deletion use the
-backend. Relations explicitly show the pending integration; the example project's existing hierarchy
-and relation controls stay mocked. Writes use the displayed record version to detect conflicting edits.
+Real attack paths linked to a threat scenario are listed directly under their item, the others in its
+"Unassigned" section; they can be created with or without a link (#254). Definition, attack-potential
+rating, relations and deletion use the backend; the example project stays mocked. Writes use the
+displayed record version to detect conflicting edits; links have no version.

@@ -5,7 +5,7 @@ import { Link, useParams } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { CiaProperties, RiskBadge } from '../items/RiskBadge'
-import { hasScenarios } from '../../api/projectFeatures'
+import { hasAssetComponents, hasScenarios } from '../../api/projectFeatures'
 import { useItemAssets } from '../../api/queries/items'
 import { useProject, useProjectAccess } from '../../api/queries/projects'
 import { entityPath, formatEntityId } from '../workspace/entities'
@@ -18,8 +18,8 @@ export function ItemAssetsTab() {
   const { data: assets, isError } = useItemAssets(projectId, entityId)
   const { canEdit } = useProjectAccess(projectId)
   const { data: project } = useProject(projectId)
-  // Component, scenario counts and risk come from the mocked scenarios; projects from the backend do not have them yet.
   const withScenarios = hasScenarios(projectId)
+  const withComponent = hasAssetComponents(projectId)
   // A new key per opening, so the dialog starts empty.
   const [dialog, setDialog] = useState({ open: false, key: 0 })
   const [addButton, setAddButton] = useState<HTMLButtonElement | null>(null)
@@ -56,7 +56,7 @@ export function ItemAssetsTab() {
           <TableRow>
             <TableHead>{t('ui:id')}</TableHead>
             <TableHead>{t('entities.assets')}</TableHead>
-            {withScenarios && <TableHead>{t('ui:componentInterface')}</TableHead>}
+            {withComponent && <TableHead>{t('ui:componentInterface')}</TableHead>}
             <TableHead>{t('ui:properties')}</TableHead>
             {withScenarios && (
               <>
@@ -70,7 +70,7 @@ export function ItemAssetsTab() {
         <TableBody>
           {assets?.length === 0 && (
             <TableRow>
-              <TableCell colSpan={withScenarios ? 7 : 3} className="text-muted-foreground">
+              <TableCell colSpan={3 + (withComponent ? 1 : 0) + (withScenarios ? 3 : 0)} className="text-muted-foreground">
                 {t('ui:noAssets')}
               </TableCell>
             </TableRow>
@@ -83,7 +83,7 @@ export function ItemAssetsTab() {
                   {asset.name}
                 </Link>
               </TableCell>
-              {withScenarios && <TableCell>{asset.component}</TableCell>}
+              {withComponent && <TableCell>{asset.component}</TableCell>}
               <TableCell>
                 <CiaProperties properties={asset.properties} />
               </TableCell>

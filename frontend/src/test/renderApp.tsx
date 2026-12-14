@@ -15,12 +15,18 @@ function LocationDisplay() {
   return <output data-testid="location">{pathname + search}</output>
 }
 
-/** Renders the whole app at `path` with fresh mock item and project APIs and a fresh query cache. */
-export function renderApp(path: string, api = createMockItemApi(), projects: ProjectService = api.projects,
-  auth: Omit<AuthProviderProps, 'children'> = {}) {
+/** Pass the item API's query client when the test needs to exercise shared cache invalidation. */
+export function renderApp(
+  path: string,
+  api = createMockItemApi(),
+  projects: ProjectService = api.projects,
+  auth: Omit<AuthProviderProps, 'children'> = {},
+  initialClient?: QueryClient,
+) {
   let queryClient: QueryClient
   function createQueryClient() {
-    queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    queryClient = initialClient ?? new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    initialClient = undefined
     return queryClient
   }
   const user = userEvent.setup()

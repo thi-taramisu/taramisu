@@ -1,8 +1,8 @@
 import { useTranslation } from 'react-i18next'
 import { useParams } from 'react-router-dom'
-import { exampleProject } from '../../api/mocks/data/headlamp'
 import type { ThreatScenario } from '../../api/models/threatScenario'
 import { useItemAttackPaths, useSetThreatAttackPathLink, useThreatScenario, useThreatScenarioRelations } from '../../api/queries/items'
+import { useProject } from '../../api/queries/projects'
 import { CreateAttackPathDialog } from '../attack-paths/CreateAttackPathDialog'
 import { RelationSection } from '../relations/RelationSection'
 import { RelationsQueryStatus } from '../relations/RelationsQueryStatus'
@@ -23,6 +23,7 @@ function Relations({ projectId, scenario }: { projectId: string; scenario: Threa
   // Links stay within the item that owns the threat scenario.
   const itemPaths = useItemAttackPaths(projectId, scenario.item_definition_id)
   const pathLink = useSetThreatAttackPathLink(projectId, scenario.id)
+  const projectName = useProject(projectId).data?.name ?? ''
 
   if (!relations.data) return <RelationsQueryStatus query={relations} />
 
@@ -48,7 +49,7 @@ function Relations({ projectId, scenario }: { projectId: string; scenario: Threa
         rows={attackPaths}
         // Opened on this threat scenario's page, the dialog starts linked to it.
         renderCreateDialog={(dialog) => (
-          <CreateAttackPathDialog {...dialog} projectId={projectId} projectName={exampleProject.name} lockedItemId={scenario.item_definition_id} />
+          <CreateAttackPathDialog {...dialog} projectId={projectId} projectName={projectName} lockedItemId={scenario.item_definition_id} />
         )}
       />
       <p className="text-xs text-muted-foreground">
