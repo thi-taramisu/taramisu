@@ -24,7 +24,6 @@ import { useAssistantOpen } from '@/features/assistant/useAssistantOpen'
 import { useAssistantEnabled } from '@/api/queries/assistant'
 import { isUnauthorized } from '@/api/errors'
 import { isVersionConflict } from '@/api/versions'
-import { SignInPrompt } from '@/auth/SignInPrompt'
 import type { Project } from '@/api/models/project'
 import { useTranslation } from 'react-i18next'
 import {
@@ -74,7 +73,8 @@ export function ProjectListPage() {
   }
 
   function handleToggleFavorite(project: Project) {
-    if (project.archived) return
+    // While a favorite is saved, a second request could overtake it and the backend would keep the older state.
+    if (project.archived || setFavorite.isPending) return
     resetFailed(...mutations)
     setFavorite.mutate({ projectId: project.id, favorite: !project.favorite })
   }
@@ -121,10 +121,7 @@ export function ProjectListPage() {
             {projectsQuery.isPending && (
               <p className="text-sm text-muted-foreground">{t('ui:loadingProjects')}</p>
             )}
-            {isUnauthorized(projectsQuery.error) && (
-              <SignInPrompt>{t('ui:signInToSeeYourProjects')}</SignInPrompt>
-            )}
-            {projectsQuery.isError && !isUnauthorized(projectsQuery.error) && (
+            {projectsQuery.isError && (
               <div className="flex items-center justify-between gap-2">
                 <p role="alert" className="text-sm text-destructive">{t('ui:theProjectsCouldNotBeLoaded')}</p>
                 <Button variant="outline" size="sm" onClick={() => void projectsQuery.refetch()}>{t('ui:retry')}</Button>
@@ -163,6 +160,7 @@ export function ProjectListPage() {
                           description={project.description}
                           image={project.image}
                           favorite={project.favorite}
+                          favoritePending={setFavorite.isPending}
                           onToggleFavorite={() =>
                             handleToggleFavorite(project)
                           }
@@ -201,7 +199,9 @@ export function ProjectListPage() {
                               type="button"
                               variant="ghost"
                               size="icon"
-                              className="shrink-0"
+                              className={`shrink-0 ${setFavorite.isPending ? 'opacity-50' : ''}`}
+                              // aria-disabled instead of disabled keeps the focus on the star while it is saved.
+                              aria-disabled={setFavorite.isPending}
                               onClick={() => handleToggleFavorite(project)}
                               aria-label={
                                 project.favorite

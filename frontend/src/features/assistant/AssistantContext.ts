@@ -10,8 +10,11 @@ export interface AssistantConversation {
   setDraft: (draft: string) => void
   pending: boolean
   error: Error | null
-  /** Sends a question; without text, signed out or while another question is being answered it does nothing. */
-  ask: (text: string) => void
+  /**
+   * Sends a question, with the project open in the workspace if there is one; without text, signed out or while
+   * another question is being answered it does nothing.
+   */
+  ask: (text: string, projectId?: string) => void
   /** Empties the conversation and drops an answer that is still on its way. */
   startOver: () => void
 }

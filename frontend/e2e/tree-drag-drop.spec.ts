@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './fixtures.js'
 
 // Native HTML drag and drop in the sidebar tree (#349); the unit tests can only simulate its events in jsdom.
 test.describe('Drag and drop in the project tree', () => {

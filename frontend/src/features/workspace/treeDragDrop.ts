@@ -1,7 +1,9 @@
 import type { EntityType, TreeNode } from '../../api/models/tree'
+import { findNodePath } from './entities'
 
-// Rules for dragging elements in the sidebar tree (#349). The tree shows every link as a position,
-// so the links of an element are read from the positions it has below its item.
+// Rules for dragging elements in the sidebar tree (#349). The tree of the example project shows every link as a
+// position, so the links of an element are read from its positions below the item. In projects from the backend every
+// element is directly below its item, so there the node names its parents (`linkedTo`).
 
 /** Elements that can be linked by dropping them, with the type of the parent they link to. */
 export const PARENT_TYPES = {
@@ -12,7 +14,10 @@ export const PARENT_TYPES = {
 
 export type LinkableType = keyof typeof PARENT_TYPES
 
-/** A dragged tree position: the element, its item and the parent it is shown below (none in "Unassigned"). */
+/**
+ * A dragged tree position: the element, its item and the node it is shown below (none in "Unassigned"). That node can be
+ * the item, so `moveSource` gives the parent the element is linked to.
+ */
 export interface TreeDrag {
   node: TreeNode
   item: TreeNode
@@ -23,9 +28,9 @@ export function isLinkable(type: EntityType): type is LinkableType {
   return type in PARENT_TYPES
 }
 
-/** Ids of the elements the node is shown below in its item, i.e. the parents it is linked to. */
-export function linkedParentIds(item: TreeNode, node: Pick<TreeNode, 'type' | 'id'>) {
-  const found = new Set<string>()
+/** Ids of the parents the element is linked to: those it is shown below in its item and those the node names. */
+export function linkedParentIds(item: TreeNode, node: Pick<TreeNode, 'type' | 'id' | 'linkedTo'>) {
+  const found = new Set(node.linkedTo)
   function visit(parent: TreeNode, nodes: readonly TreeNode[] | undefined) {
     for (const child of nodes ?? []) {
       if (child.type === node.type && child.id === node.id) found.add(parent.id)
@@ -37,6 +42,19 @@ export function linkedParentIds(item: TreeNode, node: Pick<TreeNode, 'type' | 'i
   for (const root of item.unassigned ?? []) visit(root, root.children)
   found.delete(item.id)
   return found
+}
+
+/**
+ * The parent whose link a move removes: the one the element was dragged from, or its only parent where the position
+ * shows none. Undefined without a link, and with several parents when the position does not tell which one is meant.
+ */
+export function moveSource({ node, item, parent }: TreeDrag): TreeNode | undefined {
+  if (!isLinkable(node.type)) return undefined
+  const parentType = PARENT_TYPES[node.type]
+  if (parent?.type === parentType) return parent
+  const [id, ...others] = linkedParentIds(item, node)
+  if (!id || others.length > 0) return undefined
+  return findNodePath(parentType, id, [item])?.at(-1)
 }
 
 /** Only items can be deleted so far; the delete zone and dragging follow this when other types can be deleted. */

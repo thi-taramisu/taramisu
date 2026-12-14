@@ -181,6 +181,11 @@
             "maxItems": 20,
             "minItems": 1,
             "type": "array"
+          },
+          "project_id": {
+            "description": "The project open in the workspace, if any. It is ignored if the caller cannot read it.",
+            "format": "uuid",
+            "type": "string"
           }
         },
         "required": [
@@ -1333,6 +1338,53 @@
         "required": [
           "name",
           "scope_type"
+        ],
+        "type": "object"
+      },
+      "ListedDamagePropertyLink": {
+        "additionalProperties": false,
+        "properties": {
+          "asset_cybersecurity_property_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "asset_id": {
+            "description": "Asset of the linked property.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "asset_name": {
+            "description": "Name of the asset of the linked property.",
+            "type": "string"
+          },
+          "compromise_mechanism_note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "damage_scenario_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "version": {
+            "description": "Raised by every change; send it as If-Match to change or delete the link.",
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "asset_id",
+          "asset_name",
+          "id",
+          "damage_scenario_id",
+          "asset_cybersecurity_property_id",
+          "compromise_mechanism_note",
+          "version"
         ],
         "type": "object"
       },
@@ -3834,7 +3886,7 @@
         ]
       },
       "post": {
-        "description": "Read-only. The assistant reads the projects the caller can read through tools and answers; nothing is stored.",
+        "description": "Read-only. The assistant reads the projects the caller can read through tools and answers; nothing is stored. With project_id, \"this project\" means the open project.",
         "operationId": "ask-assistant",
         "requestBody": {
           "content": {
@@ -7055,6 +7107,7 @@
     },
     "/api/v1/item-definitions/{item_definition_id}/damage-scenario-asset-properties": {
       "get": {
+        "description": "Each link names the asset of its property in asset_id and asset_name.",
         "operationId": "list-damage-scenario-asset-properties",
         "parameters": [
           {
@@ -7098,7 +7151,7 @@
               "application/json": {
                 "schema": {
                   "items": {
-                    "$ref": "#/components/schemas/DamagePropertyLink"
+                    "$ref": "#/components/schemas/ListedDamagePropertyLink"
                   },
                   "type": [
                     "array",

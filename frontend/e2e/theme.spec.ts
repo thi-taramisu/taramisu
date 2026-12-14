@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './fixtures.js'
 import { stubProjectsApi } from './support/projectsApi.ts'
 
 // `vite preview` runs without the backend; the example project is listed once the project list loads.
