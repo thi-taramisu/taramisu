@@ -200,8 +200,8 @@ blueprint). Revoking access faster would need a check against Authentik on every
 - If an Authentik administrator deletes or deactivates the account of the only Owner, no Owner can act any more; members
   keep their roles and can still work on the content. Taramisu has no application-wide admin role, so an operator makes a
   user Owner at the members' request with a command outside the application
-  ([deployment guide](../../../../deploy/README.md#giving-a-project-a-new-owner)). The new Owner can then remove the deleted
-  account's assignment. If the account was only deactivated, reactivating it is enough.
+  ([deployment guide](../../../../deploy/README.md#giving-a-project-a-new-owner)). If the account was only deactivated,
+  reactivating it is enough.
 
 ## Deleting a project
 
