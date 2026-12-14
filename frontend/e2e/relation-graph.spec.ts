@@ -75,14 +75,18 @@ test('retains connection ports and moves smoothly when dragging past the connect
   const graph = page.getByRole('region', { name: 'Relation graph' })
   const node = graph.locator('.react-flow__node[data-id="attack-paths:ap-02"]')
   const button = node.getByRole('button')
-  const edge = graph.locator('.react-flow__edge[data-id="attack-paths:ap-02->threat-scenarios:ts-01"] .react-flow__edge-path')
+  const edgeSelector = '.react-flow__edge[data-id="attack-paths:ap-02->threat-scenarios:ts-01"] .react-flow__edge-path'
   await expect(button).toBeVisible()
   const edgeIds = await graph.locator('.react-flow__edge').evaluateAll((elements) => elements.map((element) => element.getAttribute('data-id')))
-  async function portOffset() {
-    const transform = await node.evaluate((element) => (element as unknown as { style: { transform: string } }).style.transform)
-    const position = transform.match(/translate\(([-\d.]+)px,\s*([-\d.]+)px\)/)!
-    const start = (await edge.getAttribute('d'))!.match(/^M\s*([-\d.]+)[ ,]([-\d.]+)/)!
-    return { x: Number(position[1]), offsetX: Number(start[1]) - Number(position[1]), offsetY: Number(start[2]) - Number(position[2]) }
+  function portOffset() {
+    // Read both positions in the same frame while the graph is moving.
+    return node.evaluate((element, selector) => {
+      const transform = (element as HTMLElement).style.transform
+      const position = transform.match(/translate\(([-\d.]+)px,\s*([-\d.]+)px\)/)!
+      const path = element.closest('.react-flow')!.querySelector(selector)!.getAttribute('d')!
+      const start = path.match(/^M\s*([-\d.]+)[ ,]([-\d.]+)/)!
+      return { x: Number(position[1]), offsetX: Number(start[1]) - Number(position[1]), offsetY: Number(start[2]) - Number(position[2]) }
+    }, edgeSelector)
   }
   const initial = await portOffset()
   const box = (await button.boundingBox())!
