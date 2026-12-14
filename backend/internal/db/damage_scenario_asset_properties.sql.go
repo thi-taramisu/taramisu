@@ -155,7 +155,7 @@ func (q *Queries) GetDamageScenarioAssetPropertyForUpdate(ctx context.Context, a
 }
 
 const listDamageScenarioAssetProperties = `-- name: ListDamageScenarioAssetProperties :many
-SELECT l.id, l.damage_scenario_id, l.asset_cybersecurity_property_id, l.compromise_mechanism_note, l.version FROM damage_scenario_asset_property l
+SELECT l.id, l.damage_scenario_id, l.asset_cybersecurity_property_id, l.compromise_mechanism_note, l.version, a.id AS asset_id, a.name AS asset_name FROM damage_scenario_asset_property l
 JOIN damage_scenario d ON d.id = l.damage_scenario_id
 JOIN asset_cybersecurity_property p ON p.id = l.asset_cybersecurity_property_id
 JOIN asset a ON a.id = p.asset_id
@@ -170,22 +170,31 @@ type ListDamageScenarioAssetPropertiesParams struct {
 	PageLimit        int32
 }
 
+type ListDamageScenarioAssetPropertiesRow struct {
+	DamageScenarioAssetProperty DamageScenarioAssetProperty
+	AssetID                     pgtype.UUID
+	AssetName                   string
+}
+
 // List links whose two references belong to the requested item, ordered by UUID and paginated.
-func (q *Queries) ListDamageScenarioAssetProperties(ctx context.Context, arg ListDamageScenarioAssetPropertiesParams) ([]DamageScenarioAssetProperty, error) {
+// Each link names the asset of its property, so clients need not read every asset's properties.
+func (q *Queries) ListDamageScenarioAssetProperties(ctx context.Context, arg ListDamageScenarioAssetPropertiesParams) ([]ListDamageScenarioAssetPropertiesRow, error) {
 	rows, err := q.db.Query(ctx, listDamageScenarioAssetProperties, arg.ItemDefinitionID, arg.PageOffset, arg.PageLimit)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []DamageScenarioAssetProperty
+	var items []ListDamageScenarioAssetPropertiesRow
 	for rows.Next() {
-		var i DamageScenarioAssetProperty
+		var i ListDamageScenarioAssetPropertiesRow
 		if err := rows.Scan(
-			&i.ID,
-			&i.DamageScenarioID,
-			&i.AssetCybersecurityPropertyID,
-			&i.CompromiseMechanismNote,
-			&i.Version,
+			&i.DamageScenarioAssetProperty.ID,
+			&i.DamageScenarioAssetProperty.DamageScenarioID,
+			&i.DamageScenarioAssetProperty.AssetCybersecurityPropertyID,
+			&i.DamageScenarioAssetProperty.CompromiseMechanismNote,
+			&i.DamageScenarioAssetProperty.Version,
+			&i.AssetID,
+			&i.AssetName,
 		); err != nil {
 			return nil, err
 		}

@@ -68,7 +68,7 @@ func (s *propertyErrorStore) GetDamageScenarioAssetProperty(context.Context, db.
 }
 
 // ListDamageScenarioAssetProperties records a fake database call and returns the configured error.
-func (s *propertyErrorStore) ListDamageScenarioAssetProperties(context.Context, db.ListDamageScenarioAssetPropertiesParams) ([]db.DamageScenarioAssetProperty, error) {
+func (s *propertyErrorStore) ListDamageScenarioAssetProperties(context.Context, db.ListDamageScenarioAssetPropertiesParams) ([]db.ListDamageScenarioAssetPropertiesRow, error) {
 	s.calls++
 	return nil, s.err
 }
