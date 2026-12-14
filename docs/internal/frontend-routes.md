@@ -30,9 +30,10 @@ tabs. Relations between scenarios are many-to-many (see #43 and PR #29), so an e
 navigation branches do not define ownership.
 
 Assets, damage scenarios, threat scenarios and attack paths each belong to exactly one item through `item_definition_id`, as defined in
-the [data model](architecture/data-model.md) and `backend/db/schema.sql`. In the URL, `projectId` identifies the workspace and access-control
-scope; it does not replace that item ownership. The owning item and breadcrumb context come from entity data. Future API lookups must
-verify that the entity's owning item belongs to the requested project; the current mock routes do not implement authorization guards.
+the [data model](architecture/data-model.md) and `backend/db/schema.sql`. In the URL, `projectId` identifies the workspace and
+access-control scope; it does not replace that item ownership. The owning item and breadcrumb context come from entity data. Future API
+lookups must verify that the entity's owning item belongs to the requested project; the current mock routes do not implement authorization
+guards.
 
 ## Route table
 
@@ -76,32 +77,36 @@ Favorites, owner and image are mocked in memory until they are connected (#375 f
 and has its own settings.
 
 Project page (#494): the project is the top element of the tree, above the items, and the first step of all breadcrumbs. Its page is shown
-when a project is opened and has the subpages Coverage (the project URL itself) and Risk Overview. There is no graph of the whole project, so `?view=graph` only takes effect once an element is selected.
+when a project is opened and has the subpages Coverage (the project URL itself) and Risk Overview. There is no graph of the whole project,
+so `?view=graph` only takes effect once an element is selected.
 
-Coverage follows the steps of a TARA, which are done in breadth: all items, then all assets, then all damage scenarios, impact ratings, threat scenarios,
-attack paths, feasibility ratings and treatment decisions. A step counts how many elements of the step before lead on, e.g. assets with a
-damage scenario, and lists those without one by item, with a link to the tab where they are added. Items count once the
-fields marked * are filled in. The first step with gaps is selected, and going back from an element returns to its step; later
-steps without any progress are "Not started". A warning sign marks notes that the fraction does not count: unassigned elements,
-cybersecurity properties that lead to no damage scenario, and threat scenarios whose targets do not lead to a linked damage scenario. There is no overall percentage, as it is not agreed when a TARA is complete (#458).
+Coverage follows the steps of a TARA, which are done in breadth: all items, then all assets, then all damage scenarios, impact ratings,
+threat scenarios, attack paths, feasibility ratings and treatment decisions. A step counts how many elements of the step before lead on,
+e.g. assets with a damage scenario, and lists those without one by item, with a link to the tab where they are added. Items count once the
+fields marked * are filled in. The first step with gaps is selected, and going back from an element returns to its step; later steps
+without any progress are "Not started". A warning sign marks notes that the fraction does not count: unassigned elements, cybersecurity
+properties that lead to no damage scenario, and threat scenarios whose targets do not lead to a linked damage scenario. There is no
+overall percentage, as it is not agreed when a TARA is complete (#458).
 
-Risk Overview replaces the Risks tab of the items. It places every threat scenario in the risk matrix by its highest risk value, next to the
-number of threat scenarios per risk value; selecting a field or a value filters the list below. "Treatment open" narrows both to the threat scenarios without a treatment decision. The list has one row per threat scenario,
-grouped by item and sorted by risk, which opens the assets, the damage scenario and the decisive attack path behind the value. A warning sign marks a
-value that open work can still change (partial or unrated attack path, unrated impact category, a damage scenario that no target leads to); its tooltip and the opened row say why. Threat scenarios
-without a risk value are folded at the end of their item as "not rated". The values are those of the threat scenario's Risks tab and the backend: every linked damage scenario
-counts (see [risk calculation](architecture/risk-calculation.md)). A treatment is open until every risk value has a decision. A decision without a
-risk value leaves it partly open, as it may have lost its risk value and cannot be told from one for the whole threat scenario.
+Risk Overview replaces the Risks tab of the items. It places every threat scenario in the risk matrix by its highest risk value, next to
+the number of threat scenarios per risk value; selecting a field or a value filters the list below. "Treatment open" narrows both to the
+threat scenarios without a treatment decision. The list has one row per threat scenario, grouped by item and sorted by risk, which opens
+the assets, the damage scenario and the decisive attack path behind the value. A warning sign marks a value that open work can still
+change (partial or unrated attack path, unrated impact category, a damage scenario that no target leads to); its tooltip and the opened
+row say why. Threat scenarios without a risk value are folded at the end of their item as "not rated". The values are those of the threat
+scenario's Risks tab and the backend: every linked damage scenario counts (see [risk calculation](architecture/risk-calculation.md)). A
+treatment is open until every risk value has a decision. A decision without a risk value leaves it partly open, as it may have lost its
+risk value and cannot be told from one for the whole threat scenario.
 
 Both subpages load the same analysis of each item (`content.analysis`, `frontend/src/api/itemAnalysis.ts`). In projects from the backend it
 reads the lists and links once per item, and the impact ratings, feasibility ratings, risks and treatment decisions with one request per
 element, so large projects take many requests until an endpoint returns them together. Decisions are only read; the Treatment tab of the
 threat scenario, where they are made, is still a placeholder (#356).
 
-Items (#250): projects from the backend show their items from `/api/v1/projects/{project_id}/item-definitions` in the tree. The Definition tab edits every field
-of the item: name, boundary, functions and operational environment (marked * as needed for a complete item definition), scope type,
-lifecycle phase, and the optional unstructured item definition [WP-09-01], cybersecurity specifications [WP-10-01] and architectural
-design. The example project (`headlamp`) keeps its mocked content.
+Items (#250): projects from the backend show their items from `/api/v1/projects/{project_id}/item-definitions` in the tree. The Definition
+tab edits every field of the item: name, boundary, functions and operational environment (marked * as needed for a complete item
+definition), scope type, lifecycle phase, and the optional unstructured item definition [WP-09-01], cybersecurity specifications
+[WP-10-01] and architectural design. The example project (`headlamp`) keeps its mocked content.
 
 Assets (#251): projects from the backend create, show, edit and delete their assets through
 `/api/v1/item-definitions/{item_definition_id}/assets` and the C / I / A properties through its `cybersecurity-properties`. "+ New"
