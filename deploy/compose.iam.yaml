@@ -5,11 +5,14 @@ x-authentik-environment: &authentik-environment
   AUTHENTIK_POSTGRESQL__PASSWORD: ${PG_PASS:?Set PG_PASS in iam/.env; see iam/.env.example}
   AUTHENTIK_SECRET_KEY: ${AUTHENTIK_SECRET_KEY:?Set AUTHENTIK_SECRET_KEY in iam/.env; see iam/.env.example}
   AUTHENTIK_WEB__PATH: /auth/
+  # Authentik 2026.11+ refuses to start once set up without a Base URL. It only seeds the empty setting, so a later
+  # change of APP_URL does not reach Authentik (deploy/README.md).
+  AUTHENTIK_WEB__BASE_URL: ${APP_URL:-http://localhost}
   # Authentik has no internet access (internal networks only), so its update check would keep failing.
   AUTHENTIK_DISABLE_UPDATE_CHECK: "true"
 
 x-authentik: &authentik
-  image: ghcr.io/goauthentik/server:2026.8.7
+  image: ghcr.io/goauthentik/server:2026.11.0
   environment: *authentik-environment
   depends_on:
     authentik-db:

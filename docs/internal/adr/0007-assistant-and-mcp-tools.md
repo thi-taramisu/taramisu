@@ -1,6 +1,6 @@
 # ADR 0007: Tools for the assistant and MCP clients
 
-- Status: Proposed
+- Status: Accepted
 - Issue: #449
 - Related: #448 (MCP server), #450 and #451 (read and write tools), #299 (assistant tools), #426 (prompt injection),
   [ADR 0006](0006-conflicting-edits.md) (conflicting edits)

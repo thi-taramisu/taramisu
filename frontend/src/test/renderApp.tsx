@@ -8,6 +8,7 @@ import { createApiClient } from '../api/client'
 import { createMockItemApi } from '../api/mocks/mockItemApi'
 import type { ProjectService } from '../api/services/projects'
 import { AuthProvider } from '../auth/AuthContext'
+import { AssistantProvider } from '../features/assistant/AssistantProvider'
 
 // eslint-disable-next-line react/only-export-components
 function LocationDisplay() {
@@ -24,7 +25,9 @@ export function renderApp(path: string, api = createMockItemApi(), projects: Pro
       <AuthProvider>
         <ApiProvider api={{ client: createApiClient({ baseUrl: 'http://api.test' }), ...api, projects }}>
           <MemoryRouter initialEntries={[path]}>
-            <App />
+            <AssistantProvider>
+              <App />
+            </AssistantProvider>
             <LocationDisplay />
           </MemoryRouter>
         </ApiProvider>

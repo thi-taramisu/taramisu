@@ -8,6 +8,7 @@ import { ApiProvider } from '../../api/ApiProvider'
 import { createApiClient } from '../../api/client'
 import { createMockItemApi } from '../../api/mocks/mockItemApi'
 import { AuthContext, defaultAuthContext, type AuthContextValue } from '../../auth/useAuth'
+import { AssistantProvider } from '../assistant/AssistantProvider'
 import { WorkspaceLayout } from './WorkspaceLayout'
 
 const baseUrl = 'http://api.test'
@@ -17,7 +18,6 @@ const server = setupServer()
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
 beforeEach(() => {
   localStorage.clear()
-  server.use(http.get(`${baseUrl}/api/v1/projects`, () => HttpResponse.json([])))
 })
 afterEach(() => server.resetHandlers())
 afterAll(() => server.close())
@@ -31,9 +31,11 @@ function renderWorkspace(auth = signedIn) {
       <AuthContext.Provider value={auth}>
         <ApiProvider api={{ client: createApiClient({ baseUrl }), ...createMockItemApi() }}>
           <MemoryRouter initialEntries={['/projects/headlamp']}>
-            <Routes>
-              <Route path="/projects/:projectId" element={<WorkspaceLayout />} />
-            </Routes>
+            <AssistantProvider>
+              <Routes>
+                <Route path="/projects/:projectId" element={<WorkspaceLayout />} />
+              </Routes>
+            </AssistantProvider>
           </MemoryRouter>
         </ApiProvider>
       </AuthContext.Provider>
