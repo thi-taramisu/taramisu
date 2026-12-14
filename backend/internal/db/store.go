@@ -290,7 +290,8 @@ func (s *Store) DeleteProjectMember(ctx context.Context, actor Actor, arg Delete
 // deleted the account of its only Owner (docs/internal/architecture/iam/project-roles.md#ownership).
 // userSubject is the user's Authentik token subject. The user is the actor of the audit event, which
 // also records the operator. An existing assignment of the user is raised to Owner; changed is false if
-// it already was one. It returns ErrProjectNotFound if the project does not exist or is marked as deleted.
+// it already was one. It returns ErrProjectNotFound if the project does not exist or is marked as deleted;
+// the user's internal ID is created all the same, as their first sign-in would.
 func (s *Store) AssignProjectOwner(ctx context.Context, projectID pgtype.UUID, userSubject, operator string) (changed bool, err error) {
 	// Like a first sign-in, this creates the internal ID of a user who has not used Taramisu yet.
 	rawID, err := s.UpsertIAMUser(ctx, userSubject)

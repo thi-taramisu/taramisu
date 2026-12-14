@@ -205,8 +205,11 @@ func logEvent(ctx context.Context, actor Actor, c Change) {
 	if before, ok := c.Before.(MemberState); ok {
 		attrs = append(attrs, "before_role", before.Role)
 	}
-	if after, ok := c.After.(MemberState); ok {
+	switch after := c.After.(type) {
+	case MemberState:
 		attrs = append(attrs, "after_role", after.Role)
+	case OperatorMemberState:
+		attrs = append(attrs, "after_role", after.Role, "operator", after.Operator)
 	}
 	slog.InfoContext(ctx, "audit", attrs...)
 }

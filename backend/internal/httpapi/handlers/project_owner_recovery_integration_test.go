@@ -91,10 +91,18 @@ func TestAssignProjectOwnerPostgres(t *testing.T) {
 	call(editor, http.MethodDelete, path+"/members/"+ownerMember.ID, "", http.StatusForbidden)
 	before := len(auditEvents(t, ctx, tx, project.ID))
 
-	// The operator makes the Editor Owner. The Editor is the actor; the event names the operator.
-	changed, err := store.AssignProjectOwner(ctx, projectID, "recovery-editor", "jane.doe")
+	// The operator makes the Editor Owner. The Editor is the actor; the event and its log line name
+	// the operator.
+	var changed bool
+	logLines := captureLog(t, "audit", func() {
+		changed, err = store.AssignProjectOwner(ctx, projectID, "recovery-editor", "jane.doe")
+	})
 	if err != nil || !changed {
 		t.Fatalf("assign Owner to the Editor: changed = %v, %v", changed, err)
+	}
+	if len(logLines) != 1 || logLines[0]["actor"] != editorID || logLines[0]["before_role"] != "EDITOR" ||
+		logLines[0]["after_role"] != "OWNER" || logLines[0]["operator"] != "jane.doe" {
+		t.Fatalf("audit log lines = %v, want one role change from EDITOR to OWNER by the Editor, run by jane.doe", logLines)
 	}
 	events := auditEvents(t, ctx, tx, project.ID)
 	want := storedEvent{editorID, db.EventMemberRoleChanged, db.TargetProjectMember, editorMember.ID,
@@ -138,6 +146,22 @@ func TestAssignProjectOwnerPostgres(t *testing.T) {
 	wantAdded := map[string]any{"role": "OWNER", "user_id": newcomerID, "operator": "jane.doe"}
 	if added.Event != db.EventMemberAdded || added.Actor != newcomerID || added.Before != nil || !reflect.DeepEqual(added.After, wantAdded) {
 		t.Fatalf("event for the new user = %+v, want %s by %s with %v", added, db.EventMemberAdded, newcomerID, wantAdded)
+	}
+
+	// Someone with access only through a group gets an Owner role of their own, since group Owners
+	// do not count; this also works in an archived project, where Owners still manage members.
+	call(editor, http.MethodPost, path+"/archive", "", http.StatusOK)
+	if _, err := store.AddProjectMember(ctx, db.Actor{UserID: mustUUID(editorID)}, db.AddProjectMemberParams{ProjectID: projectID, GroupExternalID: teamGroupID, Role: db.ProjectRoleEDITOR}); err != nil {
+		t.Fatal(err)
+	}
+	inTeam := "Bearer " + fixture.Token(t, map[string]any{"sub": "recovery-team-member", "taramisu_groups": []string{teamGroupID}})
+	call(inTeam, http.MethodGet, path, "", http.StatusOK)
+	if changed, err := store.AssignProjectOwner(ctx, projectID, "recovery-team-member", "jane.doe"); err != nil || !changed {
+		t.Fatalf("assign Owner to a group member in an archived project: changed = %v, %v", changed, err)
+	}
+	events = auditEvents(t, ctx, tx, project.ID)
+	if last := events[len(events)-1]; last.Event != db.EventMemberAdded || last.After.(map[string]any)["role"] != "OWNER" {
+		t.Fatalf("event for the group member = %+v, want %s as OWNER", last, db.EventMemberAdded)
 	}
 
 	// A deleted project must be restored first; an unknown project is not found either. Neither

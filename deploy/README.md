@@ -521,17 +521,18 @@ docker compose --env-file iam/.env -f deploy/compose.yaml run --rm --no-deps --e
 ```
 
 - The new Owner needs an active Authentik account with this email address. A member keeps their assignment, raised to Owner;
-  anyone else is added as Owner and sees the project at their next sign-in.
+  anyone else is added as Owner and sees the project in their project list.
 - A project marked as deleted must be [restored](#restoring-a-deleted-project) first.
 - The audit history records the change with the new Owner as the actor and your name as the operator, like a restore.
 - The new Owner can then remove the assignment of the deleted account in the project settings.
 
-To find the project by name, with the internal IDs of its current Owners:
+To find the project by name, with the Authentik `uid` of its current Owners (projects marked as deleted are left out):
 
 ```sql
-SELECT p.id, p.name, a.user_id AS owner FROM tara_project p
+SELECT p.id, p.name, u.external_iam_sub AS owner_uid FROM tara_project p
 JOIN project_role_assignment a ON a.tara_project_id = p.id AND a.project_role = 'OWNER'
-WHERE p.name ILIKE '%<name>%';
+JOIN iam_user u ON u.id = a.user_id
+WHERE p.deleted_at IS NULL AND p.name ILIKE '%<name>%';
 ```
 
 ## Database password mismatch
