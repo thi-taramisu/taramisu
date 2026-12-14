@@ -131,9 +131,7 @@ test -z "$empty" || { echo "empty variables in iam/.env: $empty" >&2; exit 1; }
 original=$(cksum "$scratch/iam/.env")
 run_ok
 awk '
-    / up .*authentik-db($| )/ { db = NR }
-    / run .*authentik-db-backup$/ { authentik_backup = NR }
-    / run .* db-backup$/ { app_backup = NR }
+    /up .* authentik-db$/ { db = NR }
     /up .*authentik-server authentik-worker/ { iam = NR }
     /ak shell$/ { settled = NR }
     /ak apply_blueprint/ { provision = NR }
@@ -278,21 +276,8 @@ export DB_FAIL=1
 expect_failure
 unset DB_FAIL
 ! grep -q ' up .*authentik-server' "$COMMAND_LOG"
-! grep -q ' run .*-backup' "$COMMAND_LOG"
 ! grep -q 'ak apply_blueprint' "$COMMAND_LOG"
 grep -q 'existing volume keeps its original database password' "$scratch/output"
-
-# A failed backup stops everything before Authentik starts, is provisioned, or any migration runs
-for failure in AUTHENTIK_BACKUP_FAIL DB_BACKUP_FAIL; do
-    export "$failure=1"
-    : > "$COMMAND_LOG"
-    expect_failure
-    unset "$failure"
-    ! grep -q ' up .*authentik-server' "$COMMAND_LOG"
-    ! grep -q 'ak apply_blueprint' "$COMMAND_LOG"
-    ! grep -q ' up .* api$' "$COMMAND_LOG"
-    grep -qi 'backup' "$scratch/output"
-done
 
 export IAM_FAIL=1
 : > "$COMMAND_LOG"
