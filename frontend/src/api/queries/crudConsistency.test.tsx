@@ -1,10 +1,10 @@
 import { MemoryRouter } from 'react-router-dom'
-import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query'
+import { QueryClient, useQuery } from '@tanstack/react-query'
 import { act, renderHook, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import { AuthContext, defaultAuthContext, type AuthContextValue } from '@/auth/useAuth'
-import { ApiProvider } from '../ApiProvider'
+import { SessionData } from '../SessionData'
 import { createMockItemApi } from '../mocks/mockItemApi'
 import { createMockProjectApi } from '../mocks/mockProjectApi'
 import type { ProjectRole } from '../models/project'
@@ -20,13 +20,18 @@ function setup() {
     user: { sub: 'first-user', name: 'First user', email: 'first@example.test' },
   }
   function wrapper({ children }: { children: ReactNode }) {
-    return <QueryClientProvider client={client}>
-      <AuthContext.Provider value={auth}>
-        <MemoryRouter><ApiProvider api={{ ...api, projects }}>{children}</ApiProvider></MemoryRouter>
-      </AuthContext.Provider>
-    </QueryClientProvider>
+    return <AuthContext.Provider value={auth}>
+      <MemoryRouter>
+        <SessionData key={auth.dataSession} api={{ ...api, projects }} createQueryClient={() => auth.dataSession === 0 ? client : new QueryClient()}>
+          {children}
+        </SessionData>
+      </MemoryRouter>
+    </AuthContext.Provider>
   }
-  return { client, api, wrapper, setAuth: (value: Partial<AuthContextValue>) => { auth = { ...auth, ...value } } }
+  function setAuth(value: Partial<AuthContextValue>) {
+    auth = { ...auth, ...value, dataSession: auth.dataSession + 1 }
+  }
+  return { client, api, wrapper, setAuth }
 }
 
 describe('CRUD consistency', () => {
@@ -103,6 +108,7 @@ describe('CRUD consistency', () => {
     await act(async () => { finish('late private response'); await pending })
     expect(client.getQueriesData({ queryKey: ['projects'] }).every(([, data]) => data === undefined)).toBe(true)
     expect(client.getQueryData(['project-list'])).toBeUndefined()
-    expect(client.getQueryData(['public-status'])).toBe('healthy')
+    expect(client.getQueryData(['public-status'])).toBeUndefined()
+    expect(result.current.data).toBeUndefined()
   })
 })

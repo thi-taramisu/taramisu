@@ -249,8 +249,13 @@ describe('application session guard', () => {
   })
 
   it('redirects after a failed token refresh', async () => {
+    vi.useFakeTimers()
     const onNavigateExternal = vi.fn<(url: string) => void>()
-    renderGuard({ initialTokens: { ...tokens, refreshToken: 'refresh', expiresAt: Date.now() + 60_010 }, onNavigateExternal, fetchImpl: vi.fn<typeof fetch>().mockResolvedValue(Response.json({ error: 'invalid_grant' }, { status: 400 })) })
+    const fetchImpl = vi.fn<typeof fetch>().mockResolvedValue(Response.json({ error: 'invalid_grant' }, { status: 400 }))
+    renderGuard({ initialTokens: { ...tokens, refreshToken: 'refresh', expiresAt: Date.now() + 60_010 }, onNavigateExternal, fetchImpl })
+    await act(async () => { await vi.advanceTimersByTimeAsync(10) })
+    expect(fetchImpl).toHaveBeenCalledOnce()
+    vi.useRealTimers()
     await waitFor(() => expect(onNavigateExternal).toHaveBeenCalledOnce())
     expect(screen.queryByText('Protected page')).not.toBeInTheDocument()
     expect(JSON.parse(sessionStorage.getItem('taramisu.oidc.pkce')!).returnTo).toBe(path)
