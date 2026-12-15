@@ -49,7 +49,7 @@ describe('linking by drag and drop in the tree', () => {
     dragOnto(/ Glare$/, 'AS-3 Camera image data')
 
     // No confirmation: the link is made right away and reported in a toast.
-    expect(await toast(/^Damage Scenario DS-\d+ linked to Asset AS-3$/)).toBeInTheDocument()
+    expect(await toast(/^Damage scenario DS-\d+ linked to Asset AS-3$/)).toBeInTheDocument()
     expect(screen.getByText('Linked with I, A; change them on the Relations tab.')).toBeInTheDocument()
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(await assetLinks()).toEqual([['a-03', ['I', 'A']]])
@@ -58,7 +58,7 @@ describe('linking by drag and drop in the tree', () => {
     expect(within(tree()).getAllByRole('link', { name: / Glare$/ })).toHaveLength(1)
     expect(within(screen.getByRole('navigation', { name: 'Breadcrumbs' })).getByRole('link', { name: /AS-3/ })).toBeInTheDocument()
 
-    await undo(/^Damage Scenario DS-\d+ linked to Asset AS-3$/)
+    await undo(/^Damage scenario DS-\d+ linked to Asset AS-3$/)
     expect(await toast('Undone, the links are as before.')).toBeInTheDocument()
     expect(await assetLinks()).toEqual([])
     await waitFor(() => expect(row('AS-3 Camera image data').parentElement!.querySelector('ul')).toBeNull())
@@ -72,7 +72,7 @@ describe('linking by drag and drop in the tree', () => {
 
     dragOnto(TS1, / Glare$/)
 
-    expect(await toast(/^Threat Scenario TS-1 also linked to Damage Scenario DS-\d+$/)).toBeInTheDocument()
+    expect(await toast(/^Threat scenario TS-1 also linked to Damage scenario DS-\d+$/)).toBeInTheDocument()
     expect((await api.threatScenarios.relations('headlamp', 'ts-01')).damageScenarios.map((d) => d.id).toSorted()).toEqual(['ds-01', glare.id].toSorted())
     // Below both now; from DS-1 it can only go to a damage scenario it is not linked to yet.
     await waitFor(() => expect(within(tree()).getAllByRole('link', { name: TS1 })).toHaveLength(2))
@@ -89,17 +89,17 @@ describe('linking by drag and drop in the tree', () => {
 
     dragOnto(TS1, / Glare$/)
     // The move comes first, the undo stays next to it.
-    const added = /^Threat Scenario TS-1 also linked to Damage Scenario DS-\d+$/
+    const added = /^Threat scenario TS-1 also linked to Damage scenario DS-\d+$/
     const card = (await toast(added)).closest('[data-sonner-toast]') as HTMLElement
     expect(within(card).getAllByRole('button').map((button) => button.textContent)).toEqual(['Move', 'Undo'])
     await clickInToast(added, 'Move')
 
-    expect(await toast(/^Threat Scenario TS-1 moved from Damage Scenario DS-1 to Damage Scenario DS-\d+$/)).toBeInTheDocument()
+    expect(await toast(/^Threat scenario TS-1 moved from Damage scenario DS-1 to Damage scenario DS-\d+$/)).toBeInTheDocument()
     expect(await linkedTo()).toEqual([glare.id])
     await waitFor(() => expect(within(tree()).getAllByRole('link', { name: TS1 })).toHaveLength(1))
     expect(within(row(/ Glare$/).parentElement!).getByRole('link', { name: TS1 })).toBeInTheDocument()
 
-    await undo(/moved from Damage Scenario DS-1/)
+    await undo(/moved from Damage scenario DS-1/)
     expect(await toast('Undone, the links are as before.')).toBeInTheDocument()
     expect(await linkedTo()).toEqual(['ds-01'])
   })
@@ -113,7 +113,7 @@ describe('linking by drag and drop in the tree', () => {
 
     dragOnto(/ Glare$/, 'AS-4 Diagnostic session key')
     await clickInToast(/also linked to Asset AS-4$/, 'Move')
-    expect(await toast(/^Damage Scenario DS-\d+ moved from Asset AS-3 to Asset AS-4$/)).toBeInTheDocument()
+    expect(await toast(/^Damage scenario DS-\d+ moved from Asset AS-3 to Asset AS-4$/)).toBeInTheDocument()
     expect((await assetLinks()).map(([asset]) => asset)).toEqual(['a-04'])
 
     await undo(/moved from Asset AS-3/)
@@ -129,11 +129,11 @@ describe('linking by drag and drop in the tree', () => {
     await within(tree()).findByRole('link', { name: / Glare$/ })
 
     dragOnto(TS1, / Glare$/)
-    await clickInToast(/^Threat Scenario TS-1 also linked/, 'Move')
-    await toast(/moved from Damage Scenario DS-1/)
+    await clickInToast(/^Threat scenario TS-1 also linked/, 'Move')
+    await toast(/moved from Damage scenario DS-1/)
     expect(await targets()).toEqual([])
 
-    await undo(/moved from Damage Scenario DS-1/)
+    await undo(/moved from Damage scenario DS-1/)
     expect(await toast('Undone, the links are as before.')).toBeInTheDocument()
     expect(await targets()).toEqual([{ assetId: 'a-01', property: 'I' }])
   })
@@ -146,9 +146,9 @@ describe('linking by drag and drop in the tree', () => {
     await within(tree()).findByRole('link', { name: / Glare$/ })
 
     dragOnto(TS1, / Glare$/)
-    await clickInToast(/^Threat Scenario TS-1 also linked/, 'Move')
+    await clickInToast(/^Threat scenario TS-1 also linked/, 'Move')
 
-    expect(await toast(/^The move could not be saved\. Threat Scenario TS-1 stays linked to Damage Scenario DS-1 and Damage Scenario DS-\d+\./)).toBeInTheDocument()
+    expect(await toast(/^The move could not be saved\. Threat scenario TS-1 stays linked to Damage scenario DS-1 and Damage scenario DS-\d+\./)).toBeInTheDocument()
     expect((await api.threatScenarios.relations('headlamp', 'ts-01')).damageScenarios.map((d) => d.id).toSorted()).toEqual(['ds-01', glare.id].toSorted())
   })
 
@@ -179,8 +179,8 @@ describe('linking by drag and drop in the tree', () => {
     dragOnto(/ Glare$/, 'AS-3 Camera image data')
     dragOnto(/ Dazzle$/, 'AS-4 Diagnostic session key')
 
-    expect(await toast(/^Damage Scenario DS-\d+ linked to Asset AS-3$/)).toBeInTheDocument()
-    expect(await toast(/^Damage Scenario DS-\d+ linked to Asset AS-4$/)).toBeInTheDocument()
+    expect(await toast(/^Damage scenario DS-\d+ linked to Asset AS-3$/)).toBeInTheDocument()
+    expect(await toast(/^Damage scenario DS-\d+ linked to Asset AS-4$/)).toBeInTheDocument()
     await undo(/linked to Asset AS-3$/)
     await waitFor(async () => expect((await api.damageScenarios.relations('headlamp', ds.id)).assets).toEqual([]))
     expect((await api.damageScenarios.relations('headlamp', other.id)).assets.map((a) => a.id)).toEqual(['a-04'])

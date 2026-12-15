@@ -41,7 +41,7 @@ function Relations({ projectId, scenario }: { projectId: string; scenario: Threa
         direction="down"
         title={t('ui:relationPathsTitle')}
         pluralLabel={t('ui:relationPathsPlural')}
-        elementLabel={t('entities.attack-paths')}
+        elementLabel={t('entitiesInline.attack-paths')}
         candidates={candidates}
         candidatesLoading={itemPaths.isPending}
         candidatesError={itemPaths.isLoadingError ? t('ui:loadItemPathsError') : undefined}

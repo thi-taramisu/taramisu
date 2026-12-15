@@ -12,7 +12,7 @@ test.describe('Drag and drop in the project tree', () => {
 
     await tree.getByRole('link', { name: threat }).dragTo(tree.getByRole('link', { name: 'DS-1 Headlamp turns off while driving at night' }))
 
-    await expect(page.getByText('Threat Scenario TS-3 linked to Damage Scenario DS-1', { exact: true })).toBeVisible()
+    await expect(page.getByText('Threat scenario TS-3 linked to Damage scenario DS-1', { exact: true })).toBeVisible()
     await expect(below('DS-1 Headlamp turns off while driving at night').getByRole('link', { name: threat })).toBeVisible()
     await expect(unassignedSection.getByRole('link', { name: threat })).toHaveCount(0)
 

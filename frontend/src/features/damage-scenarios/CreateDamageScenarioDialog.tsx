@@ -154,7 +154,7 @@ export function CreateDamageScenarioDialog({ projectId, projectName, open, onOpe
         }}
       />
       <LinkToField
-        elementLabel={t('entities.assets')}
+        elementLabel={t('entitiesInline.assets')}
         linked={linked.map(({ asset, properties }) => ({
           element: asset,
           details: (

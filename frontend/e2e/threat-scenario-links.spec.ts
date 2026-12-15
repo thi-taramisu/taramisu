@@ -13,7 +13,7 @@ test('links a damage scenario to a threat scenario of a project from the backend
   await stubDamageScenariosApi(page)
   await stubThreatLinksApi(page)
   await page.goto('/projects')
-  await page.getByRole('button', { name: 'Create Project', exact: true }).click()
+  await page.getByRole('button', { name: 'Create project', exact: true }).click()
   await page.getByRole('dialog').getByLabel('Project name').fill('Brake system')
   await page.getByRole('dialog').getByRole('button', { name: 'Create', exact: true }).click()
   await page.getByRole('link', { name: 'Brake system', exact: true }).click()
@@ -27,12 +27,12 @@ test('links a damage scenario to a threat scenario of a project from the backend
   }
   await create('Item', 'Brake controller')
   await expect(page.getByRole('heading', { name: 'Brake controller' })).toBeVisible()
-  await create('Damage Scenario', 'Loss of braking')
+  await create('Damage scenario', 'Loss of braking')
   await expect(page.getByRole('heading', { name: /^Loss of braking/ })).toBeVisible()
   // Created on the item's page, so the dialog does not start linked to the damage scenario.
   await tree.getByRole('link', { name: 'Brake controller', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Brake controller' })).toBeVisible()
-  await create('Threat Scenario', 'Forged brake pressure')
+  await create('Threat scenario', 'Forged brake pressure')
   await expect(page.getByRole('heading', { name: /^Forged brake pressure/ })).toBeVisible()
 
   const breadcrumbs = page.getByRole('navigation', { name: 'Breadcrumbs' })
@@ -43,9 +43,9 @@ test('links a damage scenario to a threat scenario of a project from the backend
   await expect(missing.getByRole('listitem')).toHaveText(['No damage scenario is linked yet.', 'No attack path is linked yet.'])
 
   await page.getByRole('link', { name: /^Relations/ }).click()
-  const damage = page.getByRole('region', { name: 'Damage Scenarios' })
-  await damage.getByRole('button', { name: 'Add Damage Scenario' }).click()
-  await page.getByRole('dialog', { name: 'Add Damage Scenario' }).getByRole('button', { name: /DS-1 Loss of braking/ }).click()
+  const damage = page.getByRole('region', { name: 'Damage scenarios' })
+  await damage.getByRole('button', { name: 'Add damage scenario' }).click()
+  await page.getByRole('dialog', { name: 'Add damage scenario' }).getByRole('button', { name: /DS-1 Loss of braking/ }).click()
   await expect(damage.getByRole('link', { name: 'Loss of braking' })).toBeVisible()
   // The damage scenario has no asset, so it stays unassigned and the threat scenario is listed below it.
   await expect(breadcrumbs.getByRole('listitem')).toContainText(['Brake controller', 'Unassigned', 'DS-1 Loss of braking', 'TS-1 Forged brake pressure'])

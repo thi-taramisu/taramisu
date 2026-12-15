@@ -265,6 +265,11 @@ Tests, mocks, fixtures and stories are excluded. For intentional text, put a com
 such as `{/* i18n-allow-next-line */}` immediately above the line reported in the warning.
 The exception applies only to hardcoded text on that line.
 
+## Naming conventions
+
+Use the [frontend terminology](../docs/internal/frontend-terminology.md) for English and German labels, sentence case,
+translated sentence-internal terms and their corresponding domain symbols. UI text changes do not rename API contracts or user data.
+
 Graph node IDs are keyboard-accessible links to their detail pages in both display modes (#390); elements without an ID link their name.
 ID links leave graph mode, preserving unrelated query parameters. Clicking elsewhere on a node still opens its inspector.
 Drag nodes using their background or icon; moving the pointer over a link does not follow it.

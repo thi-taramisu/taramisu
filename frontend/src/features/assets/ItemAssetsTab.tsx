@@ -31,7 +31,7 @@ export function ItemAssetsTab() {
         direction="down"
         title={t('ui:relationAssetsTitle')}
         pluralLabel={t('ui:relationAssetsPlural')}
-        elementLabel={t('entities.assets')}
+        elementLabel={t('entitiesInline.assets')}
         emptyText={t('ui:noAssets')}
         rows={assets.data.map((asset) => ({
           ...asset,

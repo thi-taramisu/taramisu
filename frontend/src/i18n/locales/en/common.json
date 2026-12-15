@@ -6,7 +6,7 @@
     "documentation": "Documentation",
     "feedback": "Give feedback",
     "favorites": "Favorites",
-    "allProjects": "All Projects",
+    "allProjects": "All projects",
     "settings": "Settings",
     "general": "General",
     "members": "Members",
@@ -19,7 +19,7 @@
     "resizeSidebar": "Resize sidebar",
     "expandSidebar": "Expand sidebar",
     "collapseSidebar": "Collapse sidebar",
-    "createProject": "Create Project",
+    "createProject": "Create project",
     "signIn": "Sign in",
     "signOut": "Sign out",
     "backToProjects": "Back to projects",
@@ -83,9 +83,9 @@
   "entities": {
     "items": "Item",
     "assets": "Asset",
-    "damage-scenarios": "Damage Scenario",
-    "threat-scenarios": "Threat Scenario",
-    "attack-paths": "Attack Path"
+    "damage-scenarios": "Damage scenario",
+    "threat-scenarios": "Threat scenario",
+    "attack-paths": "Attack path"
   },
   "search": {
     "title": "Search projects and elements",
@@ -139,9 +139,9 @@
   "entityGroups": {
     "items": "Items",
     "assets": "Assets",
-    "damage-scenarios": "Damage Scenarios",
-    "threat-scenarios": "Threat Scenarios",
-    "attack-paths": "Attack Paths"
+    "damage-scenarios": "Damage scenarios",
+    "threat-scenarios": "Threat scenarios",
+    "attack-paths": "Attack paths"
   },
   "workspace": {
     "noProjects": "No active projects",
@@ -217,5 +217,12 @@
     "memberRoleChanged": "Role for “{{name}}” updated",
     "elementDeleted": "“{{name}}” deleted",
     "ratingDeleted": "Feasibility rating deleted"
+  },
+  "entitiesInline": {
+    "items": "item",
+    "assets": "asset",
+    "damage-scenarios": "damage scenario",
+    "threat-scenarios": "threat scenario",
+    "attack-paths": "attack path"
   }
 }
