@@ -8,6 +8,7 @@ import { ApiProvider } from '../../api/ApiProvider'
 import { createApiClient } from '../../api/client'
 import { createMockItemApi } from '../../api/mocks/mockItemApi'
 import { AuthContext, defaultAuthContext, type AuthContextValue } from '../../auth/useAuth'
+import { AssistantProvider } from '../assistant/AssistantProvider'
 import { WorkspaceLayout } from './WorkspaceLayout'
 
 const baseUrl = 'http://api.test'
@@ -17,7 +18,6 @@ const server = setupServer()
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
 beforeEach(() => {
   localStorage.clear()
-  server.use(http.get(`${baseUrl}/api/v1/projects`, () => HttpResponse.json([])))
 })
 afterEach(() => server.resetHandlers())
 afterAll(() => server.close())
@@ -31,9 +31,11 @@ function renderWorkspace(auth = signedIn) {
       <AuthContext.Provider value={auth}>
         <ApiProvider api={{ client: createApiClient({ baseUrl }), ...createMockItemApi() }}>
           <MemoryRouter initialEntries={['/projects/headlamp']}>
-            <Routes>
-              <Route path="/projects/:projectId" element={<WorkspaceLayout />} />
-            </Routes>
+            <AssistantProvider>
+              <Routes>
+                <Route path="/projects/:projectId" element={<WorkspaceLayout />} />
+              </Routes>
+            </AssistantProvider>
           </MemoryRouter>
         </ApiProvider>
       </AuthContext.Provider>
@@ -52,7 +54,7 @@ describe('WorkspaceLayout assistant', () => {
     server.use(http.get(statusUrl, () => HttpResponse.json({ enabled: true })))
     renderWorkspace()
 
-    expect(await screen.findByRole('button', { name: 'Assistant' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Ask the assistant' })).toBeInTheDocument()
   })
 
   it('hides the assistant when the API reports it as disabled, even if the panel was left open', async () => {
@@ -66,7 +68,7 @@ describe('WorkspaceLayout assistant', () => {
 
     await waitForWorkspace()
     await waitFor(() => expect(asked).toBe(true))
-    expect(screen.queryByRole('button', { name: 'Assistant' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Ask the assistant' })).not.toBeInTheDocument()
     expect(screen.queryByRole('complementary', { name: 'Assistant' })).not.toBeInTheDocument()
   })
 
@@ -80,13 +82,13 @@ describe('WorkspaceLayout assistant', () => {
 
     await waitForWorkspace()
     await waitFor(() => expect(asked).toBe(true))
-    expect(screen.queryByRole('button', { name: 'Assistant' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Ask the assistant' })).not.toBeInTheDocument()
   })
 
   it('hides the assistant without asking the API when nobody is signed in', async () => {
     renderWorkspace({ ...defaultAuthContext, status: 'unauthenticated' })
 
     await waitForWorkspace()
-    expect(screen.queryByRole('button', { name: 'Assistant' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Ask the assistant' })).not.toBeInTheDocument()
   })
 })

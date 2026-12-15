@@ -53,10 +53,11 @@ export function LinkToField<T extends EntityRef>({ elementLabel, linked, candida
             {t('ui:addElement', { element: elementLabel })}
           </Button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="start">
+        <DropdownMenuContent align="start" className="w-80 min-w-0 max-w-[calc(100vw-2rem)]">
           {candidates.map((candidate) => (
-            <DropdownMenuItem key={candidate.id} onSelect={() => onAdd(candidate)}>
-              <span className="font-mono text-xs text-muted-foreground">{formatEntityId(candidate.code)}</span> {candidate.name}
+            <DropdownMenuItem key={candidate.id} className="items-baseline" onSelect={() => onAdd(candidate)}>
+              <span className="shrink-0 whitespace-nowrap font-mono text-xs text-muted-foreground">{formatEntityId(candidate.code)}</span>{' '}
+              <span className="min-w-0 wrap-anywhere">{candidate.name}</span>
             </DropdownMenuItem>
           ))}
         </DropdownMenuContent>

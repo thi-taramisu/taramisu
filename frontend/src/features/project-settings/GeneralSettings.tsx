@@ -1,3 +1,5 @@
+import { showToast } from '@/components/toast/showToast'
+import { FormSkeleton } from '@/components/loading/ContentSkeletons'
 import { useTranslation } from 'react-i18next'
 import { useState, type FormEvent } from 'react'
 import { useParams } from 'react-router-dom'
@@ -6,12 +8,13 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { generatedProjectImage } from '../projects/projectImageSource'
-import { ApiError, isNotFound, isUnauthorized } from '../../api/errors'
+import { ApiError, isNotFound } from '../../api/errors'
 import { isVersionConflict } from '../../api/versions'
-import { SignInPrompt } from '../../auth/SignInPrompt'
 import type { Project } from '../../api/models/project'
 import { resetFailed, useProject, useProjectAccess, useUpdateProject } from '../../api/queries/projects'
 import { ProjectImageInput } from './ProjectImageInput'
+import { ExportProjectFile } from '../projects/ExportProjectFile'
+import { isExampleProject } from '@/api/mocks/data/headlamp'
 import { ProjectLifecycleSettings } from './ProjectLifecycleSettings'
 
 /** Translation key of the message for a failed save. */
@@ -39,15 +42,18 @@ function DetailsForm({ project }: { project: Project }) {
       version,
       name: String(form.get('name') ?? ''),
       description: String(form.get('description') ?? ''),
-    }, { onSuccess: (saved) => setVersion(saved.version) })
+    }, {
+      onSuccess: (saved) => {
+        setVersion(saved.version)
+        showToast({ tone: 'success', title: t('feedback.projectSaved', { name: saved.name }) })
+      },
+    })
   }
 
   return (
-    // A change after saving hides "Saved" and an old error, so neither describes values that were not sent.
     <form
       onSubmit={handleSubmit}
       onChange={() => {
-        if (updateProject.isSuccess) updateProject.reset()
         resetFailed(updateProject)
       }}
       className="grid gap-4"
@@ -73,9 +79,6 @@ function DetailsForm({ project }: { project: Project }) {
       )}
       {canEdit && (
         <div className="flex items-center justify-end gap-3">
-          <output className="text-sm text-muted-foreground">
-            {updateProject.isSuccess ? t('ui:saved') : ''}
-          </output>
           <Button type="submit" disabled={updateProject.isPending}>
             {updateProject.isPending ? t('ui:saving') : t('ui:save')}
           </Button>
@@ -92,10 +95,9 @@ export function GeneralSettings() {
 
   return (
     <div className="grid gap-8">
-      {project.isPending && <p className="text-sm text-muted-foreground">{t('ui:loadingProject')}</p>}
-      {isUnauthorized(project.error) && <SignInPrompt>{t('ui:signInToSeeThisProject')}</SignInPrompt>}
+      {project.isPending && <FormSkeleton label={t('ui:loadingProject')} />}
       {/* A 404 is handled by the settings page. */}
-      {project.isError && !isNotFound(project.error) && !isUnauthorized(project.error) && (
+      {project.isError && !isNotFound(project.error) && (
         <div className="flex items-center justify-between gap-2">
           <p role="alert" className="text-sm text-destructive">
             {t('ui:theProjectCouldNotBeLoaded')}
@@ -109,6 +111,7 @@ export function GeneralSettings() {
           archived state: archiving and unarchiving raise the version, and the read-only form has no draft to keep. */}
       {project.data && <DetailsForm key={`${project.data.id}:${project.data.archived}`} project={project.data} />}
       {/* Outside the form, so its buttons do not submit it. */}
+      {project.data && !isExampleProject(projectId) && <ExportProjectFile key={`backup-${projectId}`} project={project.data} />}
       <ProjectLifecycleSettings projectId={projectId} />
     </div>
   )

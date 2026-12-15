@@ -17,7 +17,11 @@ export interface paths {
          */
         get: operations["assistant-status"];
         put?: never;
-        post?: never;
+        /**
+         * Ask the AI assistant about the caller's projects (prototype)
+         * @description Read-only. The assistant reads the projects the caller can read through tools and answers; nothing is stored. With project_id, "this project" means the open project.
+         */
+        post: operations["ask-assistant"];
         delete?: never;
         options?: never;
         head?: never;
@@ -212,7 +216,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List damage scenario asset property links */
+        /**
+         * List damage scenario asset property links
+         * @description Each link names the asset of its property in asset_id and asset_name.
+         */
         get: operations["list-damage-scenario-asset-properties"];
         put?: never;
         /** Create a damage scenario asset property link */
@@ -672,26 +679,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/projects/{project_id}/assistant": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Ask the AI assistant about a project (prototype)
-         * @description Read-only. The assistant reads the project through tools and answers; nothing is stored.
-         */
-        post: operations["ask-assistant"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/projects/{project_id}/attachments": {
         parameters: {
             query?: never;
@@ -970,6 +957,11 @@ export interface components {
         };
         AssistantInputBody: {
             messages: components["schemas"]["AssistantMessage"][];
+            /**
+             * Format: uuid
+             * @description The project open in the workspace, if any. It is ignored if the caller cannot read it.
+             */
+            project_id?: string;
         };
         AssistantMessage: {
             /** @description A user message has at most 4000 characters. */
@@ -1339,6 +1331,27 @@ export interface components {
             operational_environment?: string | null;
             /** @enum {string} */
             scope_type: "ITEM" | "COMPONENT";
+        };
+        ListedDamagePropertyLink: {
+            /** Format: uuid */
+            asset_cybersecurity_property_id: string;
+            /**
+             * Format: uuid
+             * @description Asset of the linked property.
+             */
+            asset_id: string;
+            /** @description Name of the asset of the linked property. */
+            asset_name: string;
+            compromise_mechanism_note: string | null;
+            /** Format: uuid */
+            damage_scenario_id: string;
+            /** Format: uuid */
+            id: string;
+            /**
+             * Format: int32
+             * @description Raised by every change; send it as If-Match to change or delete the link.
+             */
+            version: number;
         };
         PatchItemDefinitionBody: {
             architectural_design?: string | null;
@@ -1836,6 +1849,34 @@ export interface components {
              */
             version: number;
         };
+        ProjectSummary: {
+            /** Format: int64 */
+            assets: number;
+            /** Format: int64 */
+            assets_with_damage: number;
+            /** Format: int64 */
+            damages: number;
+            /** Format: int64 */
+            damages_with_threats: number;
+            /** Format: int64 */
+            items: number;
+            /** Format: int64 */
+            items_with_assets: number;
+            /**
+             * Format: int32
+             * @description Highest calculated risk score in the project, or null when no score exists.
+             */
+            max_risk: number | null;
+            /** Format: int64 */
+            threats: number;
+            /** Format: int64 */
+            threats_with_paths: number;
+            /**
+             * Format: int64
+             * @description Threat scenarios without a calculated risk value.
+             */
+            unrated: number;
+        };
         ReadyOutputBody: {
             message: string;
             status: string;
@@ -1955,6 +1996,13 @@ export interface components {
             name: string;
             /** @enum {string} */
             role: "VIEWER" | "EDITOR" | "OWNER";
+            /** @description Coverage and risk totals returned by the project list. */
+            summary?: components["schemas"]["ProjectSummary"];
+            /**
+             * Format: date-time
+             * @description Latest recorded project activity, returned by the project list.
+             */
+            updated_at?: string;
             /**
              * Format: int32
              * @description Raised by every change of the settings; send it as If-Match to change or delete the project.
@@ -2146,6 +2194,84 @@ export interface operations {
             };
             /** @description Error */
             default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "ask-assistant": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssistantInputBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantOutputBody"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -4185,7 +4311,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["DamagePropertyLink"][] | null;
+                    "application/json": components["schemas"]["ListedDamagePropertyLink"][] | null;
                 };
             };
             /** @description Unauthorized */
@@ -8314,104 +8440,6 @@ export interface operations {
             };
             /** @description Internal Server Error */
             500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ErrorModel"];
-                };
-            };
-        };
-    };
-    "ask-assistant": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                project_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["AssistantInputBody"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AssistantOutputBody"];
-                };
-            };
-            /** @description Unauthorized */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ErrorModel"];
-                };
-            };
-            /** @description Forbidden */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ErrorModel"];
-                };
-            };
-            /** @description Not Found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ErrorModel"];
-                };
-            };
-            /** @description Unprocessable Entity */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ErrorModel"];
-                };
-            };
-            /** @description Too Many Requests */
-            429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ErrorModel"];
-                };
-            };
-            /** @description Internal Server Error */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ErrorModel"];
-                };
-            };
-            /** @description Bad Gateway */
-            502: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ErrorModel"];
-                };
-            };
-            /** @description Service Unavailable */
-            503: {
                 headers: {
                     [name: string]: unknown;
                 };

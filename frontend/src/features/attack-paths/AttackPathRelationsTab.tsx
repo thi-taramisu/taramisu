@@ -1,7 +1,8 @@
+import { useRelationFeedback } from '../relations/useRelationFeedback'
 import { useTranslation } from 'react-i18next'
 import { useParams } from 'react-router-dom'
-import { exampleProject } from '../../api/mocks/data/headlamp'
 import type { AttackPath } from '../../api/models/attackPath'
+import { useProject } from '../../api/queries/projects'
 import { useAttackPath, useAttackPathRelations, useItemThreatScenarios, useSetAttackPathThreatLink } from '../../api/queries/items'
 import { RelationSection } from '../relations/RelationSection'
 import { RelationsQueryStatus } from '../relations/RelationsQueryStatus'
@@ -19,7 +20,9 @@ export function AttackPathRelationsTab() {
 
 function Relations({ projectId, path }: { projectId: string; path: AttackPath }) {
   const { t } = useTranslation()
+  const feedback = useRelationFeedback()
   const relations = useAttackPathRelations(projectId, path.id)
+  const projectName = useProject(projectId).data?.name ?? ''
   // Links stay within the item that owns the attack path.
   const itemThreats = useItemThreatScenarios(projectId, path.item_definition_id)
   const link = useSetAttackPathThreatLink(projectId, path.id)
@@ -27,6 +30,7 @@ function Relations({ projectId, path }: { projectId: string; path: AttackPath })
   if (!relations.data) return <RelationsQueryStatus query={relations} />
 
   const { threatScenarios } = relations.data
+  const candidates = itemThreats.data?.filter((threat) => !threatScenarios.some((linked) => linked.id === threat.id)) ?? []
   return (
     <div className="space-y-4">
       <RelationsQueryStatus query={relations} />
@@ -37,19 +41,18 @@ function Relations({ projectId, path }: { projectId: string; path: AttackPath })
         title={t('ui:relationThreatsTitle')}
         pluralLabel={t('ui:relationThreatsPlural')}
         elementLabel={t('entitiesInline.threat-scenarios')}
-        candidates={itemThreats.data?.filter((threat) => !threatScenarios.some((linked) => linked.id === threat.id)) ?? []}
+        candidates={candidates}
         candidatesLoading={itemThreats.isPending}
         candidatesError={itemThreats.isLoadingError ? t('ui:loadItemThreatsError') : undefined}
         pending={link.isPending}
-        error={link.isError ? t('ui:saveRelationError') : undefined}
-        onAdd={(id) => link.mutate({ id, linked: true })}
-        onRemove={(id) => link.mutate({ id, linked: false })}
+        onAdd={(id) => link.mutate({ id, linked: true }, feedback('linked', candidates.find((entry) => entry.id === id)))}
+        onRemove={(id) => link.mutate({ id, linked: false }, feedback('unlinked', threatScenarios.find((entry) => entry.id === id)))}
         rows={threatScenarios}
         renderCreateDialog={(dialog) => (
           <CreateThreatScenarioDialog
             {...dialog}
             projectId={projectId}
-            projectName={exampleProject.name}
+            projectName={projectName}
             lockedItemId={path.item_definition_id}
             onCreated={(created) => link.mutateAsync({ id: created.id, linked: true })}
             onCreatedError={(created) => t('ui:createdLinkError', { code: formatEntityId(created.code) })}

@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './fixtures.js'
 import { stubItemsApi } from './support/itemsApi.ts'
 import { stubProjectsApi } from './support/projectsApi.ts'
 
@@ -11,17 +11,17 @@ test('creates, renames and deletes a project', async ({ page }) => {
   await dialog.getByLabel('Project name').fill('Brake system')
   await dialog.getByRole('button', { name: 'Create', exact: true }).click()
 
-  // Every project opens its workspace; the settings are linked in its header.
+  // Every project opens its workspace; the settings are linked in its sidebar.
   await page.getByRole('link', { name: 'Brake system', exact: true }).click()
-  await page.getByRole('banner').getByRole('link', { name: 'Settings' }).click()
+  await page.locator('#main-sidebar').getByRole('link', { name: 'Settings' }).click()
   await expect(page.getByRole('banner')).toContainText('Brake system')
   await page.getByLabel('Name').fill('Brake controller')
   await page.getByLabel('Description').fill('TARA of the brake controller')
   await page.getByRole('button', { name: 'Save' }).click()
-  await expect(page.getByText('Saved.')).toBeVisible()
+  await expect(page.getByText('Project “Brake controller” saved')).toBeVisible()
   await expect(page.getByRole('banner')).toContainText('Brake controller')
 
-  await page.getByRole('link', { name: '← Back' }).click()
+  await page.getByRole('banner').getByRole('link', { name: 'Brake controller' }).click()
   await expect(page).toHaveURL(/\/projects\/[^/]+$/)
   await page.getByRole('banner').getByRole('link', { name: 'Projects' }).click()
   const row = page.getByRole('link', { name: 'Brake controller', exact: true })

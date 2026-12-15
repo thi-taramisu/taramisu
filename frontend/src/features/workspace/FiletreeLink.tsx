@@ -12,9 +12,11 @@ interface FiletreeLinkProps {
   search: string
   icon: ComponentType<{ className?: string; 'aria-hidden'?: boolean }>
   onKeyDown: KeyboardEventHandler<HTMLAnchorElement>
+  /** False in a draggable row: Safari drags a link with its own preview of the address and ignores the drag card. */
+  draggable?: false
 }
 
-export function FiletreeLink({ node, projectId, search, selected, icon: Icon, onKeyDown, itemId }: FiletreeLinkProps) {
+export function FiletreeLink({ node, projectId, search, selected, icon: Icon, onKeyDown, itemId, draggable }: FiletreeLinkProps) {
   const { t } = useTranslation()
   const params = new URLSearchParams(search)
   if (node.type === 'damage-scenarios' && itemId) params.set('itemId', itemId)
@@ -61,6 +63,7 @@ export function FiletreeLink({ node, projectId, search, selected, icon: Icon, on
       to={{ pathname: entityPath(projectId, node.type, node.id), search: params.toString() }}
       aria-current={selected ? 'page' : false}
       title={`${t(`entities.${node.type}`)}: ${node.name}`}
+      draggable={draggable}
       onKeyDown={onKeyDown}
       onMouseEnter={() => updateScrolling('hovered', true)}
       onMouseLeave={() => updateScrolling('hovered', false)}

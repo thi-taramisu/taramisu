@@ -1,3 +1,4 @@
+import { GraphSkeleton } from '@/components/loading/GraphSkeleton'
 import { useTranslation } from 'react-i18next'
 import { useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
@@ -35,7 +36,7 @@ export function RelationGraphView({ type }: { type: GraphElement['type'] }) {
         <Button variant="outline" onClick={() => void graph.refetch()}>{t('ui:retry')}</Button>
       </div>
     )
-    return <output>{t('ui:loadingGraph')}</output>
+    return <GraphSkeleton label={t('ui:loadingGraph')} />
   }
   const visible = graphNeighborhood(graph.data, focus)
   const active = visible.elements.find((element) => element.key === focus)
@@ -65,7 +66,7 @@ export function RelationGraphView({ type }: { type: GraphElement['type'] }) {
     id: element.key,
     type: 'relation',
     position: positions.get(element.key)!,
-    data: { element, minimal, active: element.key === focus, inspect: (key) => setSelected({ focus, key }) },
+    data: { element, href: destination(element, true), graphHref: destination(element), minimal, active: element.key === focus, inspect: (key) => setSelected({ focus, key }) },
   }))
   const edges: Edge[] = visible.relations.map((relation) => {
     const start = portPositions.get(relation.source)!

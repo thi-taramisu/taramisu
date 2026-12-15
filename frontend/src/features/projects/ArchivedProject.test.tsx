@@ -134,7 +134,7 @@ describe('archived project', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Archive project' }))
     await findBanner()
 
-    await user.click(screen.getByRole('link', { name: '← Back' }))
+    await user.click(screen.getByRole('link', { name: 'Headlamp System' }))
     await findBanner()
     expect(within(tree()).getByRole('button', { name: 'New' })).toBeDisabled()
 
@@ -142,7 +142,7 @@ describe('archived project', () => {
     const restore = within(await screen.findByRole('region', { name: 'Danger zone' })).getByRole('button', { name: 'Unarchive project' })
     await user.click(restore)
     await screen.findByRole('button', { name: 'Save' })
-    await user.click(await screen.findByRole('link', { name: '← Back' }))
+    await user.click(await screen.findByRole('link', { name: 'Headlamp System' }))
 
     await waitFor(() => expect(within(tree()).getByRole('button', { name: 'New' })).toBeEnabled())
     expect(screen.queryByText(/This project is archived/)).not.toBeInTheDocument()

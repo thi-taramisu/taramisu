@@ -1,4 +1,5 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './fixtures.js'
+import { stubProjectsApi } from './support/projectsApi.ts'
 
 test.describe('Workspace layout', () => {
   test('scrolls long pages inside the content area and not the whole window', async ({ page }) => {
@@ -15,4 +16,77 @@ test.describe('Workspace layout', () => {
     expect(documentHeight).toBe(windowHeight)
     expect(contentScrolls).toBe(true)
   })
+})
+
+test('keeps global search and account actions accessible across project routes on a narrow screen', async ({ page }) => {
+  await stubProjectsApi(page)
+  await page.setViewportSize({ width: 360, height: 800 })
+  const header = page.getByRole('banner')
+  const search = page.getByRole('button', { name: 'Search projects and elements' })
+  for (const route of ['/projects', '/projects/headlamp', '/projects/headlamp/settings/members']) {
+    await page.goto(route)
+    await expect(search).toHaveCount(1)
+    await expect(header.getByRole('button', { name: 'Search projects and elements' })).toBeInViewport()
+    await search.click()
+    const dialog = page.getByRole('dialog', { name: 'Search projects and elements' })
+    await expect(dialog).toBeVisible()
+    await expect(dialog.getByText('All accessible projects', { exact: true })).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(header.getByRole('button', { name: 'Authenticated User' })).toBeVisible()
+  }
+})
+
+test('keeps search and the assistant independently accessible in the narrow header', async ({ page }) => {
+  await stubProjectsApi(page)
+  await page.route('**/api/v1/assistant', route => route.fulfill({ json: { enabled: true } }))
+  await page.setViewportSize({ width: 360, height: 800 })
+  await page.goto('/projects')
+  const header = page.getByRole('banner')
+  const assistant = header.getByRole('button', { name: 'Ask the assistant' })
+  const search = header.getByRole('button', { name: 'Search projects and elements' })
+  const dialog = page.getByRole('dialog', { name: 'Search projects and elements' })
+
+  await expect(assistant).toBeInViewport()
+  await search.click()
+  await expect(dialog).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(assistant).toHaveAttribute('aria-pressed', 'false')
+  await assistant.click()
+  await expect(page.getByRole('complementary', { name: 'Assistant' })).toBeInViewport({ ratio: 1 })
+  await expect(header.getByRole('button', { name: 'Expand sidebar' })).toBeInViewport({ ratio: 1 })
+  await expect(dialog).toBeHidden()
+  await assistant.click()
+  await expect(assistant).toHaveAttribute('aria-pressed', 'false')
+})
+
+test('opens the project tree on a phone and returns the full width to the editor', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 })
+  await page.goto('/projects/headlamp')
+  await page.getByRole('button', { name: 'Expand sidebar' }).click()
+  const tree = page.getByRole('navigation', { name: 'Project elements' })
+  await tree.getByRole('link', { name: 'Headlamp system', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Expand sidebar' })).toHaveAttribute('aria-expanded', 'false')
+  await expect(tree).toBeHidden()
+  expect((await page.getByRole('main').boundingBox())?.width).toBe(360)
+})
+
+test('keeps the project path usable with the sidebar closed in settings', async ({ page }) => {
+  await stubProjectsApi(page)
+  await page.setViewportSize({ width: 1024, height: 800 })
+  await page.goto('/projects/headlamp/settings/members')
+  const header = page.getByRole('banner')
+  const path = header.getByRole('navigation', { name: 'Projects' })
+  const project = path.getByRole('link', { name: 'Headlamp System' })
+  await expect(project).toBeVisible()
+  await header.getByRole('button', { name: 'Collapse sidebar' }).click()
+  await expect(page.getByRole('navigation', { name: 'Settings' })).toBeHidden()
+
+  await project.click()
+  await expect(page).toHaveURL(/\/projects\/headlamp$/)
+  await expect(path.locator('[aria-current=true]')).toHaveText('Headlamp System')
+  await expect(page.getByRole('button', { name: 'Expand sidebar' })).toBeVisible()
+  await path.getByRole('link', { name: 'Projects' }).click()
+  await expect(page).toHaveURL(/\/projects$/)
+  await page.getByRole('button', { name: 'Expand sidebar' }).click()
+  await expect(page.getByRole('navigation', { name: 'Main navigation' })).toBeVisible()
 })

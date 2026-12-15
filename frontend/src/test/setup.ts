@@ -1,10 +1,16 @@
 import '@testing-library/jest-dom/vitest'
 import { cleanup } from '@testing-library/react'
 import { afterEach, beforeEach } from 'vitest'
+import { forgetBrowserSession, LOGIN_KEY } from '../auth/sharedLogin'
 import { i18n } from '../i18n'
 
 beforeEach(() => i18n.changeLanguage('en'))
 afterEach(cleanup)
+// The login is shared through localStorage and a browser-session cookie, which outlive a test like a tab.
+afterEach(() => {
+  localStorage.removeItem(LOGIN_KEY)
+  forgetBrowserSession()
+})
 
 // React Flow needs these browser APIs, which jsdom does not provide.
 class ResizeObserverMock {

@@ -1,11 +1,13 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './fixtures.js'
 import { stubAssetsApi } from './support/assetsApi.ts'
 import { stubItemsApi } from './support/itemsApi.ts'
 import { stubProjectsApi } from './support/projectsApi.ts'
+import { stubThreatScenariosApi } from './support/threatScenariosApi.ts'
 
 test('persists a real-project damage scenario and impact ratings across reloads, then deletes it', async ({ page }, testInfo) => {
   await stubProjectsApi(page)
   await stubItemsApi(page)
+  await stubThreatScenariosApi(page)
   await stubAssetsApi(page)
   let scenario: Record<string, unknown> | undefined
   let ratings: Record<string, unknown>[] = []
@@ -64,23 +66,23 @@ test('persists a real-project damage scenario and impact ratings across reloads,
   await page.getByRole('dialog').getByLabel(/Name/).fill('Thermal runaway')
   await page.getByRole('dialog').getByRole('button', { name: 'Create & open' }).click()
   await expect(page.getByRole('heading', { name: /^Thermal runaway/ })).toBeVisible()
-  await page.getByLabel('Harm To Road User').fill('Burn injuries')
+  await page.getByLabel('Harm to road user').fill('Burn injuries')
   await page.getByRole('button', { name: 'Save', exact: true }).click()
-  await expect(page.getByText('Saved.', { exact: true })).toBeVisible()
+  await expect(page.getByText('Damage scenario “Thermal runaway” saved', { exact: true })).toBeVisible()
   await page.reload()
-  await expect(page.getByLabel('Harm To Road User')).toHaveValue('Burn injuries')
+  await expect(page.getByLabel('Harm to road user')).toHaveValue('Burn injuries')
   await page.screenshot({ path: testInfo.outputPath('01-saved-definition.png'), fullPage: true, animations: 'disabled' })
   await page.getByRole('link', { name: 'Impact', exact: true }).click()
   await page.getByRole('radiogroup', { name: 'Safety', exact: true }).getByText('Major', { exact: true }).click()
   await page.getByRole('button', { name: 'Save', exact: true }).click()
-  await expect(page.getByText('Saved.', { exact: true })).toBeVisible()
+  await expect(page.getByText('Impact ratings saved', { exact: true }).last()).toBeVisible()
   await page.reload()
   await expect(
     page.getByRole('radiogroup', { name: 'Safety', exact: true }).getByRole('radio', { name: /Major/ }),
   ).toBeChecked()
   await page.getByRole('radiogroup', { name: 'Safety', exact: true }).getByText('Severe', { exact: true }).click()
   await page.getByRole('button', { name: 'Save', exact: true }).click()
-  await expect(page.getByText('Saved.', { exact: true })).toBeVisible()
+  await expect(page.getByText('Impact ratings saved', { exact: true }).last()).toBeVisible()
   await page.reload()
   await expect(page.getByRole('radiogroup', { name: 'Safety', exact: true }).getByRole('radio', { name: /Severe/ })).toBeChecked()
   await page.screenshot({ path: testInfo.outputPath('02-saved-impact.png'), fullPage: true, animations: 'disabled' })

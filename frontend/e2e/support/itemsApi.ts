@@ -1,14 +1,8 @@
 import type { Page } from '@playwright/test'
+import type { components } from '../../src/api/schema.js'
 
-type ItemBody = { name: string; scope_type: 'ITEM' | 'COMPONENT' } & Record<string, string | number | null | undefined>
-
-interface ItemDefinition extends ItemBody {
-  id: string
-  tara_project_id: string
-  display_id: string
-  version: number
-  created_at: string
-}
+type ItemBody = components['schemas']['ItemDefinitionBody']
+type ItemDefinition = components['schemas']['ItemDefinition']
 
 /** Leaves out empty fields, as the backend does. */
 function withoutNulls(item: ItemDefinition) {
@@ -20,11 +14,17 @@ function withoutNulls(item: ItemDefinition) {
  * backend. Follows `backend/openapi.json`: list, create, get, update (PATCH, null clears a field) and delete.
  */
 export async function stubItemsApi(page: Page) {
-  await page.route(/\/api\/v1\/item-definitions\/[^/]+\/(damage-scenarios|damage-scenario-asset-properties|threat-damage-links|assets)(\?.*)?$/, (route) => route.fulfill({ json: [] }))
+  await page.route(/\/api\/v1\/item-definitions\/[^/]+\/(damage-scenarios|damage-scenario-asset-properties|threat-damage-links|threat-attack-path-links|assets)(\?.*)?$/, (route) => route.fulfill({ json: [] }))
   const items = new Map<string, ItemDefinition>()
   // Numbered per project and never reused, as in the backend.
   const lastNumber = new Map<string, number>()
   const notFound = { status: 404, json: { status: 404, title: 'Not Found', detail: 'item definition not found' } }
+
+  // The workspace also asks for the attack paths of its real items.
+  await page.route(/\/api\/v1\/item-definitions\/[^/]+\/attack-paths(\?.*)?$/, async (route) => {
+    const itemId = new URL(route.request().url()).pathname.split('/')[4]!
+    return route.fulfill(items.has(itemId) ? { json: [] } : notFound)
+  })
 
   await page.route(/\/api\/v1\/projects\/[^/]+\/item-definitions(\/[^/?]+)?(\?.*)?$/, async (route) => {
     const request = route.request()
