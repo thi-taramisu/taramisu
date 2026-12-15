@@ -22,6 +22,7 @@ const EMPTY: Chat = { messages: [], draft: '' }
 export function AssistantProvider({ children }: { children: ReactNode }) {
   const { status } = useAuth()
   const signedIn = status === 'authenticated'
+  const sessionEnded = !signedIn && status !== 'refreshing'
   const { mutate, reset, isPending: pending, error } = useAskAssistant()
   const [chat, setChat] = useState(EMPTY)
   const [steps, setSteps] = useState<AssistantStep[]>([])
@@ -35,11 +36,11 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
   }, [reset])
 
   // Signed out: whoever signs in next does not see the conversation of the ended session or get its answer.
-  if (!signedIn && chat !== EMPTY) setChat(EMPTY)
-  if (!signedIn && steps.length) setSteps([])
+  if (sessionEnded && chat !== EMPTY) setChat(EMPTY)
+  if (sessionEnded && steps.length) setSteps([])
   useEffect(() => {
-    if (!signedIn) cancel()
-  }, [signedIn, cancel])
+    if (sessionEnded) cancel()
+  }, [sessionEnded, cancel])
 
   const setDraft = useCallback((draft: string) => setChat((current) => ({ ...current, draft })), [])
 

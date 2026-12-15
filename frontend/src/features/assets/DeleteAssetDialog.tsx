@@ -1,3 +1,4 @@
+import { showToast } from '@/components/toast/showToast'
 import { useTranslation } from 'react-i18next'
 import { useState } from 'react'
 import { Trash2 } from 'lucide-react'
@@ -64,7 +65,12 @@ export function DeleteAssetDialog({ projectId, asset }: { projectId: string; ass
             onClick={(event) => {
               // Keep the dialog open until the request finished.
               event.preventDefault()
-              deleteAsset.mutate(deleteTarget?.version, { onSuccess: () => navigate(entityPath(projectId, 'items', asset.item_definition_id)) })
+              deleteAsset.mutate(deleteTarget?.version, {
+                onSuccess: () => {
+                  showToast({ tone: 'success', title: t('feedback.elementDeleted', { name: asset.name }) })
+                  navigate(entityPath(projectId, 'items', asset.item_definition_id))
+                },
+              })
             }}
           >
             {t('ui:deleteAsset')}

@@ -1,10 +1,13 @@
+import { AppLayout } from '@/components/layout/AppHeader'
+import { AppSidebar } from '@/components/layout/AppSidebar'
+import { SIDEBAR_ITEM, useSidebar } from '@/components/layout/useSidebar'
+import { Button } from '@/components/ui/button'
 import type { MembershipAccessCheck } from '@/features/project-settings/MembersSettings'
 import { useState } from 'react'
-import { Link, Navigate, NavLink, Outlet, useLocation, useParams } from 'react-router-dom'
+import { Navigate, NavLink, Outlet, useLocation, useParams } from 'react-router-dom'
 import { isNotFound } from '../api/errors'
 import { useAuth } from '@/auth/useAuth'
 import { useProject } from '../api/queries/projects'
-import { ArchivedProjectBanner } from '../features/projects/ArchivedProjectBanner'
 import { ProjectHeader } from '../features/workspace/ProjectHeader'
 import { NotFoundPage } from './NotFoundPage'
 import { useTranslation } from 'react-i18next'
@@ -25,6 +28,7 @@ function ProjectSettings() {
   const { projectId = '' } = useParams()
   const project = useProject(projectId)
   const { key } = useLocation()
+  const sidebar = useSidebar()
   const [removalLocation, setRemovalLocation] = useState<string | null>(null)
   const checkingRemoval = removalLocation === key
   if (isNotFound(project.error)) {
@@ -32,35 +36,25 @@ function ProjectSettings() {
   }
 
   return (
-    <div className="flex h-screen flex-col">
-      <ProjectHeader projectId={projectId} />
-      <ArchivedProjectBanner projectId={projectId} />
-      <div className="flex min-h-0 flex-1 flex-col sm:flex-row">
-        <nav aria-label={t('navigation.settings')} className="flex shrink-0 flex-wrap items-center gap-1 border-b p-3 sm:block sm:w-56 sm:space-y-1 sm:border-r sm:border-b-0">
-          <Link to={`/projects/${projectId}`} className="mr-auto block sm:mb-3 text-sm text-muted-foreground hover:underline">
-            ← {t('navigation.back')}
-          </Link>
-          <h2 className="sr-only sm:not-sr-only sm:mb-1 sm:px-2 text-xs font-medium text-muted-foreground">{t('navigation.settings')}</h2>
-          {SECTIONS.map((s) => (
-            <NavLink
-              key={s.path}
-              to={s.path}
-              end
-              className={({ isActive }) =>
-                `block rounded-md px-2 py-1 text-sm hover:bg-muted ${isActive ? 'bg-muted font-medium' : ''}`
-              }
-            >
-              {t(s.label)}
-            </NavLink>
-          ))}
-        </nav>
-        <main className="min-w-0 flex-1 overflow-y-auto p-6">
-          <Outlet context={{
-            checkingRemoval,
-            setCheckingRemoval: (checking) => setRemovalLocation((current) => checking ? key : current === key ? null : current),
-          } satisfies MembershipAccessCheck} />
-        </main>
-      </div>
-    </div>
+    <AppLayout
+      sidebar={sidebar}
+      projectId={projectId}
+      projectContext={<ProjectHeader project={project.data} settings />}
+    >
+      <AppSidebar open={sidebar.open} label={t('navigation.settings')}>
+        <h2 className="mb-1 px-2.5 text-xs font-semibold tracking-wider text-muted-foreground uppercase">{t('navigation.settings')}</h2>
+        {SECTIONS.map((s) => (
+          <Button key={s.path} asChild variant="ghost" className={SIDEBAR_ITEM}>
+            <NavLink to={s.path} end>{t(s.label)}</NavLink>
+          </Button>
+        ))}
+      </AppSidebar>
+      <main className="min-w-0 flex-1 overflow-y-auto p-6">
+        <Outlet context={{
+          checkingRemoval,
+          setCheckingRemoval: (checking) => setRemovalLocation((current) => checking ? key : current === key ? null : current),
+        } satisfies MembershipAccessCheck} />
+      </main>
+    </AppLayout>
   )
 }
