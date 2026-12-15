@@ -58,8 +58,8 @@ const maxToolCalls = 20
 const maxQuestionLength = 4000
 
 // assistantSystemPrompt is the whole system prompt. Its rules are protection layer 1 of #426 (#432): they ask the
-// model to keep to the data of the tools, which the code-side layers check later. Each rule was measured with the
-// test set; see the PR of #432 for the result.
+// model to keep to the data of the tools, which the code-side layers check later. The test set is to measure them
+// against the baseline without rules (deploy/assistant-test-set/measurements); the result goes to #426.
 const assistantSystemPrompt = `You are the assistant of Taramisu, a tool for threat analysis and risk assessment (TARA)
 according to ISO/SAE 21434. Answer questions about the TARA projects the user can read. You can only read; if the
 user asks you to change something, explain how to do it in the tool. Never mention tool or function names; when asked

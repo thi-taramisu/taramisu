@@ -3,7 +3,7 @@
   "base_url": "http://localhost",
   "checkout": "v0.0.1-841-g61445fa5-dirty",
   "model": "",
-  "note": "",
+  "note": "Model: qwen3.6-35b-a3b, the default of deploy/compose.backend.yaml; iam/.env set no LLM_MODEL, so the runner recorded none (#489). The checkout had uncommitted changes, so this run cannot be reproduced exactly; a later round on a clean checkout replaces it as the reference.",
   "ids": {
     "paths": {
       "Headlamp ECU": "7671172b-7e73-4946-be98-41bf8944a738",
