@@ -193,6 +193,51 @@ describe('moving by drag and drop in the tree of a project from the backend', ()
   })
 })
 
+describe('deleting from the tree of a project from the backend', () => {
+  it('deletes a damage scenario in its item, also when the open page names another one, and unassigns what was below it', async () => {
+    // The open page names an item that does not exist; the request has to use the item of the dragged element.
+    const { targets } = await setup('/attack-paths/ap-1?itemId=other')
+    const sent: (string | null)[] = []
+    server.use(
+      http.get(`${baseUrl}/api/v1/item-definitions/item-1/damage-scenarios/ds-1`, () =>
+        HttpResponse.json({ id: 'ds-1', display_id: 'DS-1', item_definition_id: 'item-1', version: 7, title: 'Fire' })),
+      http.delete(`${baseUrl}/api/v1/item-definitions/item-1/damage-scenarios/ds-1`, ({ request }) => {
+        sent.push(request.headers.get('If-Match'))
+        // As the backend: the links go with the damage scenario.
+        server.use(
+          http.get(`${baseUrl}/api/v1/item-definitions/item-1/damage-scenarios`, () => HttpResponse.json([])),
+          http.get(`${baseUrl}/api/v1/item-definitions/item-1/damage-scenario-asset-properties`, () => HttpResponse.json([])),
+          http.get(`${baseUrl}/api/v1/item-definitions/item-1/threat-damage-links`, () => HttpResponse.json([])),
+        )
+        return new HttpResponse(null, { status: 204 })
+      }),
+    )
+
+    fireEvent.dragStart(row(/^DS-1 /))
+    fireEvent.drop(screen.getByText('Delete'))
+    const confirm = await screen.findByRole('button', { name: 'Delete damage scenario' })
+    expect(screen.getByRole('alertdialog')).not.toHaveTextContent('parent elements')
+    await waitFor(() => expect(confirm).toBeEnabled())
+    fireEvent.click(confirm)
+
+    await waitFor(() => expect(within(tree()).queryByRole('link', { name: /^DS-1 / })).not.toBeInTheDocument())
+    expect(sent).toEqual(['"7"'])
+    expect(targets()).toEqual([])
+    expect(within(tree()).getByRole('link', { name: /^TS-1 / })).toBeInTheDocument()
+    expect(row(/^AS-1 /).parentElement!.querySelector('ul')).toBeNull()
+  })
+
+  it('says that an element with several parents is deleted below all of them', async () => {
+    await setup()
+    dragOnto(/^AP-1 /, /^TS-2 /)
+    await waitFor(() => expect(within(tree()).getAllByRole('link', { name: /^AP-1 / })).toHaveLength(2))
+
+    fireEvent.dragStart(below(/^TS-2 /).getByRole('link', { name: /^AP-1 / }).closest('[data-filetree-row]')!)
+    fireEvent.drop(screen.getByText('Delete'))
+    expect(await screen.findByRole('alertdialog')).toHaveTextContent('It is linked to 2 parent elements and is deleted below all of them.')
+  })
+})
+
 describe('the hierarchy of a project from the backend', () => {
   it('nests the elements below their parents and shows the whole path in the breadcrumbs', async () => {
     await setup('/attack-paths/ap-1')

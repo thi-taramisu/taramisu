@@ -22,4 +22,20 @@ test.describe('Drag and drop in the project tree', () => {
     await expect(unassignedSection.getByRole('link', { name: threat })).toBeVisible()
     await expect(below('DS-1 Headlamp turns off while driving at night').getByRole('link', { name: threat })).toHaveCount(0)
   })
+
+  test('deletes an element by dropping it on the delete zone', async ({ page }) => {
+    await page.goto('/projects/headlamp/attack-paths/ap-01')
+    const path = page.getByRole('navigation', { name: 'Project elements' }).getByRole('link', { name: 'AP-1 Compromised navigation ECU via cellular' })
+    await path.hover()
+    await page.mouse.down()
+    // The zone only exists during the drag, so `dragTo` cannot be used.
+    await page.mouse.move(600, 400, { steps: 5 })
+    await page.locator('[data-delete-zone]').hover()
+    await page.mouse.up()
+
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Delete attack path' }).click()
+
+    await expect(page).toHaveURL(/\/projects\/headlamp\/items\/i-01$/)
+    await expect(path).toHaveCount(0)
+  })
 })

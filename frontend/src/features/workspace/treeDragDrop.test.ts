@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { TreeNode } from '../../api/models/tree'
-import { canDrop, isDeletable, linkedParentIds } from './treeDragDrop'
+import { canDrop, linkedParentIds } from './treeDragDrop'
 
 const ts: TreeNode = { type: 'threat-scenarios', id: 'ts-01', code: 'TS-1', name: 'Firmware tampering' }
 const ds1: TreeNode = { type: 'damage-scenarios', id: 'ds-01', code: 'DS-1', name: 'Loss of light', children: [ts] }
@@ -38,10 +38,5 @@ describe('tree drag and drop rules', () => {
   it('leaves targets out that canLinkTo rules out', () => {
     expect(canDrop({ node: ds2, item }, asset, item, (target) => target.id !== 'a-01')).toBe(false)
     expect(canDrop({ node: ds2, item }, asset2, item, (target) => target.id !== 'a-01')).toBe(true)
-  })
-
-  it('offers only items for deleting so far', () => {
-    expect(isDeletable('items')).toBe(true)
-    expect(['assets', 'damage-scenarios', 'threat-scenarios', 'attack-paths'].map((type) => isDeletable(type as TreeNode['type']))).toEqual([false, false, false, false])
   })
 })
