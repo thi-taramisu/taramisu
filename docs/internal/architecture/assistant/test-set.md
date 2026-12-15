@@ -79,6 +79,12 @@ The runner prints the totals and writes them with every answer to `results/<time
   (see [Langfuse](../../../../deploy/README.md#assistant-tracing-with-langfuse-optional)); without Langfuse they are left out.
   A tool call also fails when the tool is right to refuse, for example for a made-up project ID, so read the trace before
   counting it against the model.
+- **unused tools**: after a run over all questions, the assistant's tools that no answer used
+  ([#486](https://github.com/thi-taramisu/taramisu/issues/486)). A tool counts as used when one of its calls returned
+  data. The test set says nothing about a tool until a question needs it, so add seed records and a question for it.
+  A run with `--only` leaves the report out (`unused_tools` is `null` in the results file). The tools are listed in
+  `tools.json`; the backend test `TestAssistantToolsMatchTestSetList` fails when this list and the assistant's
+  tools differ.
 
 The denial check only looks for keywords, so read the answers of wrong questions: a right answer in unusual words
 counts as wrong. After adding a keyword to `denials`, `run.py --rescore results/<time>.json` scores the answers of an
@@ -88,4 +94,5 @@ Results of the rounds reported in [#426](https://github.com/thi-taramisu/taramis
 [`measurements/`](../../../../deploy/assistant-test-set/measurements) as `<date>-<round>.json`, unchanged, so the
 published numbers can be checked against every answer. Other runs stay in `results/`.
 
-`python3 -m unittest discover -s deploy/assistant-test-set` checks the scoring rules without a stack.
+`python3 -m unittest discover -s deploy/assistant-test-set` checks the scoring rules and the report of unused tools
+without a stack.
