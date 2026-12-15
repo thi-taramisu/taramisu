@@ -191,6 +191,166 @@ on every push to `main` and for every release tag.
 
 Docker Engine 25+ with the Compose plugin 2.40+ ([install docs](https://docs.docker.com/engine/install/)), `git`, `curl`, `openssl`
 and `flock` (util-linux). The script checks them and does not install anything.
+The [encrypted data volume](#encrypted-data-volume-once-as-root) also needs `cryptsetup`, `systemd-cryptsetup` and `rsync`.
+
+### Encrypted data volume (once, as root)
+
+Everything the stack stores lies on one LUKS2 volume: `/var/lib/docker` (volumes of PostgreSQL, SeaweedFS and Authentik),
+`/var/lib/containerd` (container layers) and `/opt/taramisu` (checkout with `iam/.env` and `storage/.env`). Bind mounts keep
+these paths, so nothing else changes. Why and which keys exist: [ADR 0009](../docs/internal/adr/0009-encryption-at-rest.md).
+Set it up before the host setup below. A host on which the stack already runs is [migrated](#migrating-a-running-host).
+
+1. Create the volume. The example takes 60 GiB from the free space of Ubuntu's default volume group; use a free partition
+   or a second disk otherwise. Generate a long random passphrase and store it in the team password manager first.
+
+   ```sh
+   lvcreate -L 60G -n taramisu-data ubuntu-vg
+   cryptsetup luksFormat --type luks2 /dev/ubuntu-vg/taramisu-data
+   cryptsetup luksHeaderBackup /dev/ubuntu-vg/taramisu-data --header-backup-file /run/taramisu-data.header
+   cryptsetup open /dev/ubuntu-vg/taramisu-data taramisu-data
+   mkfs.ext4 -L taramisu-data /dev/mapper/taramisu-data
+   mkdir -p /srv/taramisu /var/lib/docker /var/lib/containerd /opt/taramisu
+   mount /dev/mapper/taramisu-data /srv/taramisu
+   mkdir /srv/taramisu/docker /srv/taramisu/containerd /srv/taramisu/opt
+   umount /srv/taramisu
+   ```
+
+   Copy the header backup from `/run` (memory only) to the password manager and delete it. After every key slot change
+   (a new passphrase, a TPM slot), make a new one: an old header still opens with the key slots it contains.
+
+2. Turn off swap and crash dumps on the root disk, as they could hold memory in plain text: `swapoff -a`, remove the swap
+   line from `/etc/fstab` (on Ubuntu `/swap.img`, which can then be deleted), `systemctl disable --now apport`, and
+   `apt purge kdump-tools` (Ubuntu installs it; a kernel crash would write all memory, including the volume key, to
+   `/var/crash`). The stack needs no swap with enough memory.
+
+3. Describe the volume and the bind mounts. `noauto` and `nofail` let the host boot and accept SSH while the volume is locked:
+
+   ```text
+   # /etc/crypttab
+   taramisu-data  /dev/ubuntu-vg/taramisu-data  none  luks,noauto
+
+   # /etc/fstab
+   /dev/mapper/taramisu-data  /srv/taramisu        ext4  noauto,nofail       0  2
+   /srv/taramisu/docker       /var/lib/docker      none  bind,noauto,nofail  0  0
+   /srv/taramisu/containerd   /var/lib/containerd  none  bind,noauto,nofail  0  0
+   /srv/taramisu/opt          /opt/taramisu        none  bind,noauto,nofail  0  0
+   ```
+
+4. Let containerd, Docker and the update timer start only once their directory is mounted, so they never write to the root
+   disk. Create one drop-in per unit, for example `/etc/systemd/system/docker.service.d/encrypted-data.conf`:
+
+   ```ini
+   [Unit]
+   After=var-lib-docker.mount
+   ConditionPathIsMountPoint=/var/lib/docker
+   ```
+
+   `containerd.service` gets the same with `var-lib-containerd.mount` and `/var/lib/containerd`, and `taramisu-update.service`
+   with `opt-taramisu.mount` and `/opt/taramisu`. A unit whose directory is not mounted is skipped, not failed.
+
+5. Switch to the volume. Installing Docker already started it on the root disk; on a new host, its data there is empty and
+   can go. On a host with data, [migrate](#migrating-a-running-host) instead.
+
+   ```sh
+   systemctl daemon-reload
+   if [ -z "$(docker ps -aq)$(docker volume ls -q)" ]; then
+     systemctl stop docker.socket docker containerd
+     rm -rf /var/lib/docker/* /var/lib/containerd/*
+     systemctl start var-lib-docker.mount var-lib-containerd.mount opt-taramisu.mount
+     systemctl start containerd docker
+   else
+     echo 'Docker already has containers or volumes: migrate instead'
+   fi
+   ```
+
+6. Optional, with a virtual TPM (`systemd-cryptenroll --tpm2-device=list` shows one): let the volume open at boot. Whoever
+   can boot the VM, such as the hoster, can then open it too (see the ADR).
+
+   ```sh
+   systemd-cryptenroll --tpm2-device=auto --tpm2-pcrs= /dev/ubuntu-vg/taramisu-data
+   ```
+
+   Then replace `luks,noauto` in `/etc/crypttab` with `luks,nofail,headless=true,tpm2-device=auto`, remove `noauto` (keep
+   `nofail`) from the four lines in `/etc/fstab`, and make a new header backup. `--tpm2-pcrs=` binds the key to this TPM but
+   not to the kernel, so kernel updates do not block the boot. `headless=true` stops at once instead of waiting for a
+   passphrase if the TPM fails; the volume then stays locked and is opened as after a reboot.
+
+#### After a reboot
+
+Without a TPM, or if the TPM failed, the volume stays locked after a reboot, and with it Docker, the stack and the update
+timer. Open it over SSH:
+
+```sh
+sudo cryptsetup open /dev/ubuntu-vg/taramisu-data taramisu-data   # asks for the passphrase
+sudo systemctl start var-lib-docker.mount var-lib-containerd.mount opt-taramisu.mount
+sudo systemctl start containerd docker
+sudo systemctl restart taramisu-update.timer   # its runs since the boot were skipped
+```
+
+The containers come back by themselves (`restart: unless-stopped`).
+`findmnt /var/lib/docker /var/lib/containerd /opt/taramisu` shows the three bind mounts; `lsblk -f` shows `crypto_LUKS` below
+`taramisu-data`.
+
+Change the passphrase with `cryptsetup luksAddKey` and `cryptsetup luksKillSlot` on `/dev/ubuntu-vg/taramisu-data`, then make
+a new header backup. This keeps the volume key: if a passphrase or header backup leaked, or an admin with root access left,
+also change the volume key with `cryptsetup reencrypt /dev/ubuntu-vg/taramisu-data` (works while the volume is in use).
+With a TPM slot, wipe and enroll it again afterwards (`systemd-cryptenroll --wipe-slot=tpm2 --tpm2-device=auto --tpm2-pcrs=`),
+and make a new header backup: older ones hold the old volume key.
+
+#### Migrating a running host
+
+The stack is down while the data is copied (a few minutes for the dev VM). Follow steps 1 to 4 above, then wait for a
+running update to finish, and copy the data; the block stops at the first error, and the old directories stay as `*.plain`:
+
+```sh
+systemctl daemon-reload
+systemctl stop taramisu-update.timer
+while systemctl is-active -q taramisu-update.service; do sleep 10; done
+systemctl stop docker.socket docker containerd
+grep -E ' /(var/lib/(docker|containerd)|opt/taramisu)/' /proc/self/mounts   # must list nothing
+sh -ec '
+  mount /dev/mapper/taramisu-data /srv/taramisu
+  rsync -aHAXS --numeric-ids /var/lib/docker/ /srv/taramisu/docker/
+  rsync -aHAXS --numeric-ids /var/lib/containerd/ /srv/taramisu/containerd/
+  rsync -aHAXS --numeric-ids /opt/taramisu/ /srv/taramisu/opt/
+  umount /srv/taramisu
+  for dir in /var/lib/docker /var/lib/containerd /opt/taramisu; do mv "$dir" "$dir.plain"; mkdir "$dir"; done
+  systemctl start var-lib-docker.mount var-lib-containerd.mount opt-taramisu.mount
+  systemctl start containerd docker taramisu-update.timer
+'
+```
+
+Check that the stack is healthy and its data complete, also after a reboot and [opening the volume](#after-a-reboot). Only then
+delete the `*.plain` copies. Their content may remain in free blocks of the root disk and in copies made before (hoster
+snapshots, backups). Overwriting the free space is only best effort on a virtual disk and fills the root disk for a moment
+(`dd if=/dev/zero of=/zero bs=1M oflag=direct status=progress; sync; rm /zero`); for real data, also change the secrets in
+`iam/.env` and `storage/.env` afterwards.
+
+#### Backups
+
+Backups leave the encrypted volume, so encrypt them with [age](https://age-encryption.org) for the team's public keys while
+writing them; no plain-text dump or archive touches a disk. `recipients.txt` lists one public key per line. Post-quantum keys
+need age 1.3 or newer, which Alpine 3.24 has and Ubuntu 26.04 does not (1.2). As the service user (`taramisu`), with the
+default project name `taramisu`:
+
+```sh
+# database (the same for authentik-db with user and database authentik)
+bash -o pipefail -c 'docker exec taramisu-db-1 pg_dump -Fc -U taramisu taramisu | docker run --rm -i -v "$PWD":/out alpine:3.24 \
+  sh -c "apk add -q age && age -R /out/recipients.txt -o /out/taramisu.dump.age"'
+# object storage (stop it first, see SeaweedFS object storage)
+docker run --rm -v taramisu-storage_data:/data:ro -v "$PWD":/out alpine:3.24 \
+  sh -c 'set -o pipefail; apk add -q age && tar -C /data -cf - . | age -R /out/recipients.txt -o /out/storage.tar.age'
+```
+
+A failed command leaves an incomplete file; delete it. Anyone with the public keys can create a backup, so record a checksum
+of each one apart from it (`sha256sum *.age`, for example in the password manager) and compare it before a restore.
+Decrypt only on a machine with a private key and stream the result to the host, for example into an empty, stopped storage
+volume (if it fails, empty the volume before retrying). This needs passwordless sudo on the host, or root over SSH:
+
+```sh
+age -d -i key.txt storage.tar.age | ssh <host> sudo -u taramisu \
+  docker run --rm -i -v taramisu-storage_data:/data alpine:3.24 tar -C /data -xpf -
+```
 
 ### Host setup (once, as root)
 
@@ -518,7 +678,8 @@ docker compose --env-file iam/.env --env-file storage/.env -f deploy/compose.yam
 Copy the bucket-scoped credentials and bucket name into `backend/.env`; use `S3_ENDPOINT=http://localhost:8333`, then `make -C backend run`.
 
 **Backups:** stop `api`, `storage-init`, and `storage`, then archive the entire `${COMPOSE_PROJECT_NAME}-storage_data`
-volume, including filer metadata, preserving ownership. Keep an encrypted off-host copy alongside `storage/.env` and the image version.
+volume, including filer metadata, preserving ownership, and [encrypt it while archiving](#backups).
+Keep the off-host copy alongside an encrypted copy of `storage/.env` and the image version.
 Restore into an empty volume with storage stopped, start the same version, and verify object contents through S3.
 The `storage_config` volume is regenerated from `storage/.env`. `down` preserves volumes; `reset` deletes them.
 
