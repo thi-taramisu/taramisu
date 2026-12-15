@@ -1,3 +1,5 @@
+import { showToast } from '@/components/toast/showToast'
+import { FormSkeleton } from '@/components/loading/ContentSkeletons'
 import { useTranslation } from 'react-i18next'
 import { useState, type FormEvent } from 'react'
 import { useParams } from 'react-router-dom'
@@ -40,15 +42,18 @@ function DetailsForm({ project }: { project: Project }) {
       version,
       name: String(form.get('name') ?? ''),
       description: String(form.get('description') ?? ''),
-    }, { onSuccess: (saved) => setVersion(saved.version) })
+    }, {
+      onSuccess: (saved) => {
+        setVersion(saved.version)
+        showToast({ tone: 'success', title: t('feedback.projectSaved', { name: saved.name }) })
+      },
+    })
   }
 
   return (
-    // A change after saving hides "Saved" and an old error, so neither describes values that were not sent.
     <form
       onSubmit={handleSubmit}
       onChange={() => {
-        if (updateProject.isSuccess) updateProject.reset()
         resetFailed(updateProject)
       }}
       className="grid gap-4"
@@ -74,9 +79,6 @@ function DetailsForm({ project }: { project: Project }) {
       )}
       {canEdit && (
         <div className="flex items-center justify-end gap-3">
-          <output className="text-sm text-muted-foreground">
-            {updateProject.isSuccess ? t('ui:saved') : ''}
-          </output>
           <Button type="submit" disabled={updateProject.isPending}>
             {updateProject.isPending ? t('ui:saving') : t('ui:save')}
           </Button>
@@ -93,7 +95,7 @@ export function GeneralSettings() {
 
   return (
     <div className="grid gap-8">
-      {project.isPending && <p className="text-sm text-muted-foreground">{t('ui:loadingProject')}</p>}
+      {project.isPending && <FormSkeleton label={t('ui:loadingProject')} />}
       {/* A 404 is handled by the settings page. */}
       {project.isError && !isNotFound(project.error) && (
         <div className="flex items-center justify-between gap-2">

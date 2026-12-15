@@ -1,3 +1,5 @@
+import { useTranslation } from 'react-i18next'
+import { showToast } from '@/components/toast/showToast'
 import { useEffect, useRef } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
@@ -21,6 +23,7 @@ export function importError(error: Error | null) {
 }
 
 export function useImportProject() {
+  const { t } = useTranslation()
   const mounted = useRef(false)
   useEffect(() => {
     mounted.current = true
@@ -52,10 +55,12 @@ export function useImportProject() {
       }
       return data.id
     },
-    onSuccess: (id) => {
+    onSuccess: (id, file) => {
       void cache.invalidateQueries({ queryKey: ['project-list'] })
       void cache.invalidateQueries({ queryKey: ['search'] })
-      if (mounted.current) void navigate(`/projects/${id}`)
+      if (!mounted.current) return
+      showToast({ tone: 'success', title: t('feedback.projectImported', { name: file.name }) })
+      void navigate(`/projects/${id}`)
     },
   })
   return upload

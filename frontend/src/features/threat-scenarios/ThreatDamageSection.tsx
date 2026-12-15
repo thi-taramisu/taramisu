@@ -1,3 +1,4 @@
+import { useRelationFeedback } from '../relations/useRelationFeedback'
 import { useTranslation } from 'react-i18next'
 import type { ThreatScenario, ThreatScenarioRelations } from '../../api/models/threatScenario'
 import { useItemDamageScenarios, useSetThreatDamageLink } from '../../api/queries/items'
@@ -15,6 +16,7 @@ interface ThreatDamageSectionProps {
 /** Damage scenarios of a threat scenario on its Relations tab; new ones can be created and linked in one go. */
 export function ThreatDamageSection({ projectId, scenario, linked }: ThreatDamageSectionProps) {
   const { t } = useTranslation()
+  const feedback = useRelationFeedback()
   // Links stay within the item that owns the threat scenario.
   const itemScenarios = useItemDamageScenarios(projectId, scenario.item_definition_id)
   const link = useSetThreatDamageLink(projectId, scenario.id)
@@ -34,9 +36,8 @@ export function ThreatDamageSection({ projectId, scenario, linked }: ThreatDamag
       candidatesLoading={itemScenarios.isPending}
       candidatesError={itemScenarios.isLoadingError ? t('ui:loadItemDamageError') : undefined}
       pending={link.isPending}
-      error={link.isError ? t('ui:saveRelationError') : undefined}
-      onAdd={(id) => link.mutate({ id, linked: true })}
-      onRemove={(id) => link.mutate({ id, linked: false })}
+      onAdd={(id) => link.mutate({ id, linked: true }, feedback('linked', itemScenarios.data?.find((entry) => entry.id === id)))}
+      onRemove={(id) => link.mutate({ id, linked: false }, feedback('unlinked', linked.find((entry) => entry.id === id)))}
       renderCreateDialog={(dialog) => (
         <CreateDamageScenarioDialog
           {...dialog}

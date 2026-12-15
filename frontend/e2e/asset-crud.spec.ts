@@ -36,7 +36,7 @@ test('creates, edits and deletes an asset of a project from the backend', async 
   await page.getByRole('checkbox', { name: /Availability/ }).check()
   await page.getByLabel('Availability description').fill('No braking without the signal')
   await page.getByRole('button', { name: 'Save' }).click()
-  await expect(page.getByText('Saved.')).toBeVisible()
+  await expect(page.getByText(/^Asset .+ saved$/)).toBeVisible()
 
   // The values come back from the (stubbed) backend after a reload.
   await page.reload()

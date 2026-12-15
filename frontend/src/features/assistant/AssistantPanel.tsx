@@ -1,6 +1,6 @@
 import { useEffect, useRef, type FormEvent, type KeyboardEvent } from 'react'
 import { useLocation } from 'react-router-dom'
-import { Bot, Loader2, Plus, Send, X } from 'lucide-react'
+import { Loader2, Plus, Send, Sparkles, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
 import { cn } from '@/lib/utils'
@@ -79,7 +79,7 @@ export function AssistantPanel({ open, onClose, projectId }: { open: boolean; on
   return (
     <aside aria-label="Assistant" className="flex w-96 shrink-0 flex-col border-l bg-background">
       <div className="flex items-center gap-2 border-b px-3 py-2">
-        <Bot className="size-5 text-primary" aria-hidden />
+        <Sparkles className="size-5 text-primary" aria-hidden />
         <span className="font-medium">Assistant</span>
         <Button size="icon-sm" variant="ghost" className="ml-auto" aria-label="New conversation" onClick={startOver}>
           <Plus />
