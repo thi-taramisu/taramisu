@@ -1,0 +1,40 @@
+import { readFile } from 'node:fs/promises'
+import { expect, test } from './fixtures.js'
+
+test('uploads and downloads element files, browses the hierarchy, then deletes an attachment', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 1536, height: 1000 })
+  await page.goto('/projects/headlamp/assets/a-01')
+  const panel = page.getByRole('region', { name: 'Attachments', exact: true })
+  await expect(panel.getByText('asset-notes.txt', { exact: true })).toBeVisible()
+  await expect(panel.getByText('item-scope.txt', { exact: true })).toHaveCount(0)
+  await panel.getByLabel('Choose attachment').setInputFiles({ name: 'review-notes.txt', mimeType: 'text/plain', buffer: Buffer.from('Meeting attachment contents') })
+  await expect(panel.getByText('review-notes.txt', { exact: true })).toBeVisible()
+  const downloaded = page.waitForEvent('download')
+  await panel.getByRole('button', { name: 'Download review-notes.txt' }).click()
+  const download = await downloaded
+  expect(await readFile(await download.path(), 'utf8')).toBe('Meeting attachment contents')
+  await panel.getByRole('button', { name: 'Project tree', exact: true }).click()
+  const tree = panel.getByRole('list', { name: 'Attachments by element' })
+  await expect(tree.getByText('item-scope.txt', { exact: true })).toBeVisible()
+  await expect(tree.getByText('review-notes.txt', { exact: true })).toBeVisible()
+  await page.screenshot({ path: testInfo.outputPath('attachments-tree.png'), fullPage: true })
+  await panel.getByRole('button', { name: 'This element' }).click()
+  await panel.getByRole('button', { name: 'Delete review-notes.txt' }).click()
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Delete', exact: true }).click()
+  await expect(panel.getByText('review-notes.txt', { exact: true })).toHaveCount(0)
+  await page.getByRole('navigation', { name: 'Project elements' }).getByRole('link', { name: 'AS-2 Body control ECU firmware', exact: true }).click()
+  await expect(panel.getByText('This element has no attachments yet.')).toBeVisible()
+  await expect(panel.getByText('asset-notes.txt', { exact: true })).toHaveCount(0)
+})
+
+test('shows the attachment controls and empty state in German', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 1536, height: 1000 })
+  await page.addInitScript(() => localStorage.setItem('taramisu.language', 'de'))
+  await page.goto('/projects/headlamp/assets/a-02')
+  const panel = page.getByRole('region', { name: 'Anhänge', exact: true })
+  await expect(panel.getByText('Dieses Element hat noch keine Anhänge.')).toBeVisible()
+  await expect(panel.getByRole('button', { name: 'Datei hochladen' })).toBeVisible()
+  await panel.getByRole('button', { name: 'Projektbaum' }).click()
+  await expect(panel.getByText('item-scope.txt', { exact: true })).toBeVisible()
+  await page.screenshot({ path: testInfo.outputPath('attachments-de.png'), fullPage: true })
+})

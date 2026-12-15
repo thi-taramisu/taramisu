@@ -601,5 +601,32 @@
     "deleteRatingDescription": "This removes the saved feasibility rating. The attack path stays.",
     "deleteRatingError": "The rating could not be deleted. Please try again.",
     "unsupportedSteps": "These steps were saved in a format this view cannot edit. They are kept unchanged when you save."
+  },
+  "attachments": {
+    "mockNotice": "Mock preview: files stay in this session only and disappear on reload.",
+    "view": "Attachment view",
+    "selectedView": "This element",
+    "treeView": "Project tree",
+    "projectTree": "Attachments by element",
+    "selectedElement": "Selected: {{name}}",
+    "selectElement": "Select an element to view or upload attachments.",
+    "empty": "This element has no attachments yet.",
+    "projectEmpty": "This project has no attachments yet.",
+    "chooseFile": "Choose attachment",
+    "upload": "Upload file",
+    "uploading": "Uploading…",
+    "uploaded": "File uploaded.",
+    "uploadedBy": "Uploaded by {{name}}",
+    "currentUser": "Current user",
+    "download": "Download",
+    "downloadNamed": "Download {{name}}",
+    "delete": "Delete",
+    "deleteNamed": "Delete {{name}}",
+    "deleteTitle": "Delete “{{name}}”?",
+    "deleteHint": "The file will be removed from this element. This cannot be undone.",
+    "loadError": "Attachments could not be loaded.",
+    "uploadError": "The file could not be uploaded. Please try again.",
+    "downloadError": "The file could not be downloaded. Please try again.",
+    "deleteError": "The file could not be deleted. Please try again."
   }
 }

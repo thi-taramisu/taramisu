@@ -343,3 +343,13 @@ Focused regression checks:
 ```sh
 npm test -- src/api/attackPaths.test.ts src/features/attack-paths/BackendAttackPaths.test.tsx
 ```
+
+## Element attachments (mock, #496)
+
+The meta sidebar lists attachments of the selected element. Its project-tree view groups files by the navigation hierarchy;
+shared elements appear once under their first path. Uploads and downloads use a separate mock service, and deletion requires
+confirmation. Viewers and archived projects cannot upload or delete files.
+
+Files and their metadata stay in memory for the current app session and disappear on reload. Only the Headlamp example has
+sample text files. Nothing is uploaded to the backend or included in project export; backend integration follows in #500.
+The item definition's former Supporting files placeholder is replaced by this tab. The UI builds on the meta sidebar from #536.
