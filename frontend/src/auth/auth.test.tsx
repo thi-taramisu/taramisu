@@ -5,7 +5,9 @@ import { setupServer } from 'msw/node'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { AppHeader } from '@/components/layout/AppHeader'
+import { LanguageSelector } from '@/components/layout/LanguageSelector'
 import { AuthCallbackPage } from '@/pages/AuthCallbackPage'
+import { RequireSession } from './RequireSession'
 import { AuthProvider } from './AuthContext'
 import { i18n } from '@/i18n'
 import {
@@ -38,7 +40,7 @@ const testOidcConfig: OidcConfig = {
   authority: 'http://auth.test/auth/application/o/taramisu',
   clientId: 'taramisu',
   redirectUri: 'http://localhost/auth/callback',
-  postLogoutRedirectUri: 'http://localhost/projects',
+  postLogoutRedirectUri: 'http://localhost/signed-out',
   authorizeEndpoint: 'http://auth.test/auth/application/o/authorize/',
   tokenEndpoint: 'http://auth.test/auth/application/o/token/',
   endSessionEndpoint: 'http://auth.test/auth/application/o/taramisu/end-session/',
@@ -150,25 +152,6 @@ describe('OIDC + PKCE helpers', () => {
 })
 
 describe('AuthProvider, AppHeader, and AuthCallbackPage', () => {
-  it('signing in from the header returns to the page the user is on', async () => {
-    const user = userEvent.setup()
-    const navigateExternal = vi.fn<(url: string) => void>()
-    window.history.replaceState({}, '', '/projects/p-1/items?view=graph#risk')
-    render(
-      <MemoryRouter>
-        <AuthProvider config={testOidcConfig} onNavigateExternal={navigateExternal}>
-          <AppHeader collapsed={false} onToggleSidebar={() => {}} />
-        </AuthProvider>
-      </MemoryRouter>,
-    )
-
-    await user.click(screen.getByRole('button', { name: 'Sign in' }))
-
-    await waitFor(() => expect(navigateExternal).toHaveBeenCalledOnce())
-    expect(JSON.parse(sessionStorage.getItem('taramisu.oidc.pkce') ?? '{}').returnTo).toBe('/projects/p-1/items?view=graph#risk')
-    window.history.replaceState({}, '', '/')
-  })
-
   it('a callback tab whose code was already used carries on to the projects if the browser is signed in', async () => {
     storeLogin({ accessToken: makeFakeJwt({ sub: 'sub-1', name: 'Dev User' }), expiresAt: Date.now() + 600_000 })
     render(
@@ -176,30 +159,32 @@ describe('AuthProvider, AppHeader, and AuthCallbackPage', () => {
         <AuthProvider config={testOidcConfig} onNavigateExternal={vi.fn<(url: string) => void>()}>
           <Routes>
             <Route path="/auth/callback" element={<AuthCallbackPage />} />
-            <Route path="/projects" element={<AppHeader collapsed={false} onToggleSidebar={() => {}} />} />
+            <Route path="/projects" element={<AppHeader />} />
           </Routes>
         </AuthProvider>
       </MemoryRouter>,
     )
 
-    expect(await screen.findByText('Dev User')).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Dev User' })).toBeInTheDocument()
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
   it('passes language selector changes to each sign-in request', async () => {
     const user = userEvent.setup()
     const navigateExternal = vi.fn<(url: string) => void>()
-    render(
+    const app = (requiresSignIn: boolean) => (
       <MemoryRouter>
         <AuthProvider config={testOidcConfig} onNavigateExternal={navigateExternal}>
-          <AppHeader collapsed={false} onToggleSidebar={() => {}} />
+          {requiresSignIn ? <RequireSession /> : <LanguageSelector />}
         </AuthProvider>
-      </MemoryRouter>,
+      </MemoryRouter>
     )
+    const { rerender } = render(app(false))
 
     for (const language of ['de', 'en', 'de']) {
+      rerender(app(false))
       await user.selectOptions(screen.getByRole('combobox'), language)
-      await user.click(screen.getByRole('button', { name: language === 'de' ? 'Anmelden' : 'Sign in' }))
+      rerender(app(true))
       await waitFor(() => expect(navigateExternal).toHaveBeenCalledOnce())
       const url = new URL(navigateExternal.mock.calls[0]![0])
       expect(url.searchParams.get('ui_locales')).toBe(language)
@@ -258,7 +243,7 @@ describe('AuthProvider, AppHeader, and AuthCallbackPage', () => {
             <Route path="/auth/callback" element={<AuthCallbackPage />} />
             <Route
               path="/projects"
-              element={<AppHeader collapsed={false} onToggleSidebar={() => {}} />}
+              element={<AppHeader />}
             />
           </Routes>
         </AuthProvider>
@@ -266,7 +251,7 @@ describe('AuthProvider, AppHeader, and AuthCallbackPage', () => {
     )
 
     await waitFor(() => {
-      expect(screen.getByText('Dev User')).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Dev User' })).toBeInTheDocument()
     })
 
     // Simulate full browser page refresh (remounting the React tree from scratch)
@@ -278,21 +263,25 @@ describe('AuthProvider, AppHeader, and AuthCallbackPage', () => {
           apiBaseUrl="http://api.test"
           onNavigateExternal={navigateExternal}
         >
-          <AppHeader collapsed={false} onToggleSidebar={() => {}} />
+          <AppHeader />
         </AuthProvider>
       </MemoryRouter>,
     )
 
-    expect(screen.getByText('Dev User')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Dev User' })).toBeInTheDocument()
 
+    await user.click(screen.getByRole('button', { name: 'Dev User' }))
+    await user.click(screen.getByRole('button', { name: 'Dark' }))
+    expect(document.documentElement).toHaveClass('dark')
+    await user.click(screen.getByRole('button', { name: 'Light' }))
     const signOutBtn = screen.getByRole('button', { name: /sign out/i })
     await user.click(signOutBtn)
 
-    expect(revokedToken).toBe('rt-123')
-    expect(navigateExternal).toHaveBeenCalledWith(
+    await waitFor(() => expect(navigateExternal).toHaveBeenCalledWith(
       expect.stringContaining(testOidcConfig.endSessionEndpoint),
-    )
-    expect(screen.getByRole('button', { name: /sign in/i })).toBeInTheDocument()
+    ))
+    expect(revokedToken).toBe('rt-123')
+    expect(screen.queryByRole('button', { name: /sign in/i })).not.toBeInTheDocument()
     expect(localStorage.getItem('taramisu.oidc.login')).toBeNull()
   })
 
@@ -321,9 +310,8 @@ describe('AuthProvider, AppHeader, and AuthCallbackPage', () => {
       </MemoryRouter>,
     )
 
-    expect(screen.getByText(de
-      ? 'Der Autorisierungscode wird mit Authentik ausgetauscht.'
-      : 'Exchanging authorization code with Authentik.')).toBeInTheDocument()
+    const label = de ? 'Anmeldung wird abgeschlossen…' : 'Completing sign-in…'
+    expect(screen.getByRole('status', { name: label })).toHaveClass('sr-only')
     expect(await screen.findByRole('heading', { name: de ? 'Anmeldung fehlgeschlagen' : 'Sign-in failed' })).toBeInTheDocument()
     expect(screen.getByRole('alert')).toHaveTextContent(de
       ? 'Die Anmeldung ist fehlgeschlagen. Bitte melde dich erneut an.'
@@ -452,7 +440,7 @@ describe('AuthProvider, AppHeader, and AuthCallbackPage', () => {
       await rejectedResult.current.signOut()
     })
 
-    expect(rejectedResult.current.status).toBe('unauthenticated')
+    expect(rejectedResult.current.status).toBe('signing-out')
     expect(localStorage.getItem('taramisu.oidc.login')).toBeNull()
     expect(navigateExternal).toHaveBeenCalledWith(
       expect.stringContaining(testOidcConfig.endSessionEndpoint),
@@ -491,7 +479,7 @@ describe('AuthProvider, AppHeader, and AuthCallbackPage', () => {
     })
 
     // Local authentication must be cleared immediately, even while revocation is still pending
-    expect(hangingResult.current.status).toBe('unauthenticated')
+    expect(hangingResult.current.status).toBe('signing-out')
     expect(localStorage.getItem('taramisu.oidc.login')).toBeNull()
 
     // Fast-forward beyond the revocation timeout

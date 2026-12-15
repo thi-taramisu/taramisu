@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './fixtures.js'
 
 test('explores risk-colored paths, switches display modes and jumps to related elements', async ({ page }) => {
   await page.goto('/projects/headlamp/threat-scenarios/ts-01?view=graph')
@@ -34,7 +34,7 @@ test('new mock damage scenarios appear in the graph after creation', async ({ pa
   const dialog = page.getByRole('dialog')
   await dialog.getByLabel('Name', { exact: false }).fill('Firmware disables lighting')
   await dialog.getByRole('button', { name: 'Create & open' }).click()
-  await page.getByRole('switch', { name: 'Graph', exact: true }).click()
+  await page.getByRole('button', { name: 'Graph', exact: true }).click()
   const graph = page.getByRole('region', { name: 'Relation graph' })
   await expect(graph.getByRole('button', { name: /Damage Scenario DS-2 Firmware disables lighting, Not rated/ })).toBeVisible()
   await expect(graph.getByRole('button', { name: /Asset AS-2 Body control ECU firmware, Not rated/ })).toBeVisible()

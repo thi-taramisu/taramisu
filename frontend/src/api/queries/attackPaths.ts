@@ -1,5 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useApi } from '../ApiProvider'
+import { linkOnce } from './linkOnce'
 import { useSessionMutation } from './session'
 import type { AttackFeasibilityRatingBody, AttackPathBody, PatchAttackPathBody } from '../models/attackPath'
 import type { TreeNode } from '../models/tree'
@@ -20,16 +21,21 @@ export function useAttackPath(projectId: string, id: string) {
   return useQuery({ queryKey: key(projectId, id), queryFn: () => api.attackPaths.get(projectId, id) })
 }
 
+/** Refreshes the views after a failure too: without its links the new attack path is deleted again, which can fail. */
 export function useCreateAttackPath(projectId: string) {
   const api = useApi()
   const client = useQueryClient()
+  const invalidate = () => {
+    void client.invalidateQueries({ queryKey: ['projects', projectId] })
+    void client.invalidateQueries({ queryKey: ['search'] })
+  }
   return useSessionMutation({
     mutationFn: (body: AttackPathBody) => api.attackPaths.create(projectId, body),
     onSuccess: (path) => {
       client.setQueryData(key(projectId, path.id), path)
-      void client.invalidateQueries({ queryKey: ['projects', projectId] })
-      void client.invalidateQueries({ queryKey: ['search'] })
+      invalidate()
     },
+    onError: invalidate,
   })
 }
 
@@ -62,8 +68,13 @@ export function useDeleteAttackPath(projectId: string, id: string, version?: num
   return useSessionMutation({
     mutationFn: () => api.attackPaths.delete(projectId, id, version),
     onSuccess: async () => {
+      // An attack path without a threat scenario is listed in the "Unassigned" section of its item.
       const prune = (nodes: TreeNode[]): TreeNode[] => nodes.filter((node) => node.type !== 'attack-paths' || node.id !== id)
-        .map((node) => node.children ? { ...node, children: prune(node.children) } : node)
+        .map((node) => ({
+          ...node,
+          ...(node.children && { children: prune(node.children) }),
+          ...(node.unassigned && { unassigned: prune(node.unassigned) }),
+        }))
       client.setQueryData<TreeNode[]>(['projects', projectId, 'tree'], (tree) => tree && prune(tree))
       // Cancel this page's reads before navigating away; a late response must not restore a deleted record.
       await client.cancelQueries({ queryKey: key(projectId, id) })
@@ -74,18 +85,25 @@ export function useDeleteAttackPath(projectId: string, id: string, version?: num
   })
 }
 
-export function useAttackPathRelations(projectId: string, id: string, { enabled = true } = {}) {
+export function useAttackPathRelations(projectId: string, id: string) {
   const api = useApi()
-  return useQuery({ enabled, queryKey: [...key(projectId, id), 'relations'], queryFn: () => api.attackPaths.relations(projectId, id) })
+  return useQuery({ queryKey: [...key(projectId, id), 'relations'], queryFn: () => api.attackPaths.relations(projectId, id) })
 }
 
 export function useSetAttackPathThreatLink(projectId: string, id: string) {
   const api = useApi()
+  const client = useQueryClient()
   const saved = useSaved(projectId, [...key(projectId, id), 'relations'])
   return useSessionMutation({
     mutationFn: ({ id: threatId, linked }: { id: string; linked: boolean }) => linked
-      ? api.attackPaths.linkThreatScenario(projectId, id, threatId)
+      ? linkOnce(
+        () => api.attackPaths.linkThreatScenario(projectId, id, threatId),
+        () => api.attackPaths.relations(projectId, id),
+        (relations) => relations.threatScenarios.some((threat) => threat.id === threatId),
+      )
       : api.attackPaths.unlinkThreatScenario(projectId, id, threatId),
     onSuccess: saved,
+    // The link can be saved although reading the relations failed.
+    onError: () => client.invalidateQueries({ queryKey: ['projects', projectId] }),
   })
 }

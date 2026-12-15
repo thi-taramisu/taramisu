@@ -1,3 +1,4 @@
+import { ListSkeleton } from '@/components/loading/ContentSkeletons'
 import { useTranslation } from 'react-i18next'
 import type { UseQueryResult } from '@tanstack/react-query'
 
@@ -10,6 +11,6 @@ export function RelationsQueryStatus({ query }: { query: Pick<UseQueryResult<unk
   return query.isError ? (
     <p role="alert" className="text-sm text-destructive">{t('ui:loadRelationsError')}</p>
   ) : (
-    <output className="text-sm text-muted-foreground">{t('ui:loadingRelations')}</output>
+    <ListSkeleton label={t('ui:loadingRelations')} />
   )
 }

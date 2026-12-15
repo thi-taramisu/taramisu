@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, vi } from 'vitest'
 
 /** Run workspace tests that exercise the desktop sidebar at its docked breakpoint. */
-export function useDockedWorkspace() {
+export function setupDockedWorkspace() {
   beforeEach(() => {
     const matchMedia = window.matchMedia?.bind(window)
     vi.stubGlobal('matchMedia', (query: string) => {

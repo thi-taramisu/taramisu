@@ -6,6 +6,7 @@ import { createMockItemApi } from '@/api/mocks/mockItemApi'
 import { createMockProjectApi } from '@/api/mocks/mockProjectApi'
 import type { ProjectRole } from '@/api/models/project'
 import { deferred } from '@/test/deferred'
+import { notifications } from '@/test/notifications'
 import { renderApp } from '@/test/renderApp'
 
 const settings = '/projects/headlamp/settings'
@@ -143,7 +144,7 @@ describe('ProjectLifecycleSettings', () => {
     const dialog = await screen.findByRole('alertdialog', { name: 'Archive Headlamp System' })
     await user.click(within(dialog).getByRole('button', { name: 'Archive Project' }))
 
-    expect(await within(lifecycle).findByRole('alert')).toHaveTextContent('The change could not be saved.')
+    expect(await notifications().findByText('Could not archive “Headlamp System”. Please try again.')).toBeVisible()
     expect(within(lifecycle).getByRole('button', { name: 'Archive Project' })).toBeEnabled()
   })
 
@@ -184,12 +185,13 @@ describe('ProjectLifecycleSettings', () => {
     }
 
     await archiveWithConfirmation()
-    expect(await within(lifecycle).findByRole('alert')).toBeInTheDocument()
+    expect(await notifications().findByText('Could not archive “Headlamp System”. Please try again.')).toBeVisible()
 
     fail = false
     await archiveWithConfirmation()
 
     expect(await within(lifecycle).findByRole('button', { name: 'Unarchive Project' })).toBeInTheDocument()
-    expect(within(lifecycle).queryByRole('alert')).not.toBeInTheDocument()
+    expect(await notifications().findByText('Project “Headlamp System” archived')).toBeVisible()
+    expect(notifications().queryByText('Could not archive “Headlamp System”. Please try again.')).not.toBeInTheDocument()
   })
 })
