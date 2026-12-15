@@ -216,7 +216,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List damage scenario asset property links */
+        /**
+         * List damage scenario asset property links
+         * @description Each link names the asset of its property in asset_id and asset_name.
+         */
         get: operations["list-damage-scenario-asset-properties"];
         put?: never;
         /** Create a damage scenario asset property link */
@@ -1348,6 +1351,27 @@ export interface components {
             /** @enum {string} */
             scope_type: "ITEM" | "COMPONENT";
         };
+        ListedDamagePropertyLink: {
+            /** Format: uuid */
+            asset_cybersecurity_property_id: string;
+            /**
+             * Format: uuid
+             * @description Asset of the linked property.
+             */
+            asset_id: string;
+            /** @description Name of the asset of the linked property. */
+            asset_name: string;
+            compromise_mechanism_note: string | null;
+            /** Format: uuid */
+            damage_scenario_id: string;
+            /** Format: uuid */
+            id: string;
+            /**
+             * Format: int32
+             * @description Raised by every change; send it as If-Match to change or delete the link.
+             */
+            version: number;
+        };
         PatchItemDefinitionBody: {
             architectural_design?: string | null;
             boundary?: string | null;
@@ -1844,6 +1868,34 @@ export interface components {
              */
             version: number;
         };
+        ProjectSummary: {
+            /** Format: int64 */
+            assets: number;
+            /** Format: int64 */
+            assets_with_damage: number;
+            /** Format: int64 */
+            damages: number;
+            /** Format: int64 */
+            damages_with_threats: number;
+            /** Format: int64 */
+            items: number;
+            /** Format: int64 */
+            items_with_assets: number;
+            /**
+             * Format: int32
+             * @description Highest calculated risk score in the project, or null when no score exists.
+             */
+            max_risk: number | null;
+            /** Format: int64 */
+            threats: number;
+            /** Format: int64 */
+            threats_with_paths: number;
+            /**
+             * Format: int64
+             * @description Threat scenarios without a calculated risk value.
+             */
+            unrated: number;
+        };
         ProjectTitleImageResponse: {
             url: string;
         };
@@ -1966,8 +2018,15 @@ export interface components {
             name: string;
             /** @enum {string} */
             role: "VIEWER" | "EDITOR" | "OWNER";
+            /** @description Coverage and risk totals returned by the project list. */
+            summary?: components["schemas"]["ProjectSummary"];
             /** @description Authenticated download endpoint for the project title image */
             title_image_url?: string;
+            /**
+             * Format: date-time
+             * @description Latest recorded project activity, returned by the project list.
+             */
+            updated_at?: string;
             /**
              * Format: int32
              * @description Raised by every change of the settings; send it as If-Match to change or delete the project.
@@ -4276,7 +4335,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["DamagePropertyLink"][] | null;
+                    "application/json": components["schemas"]["ListedDamagePropertyLink"][] | null;
                 };
             };
             /** @description Unauthorized */

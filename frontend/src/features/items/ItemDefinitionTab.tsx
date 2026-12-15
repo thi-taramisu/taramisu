@@ -1,3 +1,4 @@
+import { showToast } from '@/components/toast/showToast'
 import { useTranslation } from 'react-i18next'
 import { useId, useState, type FormEvent } from 'react'
 import { Upload } from 'lucide-react'
@@ -82,7 +83,7 @@ function DefinitionForm({ item }: { item: ItemDefinition }) {
 
   function change(key: keyof FormValues, value: string) {
     setValues((prev) => ({ ...prev, [key]: value }))
-    update.reset()
+    if (!update.isPending) update.reset()
     if (key === 'name') setNameError(undefined)
   }
 
@@ -105,7 +106,8 @@ function DefinitionForm({ item }: { item: ItemDefinition }) {
       },
       {
         onSuccess: (updated) => {
-          setValues(toValues(updated))
+          showToast({ tone: 'success', title: t('feedback.itemSaved', { name: updated.name }) })
+          setValues((current) => current === values ? toValues(updated) : current)
           setSaved(toValues(updated))
           setVersion(updated.version)
         },
@@ -184,9 +186,6 @@ function DefinitionForm({ item }: { item: ItemDefinition }) {
         {canEdit && (
           <div className="flex items-center gap-3">
             <Button type="submit" disabled={!dirty || update.isPending}>{t('ui:save')}</Button>
-            <output aria-live="polite" className="text-sm text-muted-foreground">
-              {update.isSuccess && !dirty && t('ui:saved')}
-            </output>
             {update.isError && (
               <p role="alert" className="text-sm text-destructive">
                 {t(isVersionConflict(update.error) ? 'ui:recordVersionConflict' : 'ui:saveItemError')}

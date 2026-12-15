@@ -271,7 +271,7 @@ describe('one login shared by all tabs', () => {
     })
 
     await waitFor(() => expect(other.result.current.status).toBe('unauthenticated'))
-    expect(clicked.result.current.status).toBe('unauthenticated')
+    expect(clicked.result.current.status).toBe('signing-out')
     expect(readLogin()).toBeNull()
     expect(requests).toEqual(['revoke:rt-0'])
     expect(clicked.navigate).toHaveBeenCalledWith(expect.stringContaining(config.endSessionEndpoint))

@@ -3,6 +3,11 @@ import { describe, expect, it } from 'vitest'
 import { ProjectImage } from './ProjectImage'
 import { generatedProjectImage } from './projectImageSource'
 
+function tint(src: string) {
+  const svg = new DOMParser().parseFromString(decodeURIComponent(src.split(',')[1]), 'image/svg+xml')
+  return svg.querySelector('rect[opacity]')?.getAttribute('fill')
+}
+
 const project = { projectId: 'headlamp' }
 
 describe('ProjectImage', () => {
@@ -35,6 +40,8 @@ describe('generatedProjectImage', () => {
 
     expect(image).toMatch(/^data:image\/svg\+xml[;,]/)
     expect(generatedProjectImage('project-1')).toBe(image)
-    expect(generatedProjectImage('project-2')).not.toBe(image)
+    expect(tint(image)).toMatch(/^#[0-9a-f]{6}$/i)
+    expect(decodeURIComponent(image)).toContain(`color="${tint(image)}"`)
+    expect(tint(generatedProjectImage('project-2'))).not.toBe(tint(image))
   })
 })

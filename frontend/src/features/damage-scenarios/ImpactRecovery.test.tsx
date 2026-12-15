@@ -1,3 +1,4 @@
+import { notifications } from '@/test/notifications'
 import { screen, within, waitFor } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { ApiError } from '../../api/errors'
@@ -38,7 +39,7 @@ describe('impact save recovery', () => {
     expect(radio('Safety', 'Major')).toBeChecked()
     expect(radio('Financial', 'Negligible')).toBeChecked()
     await user.click(screen.getByRole('button', { name: 'Save' }))
-    expect(await screen.findByText('Saved.')).toBeVisible()
+    expect((await notifications().findAllByText(/^Impact ratings saved$/)).at(-1)).toBeVisible()
     expect(attempt).toBe(2)
   })
 
@@ -86,7 +87,7 @@ describe('impact save recovery', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled())
     expect(radio('Safety', 'Severe')).toBeChecked()
     await user.click(screen.getByRole('button', { name: 'Save' }))
-    expect(await screen.findByText('Saved.')).toBeVisible()
+    expect((await notifications().findAllByText(/^Impact ratings saved$/)).at(-1)).toBeVisible()
     expect(attempt).toBe(2)
     expect(versions).toEqual([1, 2])
   })

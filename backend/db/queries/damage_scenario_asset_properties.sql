@@ -20,8 +20,9 @@ WHERE l.id = sqlc.arg(id) AND d.item_definition_id = sqlc.arg(item_definition_id
     AND a.item_definition_id = sqlc.arg(item_definition_id);
 
 -- List links whose two references belong to the requested item, ordered by UUID and paginated.
+-- Each link names the asset of its property, so clients need not read every asset's properties.
 -- name: ListDamageScenarioAssetProperties :many
-SELECT l.* FROM damage_scenario_asset_property l
+SELECT sqlc.embed(l), a.id AS asset_id, a.name AS asset_name FROM damage_scenario_asset_property l
 JOIN damage_scenario d ON d.id = l.damage_scenario_id
 JOIN asset_cybersecurity_property p ON p.id = l.asset_cybersecurity_property_id
 JOIN asset a ON a.id = p.asset_id

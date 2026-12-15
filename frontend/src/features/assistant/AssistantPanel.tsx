@@ -1,6 +1,8 @@
 import { useEffect, useRef, type FormEvent, type KeyboardEvent } from 'react'
+import type { TFunction } from 'i18next'
+import { useTranslation } from 'react-i18next'
 import { useLocation } from 'react-router-dom'
-import { Bot, Loader2, Plus, Send, X } from 'lucide-react'
+import { Loader2, Plus, Send, Sparkles, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
 import { cn } from '@/lib/utils'
@@ -9,42 +11,34 @@ import { useAssistantConversation, type ChatEntry } from './AssistantContext'
 import { AssistantMarkdown } from './AssistantMarkdown'
 import { AssistantError } from '../../api/queries/assistant'
 
-// Both suggestions need only the project list. A question that reads every project can run into the limit of model
-// calls per question when the user has many projects.
-const SUGGESTIONS = ['Which projects do I have?', 'What is my role in each of my projects?']
-
-// In a workspace the assistant knows the open project, so it needs no project list for these.
-const PROJECT_SUGGESTIONS = ['What is this project about?', 'Which item definitions does this project have?']
-
-// Plain names for the backend's tools, so the panel does not show function names. A tool without a name here
-// is shown as UNKNOWN_TOOL_LABEL.
-const TOOL_LABELS: Record<string, string> = {
-  list_projects: 'project list',
-  get_project: 'project',
-  list_item_definitions: 'item definitions',
+// Keep backend function names out of the conversation, including tools the panel does not know yet.
+function toolLabel(name: string, t: TFunction) {
+  switch (name) {
+    case 'list_projects': return t('assistant.projectList')
+    case 'get_project': return t('assistant.project')
+    case 'list_item_definitions': return t('assistant.itemDefinitions')
+    default: return t('assistant.projectData')
+  }
 }
 
-const UNKNOWN_TOOL_LABEL = 'project data'
-
-const numberFormat = new Intl.NumberFormat('en')
-
-/** "Read: project, item definitions · 1,240 tokens in / 180 out"; parts without data are left out. */
-function answerDetails(entry: ChatEntry): string {
+function answerDetails(entry: ChatEntry, t: TFunction): string {
   const parts: string[] = []
-  const read = [...new Set((entry.toolsUsed ?? []).map((name) => TOOL_LABELS[name] ?? UNKNOWN_TOOL_LABEL))]
-  if (read.length) parts.push(`Read: ${read.join(', ')}`)
+  const read = [...new Set((entry.toolsUsed ?? []).map(name => toolLabel(name, t)))]
+  if (read.length) parts.push(t('assistant.read', { sources: read.join(', ') }))
   if (entry.usage && (entry.usage.input_tokens || entry.usage.output_tokens)) {
-    parts.push(`${numberFormat.format(entry.usage.input_tokens)} tokens in / ${numberFormat.format(entry.usage.output_tokens)} out`)
+    parts.push(t('assistant.usage', { input: entry.usage.input_tokens, output: entry.usage.output_tokens }))
   }
   return parts.join(' · ')
 }
 
-function errorText(error: Error): string {
+function errorText(error: Error, t: TFunction): string {
   if (error instanceof AssistantError) {
-    if (error.status === 429) return 'The assistant is busy. Try again in a few seconds.'
-    if (error.status === 503) return 'The assistant is not available right now.'
+    if (error.status === 401) return t('assistant.signInPrompt')
+    if (error.status === 422) return t('assistant.invalidQuestion')
+    if (error.status === 429) return t('assistant.busy')
+    if (error.status === 503) return t('assistant.unavailable')
   }
-  return error.message
+  return t('assistant.failed')
 }
 
 /**
@@ -54,6 +48,7 @@ function errorText(error: Error): string {
  * AssistantProvider, so every page that shows the panel shows the same one.
  */
 export function AssistantPanel({ open, onClose, projectId }: { open: boolean; onClose: () => void; projectId?: string }) {
+  const { t } = useTranslation()
   const { status, signIn } = useAuth()
   const { pathname } = useLocation()
   const signedIn = status === 'authenticated'
@@ -76,50 +71,58 @@ export function AssistantPanel({ open, onClose, projectId }: { open: boolean; on
 
   if (!open) return null
 
+  // Outside a workspace, keep suggestions answerable from the project list alone to limit tool calls.
+  const suggestions = projectId
+    ? [t('assistant.overview'), t('assistant.items')]
+    : [t('assistant.projects'), t('assistant.roles')]
+
   return (
-    <aside aria-label="Assistant" className="flex w-96 shrink-0 flex-col border-l bg-background">
+    <aside aria-label={t('navigation.assistant')} className="flex w-96 shrink-0 flex-col border-l bg-background">
       <div className="flex items-center gap-2 border-b px-3 py-2">
-        <Bot className="size-5 text-primary" aria-hidden />
-        <span className="font-medium">Assistant</span>
-        <Button size="icon-sm" variant="ghost" className="ml-auto" aria-label="New conversation" onClick={startOver}>
+        <Sparkles className="size-5 text-primary" aria-hidden />
+        <span className="font-medium">{t('navigation.assistant')}</span>
+        <Button size="icon-sm" variant="ghost" className="ml-auto" aria-label={t('assistant.newConversation')} onClick={startOver}>
           <Plus />
         </Button>
-        <Button size="icon-sm" variant="ghost" aria-label="Close assistant" onClick={onClose}>
+        <Button size="icon-sm" variant="ghost" aria-label={t('assistant.close')} onClick={onClose}>
           <X />
         </Button>
       </div>
 
       {!signedIn && (
         <div className="space-y-2 border-b px-3 py-3 text-sm">
-          <p className="text-muted-foreground">Sign in to ask the assistant about your projects.</p>
-          <Button size="sm" variant="outline" onClick={() => void signIn(pathname)}>Sign in</Button>
+          <p className="text-muted-foreground">{t('assistant.signInPrompt')}</p>
+          <Button size="sm" variant="outline" onClick={() => void signIn(pathname)}>{t('navigation.signIn')}</Button>
         </div>
       )}
 
       <div className="flex-1 space-y-3 overflow-y-auto p-3 text-sm" aria-live="polite">
         {signedIn && messages.length === 0 && (
           <div className="space-y-2 text-muted-foreground">
-            <p>Ask me about your projects. I can only read; I do not change anything.</p>
+            <p>{t('assistant.welcome')}</p>
             <div className="flex flex-wrap gap-1.5">
-              {(projectId ? PROJECT_SUGGESTIONS : SUGGESTIONS).map((s) => (
-                <Button key={s} size="xs" variant="outline" onClick={() => ask(s, projectId)}>{s}</Button>
+              {suggestions.map(question => (
+                <Button key={question} size="xs" variant="outline" className="h-auto max-w-full whitespace-normal py-1 text-left"
+                  onClick={() => ask(question, projectId)}>
+                  {question}
+                </Button>
               ))}
             </div>
           </div>
         )}
         {messages.map((m, i) => <Bubble key={i} entry={m} />)}
         {pending && (
-          <p className="flex items-center gap-2 text-muted-foreground"><Loader2 className="size-4 animate-spin" aria-hidden /> Thinking…</p>
+          <p className="flex items-center gap-2 text-muted-foreground"><Loader2 className="size-4 animate-spin" aria-hidden /> {t('assistant.thinking')}</p>
         )}
-        {error && <p role="alert" className="rounded-lg bg-destructive/10 p-2 text-destructive">{errorText(error)}</p>}
+        {error && <p role="alert" className="rounded-lg bg-destructive/10 p-2 text-destructive">{errorText(error, t)}</p>}
         <div ref={bottomRef} />
       </div>
 
       <form className="flex items-end gap-2 border-t p-3" onSubmit={(e: FormEvent) => { e.preventDefault(); ask(draft, projectId) }}>
         <Textarea rows={2} className="min-h-0 flex-1 resize-none" value={draft} onChange={(e) => setDraft(e.target.value)}
-          onKeyDown={onKeyDown} maxLength={4000} disabled={!signedIn} aria-label="Message to the assistant"
-          placeholder={signedIn ? 'Message… (Enter sends, Shift+Enter new line)' : 'Sign in first'} />
-        <Button type="submit" size="icon" aria-label="Send" disabled={!signedIn || !draft.trim() || pending}>
+          onKeyDown={onKeyDown} maxLength={4000} disabled={!signedIn} aria-label={t('assistant.message')}
+          placeholder={t(signedIn ? 'assistant.placeholder' : 'assistant.signInFirst')} />
+        <Button type="submit" size="icon" aria-label={t('assistant.send')} disabled={!signedIn || !draft.trim() || pending}>
           <Send />
         </Button>
       </form>
@@ -128,15 +131,17 @@ export function AssistantPanel({ open, onClose, projectId }: { open: boolean; on
 }
 
 function Bubble({ entry }: { entry: ChatEntry }) {
+  const { t } = useTranslation()
   const user = entry.role === 'user'
+  const details = user ? null : answerDetails(entry, t)
   return (
     <div className={cn('flex flex-col', user ? 'items-end' : 'items-start')}>
       <div className={cn('max-w-[85%] rounded-2xl px-3 py-2',
         user ? 'bg-primary text-primary-foreground whitespace-pre-wrap' : 'bg-muted text-foreground')}>
         {user ? entry.content : <AssistantMarkdown>{entry.content}</AssistantMarkdown>}
       </div>
-      {!user && answerDetails(entry) && (
-        <p className="mt-0.5 text-xs text-muted-foreground">{answerDetails(entry)}</p>
+      {details && (
+        <p className="mt-0.5 text-xs text-muted-foreground">{details}</p>
       )}
     </div>
   )

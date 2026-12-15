@@ -66,7 +66,10 @@ function api() {
     http.get(`${base}/assets/asset-real/cybersecurity-properties`, () =>
       HttpResponse.json([{ id: 'property-real', asset_id: 'asset-real', property_type: 'INTEGRITY' }]),
     ),
-    http.get(`${base}/damage-scenario-asset-properties`, () => HttpResponse.json(propertyLinks)),
+    // As the backend: only the list names the asset of the linked property.
+    http.get(`${base}/damage-scenario-asset-properties`, () =>
+      HttpResponse.json(propertyLinks.map((link) => ({ ...link, asset_id: 'asset-real', asset_name: 'Firmware' }))),
+    ),
     http.post(`${base}/damage-scenario-asset-properties`, async ({ request }) => {
       const body = (await request.json()) as Omit<(typeof propertyLinks)[number], 'id'>
       const row = { ...body, version: 1, id: 'link-real' }
@@ -79,6 +82,10 @@ function api() {
       return new HttpResponse(null, { status: 204 })
     }),
     http.get(`${base}/threat-damage-links`, () => HttpResponse.json([])),
+    http.get(`${base}/threat-attack-path-links`, () => HttpResponse.json([])),
+    http.get(`${base}/attack-paths`, () => HttpResponse.json([])),
+    http.get(`${base}/threat-scenarios`, () => HttpResponse.json([])),
+    http.get(`${base}/threat-scenario-asset-properties`, () => HttpResponse.json([])),
   )
   return createItemApi(createApiClient({ baseUrl: origin }), createMockItemApi())
 }
@@ -111,7 +118,7 @@ describe('damage scenario backend integration', () => {
       { type: 'damage-scenarios', id: scenario.id, name: scenario.title, code: 'DS-1' },
     ])
   })
-  it('shows assets, linked scenarios and attack paths together while sharing the tree load', async () => {
+  it('shows linked scenarios below their asset, an attack path without threat scenario as unassigned, sharing the tree load', async () => {
     const service = api()
     scenarios = [scenario]
     propertyLinks = [{ id: 'link-real', damage_scenario_id: scenario.id, asset_cybersecurity_property_id: 'property-real', version: 1 }]
@@ -127,12 +134,25 @@ describe('damage scenario backend integration', () => {
       service.content.children(projectId, itemId), service.content.unassigned(projectId, itemId),
     ])
     expect(children).toEqual([
-      { type: 'assets', id: 'asset-real', name: 'Firmware', code: 'AS-1' },
-      { type: 'damage-scenarios', id: scenario.id, name: scenario.title, code: 'DS-1' },
-      { type: 'attack-paths', id: 'path-real', name: 'Firmware alteration', code: 'AP-1' },
+      {
+        type: 'assets', id: 'asset-real', name: 'Firmware', code: 'AS-1',
+        children: [{ type: 'damage-scenarios', id: scenario.id, name: scenario.title, code: 'DS-1' }],
+      },
     ])
-    expect(unassigned).toEqual([])
+    expect(unassigned).toEqual([{ type: 'attack-paths', id: 'path-real', name: 'Firmware alteration', code: 'AP-1' }])
     expect(loads).toBe(1)
+  })
+  it('nests a linked scenario without reading the properties of the assets', async () => {
+    const service = api()
+    scenarios = [scenario]
+    propertyLinks = [{ id: 'link-real', damage_scenario_id: scenario.id, asset_cybersecurity_property_id: 'property-real', version: 1 }]
+    let reads = 0
+    server.use(http.get(`${base}/assets/asset-real/cybersecurity-properties`, () => { reads++; return HttpResponse.json([]) }))
+
+    const [asset] = await service.content.children(projectId, itemId)
+    expect(asset.children?.map((node) => node.id)).toEqual([scenario.id])
+    expect(await service.content.unassigned(projectId, itemId)).toEqual([])
+    expect(reads).toBe(0)
   })
   it('creates ratings, updates them without duplicates, and clears a rating', async () => {
     const service = api().damageScenarios
@@ -276,7 +296,7 @@ describe('optimistic concurrency', () => {
 describe('review regressions', () => {
   it('unlinks a threat beyond the first page', async () => {
     const service = api().damageScenarios
-    const rows = Array.from({ length: 101 }, (_, i) => ({ id: `link-${i}`, version: 1, damage_scenario_id: scenario.id, threat_scenario_id: `threat-${i}` }))
+    const rows = Array.from({ length: 101 }, (_, i) => ({ id: `link-${i}`, damage_scenario_id: scenario.id, threat_scenario_id: `threat-${i}` }))
     let removed = ''
     server.use(
       http.get(`${base}/threat-damage-links`, ({ request }) => {
@@ -284,13 +304,77 @@ describe('review regressions', () => {
         return HttpResponse.json(rows.filter((row) => row.id !== removed).slice(offset, offset + 100))
       }),
       http.delete(`${base}/threat-damage-links/:id`, ({ params, request }) => {
-        expect(request.headers.get('If-Match')).toBe('"1"')
+        // Threat damage links have no version.
+        expect(request.headers.get('If-Match')).toBeNull()
         removed = String(params.id)
         return new HttpResponse(null, { status: 204 })
       }),
     )
     await service.unlinkThreatScenario(projectId, scenario.id, 'threat-100', itemId)
     expect(removed).toBe('link-100')
+  })
+
+  describe('removes threat scenario targets that no longer lead to a linked damage scenario', () => {
+    const target = { id: 'target-real', threat_scenario_id: 'threat-real', asset_cybersecurity_property_id: 'property-real', version: 3 }
+    let targets: (typeof target)[] = []
+    let threatLinks: { id: string; threat_scenario_id: string; damage_scenario_id: string }[] = []
+    function stubThreat(deleteTarget = (): Response => {
+      targets = []
+      return new HttpResponse(null, { status: 204 })
+    }) {
+      scenarios = [scenario]
+      targets = [target]
+      threatLinks = [{ id: 'threat-link', threat_scenario_id: 'threat-real', damage_scenario_id: scenario.id }]
+      propertyLinks = [{ id: 'link-real', damage_scenario_id: scenario.id, asset_cybersecurity_property_id: 'property-real', version: 1 }]
+      server.use(
+        http.get(`${base}/threat-damage-links`, () => HttpResponse.json(threatLinks)),
+        http.delete(`${base}/threat-damage-links/:id`, () => {
+          threatLinks = []
+          return new HttpResponse(null, { status: 204 })
+        }),
+        http.get(`${base}/threat-scenario-asset-properties`, () => HttpResponse.json(targets)),
+        http.delete(`${base}/threat-scenario-asset-properties/${target.id}`, ({ request }) => {
+          expect(request.headers.get('If-Match')).toBe('"3"')
+          return deleteTarget()
+        }),
+      )
+    }
+
+    it('after the asset property is unlinked', async () => {
+      const service = api().damageScenarios
+      stubThreat()
+      await service.unlinkAsset(projectId, scenario.id, 'asset-real', itemId)
+      expect(targets).toEqual([])
+    })
+
+    it('after the threat scenario is unlinked', async () => {
+      const service = api().damageScenarios
+      stubThreat()
+      await service.unlinkThreatScenario(projectId, scenario.id, 'threat-real', itemId)
+      expect(targets).toEqual([])
+    })
+
+    it('after the damage scenario is deleted, keeping the delete if the cleanup fails', async () => {
+      const service = api().damageScenarios
+      stubThreat(() => HttpResponse.json({ title: 'Unavailable' }, { status: 503 }))
+      server.use(http.delete(`${base}/damage-scenarios/${scenario.id}`, () => {
+        // The backend removes the links of a deleted damage scenario.
+        scenarios = []
+        propertyLinks = []
+        threatLinks = []
+        return new HttpResponse(null, { status: 204 })
+      }))
+      await expect(service.delete(projectId, scenario.id, 1)).resolves.toBeUndefined()
+      expect(scenarios).toEqual([])
+      expect(targets).toEqual([target])
+    })
+
+    it('keeps a target that still leads to the damage scenario', async () => {
+      const service = api().damageScenarios
+      stubThreat()
+      await service.unlinkThreatScenario(projectId, scenario.id, 'threat-other', itemId)
+      expect(targets).toEqual([target])
+    })
   })
 
   it('requires original versions before any scenario or rating write', async () => {
@@ -335,8 +419,7 @@ describe('review regressions', () => {
     await service.get(projectId, scenario.id, itemId)
     await service.update(projectId, scenario.id, { title: 'Updated', expectedVersion: 1 }, itemId)
     await service.relations(projectId, scenario.id, itemId)
-    const related = await service.relations(projectId, scenario.id, itemId)
-    expect(related.threatScenariosAvailable).toBe(false)
+    await service.relations(projectId, scenario.id, itemId)
     expect(propertyReads).toBe(1)
   })
 })

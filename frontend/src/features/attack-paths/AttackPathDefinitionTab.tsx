@@ -1,3 +1,4 @@
+import { showToast } from '@/components/toast/showToast'
 import { useTranslation } from 'react-i18next'
 import { useId, useState, type FormEvent } from 'react'
 import { useParams } from 'react-router-dom'
@@ -88,6 +89,7 @@ function DefinitionForm({ projectId, path }: { projectId: string; path: AttackPa
       {
         // Takes over the saved values only where nothing was edited while saving.
         onSuccess: (updated) => {
+          showToast({ tone: 'success', title: t('feedback.attackSaved', { name: updated.title }) })
           setValues((current) => (current === values ? toValues(updated) : current))
           setSteps((current) => (current === steps ? toDrafts(updated.attack_steps_and_weaknesses) : current))
           setSaved(updated)
@@ -158,9 +160,6 @@ function DefinitionForm({ projectId, path }: { projectId: string; path: AttackPa
       {canEdit && (
         <div className="flex items-center gap-3">
           <Button type="submit" disabled={!dirty || update.isPending}>{t('ui:save')}</Button>
-          <output aria-live="polite" className="text-sm text-muted-foreground">
-            {update.isSuccess && !dirty && t('ui:saved')}
-          </output>
           {update.isError && (
             <p role="alert" className="text-sm text-destructive">{t(isVersionConflict(update.error) ? 'ui:attackPathApi.conflict' : 'ui:theAttackPathCouldNotBeSavedPleaseTryAgain')}</p>
           )}

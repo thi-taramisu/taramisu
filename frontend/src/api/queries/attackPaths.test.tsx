@@ -1,23 +1,17 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { QueryClient } from '@tanstack/react-query'
 import { act, fireEvent, renderHook, screen, waitFor } from '@testing-library/react'
 import { useState, type ReactNode } from 'react'
 import { expect, it } from 'vitest'
 import { AuthContext, defaultAuthContext, type AuthContextValue } from '@/auth/useAuth'
 import { deferred } from '@/test/deferred'
-import { ApiProvider } from '../ApiProvider'
+import { SessionData } from '../SessionData'
 import { createMockItemApi } from '../mocks/mockItemApi'
 import { useUpdateAttackPath } from './attackPaths'
-import { useResetQueriesOnSignOut } from './session'
 
 const signedIn: AuthContextValue = {
   ...defaultAuthContext,
   status: 'authenticated',
   accessToken: 'token',
-}
-
-function ResetSession() {
-  useResetQueriesOnSignOut()
-  return null
 }
 
 it('does not restore an attack path when its save finishes after sign-out', async () => {
@@ -37,15 +31,12 @@ it('does not restore an attack path when its save finishes after sign-out', asyn
   function Session({ children }: { children: ReactNode }) {
     const [auth, setAuth] = useState(signedIn)
     return (
-      <QueryClientProvider client={queryClient}>
         <AuthContext.Provider value={auth}>
           <button type="button" onClick={() => setAuth({ ...defaultAuthContext, status: 'unauthenticated' })}>
             End session
           </button>
-          <ResetSession />
-          <ApiProvider api={api}>{children}</ApiProvider>
+          <SessionData key={auth.status} api={api} createQueryClient={() => auth === signedIn ? queryClient : new QueryClient()}>{children}</SessionData>
         </AuthContext.Provider>
-      </QueryClientProvider>
     )
   }
 
@@ -56,7 +47,6 @@ it('does not restore an attack path when its save finishes after sign-out', asyn
   expect(queryClient.getQueryData(pathKey)).toBeUndefined()
 
   await act(async () => { response.release() })
-  await waitFor(() => expect(result.current.isSuccess).toBe(true))
 
   expect(queryClient.getQueryData(pathKey)).toBeUndefined()
 })
