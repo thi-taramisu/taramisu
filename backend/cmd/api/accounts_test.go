@@ -14,45 +14,55 @@ import (
 )
 
 type fakeAccountDirectory struct {
-	subjects []string
-	err      error
+	subjects  []string
+	groups    []string
+	err       error
+	groupsErr error
 }
 
 func (f *fakeAccountDirectory) ListUserSubjects(context.Context) ([]string, error) {
 	return f.subjects, f.err
 }
 
+func (f *fakeAccountDirectory) ListGroupIDs(context.Context) ([]string, error) {
+	return f.groups, f.groupsErr
+}
+
 type fakeAccountSyncer struct {
 	called  bool
 	present []string
+	groups  []string
 	cutoff  time.Time
 	result  db.AccountSync
 	err     error
 }
 
-func (f *fakeAccountSyncer) SyncAccounts(_ context.Context, present []string, cutoff pgtype.Timestamptz) (db.AccountSync, error) {
-	f.called, f.present, f.cutoff = true, present, cutoff.Time
+func (f *fakeAccountSyncer) SyncAccounts(_ context.Context, present, groups []string, cutoff pgtype.Timestamptz) (db.AccountSync, error) {
+	f.called, f.present, f.groups, f.cutoff = true, present, groups, cutoff.Time
 	return f.result, f.err
 }
 
 func TestSyncAccountsPassesTheListAndConfirmationDelay(t *testing.T) {
-	directory := &fakeAccountDirectory{subjects: []string{"alice", "bob"}}
+	directory := &fakeAccountDirectory{subjects: []string{"alice", "bob"}, groups: []string{"team"}}
 	ownerless := pgtype.UUID{Bytes: [16]byte{0x47, 0x50}, Valid: true}
-	store := &fakeAccountSyncer{result: db.AccountSync{Locked: true, Deleted: []pgtype.UUID{{Bytes: [16]byte{0x47, 0x51}, Valid: true}}, Ownerless: []pgtype.UUID{ownerless}}}
+	group := pgtype.UUID{Bytes: [16]byte{0x55, 0x10}, Valid: true}
+	store := &fakeAccountSyncer{result: db.AccountSync{Locked: true, Deleted: []pgtype.UUID{{Bytes: [16]byte{0x47, 0x51}, Valid: true}},
+		Ownerless: []pgtype.UUID{ownerless}, DeletedGroups: []pgtype.UUID{group}}}
 	start := time.Now()
 	logLines := captureLogLines(t, func() {
 		if err := syncAccounts(directory, store, 30*time.Minute)(t.Context()); err != nil {
 			t.Fatal(err)
 		}
 	})
-	if !reflect.DeepEqual(store.present, directory.subjects) {
-		t.Errorf("present = %v, want %v", store.present, directory.subjects)
+	if !reflect.DeepEqual(store.present, directory.subjects) || !reflect.DeepEqual(store.groups, directory.groups) {
+		t.Errorf("present = %v and %v, want %v and %v", store.present, store.groups, directory.subjects, directory.groups)
 	}
 	if want := start.Add(-30 * time.Minute); store.cutoff.Before(want.Add(-time.Second)) || store.cutoff.After(want.Add(time.Second)) {
 		t.Errorf("cutoff = %v, want about %v", store.cutoff, want)
 	}
-	if !strings.Contains(logLines, "deleted accounts removed") || !strings.Contains(logLines, ownerless.String()) {
-		t.Errorf("log = %s, want the removed accounts and the project without Owner", logLines)
+	if !strings.Contains(logLines, "deleted accounts removed") || !strings.Contains(logLines, ownerless.String()) ||
+		!strings.Contains(logLines, "deleted groups removed") || !strings.Contains(logLines, group.String()) {
+		t.Errorf("log = %s, want the removed accounts and groups and the project without Owner", logLines)
 	}
 }
 
@@ -63,6 +73,7 @@ func TestSyncAccountsChangesNothingWithoutAList(t *testing.T) {
 	}{
 		{"Authentik unavailable", &fakeAccountDirectory{err: errors.New("connection refused")}},
 		{"empty list", &fakeAccountDirectory{subjects: []string{}}},
+		{"groups unavailable", &fakeAccountDirectory{subjects: []string{"alice"}, groupsErr: errors.New("connection refused")}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			store := &fakeAccountSyncer{}
@@ -73,6 +84,16 @@ func TestSyncAccountsChangesNothingWithoutAList(t *testing.T) {
 				t.Fatal("the store was called without a complete list")
 			}
 		})
+	}
+	// Groups that Authentik does not list at all are left alone, and the operator is warned.
+	skipped := &fakeAccountSyncer{result: db.AccountSync{Locked: true, GroupsSkipped: true}}
+	logLines := captureLogLines(t, func() {
+		if err := syncAccounts(&fakeAccountDirectory{subjects: []string{"alice"}}, skipped, time.Minute)(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+	})
+	if !strings.Contains(logLines, "groups were left unchanged") {
+		t.Errorf("log = %s, want a warning about the skipped groups", logLines)
 	}
 	store := &fakeAccountSyncer{err: db.ErrNoKnownAccounts}
 	if err := syncAccounts(&fakeAccountDirectory{subjects: []string{"stranger"}}, store, time.Minute)(t.Context()); !errors.Is(err, db.ErrNoKnownAccounts) {

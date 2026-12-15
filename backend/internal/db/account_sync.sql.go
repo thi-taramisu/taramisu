@@ -11,6 +11,19 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const clearPresentIAMGroups = `-- name: ClearPresentIAMGroups :execrows
+UPDATE iam_group SET missing_since = NULL
+WHERE missing_since IS NOT NULL AND external_iam_group_id = ANY($1::text[])
+`
+
+func (q *Queries) ClearPresentIAMGroups(ctx context.Context, present []string) (int64, error) {
+	result, err := q.db.Exec(ctx, clearPresentIAMGroups, present)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const clearPresentIAMUsers = `-- name: ClearPresentIAMUsers :execrows
 UPDATE iam_user SET missing_since = NULL
 WHERE missing_since IS NOT NULL AND external_iam_sub = ANY($1::text[])
@@ -23,6 +36,28 @@ func (q *Queries) ClearPresentIAMUsers(ctx context.Context, present []string) (i
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const countPresentIAMGroups = `-- name: CountPresentIAMGroups :one
+
+SELECT count(*) FILTER (WHERE external_iam_group_id = ANY($1::text[]))::bigint AS present,
+       count(*)::bigint AS total
+FROM iam_group
+`
+
+type CountPresentIAMGroupsRow struct {
+	Present int64
+	Total   int64
+}
+
+// Groups: present is the list of every Authentik group's ID. Deleting a group also deletes its role
+// assignments. Group Owners do not count as Owners, so no project loses its Owner this way.
+// How many of the known groups Authentik still lists; the sync leaves groups alone if it lists none.
+func (q *Queries) CountPresentIAMGroups(ctx context.Context, present []string) (CountPresentIAMGroupsRow, error) {
+	row := q.db.QueryRow(ctx, countPresentIAMGroups, present)
+	var i CountPresentIAMGroupsRow
+	err := row.Scan(&i.Present, &i.Total)
+	return i, err
 }
 
 const countPresentIAMUsers = `-- name: CountPresentIAMUsers :one
@@ -44,6 +79,18 @@ func (q *Queries) CountPresentIAMUsers(ctx context.Context, present []string) (C
 	return i, err
 }
 
+const deleteIAMGroups = `-- name: DeleteIAMGroups :execrows
+DELETE FROM iam_group WHERE id = ANY($1::uuid[])
+`
+
+func (q *Queries) DeleteIAMGroups(ctx context.Context, groupIds []pgtype.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteIAMGroups, groupIds)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const deleteIAMUsers = `-- name: DeleteIAMUsers :execrows
 DELETE FROM iam_user WHERE id = ANY($1::uuid[])
 `
@@ -56,6 +103,38 @@ func (q *Queries) DeleteIAMUsers(ctx context.Context, userIds []pgtype.UUID) (in
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const listDeletedIAMGroups = `-- name: ListDeletedIAMGroups :many
+SELECT id FROM iam_group
+WHERE missing_since <= $1::timestamptz AND NOT (external_iam_group_id = ANY($2::text[]))
+ORDER BY id
+`
+
+type ListDeletedIAMGroupsParams struct {
+	Cutoff  pgtype.Timestamptz
+	Present []string
+}
+
+// Groups that were already missing before cutoff and are still missing: they were deleted.
+func (q *Queries) ListDeletedIAMGroups(ctx context.Context, arg ListDeletedIAMGroupsParams) ([]pgtype.UUID, error) {
+	rows, err := q.db.Query(ctx, listDeletedIAMGroups, arg.Cutoff, arg.Present)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []pgtype.UUID
+	for rows.Next() {
+		var id pgtype.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listDeletedIAMUsers = `-- name: ListDeletedIAMUsers :many
@@ -144,6 +223,19 @@ func (q *Queries) ListProjectsWithoutUserOwner(ctx context.Context, projectIds [
 		return nil, err
 	}
 	return items, nil
+}
+
+const markMissingIAMGroups = `-- name: MarkMissingIAMGroups :execrows
+UPDATE iam_group SET missing_since = now()
+WHERE missing_since IS NULL AND NOT (external_iam_group_id = ANY($1::text[]))
+`
+
+func (q *Queries) MarkMissingIAMGroups(ctx context.Context, present []string) (int64, error) {
+	result, err := q.db.Exec(ctx, markMissingIAMGroups, present)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const markMissingIAMUsers = `-- name: MarkMissingIAMUsers :execrows

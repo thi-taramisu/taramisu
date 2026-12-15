@@ -86,13 +86,14 @@ func TestAccountSyncPostgres(t *testing.T) {
 		t.Fatal(err)
 	}
 	listed := func(subjects ...string) []string { return append(subjects, others...) }
+	groups := allGroups(ctx, t, tx)
 	// now() is the start of the test transaction, so a cutoff before it confirms nothing and a cutoff
 	// after it confirms every mark.
 	early := pgtype.Timestamptz{Time: time.Now().Add(-time.Hour), Valid: true}
 	later := pgtype.Timestamptz{Time: time.Now().Add(time.Hour), Valid: true}
 	sync := func(present []string, cutoff pgtype.Timestamptz) db.AccountSync {
 		t.Helper()
-		result, err := store.SyncAccounts(ctx, present, cutoff)
+		result, err := store.SyncAccounts(ctx, present, groups, cutoff)
 		if err != nil || !result.Locked {
 			t.Fatalf("sync = %+v, %v", result, err)
 		}
@@ -116,7 +117,7 @@ func TestAccountSyncPostgres(t *testing.T) {
 	}
 
 	// A list that shares no user with the database is refused and changes nothing.
-	if _, err := store.SyncAccounts(ctx, []string{"someone-else"}, later); !errors.Is(err, db.ErrNoKnownAccounts) {
+	if _, err := store.SyncAccounts(ctx, []string{"someone-else"}, groups, later); !errors.Is(err, db.ErrNoKnownAccounts) {
 		t.Fatalf("sync with a foreign list: %v, want ErrNoKnownAccounts", err)
 	}
 
@@ -165,4 +166,138 @@ func TestAccountSyncPostgres(t *testing.T) {
 	if !exists(carol) {
 		t.Fatal("carol was deleted after a gap in a single list")
 	}
+}
+
+// TestGroupSyncPostgres follows a group that an administrator deletes in Authentik: the sync first
+// only notes that it is missing, then deletes it with its role assignments. Groups that Authentik
+// still lists are kept, also after a gap in a single list, and a group list without any of the known
+// groups leaves groups unchanged.
+func TestGroupSyncPostgres(t *testing.T) {
+	url := os.Getenv("TEST_DATABASE_URL")
+	if url == "" {
+		t.Skip("set TEST_DATABASE_URL to run against a migrated PostgreSQL database")
+	}
+	ctx := context.Background()
+	pool, err := pgxpool.New(ctx, url)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Close()
+	tx, err := pool.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		if err := tx.Rollback(ctx); err != nil && !errors.Is(err, pgx.ErrTxClosed) {
+			t.Error(err)
+		}
+	}()
+	store := db.NewStore(tx)
+	owner, err := store.UpsertIAMUser(ctx, "group-sync-owner")
+	if err != nil {
+		t.Fatal(err)
+	}
+	project, err := store.CreateTaraProject(ctx, db.CreateTaraProjectParams{Name: "Groups", OwnerID: mustUUID(owner)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	group := func(external string, role string) pgtype.UUID {
+		t.Helper()
+		id, err := store.UpsertIAMGroup(ctx, external)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := tx.Exec(ctx, `INSERT INTO project_role_assignment (tara_project_id, group_id, project_role) VALUES ($1, $2, $3)`,
+			project.ID, id, role); err != nil {
+			t.Fatal(err)
+		}
+		return id
+	}
+	// The team is deleted in Authentik; the reviewers miss from one list only, and the designers are
+	// always listed. All have a role in the project, the team even as Owner, which does not count for
+	// the project's Owner.
+	team, reviewers := group("group-sync-team", "OWNER"), group("group-sync-reviewers", "VIEWER")
+	group("group-sync-designers", "EDITOR")
+
+	// Every other user and group in the database stays listed, so that only these take part.
+	rows, err := tx.Query(ctx, `SELECT external_iam_sub FROM iam_user`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	users, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		t.Fatal(err)
+	}
+	others := allGroups(ctx, t, tx)
+	var listed []string
+	for _, g := range others {
+		if !strings.HasPrefix(g, "group-sync-") {
+			listed = append(listed, g)
+		}
+	}
+	withGroups := func(groups ...string) []string { return append(append(groups, "group-sync-designers"), listed...) }
+	early := pgtype.Timestamptz{Time: time.Now().Add(-time.Hour), Valid: true}
+	later := pgtype.Timestamptz{Time: time.Now().Add(time.Hour), Valid: true}
+	sync := func(groups []string, cutoff pgtype.Timestamptz) db.AccountSync {
+		t.Helper()
+		result, err := store.SyncAccounts(ctx, users, groups, cutoff)
+		if err != nil || !result.Locked {
+			t.Fatalf("sync = %+v, %v", result, err)
+		}
+		return result
+	}
+	assignments := func(id pgtype.UUID) int {
+		t.Helper()
+		var n int
+		if err := tx.QueryRow(ctx, `SELECT count(*) FROM project_role_assignment WHERE group_id = $1`, id).Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+
+	// A group list without any of the known groups, for example because the API token lost the
+	// permission to read groups, leaves groups unchanged.
+	if got := sync([]string{}, later); !got.GroupsSkipped || got.MarkedGroups != 0 || len(got.DeletedGroups) != 0 {
+		t.Fatalf("sync with an empty group list = %+v, want groups skipped", got)
+	}
+
+	// The first run only notes the team as missing.
+	if got := sync(withGroups("group-sync-reviewers"), early); len(got.DeletedGroups) != 0 || got.MarkedGroups != 1 {
+		t.Fatalf("first run = %+v, want the team marked and nothing deleted", got)
+	}
+	if assignments(team) != 1 {
+		t.Fatal("the first run removed the team's role")
+	}
+
+	// A later run still misses the team and deletes it with its role; the project keeps its Owner.
+	got := sync(withGroups("group-sync-reviewers"), later)
+	if !reflect.DeepEqual(got.DeletedGroups, []pgtype.UUID{team}) || len(got.Ownerless) != 0 {
+		t.Fatalf("second run = %+v, want the team deleted and no project without Owner", got)
+	}
+	if assignments(team) != 0 || assignments(reviewers) != 1 {
+		t.Fatal("the team's role remains, or the reviewers lost theirs")
+	}
+
+	// A gap in one list only marks the reviewers; they are listed again before the next run and stay.
+	sync(withGroups(), early)
+	if got := sync(withGroups("group-sync-reviewers"), later); len(got.DeletedGroups) != 0 || got.ClearedGroups != 1 {
+		t.Fatalf("run after the gap = %+v, want the reviewers' mark cleared and nothing deleted", got)
+	}
+	if assignments(reviewers) != 1 {
+		t.Fatal("the reviewers were removed after a gap in a single list")
+	}
+}
+
+// allGroups returns the Authentik IDs of every group in the database.
+func allGroups(ctx context.Context, t *testing.T, tx pgx.Tx) []string {
+	t.Helper()
+	rows, err := tx.Query(ctx, `SELECT external_iam_group_id FROM iam_group`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	groups, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		t.Fatal(err)
+	}
+	return groups
 }
