@@ -47,7 +47,8 @@ test('links a damage scenario to a threat scenario of a project from the backend
   await damage.getByRole('button', { name: 'Add Damage Scenario' }).click()
   await page.getByRole('dialog', { name: 'Add Damage Scenario' }).getByRole('button', { name: /DS-1 Loss of braking/ }).click()
   await expect(damage.getByRole('link', { name: 'Loss of braking' })).toBeVisible()
-  await expect(breadcrumbs.getByText('Unassigned')).toHaveCount(0)
+  // The damage scenario has no asset, so it stays unassigned and the threat scenario is listed below it.
+  await expect(breadcrumbs.getByRole('listitem')).toContainText(['Brake controller', 'Unassigned', 'DS-1 Loss of braking', 'TS-1 Forged brake pressure'])
 
   // The link comes back from the (stubbed) backend after a reload and counts for the risks.
   await page.reload()
@@ -59,6 +60,7 @@ test('links a damage scenario to a threat scenario of a project from the backend
   await damage.getByRole('button', { name: /^Remove link to DS-1/ }).click()
   await page.getByRole('alertdialog').getByRole('button', { name: 'Remove link' }).click()
   await expect(damage.getByRole('link', { name: 'Loss of braking' })).toHaveCount(0)
+  await expect(breadcrumbs.getByRole('listitem')).toHaveCount(3)
   await expect(breadcrumbs.getByText('Unassigned')).toBeVisible()
   await page.reload()
   await expect(damage.getByText('No damage scenarios linked yet.')).toBeVisible()
