@@ -1,3 +1,5 @@
+import { createMockAttachments } from './mocks/mockAttachments'
+import type { AttachmentService } from './models/attachment'
 import { createContext, useContext, useMemo, type ReactNode } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { createApiClient, type ApiClient } from './client'
@@ -21,6 +23,7 @@ import { useAuth } from '@/auth/useAuth'
  * project stays mocked. Tests pass mocks through `api`.
  */
 export interface Api {
+  attachments: AttachmentService
   client: ApiClient
   projects: ProjectService
   search: SearchService
@@ -45,6 +48,7 @@ export function ApiProvider({
   const { getAccessToken, recoverSession, status } = useAuth()
   const queryClient = useQueryClient()
   // Created once, so the mocked parts of the projects survive a new client.
+  const defaultAttachments = useMemo(() => createMockAttachments(), [])
   const defaultMocks = useMemo(() => createMockItemApi(createExampleProjectApi()), [])
   const projectMocks = useMemo(
     () => ({ extras: createMockProjectExtras(), example: defaultMocks.projects }),
@@ -81,6 +85,7 @@ export function ApiProvider({
   const value = useMemo<Api>(
     () => ({
       client,
+      attachments: api?.attachments ?? defaultAttachments,
       projects,
       search,
       items: api?.items ?? defaultItems.items,
@@ -90,7 +95,7 @@ export function ApiProvider({
       threatScenarios: api?.threatScenarios ?? defaultItems.threatScenarios,
       attackPaths: api?.attackPaths ?? defaultItems.attackPaths,
     }),
-    [api?.assets, api?.attackPaths, api?.content, api?.damageScenarios, api?.items, api?.threatScenarios, client, defaultItems, projects, search],
+    [api?.attachments, defaultAttachments, api?.assets, api?.attackPaths, api?.content, api?.damageScenarios, api?.items, api?.threatScenarios, client, defaultItems, projects, search],
   )
 
   return <ApiContext.Provider value={value}>{children}</ApiContext.Provider>

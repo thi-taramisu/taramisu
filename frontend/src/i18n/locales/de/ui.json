@@ -601,5 +601,32 @@
     "deleteRatingDescription": "Die gespeicherte Machbarkeitsbewertung wird entfernt. Der Angriffspfad bleibt erhalten.",
     "deleteRatingError": "Die Bewertung konnte nicht gelöscht werden. Bitte versuche es erneut.",
     "unsupportedSteps": "Diese Schritte liegen in einem Format vor, das diese Ansicht nicht bearbeiten kann. Beim Speichern bleiben sie unverändert."
+  },
+  "attachments": {
+    "mockNotice": "Mock-Vorschau: Dateien bleiben nur in dieser Sitzung und gehen beim Neuladen verloren.",
+    "view": "Anhangsansicht",
+    "selectedView": "Dieses Element",
+    "treeView": "Projektbaum",
+    "projectTree": "Anhänge nach Element",
+    "selectedElement": "Ausgewählt: {{name}}",
+    "selectElement": "Wähle ein Element, um Anhänge anzusehen oder hochzuladen.",
+    "empty": "Dieses Element hat noch keine Anhänge.",
+    "projectEmpty": "Dieses Projekt hat noch keine Anhänge.",
+    "chooseFile": "Anhang auswählen",
+    "upload": "Datei hochladen",
+    "uploading": "Wird hochgeladen…",
+    "uploaded": "Datei hochgeladen.",
+    "uploadedBy": "Hochgeladen von {{name}}",
+    "currentUser": "Aktueller Benutzer",
+    "download": "Herunterladen",
+    "downloadNamed": "{{name}} herunterladen",
+    "delete": "Löschen",
+    "deleteNamed": "{{name}} löschen",
+    "deleteTitle": "„{{name}}“ löschen?",
+    "deleteHint": "Die Datei wird von diesem Element entfernt. Dies kann nicht rückgängig gemacht werden.",
+    "loadError": "Anhänge konnten nicht geladen werden.",
+    "uploadError": "Die Datei konnte nicht hochgeladen werden. Bitte versuche es erneut.",
+    "downloadError": "Die Datei konnte nicht heruntergeladen werden. Bitte versuche es erneut.",
+    "deleteError": "Die Datei konnte nicht gelöscht werden. Bitte versuche es erneut."
   }
 }

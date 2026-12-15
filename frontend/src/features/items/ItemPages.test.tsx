@@ -1,3 +1,4 @@
+import { setupDockedWorkspace } from '../../test/dockedWorkspace'
 import { notifications } from '@/test/notifications'
 import { screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
@@ -303,11 +304,14 @@ describe('item page', () => {
     expect((await api.items.get('headlamp', 'i-01')).boundary).toBeNull()
   })
 
-  it('shows supporting files as a placeholder', async () => {
-    renderApp(`${project}/items/i-01`)
-
-    const files = await screen.findByRole('region', { name: /Supporting files/ })
-    expect(within(files).getByText(/upload follows/i)).toBeInTheDocument()
+  describe('attachments in the docked sidebar', () => {
+    setupDockedWorkspace()
+    it('moves supporting files from the definition into the Attachments tab', async () => {
+      renderApp(`${project}/items/i-01`)
+      const files = await screen.findByRole('region', { name: 'Attachments' })
+      expect(await within(files).findByText('item-scope.txt')).toBeInTheDocument()
+      expect(screen.queryByRole('region', { name: /Supporting files/ })).not.toBeInTheDocument()
+    })
   })
 
   it('shows the asset count in the tab label and the assets of the item', async () => {
