@@ -1,16 +1,16 @@
 import type { ApiClient } from './client'
-import { ApiError } from './errors'
-import type { Asset, AssetProperty, CiaProperty, NewAsset } from './models/asset'
+import type { Asset, AssetProperty, AssetRelations, CiaProperty, NewAsset } from './models/asset'
 import type { ItemDefinition } from './models/item'
 import type { components } from './schema'
 import type { AssetService } from './services/assets'
+import { createOwnerLookup } from './owners'
 import { readAllPages } from './pagination'
 import { unwrap } from './unwrap'
 import { ifMatch } from './versions'
 
 // REAL: assets on `/api/v1/item-definitions/{item_definition_id}/assets` with their cybersecurity properties
-// as a sub-resource. Relations need the damage and threat scenarios, which are not connected yet, so real
-// assets have none. The display ID (`code`, e.g. AS-1) is the backend's `display_id`.
+// as a sub-resource. Their relations come from the links of the damage and threat scenarios, which the item API
+// passes in. The display ID (`code`, e.g. AS-1) is the backend's `display_id`.
 
 type BackendAsset = components['schemas']['Asset']
 type BackendProperty = components['schemas']['AssetCybersecurityProperty']
@@ -25,7 +25,6 @@ const CIA_ORDER: CiaProperty[] = ['C', 'I', 'A']
 const TO_CIA: Record<PropertyType, CiaProperty> = { CONFIDENTIALITY: 'C', INTEGRITY: 'I', AVAILABILITY: 'A' }
 const FROM_CIA: Record<CiaProperty, PropertyType> = { C: 'CONFIDENTIALITY', I: 'INTEGRITY', A: 'AVAILABILITY' }
 
-const key = (projectId: string, assetId: string) => `${projectId}/${assetId}`
 const inItem = (itemId: string) => ({ params: { path: { item_definition_id: itemId } } })
 const inAsset = (itemId: string, assetId: string) => ({ params: { path: { item_definition_id: itemId, id: assetId } } })
 const ofAsset = (itemId: string, assetId: string) => ({ params: { path: { item_definition_id: itemId, asset_id: assetId } } })
@@ -47,14 +46,19 @@ export interface AssetApi {
 /**
  * @param listItems the items of a project. Asset routes need the item, which the asset page URL does not have,
  *   so an asset that was not listed before is looked up in the items of its project.
+ * @param relationsOf the damage and threat scenarios an asset of the item leads to
  */
-export function createAssetApi(client: ApiClient, listItems: (projectId: string) => Promise<ItemDefinition[]>): AssetApi {
-  // Item of each listed asset, per project, so an asset is only found in the project it was listed in.
-  const itemOf = new Map<string, string>()
+export function createAssetApi(
+  client: ApiClient,
+  listItems: (projectId: string) => Promise<ItemDefinition[]>,
+  relationsOf: (projectId: string, itemId: string, assetId: string) => Promise<AssetRelations>,
+): AssetApi {
+  const owners = createOwnerLookup(listItems, (projectId, itemId) => rawAssets(projectId, itemId), 'Asset not found.')
+  const itemIdOf = owners.itemOf
 
   async function rawAssets(projectId: string, itemId: string) {
     const list = await readAllPages(async (query) => (await unwrap(client.GET(assets, { params: { ...inItem(itemId).params, query } }))) ?? [])
-    for (const entry of list) itemOf.set(key(projectId, entry.id), itemId)
+    for (const entry of list) owners.remember(projectId, entry.id, itemId)
     return list
   }
 
@@ -80,28 +84,6 @@ export function createAssetApi(client: ApiClient, listItems: (projectId: string)
         return [{ property: p, description: description ?? null, id, version }]
       }),
     }
-  }
-
-  async function findItem(projectId: string, assetId: string) {
-    for (const item of await listItems(projectId)) {
-      await rawAssets(projectId, item.id)
-      const found = itemOf.get(key(projectId, assetId))
-      if (found) return found
-    }
-    throw new ApiError(404, 'Asset not found.')
-  }
-
-  // Lookups in progress, so the queries of one asset page (asset, relations) share one walk through the items.
-  const lookups = new Map<string, Promise<string>>()
-
-  async function itemIdOf(projectId: string, assetId: string) {
-    const known = itemOf.get(key(projectId, assetId))
-    if (known) return known
-    const running = lookups.get(key(projectId, assetId))
-    if (running) return running
-    const lookup = findItem(projectId, assetId).finally(() => lookups.delete(key(projectId, assetId)))
-    lookups.set(key(projectId, assetId), lookup)
-    return lookup
   }
 
   async function get(projectId: string, assetId: string) {
@@ -140,13 +122,12 @@ export function createAssetApi(client: ApiClient, listItems: (projectId: string)
       return get(projectId, assetId)
     },
     relations: async (projectId, assetId) => {
-      await itemIdOf(projectId, assetId)
-      return { damageScenarios: [], threatScenarios: [] }
+      return relationsOf(projectId, await itemIdOf(projectId, assetId), assetId)
     },
     delete: async (projectId, assetId, version) => {
       const itemId = await itemIdOf(projectId, assetId)
       await unwrap(client.DELETE(asset, { ...inAsset(itemId, assetId), headers: ifMatch(version) }))
-      itemOf.delete(key(projectId, assetId))
+      owners.forget(projectId, assetId)
     },
   }
 
@@ -158,7 +139,7 @@ export function createAssetApi(client: ApiClient, listItems: (projectId: string)
       Promise.all((await rawAssets(projectId, itemId)).map((entry) => toAsset(itemId, entry))),
     create: async (projectId, itemId, { name, properties: declared }) => {
       const created = await unwrap(client.POST(assets, { ...inItem(itemId), body: { name: name.trim() } }))
-      itemOf.set(key(projectId, created.id), itemId)
+      owners.remember(projectId, created.id, itemId)
       for (const p of CIA_ORDER.filter((cia) => declared.includes(cia))) {
         await unwrap(client.POST(properties, { ...ofAsset(itemId, created.id), body: { property_type: FROM_CIA[p] } }))
       }

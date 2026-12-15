@@ -1,3 +1,4 @@
+import { useActionToast } from '@/components/toast/useActionToast'
 import { Download, LoaderCircle } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useApi } from '@/api/ApiProvider'
@@ -8,6 +9,7 @@ import { Button } from '@/components/ui/button'
 
 export function ExportProjectFile({ project }: { project: Project }) {
   const { t } = useTranslation()
+  const notify = useActionToast()
   const { client } = useApi()
   const exportFile = useSessionMutation({
     networkMode: 'always',
@@ -26,6 +28,7 @@ export function ExportProjectFile({ project }: { project: Project }) {
       document.body.append(anchor)
       anchor.click()
       anchor.remove()
+      notify({ tone: 'success', title: t('ui:downloadStarted') })
       window.setTimeout(() => URL.revokeObjectURL(url), 1000)
     },
   })
@@ -40,7 +43,7 @@ export function ExportProjectFile({ project }: { project: Project }) {
           {exportFile.isPending ? t('ui:exportingProject') : t('ui:exportProject')}
         </Button>
         <output className="sr-only">
-          {exportFile.isPending ? t('ui:exportingProject') : exportFile.isSuccess && t('ui:downloadStarted')}
+          {exportFile.isPending && t('ui:exportingProject')}
         </output>
         {exportFile.isError && <p role="alert" className="basis-full text-sm text-destructive">
           {accessDenied ? t('ui:backupAccessDenied') : t('ui:backupFailed')}

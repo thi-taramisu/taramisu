@@ -177,17 +177,22 @@ func (s *assistantStore) ListImpactRatings(_ context.Context, p db.ListImpactRat
 	return []db.ImpactRating{{ID: mustUUID(assistantRatingID), DamageScenarioID: p.DamageScenarioID, ImpactCategory: db.ImpactCategorySAFETY, RatingValue: &severe}}, nil
 }
 
-func (s *assistantStore) ListDamageScenarioAssetProperties(_ context.Context, p db.ListDamageScenarioAssetPropertiesParams) ([]db.DamageScenarioAssetProperty, error) {
+func (s *assistantStore) ListDamageScenarioAssetProperties(_ context.Context, p db.ListDamageScenarioAssetPropertiesParams) ([]db.ListDamageScenarioAssetPropertiesRow, error) {
 	s.treeRead("property links", p.PageLimit, p.PageOffset, p.ItemDefinitionID)
+	// Every link joins the damage scenario and the property of the fake's one asset.
+	link := func(id string) db.ListDamageScenarioAssetPropertiesRow {
+		return db.ListDamageScenarioAssetPropertiesRow{
+			DamageScenarioAssetProperty: db.DamageScenarioAssetProperty{ID: mustUUID(id), DamageScenarioID: mustUUID(assistantDamageScenarioID), AssetCybersecurityPropertyID: mustUUID(assistantPropertyID)},
+			AssetID:                     mustUUID(assistantAssetID), AssetName: "Camera image stream"}
+	}
 	if s.links > 0 {
-		var links []db.DamageScenarioAssetProperty
+		var links []db.ListDamageScenarioAssetPropertiesRow
 		for n := int(p.PageOffset); n < min(s.links, int(p.PageOffset+p.PageLimit)); n++ {
-			id := mustUUID(fmt.Sprintf("eeeeeeee-eeee-4eee-8eee-%012d", n))
-			links = append(links, db.DamageScenarioAssetProperty{ID: id, DamageScenarioID: mustUUID(assistantDamageScenarioID), AssetCybersecurityPropertyID: mustUUID(assistantPropertyID)})
+			links = append(links, link(fmt.Sprintf("eeeeeeee-eeee-4eee-8eee-%012d", n)))
 		}
 		return links, nil
 	}
-	return []db.DamageScenarioAssetProperty{{ID: mustUUID(assistantLinkID), DamageScenarioID: mustUUID(assistantDamageScenarioID), AssetCybersecurityPropertyID: mustUUID(assistantPropertyID)}}, nil
+	return []db.ListDamageScenarioAssetPropertiesRow{link(assistantLinkID)}, nil
 }
 
 // fakeModel answers with the scripted replies in order, reports usage for every call and records every request.
@@ -1311,8 +1316,9 @@ func TestAssistantReportsInvalidOffsetToModel(t *testing.T) {
 	}
 }
 
-// The longest path of the comment on maxToolRounds: from the project list through the links to the properties of
-// each asset. The model reads the properties either one asset per round or all assets in one round.
+// The longest path of the comment on maxToolRounds: from the project list through the links, which name the asset of
+// their property, to the properties of each linked asset. The model reads the properties either one asset per round
+// or all assets in one round.
 func TestAssistantReachesLinkedPropertyWithinLimits(t *testing.T) {
 	ids := `{"project_id":"` + itemProjectID + `","item_definition_id":"` + itemDefinitionID + `"`
 	properties := func(n int) llm.Message {
@@ -1323,8 +1329,8 @@ func TestAssistantReachesLinkedPropertyWithinLimits(t *testing.T) {
 		return reply
 	}
 	for name, propertyRounds := range map[string][]llm.Message{
-		"one asset per round, four assets": {properties(1), properties(1), properties(1), properties(1)},
-		"all assets in one round, 15":      {properties(15)},
+		"one asset per round, five assets": {properties(1), properties(1), properties(1), properties(1), properties(1)},
+		"all assets in one round, 16":      {properties(16)},
 	} {
 		t.Run(name, func(t *testing.T) {
 			path := []llm.Message{
@@ -1332,20 +1338,22 @@ func TestAssistantReachesLinkedPropertyWithinLimits(t *testing.T) {
 				toolCall("call_2", "list_item_definitions", projectArg(itemProjectID)),
 				toolCall("call_3", "list_damage_scenarios", ids+"}"),
 				toolCall("call_4", "list_damage_scenario_property_links", ids+"}"),
-				toolCall("call_5", "list_assets", ids+"}"),
 			}
 			replies := slices.Concat(path, propertyRounds)
-			replies = append(replies, llm.Message{Role: "assistant", Content: "DS-1 compromises the integrity of AS-1."})
+			replies = append(replies, llm.Message{Role: "assistant", Content: "DS-1 compromises the integrity of Camera image stream."})
 			model := &fakeModel{replies: replies}
 			handler, token, _ := assistantAPI(t, model)
 
 			w := request(handler, http.MethodPost, assistantPath, askQuestion, token)
 
-			if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), "DS-1 compromises the integrity of AS-1.") {
+			if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), "DS-1 compromises the integrity of Camera image stream.") {
 				t.Fatalf("status = %d, body = %s; want the model's answer", w.Code, w.Body)
 			}
 			if len(model.requests) != len(replies) {
 				t.Errorf("model calls = %d, want %d", len(model.requests), len(replies))
+			}
+			if result := lastToolResult(model, len(path)); !strings.Contains(result.Content, `"asset_id":"`+assistantAssetID+`","asset_name":"Camera image stream"`) {
+				t.Errorf("link list = %+v, want the asset of the property", result)
 			}
 			if result := lastToolResult(model, len(replies)-1); !strings.Contains(result.Content, `"property_type":"INTEGRITY"`) {
 				t.Errorf("last tool result = %+v, want the cybersecurity property", result)
