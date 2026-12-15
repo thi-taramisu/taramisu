@@ -47,13 +47,14 @@ function errorText(error: Error, t: TFunction): string {
  * project with every question (#485); on the project list it names none. The conversation comes from the
  * AssistantProvider, so every page that shows the panel shows the same one.
  */
-export function AssistantPanel({ open, onClose, projectId }: { open: boolean; onClose: () => void; projectId?: string }) {
+export function AssistantPanel({ open, onClose, projectId }: { open: boolean; onClose?: () => void; projectId?: string }) {
   const { t } = useTranslation()
   const { status, signIn } = useAuth()
   const { pathname } = useLocation()
   const signedIn = status === 'authenticated'
   const { messages, draft, setDraft, pending, error, ask, startOver } = useAssistantConversation()
   const bottomRef = useRef<HTMLDivElement>(null)
+  const inputRef = useRef<HTMLTextAreaElement>(null)
 
   // Keep the newest message in view; scrolling is cheap, so it simply runs after every render.
   useEffect(() => {
@@ -69,6 +70,7 @@ export function AssistantPanel({ open, onClose, projectId }: { open: boolean; on
     }
   }
 
+  const Container = onClose ? 'aside' : 'div'
   if (!open) return null
 
   // Outside a workspace, keep suggestions answerable from the project list alone to limit tool calls.
@@ -77,26 +79,34 @@ export function AssistantPanel({ open, onClose, projectId }: { open: boolean; on
     : [t('assistant.projects'), t('assistant.roles')]
 
   return (
-    <aside aria-label={t('navigation.assistant')} className="flex w-96 shrink-0 flex-col border-l bg-background">
-      <div className="flex items-center gap-2 border-b px-3 py-2">
-        <Sparkles className="size-5 text-primary" aria-hidden />
-        <span className="font-medium">{t('navigation.assistant')}</span>
-        <Button size="icon-sm" variant="ghost" className="ml-auto" aria-label={t('assistant.newConversation')} onClick={startOver}>
-          <Plus />
-        </Button>
-        <Button size="icon-sm" variant="ghost" aria-label={t('assistant.close')} onClick={onClose}>
-          <X />
-        </Button>
-      </div>
+    <Container aria-label={onClose ? t('navigation.assistant') : undefined} className={cn('flex flex-col bg-background', onClose ? 'w-96 shrink-0 border-l' : 'min-h-0 flex-1')}>
+      {onClose ? (
+        <div className="flex items-center gap-2 border-b px-3 py-2">
+          <Sparkles className="size-5 text-primary" aria-hidden />
+          <span className="font-medium">{t('navigation.assistant')}</span>
+          <Button size="icon-sm" variant="ghost" className="ml-auto" aria-label={t('assistant.newConversation')} onClick={startOver}>
+            <Plus />
+          </Button>
+          <Button size="icon-sm" variant="ghost" aria-label={t('assistant.close')} onClick={onClose}>
+            <X />
+          </Button>
+        </div>
+      ) : (messages.length > 0 || error) && (
+        <div className="flex justify-end px-3 pt-2">
+          <Button size="xs" variant="ghost" className="text-muted-foreground" onClick={() => { startOver(); inputRef.current?.focus() }}>
+            <Plus /> {t('assistant.newConversation')}
+          </Button>
+        </div>
+      )}
 
       {!signedIn && (
-        <div className="space-y-2 border-b px-3 py-3 text-sm">
+        <div className={cn('space-y-2 border-b py-3 text-sm', onClose ? 'px-3' : 'px-4')}>
           <p className="text-muted-foreground">{t('assistant.signInPrompt')}</p>
           <Button size="sm" variant="outline" onClick={() => void signIn(pathname)}>{t('navigation.signIn')}</Button>
         </div>
       )}
 
-      <div className="flex-1 space-y-3 overflow-y-auto p-3 text-sm" aria-live="polite">
+      <div className={cn('flex-1 space-y-3 overflow-y-auto py-3 text-sm', onClose ? 'px-3' : 'px-4')} aria-live="polite">
         {signedIn && messages.length === 0 && (
           <div className="space-y-2 text-muted-foreground">
             <p>{t('assistant.welcome')}</p>
@@ -118,15 +128,15 @@ export function AssistantPanel({ open, onClose, projectId }: { open: boolean; on
         <div ref={bottomRef} />
       </div>
 
-      <form className="flex items-end gap-2 border-t p-3" onSubmit={(e: FormEvent) => { e.preventDefault(); ask(draft, projectId) }}>
-        <Textarea rows={2} className="min-h-0 flex-1 resize-none" value={draft} onChange={(e) => setDraft(e.target.value)}
+      <form className={cn('flex items-end gap-2 border-t py-3', onClose ? 'px-3' : 'px-4')} onSubmit={(e: FormEvent) => { e.preventDefault(); ask(draft, projectId) }}>
+        <Textarea ref={inputRef} rows={2} className="min-h-0 flex-1 resize-none" value={draft} onChange={(e) => setDraft(e.target.value)}
           onKeyDown={onKeyDown} maxLength={4000} disabled={!signedIn} aria-label={t('assistant.message')}
           placeholder={t(signedIn ? 'assistant.placeholder' : 'assistant.signInFirst')} />
         <Button type="submit" size="icon" aria-label={t('assistant.send')} disabled={!signedIn || !draft.trim() || pending}>
           <Send />
         </Button>
       </form>
-    </aside>
+    </Container>
   )
 }
 

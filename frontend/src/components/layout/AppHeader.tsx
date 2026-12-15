@@ -6,7 +6,7 @@ import { useAuth } from '@/auth/useAuth'
 import { Button } from '@/components/ui/button'
 import { AssistantPanel } from '@/features/assistant/AssistantPanel'
 import { AssistantToggle } from '@/features/assistant/AssistantToggle'
-import { useAssistantOpen } from '@/features/assistant/useAssistantOpen'
+import { usePanelOpen } from '@/features/workspace/usePanelOpen'
 import { ArchivedProjectBanner } from '@/features/projects/ArchivedProjectBanner'
 import { SearchTrigger } from '@/features/search/SearchTrigger'
 import { cn } from '@/lib/utils'
@@ -20,20 +20,22 @@ type AppLayoutProps = {
   sidebar: Sidebar
   projectId?: string
   projectContext?: ReactNode
+  detailsToggle?: ReactNode
   notice?: ReactNode
   children: ReactNode
 }
 
-export function AppLayout({ sidebar, projectId, projectContext, notice, children }: AppLayoutProps) {
-  const enabled = useAssistantEnabled()
-  const [open, setOpen] = useAssistantOpen()
+export function AppLayout({ sidebar, projectId, projectContext, detailsToggle, notice, children }: AppLayoutProps) {
+  const assistantEnabled = useAssistantEnabled()
+  const enabled = assistantEnabled && !detailsToggle
+  const [open, setOpen] = usePanelOpen('taramisu.assistant.open', false)
 
   return (
     <div className="flex h-dvh flex-col">
       <AppHeader
         sidebar={sidebar}
         projectContext={projectContext}
-        ask={enabled && <AssistantToggle open={open} onToggle={() => setOpen(!open)} />}
+        ask={detailsToggle ?? (enabled && <AssistantToggle open={open} onToggle={() => setOpen(!open)} />)}
       />
       {projectId && <ArchivedProjectBanner projectId={projectId} />}
       {notice}

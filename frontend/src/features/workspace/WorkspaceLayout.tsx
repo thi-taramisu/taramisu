@@ -1,5 +1,5 @@
 import { FolderOpen, ListTree, Plus } from 'lucide-react'
-import { useState } from 'react'
+import { useRef, useState, useSyncExternalStore } from 'react'
 import { matchPath, Outlet, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { EntityPageSkeleton, ListSkeleton } from '@/components/loading/ContentSkeletons'
 import { AppLayout } from '@/components/layout/AppHeader'
@@ -7,6 +7,9 @@ import { AppSidebar } from '@/components/layout/AppSidebar'
 import { useSidebar } from '@/components/layout/useSidebar'
 import { Button } from '@/components/ui/button'
 import { NotFoundPage } from '../../pages/NotFoundPage'
+import { PanelRight } from 'lucide-react'
+import { MetaSidebar } from './MetaSidebar'
+import { usePanelOpen } from './usePanelOpen'
 import { isNotFound } from '../../api/errors'
 import { canShowElements } from '../../api/projectFeatures'
 import type { EntityType, TreeNode } from '../../api/models/tree'
@@ -22,9 +25,25 @@ import { ProjectHeader } from './ProjectHeader'
 import { useTreeLinkToast } from './useTreeLinkToast'
 import { useTranslation } from 'react-i18next'
 
+const dockedQuery = '(min-width: 80rem)'
+const isDocked = () => window.matchMedia?.(dockedQuery).matches ?? true
+function subscribeDocked(notify: () => void) {
+  const media = window.matchMedia?.(dockedQuery)
+  media?.addEventListener('change', notify)
+  return () => media?.removeEventListener('change', notify)
+}
+
+/** Project workspace from the Concept 2 wireframes: header with graph toggle, element tree, content, assistant. */
 export function WorkspaceLayout() {
   const { t } = useTranslation()
   const { projectId = '' } = useParams()
+  const [dockedOpen, setDockedOpen] = usePanelOpen('taramisu.workspace.sidebar.open', true)
+  const docked = useSyncExternalStore(subscribeDocked, isDocked)
+  const [overlayOpen, setOverlayOpen] = useState(false)
+  if (docked && overlayOpen) setOverlayOpen(false)
+  const sidebarOpen = docked ? dockedOpen : overlayOpen
+  const setSidebarOpen = docked ? setDockedOpen : setOverlayOpen
+  const toggle = useRef<HTMLButtonElement>(null)
   const project = useProject(projectId)
   const tree = useProjectTree(projectId, { enabled: Boolean(project.data) })
   const { canEdit } = useProjectAccess(projectId)
@@ -90,8 +109,14 @@ export function WorkspaceLayout() {
         projectId={projectId}
         projectContext={<ProjectHeader project={project.data} />}
         notice={loadError}
+        detailsToggle={(
+          <Button ref={toggle} size="icon-sm" variant="ghost" aria-label={t('metaSidebar.title')} title={t('metaSidebar.title')}
+            aria-expanded={sidebarOpen} aria-controls={sidebarOpen ? "meta-sidebar" : undefined} onClick={() => setSidebarOpen(!sidebarOpen)}>
+            <PanelRight />
+          </Button>
+        )}
       >
-        <AppSidebar open={sidebar.open} projectId={projectId} label={t('navigation.projectElements')} resizeLabel={t('navigation.resizeProjectElements')}>
+        <AppSidebar reservedWidth={sidebarOpen && docked ? 384 : 0} open={sidebar.open} projectId={projectId} label={t('navigation.projectElements')} resizeLabel={t('navigation.resizeProjectElements')}>
           <div className="mb-3 flex items-center justify-between gap-2 px-1.5">
             <h2 className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">{t('navigation.projectElements')}</h2>
             <NewElementMenu projectId={projectId} projectName={project.data?.name ?? t('search.types.projects')} disabled={!canEdit} />
@@ -120,6 +145,10 @@ export function WorkspaceLayout() {
             </div>
           )}
         </main>
+        <MetaSidebar projectId={projectId} open={sidebarOpen} overlay={!docked} onClose={() => {
+          setSidebarOpen(false)
+          requestAnimationFrame(() => toggle.current?.focus())
+        }} />
       </AppLayout>
       {firstItemButton && project.data && (
         <CreateItemDialog projectId={projectId} projectName={project.data.name} open

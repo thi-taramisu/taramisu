@@ -322,7 +322,9 @@ describe('Spotlight search', () => {
   it('does not override another open modal with the global shortcut', async () => {
     const { user } = renderApp('/projects')
     await user.click(screen.getByRole('button', { name: 'Create Project' }))
-    await user.keyboard('{Control>}k{/Control}')
+    const shortcut = new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, cancelable: true })
+    window.dispatchEvent(shortcut)
+    expect(shortcut.defaultPrevented).toBe(true)
     expect(screen.getByRole('dialog', { name: 'Create Project' })).toBeInTheDocument()
     expect(screen.queryByRole('dialog', { name: dialogName })).not.toBeInTheDocument()
   })
