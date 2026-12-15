@@ -11,6 +11,7 @@ import { useAssistantConversation, type ChatEntry } from './AssistantContext'
 import { AssistantMarkdown } from './AssistantMarkdown'
 import { AssistantError, type AssistantOpenElement } from '../../api/queries/assistant'
 import { openElementAt } from './openElement'
+import { AnswerSteps, StepList } from './AssistantSteps'
 
 // Outside a workspace, the suggestions need only the project list. A question that reads every project can run into
 // the limit of model calls per question when the user has many projects. With an element open, the assistant knows it
@@ -72,7 +73,7 @@ export function AssistantPanel({ open, onClose, projectId }: { open: boolean; on
   const { status, signIn } = useAuth()
   const { pathname } = useLocation()
   const signedIn = status === 'authenticated'
-  const { messages, draft, setDraft, pending, error, ask: askIn, startOver } = useAssistantConversation()
+  const { messages, draft, setDraft, pending, steps, error, ask: askIn, startOver } = useAssistantConversation()
   const openElement = projectId ? openElementAt(pathname) : undefined
   const ask = (text: string) => askIn(text, projectId, openElement)
   const bottomRef = useRef<HTMLDivElement>(null)
@@ -129,7 +130,13 @@ export function AssistantPanel({ open, onClose, projectId }: { open: boolean; on
         )}
         {messages.map((m, i) => <Bubble key={i} entry={m} />)}
         {pending && (
-          <p className="flex items-center gap-2 text-muted-foreground"><Loader2 className="size-4 animate-spin" aria-hidden /> {t('assistant.thinking')}</p>
+          // The steps show live while the assistant works (#518); between them it thinks.
+          <div className="space-y-1">
+            {steps.length > 0 && <StepList steps={steps} />}
+            {!steps.some((step) => step.state === 'reading') && (
+              <p className="flex items-center gap-2 text-muted-foreground"><Loader2 className="size-4 animate-spin" aria-hidden /> {t('assistant.thinking')}</p>
+            )}
+          </div>
         )}
         {error && <p role="alert" className="rounded-lg bg-destructive/10 p-2 text-destructive">{errorText(error, t)}</p>}
         <div ref={bottomRef} />
@@ -160,6 +167,7 @@ function Bubble({ entry }: { entry: ChatEntry }) {
       {details && (
         <p className="mt-0.5 text-xs text-muted-foreground">{details}</p>
       )}
+      {!user && <AnswerSteps steps={entry.steps ?? []} />}
     </div>
   )
 }

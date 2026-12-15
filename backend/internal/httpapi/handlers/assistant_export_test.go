@@ -12,3 +12,11 @@ func SetQuestionTimeout(t *testing.T, d time.Duration) {
 	questionTimeout = d
 	t.Cleanup(func() { questionTimeout = old })
 }
+
+// SetHeartbeatInterval shortens the time between the comment lines of a stream for one test.
+func SetHeartbeatInterval(t *testing.T, d time.Duration) {
+	t.Helper()
+	old := heartbeatInterval
+	heartbeatInterval = d
+	t.Cleanup(func() { heartbeatInterval = old })
+}
