@@ -13,7 +13,7 @@ export interface Attachment {
 }
 export interface AttachmentService {
   list(projectId: string): Promise<Attachment[]>
-  upload(projectId: string, owner: AttachmentOwner, file: File, uploadedBy: string): Promise<Attachment>
+  upload(projectId: string, owner: AttachmentOwner, file: File, uploadedBy: string, onProgress?: (percent: number) => void): Promise<Attachment>
   download(projectId: string, id: string): Promise<Blob>
   delete(projectId: string, id: string): Promise<void>
 }

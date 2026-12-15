@@ -1,3 +1,4 @@
+import { AttachmentDropZone } from './AttachmentDropZone'
 import { useId, useRef, useState } from 'react'
 import { useMatch } from 'react-router-dom'
 import { FolderTree, List, Paperclip, Upload } from 'lucide-react'
@@ -68,7 +69,7 @@ export function AttachmentsTab({ projectId }: { projectId: string }) {
   }
   const branches = (tree.data ?? []).map(branch).filter(Boolean)
 
-  return <section aria-label={t('metaSidebar.attachments')} className="space-y-4">
+  return <AttachmentDropZone target={selected ? { type: selected.type, id: selected.id, name: entityTitle(selected) } : undefined}><section aria-label={t('metaSidebar.attachments')} className="space-y-4">
     <p className="text-xs text-muted-foreground">{t('ui:attachments.mockNotice')}</p>
     <fieldset className="flex flex-wrap gap-2"><legend className="sr-only">{t('ui:attachments.view')}</legend>
       <Button size="sm" variant={all ? 'outline' : 'secondary'} aria-pressed={!all} onClick={() => setAll(false)}><List aria-hidden="true" />{t('ui:attachments.selectedView')}</Button>
@@ -102,7 +103,7 @@ export function AttachmentsTab({ projectId }: { projectId: string }) {
         <AlertDialogFooter><AlertDialogCancel disabled={remove.isPending}>{t('ui:cancel')}</AlertDialogCancel><AlertDialogAction variant="destructive" disabled={remove.isPending} onClick={(event) => { event.preventDefault(); if (deleting) remove.mutate(deleting.id, { onSuccess: () => setDeleting(undefined) }) }}>{t('ui:attachments.delete')}</AlertDialogAction></AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
-  </section>
+  </section></AttachmentDropZone>
 }
 
 function EmptyState({ text }: { text: string }) {

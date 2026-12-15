@@ -628,5 +628,17 @@
     "uploadError": "The file could not be uploaded. Please try again.",
     "downloadError": "The file could not be downloaded. Please try again.",
     "deleteError": "The file could not be deleted. Please try again."
+  },
+  "fileDrop": {
+    "hint": "Drop files on {{name}}",
+    "uploads": "File uploads",
+    "dismiss": "Dismiss completed uploads",
+    "destination": "Attach to {{name}}",
+    "progress": "Uploading {{name}}",
+    "queued": "Waiting…",
+    "uploading": "Uploading…",
+    "done": "Uploaded",
+    "tooLarge": "The file exceeds the 10 MiB limit.",
+    "invalidType": "Use PDF, PNG, JPEG, GIF, WebP or plain text."
   }
 }

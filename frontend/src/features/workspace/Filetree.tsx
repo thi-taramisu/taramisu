@@ -1,3 +1,4 @@
+import { isFileDrag, useAttachmentDrop } from '../attachments/useAttachmentDrop'
 import { useId, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { flushSync } from 'react-dom'
 import { ChevronRight, Inbox } from 'lucide-react'
@@ -61,6 +62,7 @@ function FiletreeBranch({ node, item = node, parent, projectId, selectedPath, se
   const selected = hierarchyPathKey(path) === activeKey
   const linkSearch = hierarchySearch(search, path, shared.has(`${node.type}/${node.id}`))
   const below = nodesBelow(node)
+  const fileDrop = useAttachmentDrop({ type: node.type, id: node.id, name: entityTitle(node) })
   const rowDrag = useRowDrag(node, item, parent)
   const [expanded, setExpanded] = useExpanded(below, projectId, selectedPath, `${selectedPath}:${activeKey}`)
   const hasChildren = below.length > 0
@@ -71,12 +73,15 @@ function FiletreeBranch({ node, item = node, parent, projectId, selectedPath, se
     <Collapsible asChild open={expanded} onOpenChange={setExpanded}>
       <li>
         <div
+          data-file-drop={fileDrop.over ? 'active' : undefined}
           data-filetree-row
           data-drop={rowDrag.state}
-          className={`flex min-w-0 items-center gap-0.5 rounded-md ${rowDrag.state ? rowStates[rowDrag.state] : ''}`}
+          className={`flex min-w-0 items-center gap-0.5 rounded-md ${fileDrop.over ? 'bg-primary/15 ring-2 ring-primary' : rowDrag.state ? rowStates[rowDrag.state] : ''}`}
           {...rowDrag.props}
-          onDragEnter={combineHandlers(rowDrag.props.onDragEnter, hoverOpen.onDragEnter)}
-          onDragLeave={combineHandlers(rowDrag.props.onDragLeave, hoverOpen.onDragLeave)}
+          onDragOver={(event) => isFileDrag(event) ? fileDrop.props.onDragOver(event) : rowDrag.props.onDragOver?.(event)}
+          onDrop={(event) => isFileDrag(event) ? fileDrop.props.onDrop(event) : rowDrag.props.onDrop?.(event)}
+          onDragEnter={(event) => isFileDrag(event) ? fileDrop.props.onDragEnter(event) : combineHandlers(rowDrag.props.onDragEnter, hoverOpen.onDragEnter)?.(event)}
+          onDragLeave={(event) => isFileDrag(event) ? fileDrop.props.onDragLeave(event) : combineHandlers(rowDrag.props.onDragLeave, hoverOpen.onDragLeave)?.(event)}
         >
           {hasChildren ? (
             <CollapsibleTrigger asChild>
