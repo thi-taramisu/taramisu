@@ -32,7 +32,7 @@
     "entityTabs": "Registerkarten: {{type}}",
     "expandElement": "{{name}} ausklappen",
     "collapseElement": "{{name}} einklappen",
-    "dropToDelete": "Hier ablegen, um {{name}} zu löschen",
+    "dropToDelete": "Löschen",
     "assetsWithCount": "Assets ({{count, number}})",
     "tabs": {
       "definition": "Definition",
@@ -217,5 +217,12 @@
     "memberRoleChanged": "Rolle für „{{name}}“ aktualisiert",
     "elementDeleted": "„{{name}}“ gelöscht",
     "ratingDeleted": "Machbarkeitsbewertung gelöscht"
+  },
+  "entitiesInline": {
+    "items": "Item",
+    "assets": "Asset",
+    "damage-scenarios": "Schadensszenario",
+    "threat-scenarios": "Bedrohungsszenario",
+    "attack-paths": "Angriffspfad"
   }
 }

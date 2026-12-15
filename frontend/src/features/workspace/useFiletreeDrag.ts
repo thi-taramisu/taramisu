@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useRef, useState, type DragEvent } from 'react'
 import type { TreeNode } from '../../api/models/tree'
 import { entityTitle } from './entities'
-import { canDrop, isDeletable, isLinkable, type TreeDrag } from './treeDragDrop'
+import { canDrop, isLinkable, type TreeDrag } from './treeDragDrop'
 
 // Drag and drop in the sidebar tree (#349): the dragged position and the drop targets.
 
@@ -9,8 +9,8 @@ import { canDrop, isDeletable, isLinkable, type TreeDrag } from './treeDragDrop'
 export interface FiletreeDragProps {
   /** The element was dropped on a parent it can be linked to; the link is added and existing links stay. */
   onLink?: (drag: TreeDrag, target: TreeNode) => void
-  /** An element was dropped on the delete zone; only items so far (`isDeletable`). */
-  onDelete?: (item: TreeNode) => void
+  /** An element was dropped on the delete zone. */
+  onDelete?: (drag: TreeDrag) => void
   /** Rules out link targets beyond the tree's rules, e.g. assets without C / I / A properties. */
   canLinkTo?: (target: TreeNode) => boolean
 }
@@ -29,7 +29,7 @@ export const DragContext = createContext<DragState>({ setDrag: () => undefined, 
 export function useRowDrag(node: TreeNode, item: TreeNode, parent: TreeNode | undefined) {
   const { drag, setDrag, onLink, onDelete, canLinkTo, renderPreview, clearPreview } = useContext(DragContext)
   const [over, setOver] = useState(false)
-  const draggable = (isLinkable(node.type) && onLink !== undefined) || (isDeletable(node.type) && onDelete !== undefined)
+  const draggable = (isLinkable(node.type) && onLink !== undefined) || onDelete !== undefined
   const target = drag !== undefined && onLink !== undefined && canDrop(drag, node, item, canLinkTo)
   const dragged = drag?.node === node && drag.parent === parent
 

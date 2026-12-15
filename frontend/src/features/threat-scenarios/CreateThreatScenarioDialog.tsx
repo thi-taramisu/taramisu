@@ -15,7 +15,7 @@ export function CreateThreatScenarioDialog(props: CreateLinkedElementDialogProps
       {...props}
       config={{
         type: 'threat-scenarios',
-        link: { type: 'damage-scenarios', label: t('entities.damage-scenarios') },
+        link: { type: 'damage-scenarios', label: t('entitiesInline.damage-scenarios') },
         texts: {
           title: t('ui:newThreatScenario'),
           description: t('ui:threatContext', { name: props.projectName }),

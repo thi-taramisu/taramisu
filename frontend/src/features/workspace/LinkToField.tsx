@@ -7,7 +7,7 @@ import type { EntityRef } from '../../api/models/tree'
 import { formatEntityId } from './entities'
 
 interface LinkToFieldProps<T extends EntityRef> {
-  /** Translated singular name of the elements to link, e.g. "Asset". */
+  /** Translated sentence-internal name, e.g. "asset" in English or "Asset" in German. */
   elementLabel: string
   linked: { element: T; details?: ReactNode }[]
   /** Elements that can still be linked. */

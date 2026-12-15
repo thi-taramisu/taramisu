@@ -90,7 +90,7 @@ returns to the item. Real assets have no display ID yet; it follows with `displa
 Threat scenarios (#254): projects from the backend create, show, edit and delete their threat scenarios through
 `/api/v1/item-definitions/{item_definition_id}/threat-scenarios`; saving and deleting send the version that was shown (`If-Match`), so a
 change made meanwhile is reported instead of overwritten. "+ New" offers every element type. A threat scenario linked to a damage scenario
-is listed below its item, otherwise as "Unassigned". The Definition tab edits the targets, the Relations tab links damage scenarios and
+is listed below it, otherwise as "Unassigned". The Definition tab edits the targets, the Relations tab links damage scenarios and
 attack paths (`threat-damage-links`, `threat-attack-path-links`) and the Risks tab shows the risk values the backend calculates
 (`/api/v1/threat-scenarios/{threat_scenario_id}/risks`, #413). The Treatment tab follows with #356. The threat scenario page has
 "Delete threat scenario", which returns to the item.
@@ -106,9 +106,9 @@ The damage scenario Relations tab (#185) links assets (with C / I / A) and threa
 built from `frontend/src/features/relations/`, which the threat scenario and attack path Relations tabs can reuse. Elements without a
 link upwards are listed in the "Unassigned" section of their item (#258) until they are linked.
 Links can also be made by dragging an element in the tree onto a parent of the same item (#349), and elements can be moved that way
-through **Move** in the toast; the Relations tabs stay the way to link without dragging. In projects from the backend the tree lists
-every element directly below its item, so **Move** is only offered for an element with one parent there. Undoing a move also restores
-the targets of the threat scenarios that were removed with the old link.
+through **Move** in the toast; the Relations tabs stay the way to link without dragging. Undoing a move also
+restores the targets of the threat scenarios that were removed with the old link. Dropping an element of any type on the delete zone
+deletes it after a confirmation (#498); if its own page is open, the workspace goes to its item, or to the project for an item.
 
 The threat scenario page (#194) has the Definition tab (name, cause, elicitation, technical notes, targets) and the Relations tab (damage
 scenarios, attack paths), both on the mock API. Its Risks tab calculates the risk values with the
@@ -230,7 +230,7 @@ Attack path URLs remain flat: `/projects/:projectId/attack-paths/:entityId` with
 and Relations child tabs. The API resolves the owning item within the requested project's item list;
 it does not infer ownership from a display ID or fetch another project's content.
 
-Real attack paths linked to a threat scenario are listed directly under their item, the others in its
-"Unassigned" section; they can be created with or without a link (#254). Definition, attack-potential
+Real attack paths are listed below the threat scenarios they are linked to, the others in the
+"Unassigned" section of their item; they can be created with or without a link (#254). Definition, attack-potential
 rating, relations and deletion use the backend; the example project stays mocked. Writes use the
 displayed record version to detect conflicting edits; links have no version.

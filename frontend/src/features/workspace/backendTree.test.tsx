@@ -9,8 +9,8 @@ import { createItemApi } from '../../api/items'
 import { createMockItemApi } from '../../api/mocks/mockItemApi'
 import { renderApp } from '../../test/renderApp'
 
-// Moves in the tree of a project from the backend, which lists every element directly below its item. The example
-// project in `useTreeLinkToast.test.tsx` shows the elements below their parents instead.
+// The tree of a project from the backend, with the links stored behind the routes. `useTreeLinkToast.test.tsx` covers the
+// toasts with the example project.
 
 const baseUrl = 'http://api.test'
 const server = setupServer()
@@ -25,7 +25,7 @@ afterAll(() => server.close())
 type Link = Record<string, string | number>
 
 /** An item with AS-1 (I) and AS-2 (A), DS-1 linked to AS-1, DS-2 to AS-2, TS-1 linked to DS-1 and targeting AS-1 / I, AP-1 linked to TS-1. */
-async function setup() {
+async function setup(page = '') {
   const mock = createMockItemApi()
   const project = await mock.projects.create({ name: 'Backend project' })
   const item = { id: 'item-1', name: 'ECU', tara_project_id: project.id, display_id: 'IT-1', version: 1, scope_type: 'ITEM', created_at: '2026-11-29T10:00:00Z' }
@@ -41,6 +41,10 @@ async function setup() {
     'threat-attack-path-links': [{ id: 'ta-1', threat_scenario_id: 'ts-1', attack_path_id: 'ap-1' }],
     'threat-scenario-asset-properties': [{ id: 'tp-1', version: 1, threat_scenario_id: 'ts-1', asset_cybersecurity_property_id: 'p-1' }],
   }
+  // As the backend: the list of the asset property links names the asset of each property.
+  const assetOf: Record<string, object> = { 'p-1': { asset_id: 'as-1', asset_name: 'Firmware' }, 'p-2': { asset_id: 'as-2', asset_name: 'Bus' } }
+  const listed = (route: string, stored: Link[]) =>
+    route === 'damage-scenario-asset-properties' ? stored.map((link) => ({ ...link, ...assetOf[link.asset_cybersecurity_property_id] })) : stored
   let lastId = 0
   server.use(
     http.get(`${baseUrl}/api/v1/projects/${project.id}/item-definitions`, () => HttpResponse.json([item])),
@@ -51,8 +55,9 @@ async function setup() {
     http.get(`${inItem}/damage-scenarios`, () => HttpResponse.json([element('ds-1', 'DS-1', 'Fire'), element('ds-2', 'DS-2', 'Glare')])),
     http.get(`${inItem}/threat-scenarios`, () => HttpResponse.json([element('ts-1', 'TS-1', 'Spoofing'), element('ts-2', 'TS-2', 'Replay'), element('ts-3', 'TS-3', 'Flooding')])),
     http.get(`${inItem}/attack-paths`, () => HttpResponse.json([{ ...element('ap-1', 'AP-1', 'Inject'), ...path }])),
+    http.get(`${inItem}/attack-paths/ap-1`, () => HttpResponse.json({ ...element('ap-1', 'AP-1', 'Inject'), ...path })),
     ...Object.entries(links).flatMap(([route, stored]) => [
-      http.get(`${inItem}/${route}`, () => HttpResponse.json(stored)),
+      http.get(`${inItem}/${route}`, () => HttpResponse.json(listed(route, stored))),
       http.post(`${inItem}/${route}`, async ({ request }) => {
         const link: Link = { ...await request.json() as Link, id: `new-${++lastId}`, version: 1 }
         // As the backend: both ends have to be elements of the item, e.g. not the item itself.
@@ -68,7 +73,7 @@ async function setup() {
   )
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const api = { ...mock, ...createItemApi(createApiClient({ baseUrl }), mock, queryClient) }
-  renderApp(`/projects/${project.id}`, api, mock.projects, undefined, queryClient)
+  renderApp(`/projects/${project.id}${page}`, api, mock.projects, undefined, queryClient)
   await within(tree()).findByRole('link', { name: /^TS-1 / })
   /** The stored links of a route as the IDs of their other ends. */
   const ends = (route: string, key: string, of: [string, string]) => links[route].filter((link) => link[of[0]] === of[1]).map((link) => link[key])
@@ -86,8 +91,11 @@ async function setup() {
 const tree = () => screen.getByRole('navigation', { name: 'Project elements' })
 const row = (name: RegExp) => within(tree()).getByRole('link', { name }).closest('[data-filetree-row]')!
 
-function dragOnto(source: RegExp, target: RegExp) {
-  fireEvent.dragStart(row(source))
+/** The rows below the given one. */
+const below = (name: RegExp) => within(row(name).parentElement!.querySelector('ul')!)
+
+function dragOnto(source: RegExp | Element, target: RegExp) {
+  fireEvent.dragStart(source instanceof Element ? source : row(source))
   fireEvent.dragEnter(row(target))
   fireEvent.dragOver(row(target))
   fireEvent.drop(row(target))
@@ -110,8 +118,8 @@ describe('moving by drag and drop in the tree of a project from the backend', ()
     const { damageScenarios, targets } = await setup()
 
     dragOnto(/^TS-1 /, /^DS-2 /)
-    await clickInToast('Threat Scenario TS-1 also linked to Damage Scenario DS-2', 'Move')
-    const moved = 'Threat Scenario TS-1 moved from Damage Scenario DS-1 to Damage Scenario DS-2'
+    await clickInToast('Threat scenario TS-1 also linked to Damage scenario DS-2', 'Move')
+    const moved = 'Threat scenario TS-1 moved from Damage scenario DS-1 to Damage scenario DS-2'
     await screen.findByText(moved)
     expect(damageScenarios()).toEqual(['ds-2'])
     expect(targets()).toEqual([])
@@ -126,8 +134,8 @@ describe('moving by drag and drop in the tree of a project from the backend', ()
     const { assetProperties, targets } = await setup()
 
     dragOnto(/^DS-1 /, /^AS-2 /)
-    await clickInToast('Damage Scenario DS-1 also linked to Asset AS-2', 'Move')
-    const moved = 'Damage Scenario DS-1 moved from Asset AS-1 to Asset AS-2'
+    await clickInToast('Damage scenario DS-1 also linked to Asset AS-2', 'Move')
+    const moved = 'Damage scenario DS-1 moved from Asset AS-1 to Asset AS-2'
     await screen.findByText(moved)
     expect(assetProperties('ds-1')).toEqual(['p-2'])
     expect(targets()).toEqual([])
@@ -142,8 +150,8 @@ describe('moving by drag and drop in the tree of a project from the backend', ()
     const { threatScenarios } = await setup()
 
     dragOnto(/^AP-1 /, /^TS-2 /)
-    await clickInToast('Attack Path AP-1 also linked to Threat Scenario TS-2', 'Move')
-    await screen.findByText('Attack Path AP-1 moved from Threat Scenario TS-1 to Threat Scenario TS-2')
+    await clickInToast('Attack path AP-1 also linked to Threat scenario TS-2', 'Move')
+    await screen.findByText('Attack path AP-1 moved from Threat scenario TS-1 to Threat scenario TS-2')
     expect(threatScenarios()).toEqual(['ts-2'])
   })
 
@@ -157,32 +165,87 @@ describe('moving by drag and drop in the tree of a project from the backend', ()
     await reached.promise
 
     dragOnto(/^TS-1 /, /^DS-2 /)
-    await screen.findByText('Threat Scenario TS-1 also linked to Damage Scenario DS-2')
+    await screen.findByText('Threat scenario TS-1 also linked to Damage scenario DS-2')
     held.resolve()
 
-    const threat = async () => (await api.content.children(projectId, 'item-1')).find((node) => node.id === 'ts-1')
-    expect((await threat())?.linkedTo).toEqual(['ds-1', 'ds-2'])
-    await waitFor(() => {
-      fireEvent.dragStart(row(/^TS-1 /))
-      expect(row(/^DS-2 /)).not.toHaveAttribute('data-drop', 'target')
-    })
+    const assets = await api.content.children(projectId, 'item-1')
+    expect(assets.map((asset) => asset.children?.[0]?.children?.map((threat) => threat.id))).toEqual([['ts-1'], ['ts-1']])
+    await waitFor(() => expect(below(/^DS-2 /).getByRole('link', { name: /^TS-1 / })).toBeInTheDocument())
   })
 
-  it('offers no parent that is already linked as a target, and no move from several parents', async () => {
+  it('offers no parent that is already linked as a target', async () => {
+    await setup()
+    fireEvent.dragStart(row(/^AP-1 /))
+    expect(row(/^TS-1 /)).not.toHaveAttribute('data-drop', 'target')
+    expect(row(/^TS-2 /)).toHaveAttribute('data-drop', 'target')
+  })
+
+  it('moves an element with several parents from the one it was dragged from', async () => {
     const { threatScenarios } = await setup()
-
-    dragOnto(/^AP-1 /, /^TS-1 /)
-    expect(threatScenarios()).toEqual(['ts-1'])
     dragOnto(/^AP-1 /, /^TS-2 /)
-    await screen.findByText('Attack Path AP-1 also linked to Threat Scenario TS-2')
-    await waitFor(() => {
-      fireEvent.dragStart(row(/^AP-1 /))
-      expect(row(/^TS-2 /)).not.toHaveAttribute('data-drop', 'target')
-    })
+    await screen.findByText('Attack path AP-1 also linked to Threat scenario TS-2')
+    await waitFor(() => expect(within(tree()).getAllByRole('link', { name: /^AP-1 / })).toHaveLength(2))
 
-    // Linked to TS-1 and TS-2 now, and the position below the item does not tell which of the two a move would leave.
-    dragOnto(/^AP-1 /, /^TS-3 /)
-    const card = (await screen.findByText('Attack Path AP-1 also linked to Threat Scenario TS-3')).closest('[data-sonner-toast]') as HTMLElement
-    expect(within(card).getAllByRole('button').map((button) => button.textContent)).toEqual(['Undo'])
+    dragOnto(below(/^TS-2 /).getByRole('link', { name: /^AP-1 / }).closest('[data-filetree-row]')!, /^TS-3 /)
+    await clickInToast('Attack path AP-1 also linked to Threat scenario TS-3', 'Move')
+    await screen.findByText('Attack path AP-1 moved from Threat scenario TS-2 to Threat scenario TS-3')
+    expect(threatScenarios()).toEqual(['ts-1', 'ts-3'])
+  })
+})
+
+describe('deleting from the tree of a project from the backend', () => {
+  it('deletes a damage scenario in its item, also when the open page names another one, and unassigns what was below it', async () => {
+    // The open page names an item that does not exist; the request has to use the item of the dragged element.
+    const { targets } = await setup('/attack-paths/ap-1?itemId=other')
+    const sent: (string | null)[] = []
+    server.use(
+      http.get(`${baseUrl}/api/v1/item-definitions/item-1/damage-scenarios/ds-1`, () =>
+        HttpResponse.json({ id: 'ds-1', display_id: 'DS-1', item_definition_id: 'item-1', version: 7, title: 'Fire' })),
+      http.delete(`${baseUrl}/api/v1/item-definitions/item-1/damage-scenarios/ds-1`, ({ request }) => {
+        sent.push(request.headers.get('If-Match'))
+        // As the backend: the links go with the damage scenario.
+        server.use(
+          http.get(`${baseUrl}/api/v1/item-definitions/item-1/damage-scenarios`, () => HttpResponse.json([])),
+          http.get(`${baseUrl}/api/v1/item-definitions/item-1/damage-scenario-asset-properties`, () => HttpResponse.json([])),
+          http.get(`${baseUrl}/api/v1/item-definitions/item-1/threat-damage-links`, () => HttpResponse.json([])),
+        )
+        return new HttpResponse(null, { status: 204 })
+      }),
+    )
+
+    fireEvent.dragStart(row(/^DS-1 /))
+    fireEvent.drop(screen.getByText('Delete'))
+    const confirm = await screen.findByRole('button', { name: 'Delete damage scenario' })
+    expect(screen.getByRole('alertdialog')).not.toHaveTextContent('parent elements')
+    await waitFor(() => expect(confirm).toBeEnabled())
+    fireEvent.click(confirm)
+
+    await waitFor(() => expect(within(tree()).queryByRole('link', { name: /^DS-1 / })).not.toBeInTheDocument())
+    expect(sent).toEqual(['"7"'])
+    expect(targets()).toEqual([])
+    expect(within(tree()).getByRole('link', { name: /^TS-1 / })).toBeInTheDocument()
+    expect(row(/^AS-1 /).parentElement!.querySelector('ul')).toBeNull()
+  })
+
+  it('says that an element with several parents is deleted below all of them', async () => {
+    await setup()
+    dragOnto(/^AP-1 /, /^TS-2 /)
+    await waitFor(() => expect(within(tree()).getAllByRole('link', { name: /^AP-1 / })).toHaveLength(2))
+
+    fireEvent.dragStart(below(/^TS-2 /).getByRole('link', { name: /^AP-1 / }).closest('[data-filetree-row]')!)
+    fireEvent.drop(screen.getByText('Delete'))
+    expect(await screen.findByRole('alertdialog')).toHaveTextContent('It is linked to 2 parent elements and is deleted below all of them.')
+  })
+})
+
+describe('the hierarchy of a project from the backend', () => {
+  it('nests the elements below their parents and shows the whole path in the breadcrumbs', async () => {
+    await setup('/attack-paths/ap-1')
+
+    expect(below(/^AS-1 /).getAllByRole('link').map((link) => link.textContent)).toEqual(['DS-1 Fire', 'TS-1 Spoofing', 'AP-1 Inject'])
+    const breadcrumbs = await screen.findByRole('navigation', { name: 'Breadcrumbs' })
+    await waitFor(() => expect(within(breadcrumbs).getAllByRole('link').map((link) => link.textContent)).toEqual(
+      expect.arrayContaining([expect.stringContaining('AS-1'), expect.stringContaining('DS-1'), expect.stringContaining('TS-1')]),
+    ))
   })
 })

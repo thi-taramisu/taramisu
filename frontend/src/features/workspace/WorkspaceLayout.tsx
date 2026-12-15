@@ -9,16 +9,18 @@ import { Button } from '@/components/ui/button'
 import { NotFoundPage } from '../../pages/NotFoundPage'
 import { isNotFound } from '../../api/errors'
 import { canShowElements } from '../../api/projectFeatures'
-import type { EntityType, TreeNode } from '../../api/models/tree'
+import type { EntityType } from '../../api/models/tree'
 import { useAssetsWithoutProperties, useProjectTree } from '../../api/queries/items'
 import { useProject, useProjectAccess } from '../../api/queries/projects'
 import { CreateItemDialog } from '../items/CreateItemDialog'
 import { DeleteItemDialog } from '../items/DeleteItemDialog'
-import { findNodePath } from './entities'
+import { DeleteElementDialog } from './DeleteElementDialog'
+import { entityPath, entityTitle, findNodePath } from './entities'
 import { Filetree } from './Filetree'
 import { FiletreeSkeleton } from './FiletreeSkeleton'
 import { NewElementMenu } from './NewElementMenu'
 import { ProjectHeader } from './ProjectHeader'
+import { linkedParentIds, type TreeDrag } from './treeDragDrop'
 import { useTreeLinkToast } from './useTreeLinkToast'
 import { useTranslation } from 'react-i18next'
 
@@ -33,16 +35,22 @@ export function WorkspaceLayout() {
   // Only where the project shows assets, as elsewhere the loaded list would add a count to the Assets tab.
   const withoutProperties = useAssetsWithoutProperties(projectId, tree.data?.map((item) => item.id) ?? [], { enabled: canEdit && canShowElements(projectId, 'assets') })
   const [firstItemButton, setFirstItemButton] = useState<HTMLButtonElement | null>(null)
-  const [deleting, setDeleting] = useState<TreeNode>()
+  const [deleting, setDeleting] = useState<TreeDrag>()
   const { pathname, search } = useLocation()
   const graph = new URLSearchParams(search).get('view') === 'graph'
   const sidebar = useSidebar()
   const navigate = useNavigate()
 
-  /** Leaves the page only if it shows the deleted item or an element of it. */
-  function leaveDeletedItem(item: TreeNode) {
+  /**
+   * Leaves the page only if it shows what was deleted: an item is deleted with everything in it, while the elements
+   * below any other element remain.
+   */
+  function leaveDeleted({ node, item }: TreeDrag) {
     const page = matchPath('/projects/:projectId/:type/:entityId/*', pathname)?.params
-    if (page && findNodePath(page.type as EntityType, page.entityId ?? '', [item])) navigate(`/projects/${projectId}`)
+    if (!page) return
+    if (node.type === 'items') {
+      if (findNodePath(page.type as EntityType, page.entityId ?? '', [node])) navigate(`/projects/${projectId}`)
+    } else if (page.type === node.type && page.entityId === node.id) navigate(entityPath(projectId, 'items', item.id))
   }
 
   // A deleted or unknown project has no workspace.
@@ -125,15 +133,24 @@ export function WorkspaceLayout() {
         <CreateItemDialog projectId={projectId} projectName={project.data.name} open
           returnFocusTo={firstItemButton} onOpenChange={open => { if (!open) setFirstItemButton(null) }} />
       )}
-      {deleting && (
+      {deleting && (deleting.node.type === 'items' ? (
         <DeleteItemDialog
           projectId={projectId}
-          item={deleting}
+          item={deleting.node}
           open
           onOpenChange={(open) => { if (!open) setDeleting(undefined) }}
-          onDeleted={() => leaveDeletedItem(deleting)}
+          onDeleted={() => leaveDeleted(deleting)}
         />
-      )}
+      ) : (
+        <DeleteElementDialog
+          projectId={projectId}
+          element={{ type: deleting.node.type, id: deleting.node.id, itemId: deleting.item.id }}
+          name={entityTitle(deleting.node)}
+          parentCount={linkedParentIds(deleting.item, deleting.node).size}
+          onClose={() => setDeleting(undefined)}
+          onDeleted={() => leaveDeleted(deleting)}
+        />
+      ))}
     </>
   )
 }

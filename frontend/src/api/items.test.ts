@@ -187,7 +187,7 @@ describe('createItemApi', () => {
     expect(await api.content.attackPaths(projectId, ecu.id)).toEqual([])
   })
 
-  it('lists threat scenarios with a damage scenario and attack paths with a threat scenario below the item, the others as unassigned', async () => {
+  it('nests threat scenarios below their damage scenario and attack paths below their threat scenario, also in unassigned', async () => {
     const inEcu = `${baseUrl}/api/v1/item-definitions/${ecu.id}`
     const element = (id: string, code: string, title: string) => ({ id, item_definition_id: ecu.id, display_id: code, version: 1, title })
     const spoofing = element('b1000000-0000-4000-8000-000000000001', 'TS-1', 'Spoofed CAN message')
@@ -207,11 +207,12 @@ describe('createItemApi', () => {
     )
     const api = createApi()
 
-    expect(await api.content.children(projectId, ecu.id)).toEqual([
-      { ...node('threat-scenarios', spoofing), linkedTo: [fire.id] },
-      { ...node('attack-paths', injection), linkedTo: [replay.id] },
+    expect(await api.content.children(projectId, ecu.id)).toEqual([])
+    expect(await api.content.unassigned(projectId, ecu.id)).toEqual([
+      { ...node('damage-scenarios', fire), children: [node('threat-scenarios', spoofing)] },
+      { ...node('threat-scenarios', replay), children: [node('attack-paths', injection)] },
+      node('attack-paths', sniffing),
     ])
-    expect(await api.content.unassigned(projectId, ecu.id)).toEqual([node('damage-scenarios', fire), node('threat-scenarios', replay), node('attack-paths', sniffing)])
     expect(await api.content.threatScenarios(projectId, ecu.id)).toEqual([
       { id: spoofing.id, code: 'TS-1', name: 'Spoofed CAN message' },
       { id: replay.id, code: 'TS-2', name: 'Replayed command' },

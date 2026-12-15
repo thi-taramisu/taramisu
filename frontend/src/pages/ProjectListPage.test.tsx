@@ -69,7 +69,7 @@ describe('Main Page project management', () => {
     await user.click(main.getByRole('button', { name: 'Coverage stages' }))
     const legend = screen.getByRole('list', { name: 'TARA coverage' })
     expect(within(legend).getAllByRole('listitem').map(item => item.textContent)).toEqual([
-      'Items', 'Assets', 'Damage', 'Threats', 'Attack Paths',
+      'Items', 'Assets', 'Damage scenarios', 'Threat scenarios', 'Attack paths',
     ])
     await user.keyboard('{Escape}')
     await user.click(main.getByRole('button', { name: 'Grid view' }))
@@ -149,9 +149,9 @@ describe('Main Page project management', () => {
     const user = userEvent.setup()
     await renderAt('/projects')
 
-    await user.click(screen.getByRole('button', { name: 'Create Project' }))
+    await user.click(screen.getByRole('button', { name: 'Create project' }))
 
-    const dialog = screen.getByRole('dialog', { name: 'Create Project' })
+    const dialog = screen.getByRole('dialog', { name: 'Create project' })
 
     expect(dialog).toBeInTheDocument()
 
@@ -166,10 +166,10 @@ describe('Main Page project management', () => {
 
     await user.click(createButton)
 
-    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Create Project' })).not.toBeInTheDocument())
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Create project' })).not.toBeInTheDocument())
     expect(await notifications().findByText('Project “My New TARA Project” created')).toBeVisible()
 
-    const allProjects = screen.getByRole('heading', { name: 'All Projects' }).closest('section')
+    const allProjects = screen.getByRole('heading', { name: 'All projects' }).closest('section')
 
     expect(allProjects).not.toBeNull()
     const row = (await within(allProjects!).findByText('My New TARA Project')).closest<HTMLElement>('[data-slot=card]')
@@ -181,8 +181,8 @@ describe('Main Page project management', () => {
     const create = projects.create
     projects.create = async () => { throw new ApiError(500, 'Offline') }
     const { user } = renderApp('/projects', createMockItemApi(), projects)
-    await user.click(screen.getByRole('button', { name: 'Create Project' }))
-    const dialog = within(screen.getByRole('dialog', { name: 'Create Project' }))
+    await user.click(screen.getByRole('button', { name: 'Create project' }))
+    const dialog = within(screen.getByRole('dialog', { name: 'Create project' }))
     await user.type(dialog.getByLabelText('Project name'), 'Retry project')
     await user.click(dialog.getByRole('button', { name: 'Create' }))
     expect(await dialog.findByRole('alert')).toHaveTextContent('Could not create the project')
@@ -203,7 +203,7 @@ describe('Main Page project management', () => {
       .closest('section')
 
     const allProjects = screen
-      .getByRole('heading', { name: 'All Projects' })
+      .getByRole('heading', { name: 'All projects' })
       .closest('section')
 
     expect(favorites).not.toBeNull()
@@ -236,7 +236,7 @@ describe('Main Page project management', () => {
 
     await waitFor(() => expect(within(favorites!).queryByText('Vehicle Gateway')).not.toBeInTheDocument())
 
-    // The project must still exist under All Projects.
+    // The project must still exist under All projects.
     expect(within(allProjects!).getByText('Vehicle Gateway')).toBeInTheDocument()
 
     expect(
@@ -255,14 +255,14 @@ describe('Main Page project management', () => {
       .closest('section')!
 
     const allProjects = screen
-      .getByRole('heading', { name: 'All Projects' })
+      .getByRole('heading', { name: 'All projects' })
       .closest('section')!
 
     // Battery Security initially exists in both sections.
     expect(within(favorites).getByText('Battery Security')).toBeInTheDocument()
     expect(within(allProjects).getByText('Battery Security')).toBeInTheDocument()
 
-    // Open the actions menu and select Delete Project.
+    // Open the actions menu and select Delete project.
     await user.click(
       within(allProjects).getByRole('button', {
         name: 'Actions for Battery Security',
@@ -270,7 +270,7 @@ describe('Main Page project management', () => {
     )
 
     await user.click(
-      await screen.findByRole('menuitem', { name: 'Delete Project' }),
+      await screen.findByRole('menuitem', { name: 'Delete project' }),
     )
 
     const dialog = await screen.findByRole('alertdialog', {
@@ -279,7 +279,7 @@ describe('Main Page project management', () => {
 
     // Cancel after typing must preserve the project.
     await user.click(
-      within(dialog).getByRole('button', { name: 'Delete Project' }),
+      within(dialog).getByRole('button', { name: 'Delete project' }),
     )
     await user.type(
       within(dialog).getByRole('textbox', { name: confirmLabel }),
@@ -300,7 +300,7 @@ describe('Main Page project management', () => {
     )
 
     await user.click(
-      await screen.findByRole('menuitem', { name: 'Delete Project' }),
+      await screen.findByRole('menuitem', { name: 'Delete project' }),
     )
 
     const confirmationDialog = await screen.findByRole('alertdialog', {
@@ -309,7 +309,7 @@ describe('Main Page project management', () => {
     expect(within(confirmationDialog).queryByRole('textbox')).not.toBeInTheDocument()
 
     await user.click(
-      within(confirmationDialog).getByRole('button', { name: 'Delete Project' }),
+      within(confirmationDialog).getByRole('button', { name: 'Delete project' }),
     )
     const input = within(confirmationDialog).getByRole('textbox', { name: confirmLabel })
     expect(input).toHaveValue('')
@@ -318,7 +318,7 @@ describe('Main Page project management', () => {
     await user.type(input, 'Battery Security')
     await user.click(
       within(confirmationDialog).getByRole('button', {
-        name: 'Delete Project',
+        name: 'Delete project',
       }),
     )
 
@@ -355,7 +355,7 @@ describe('Main Page project management', () => {
       })
       if (confirmStep) {
         await user.click(
-          within(dialog).getByRole('button', { name: 'Delete Project' }),
+          within(dialog).getByRole('button', { name: 'Delete project' }),
         )
       }
       if (dismissal === 'Escape') {
@@ -370,7 +370,7 @@ describe('Main Page project management', () => {
 
       // Continue keyboard navigation from the restored position.
       await user.keyboard('{Enter}')
-      expect(await screen.findByRole('menuitem', { name: 'Delete Project' }))
+      expect(await screen.findByRole('menuitem', { name: 'Delete project' }))
         .toBeInTheDocument()
       await user.keyboard('{Escape}')
     },
@@ -385,7 +385,7 @@ describe('Main Page project management', () => {
       .closest('section')!
 
     const allProjects = screen
-      .getByRole('heading', { name: 'All Projects' })
+      .getByRole('heading', { name: 'All projects' })
       .closest('section')!
 
     // Battery Security is initially active and a favorite.
@@ -401,11 +401,11 @@ describe('Main Page project management', () => {
 
     await user.click(
       await screen.findByRole('menuitem', {
-        name: 'Archive Project',
+        name: 'Archive project',
       }),
     )
     const archiveDialog = await screen.findByRole('alertdialog', { name: 'Archive Battery Security' })
-    await user.click(within(archiveDialog).getByRole('button', { name: 'Archive Project' }))
+    await user.click(within(archiveDialog).getByRole('button', { name: 'Archive project' }))
 
     // Archived projects must disappear from the main overview.
     await waitFor(() => expect(
@@ -450,7 +450,7 @@ describe('Main Page project management', () => {
     )
 
     const unarchivedProjects = screen
-      .getByRole('heading', { name: 'All Projects' })
+      .getByRole('heading', { name: 'All projects' })
       .closest('section')!
 
     const unarchivedFavorites = screen
@@ -479,8 +479,8 @@ describe('Main Page project management', () => {
 
     await user.click(screen.getByRole('button', { name: 'Actions for Headlamp System' }))
 
-    expect(await screen.findByRole('menuitem', { name: 'Archive Project' })).not.toHaveAttribute('data-disabled')
-    expect(screen.getByRole('menuitem', { name: 'Delete Project' })).not.toHaveAttribute('data-disabled')
+    expect(await screen.findByRole('menuitem', { name: 'Archive project' })).not.toHaveAttribute('data-disabled')
+    expect(screen.getByRole('menuitem', { name: 'Delete project' })).not.toHaveAttribute('data-disabled')
   })
 
   it('opens the project directly from its row', async () => {
@@ -521,7 +521,7 @@ describe('Main Page project management', () => {
     renderApp('/projects', createMockItemApi(), projects)
 
     await screen.findByRole('button', { name: 'Add Vehicle Gateway to favorites' })
-    const allProjects = screen.getByRole('heading', { name: 'All Projects' }).closest('section')!
+    const allProjects = screen.getByRole('heading', { name: 'All projects' }).closest('section')!
     const favorites = screen.getByRole('heading', { name: 'Favorites' }).closest('section')!
     const star = within(allProjects).getByRole('button', { name: 'Add Vehicle Gateway to favorites' })
     await user.click(star)
@@ -573,11 +573,11 @@ describe('Main Page project management', () => {
     renderApp('/projects', createMockItemApi(), projects)
 
     await user.click(await screen.findByRole('button', { name: 'Actions for Battery Security' }))
-    await user.click(await screen.findByRole('menuitem', { name: 'Delete Project' }))
+    await user.click(await screen.findByRole('menuitem', { name: 'Delete project' }))
     const dialog = await screen.findByRole('alertdialog', { name: 'Delete Battery Security' })
-    await user.click(within(dialog).getByRole('button', { name: 'Delete Project' }))
+    await user.click(within(dialog).getByRole('button', { name: 'Delete project' }))
     await user.type(within(dialog).getByRole('textbox', { name: confirmLabel }), 'Battery Security')
-    const confirm = within(dialog).getByRole('button', { name: 'Delete Project' })
+    const confirm = within(dialog).getByRole('button', { name: 'Delete project' })
     await user.click(confirm)
     await user.click(confirm)
     request.release()
