@@ -245,6 +245,18 @@ def oidc_pkce_login(
     redirect_uri: str,
 ) -> str:
     """Performs an OIDC Authorization Code + PKCE login flow against Authentik via NGINX."""
+    return oidc_pkce_tokens(base_url, client_id, username, password, redirect_uri)["access_token"]
+
+
+def oidc_pkce_tokens(
+    base_url: str,
+    client_id: str,
+    username: str,
+    password: str,
+    redirect_uri: str,
+    scope: str = "openid profile email",
+) -> dict[str, Any]:
+    """Logs in like oidc_pkce_login and returns the whole token response."""
     jar = CookieJar()
     opener = urllib.request.build_opener(LocalhostHTTPHandler(), urllib.request.HTTPCookieProcessor(jar))
     base = base_url.rstrip("/")
@@ -302,7 +314,7 @@ def oidc_pkce_login(
         "client_id": client_id,
         "response_type": "code",
         "redirect_uri": redirect_uri,
-        "scope": "openid profile email",
+        "scope": scope,
         "code_challenge": challenge,
         "code_challenge_method": "S256",
         "state": state,
@@ -349,7 +361,7 @@ def oidc_pkce_login(
 
     if "access_token" not in token_res:
         raise RuntimeError(f"No access_token found in token response: {token_res}")
-    return token_res["access_token"]
+    return token_res
 
 
 def shown_login_title(base_url: str) -> str:
@@ -755,6 +767,60 @@ class TokenClaimsTest(unittest.TestCase):
         self.assertIn(validity, (599, 600), f"Expected token validity to be 600s (10 min), got {validity}s")
 
 
+def refresh_tokens(base_url: str, client_id: str, refresh_token: str) -> tuple[int, dict[str, Any]]:
+    """Renews a login at Authentik's token endpoint; returns the status and the JSON body, also for errors."""
+    req = urllib.request.Request(
+        f"{base_url.rstrip('/')}/auth/application/o/token/",
+        data=urllib.parse.urlencode({
+            "grant_type": "refresh_token",
+            "client_id": client_id,
+            "refresh_token": refresh_token,
+        }).encode("utf-8"),
+        headers={"Content-Type": "application/x-www-form-urlencoded"},
+        method="POST",
+    )
+    try:
+        with HTTP_OPENER.open(req, timeout=20) as resp:
+            return resp.status, json.loads(resp.read().decode("utf-8"))
+    except urllib.error.HTTPError as e:
+        return e.code, json.loads(e.read().decode("utf-8") or "{}")
+
+
+# Authentik's default for refresh_token_reuse_grace_period, which iam/blueprints/taramisu.yaml does not change.
+REFRESH_REUSE_GRACE_SECONDS = 30
+
+
+class RefreshTokenReuseTest(unittest.TestCase):
+    def test_provider_ends_logins_on_reuse(self) -> None:
+        """Our blueprint turns reuse detection on: Authentik 2026.11 only does so for providers created on it, not on upgrade."""
+        result = run_compose(
+            "exec", "-T", "authentik-db", "psql", "-U", "authentik", "-d", "authentik", "-Atc",
+            "SELECT p.refresh_token_revoke_family_on_reuse FROM authentik_providers_oauth2_oauth2provider p"
+            " JOIN authentik_core_provider c ON c.id = p.provider_ptr_id WHERE c.name = 'Taramisu'",
+        )
+        self.assertEqual(result.stdout.strip(), "t")
+
+    def test_reused_refresh_token_ends_the_login(self) -> None:
+        """Authentik ends a login whose renewed refresh token is used again, so the tabs renew their shared login one at a time."""
+        tokens = oidc_pkce_tokens(
+            STACK.base_url, STACK.client_id, "dev", STACK.dev_password, f"{STACK.base_url}/auth/callback",
+            scope="openid profile email offline_access",
+        )
+        first = tokens["refresh_token"]
+        status, renewed = refresh_tokens(STACK.base_url, STACK.client_id, first)
+        self.assertEqual(status, 200, f"Renewing a fresh login failed: {renewed}")
+        self.assertNotEqual(renewed.get("refresh_token"), first, "Authentik did not rotate the refresh token")
+
+        time.sleep(REFRESH_REUSE_GRACE_SECONDS + 1)
+        status, body = refresh_tokens(STACK.base_url, STACK.client_id, first)
+        self.assertEqual((status, body.get("error")), (400, "invalid_grant"), "Reusing a renewed token was accepted")
+        status, body = refresh_tokens(STACK.base_url, STACK.client_id, renewed["refresh_token"])
+        self.assertEqual(
+            (status, body.get("error")), (400, "invalid_grant"),
+            "The reuse did not end the login: its newest refresh token still works",
+        )
+
+
 class ProvisioningTest(unittest.TestCase):
     def test_login_shows_branding_title(self) -> None:
         """Authentik's own blueprints reset the title when they are applied after ours, as on a first start (#344)."""
@@ -1063,6 +1129,7 @@ def build_suite(names: list[str]) -> unittest.TestSuite | None:
         return unittest.TestSuite([
             loader.loadTestsFromTestCase(TokenClaimsTest),
             loader.loadTestsFromTestCase(ProvisioningTest),
+            loader.loadTestsFromTestCase(RefreshTokenReuseTest),
             loader.loadTestsFromTestCase(MCPTest),
             loader.loadTestsFromTestCase(MultiReplicaFailoverTest),
             loader.loadTestsFromTestCase(RollingDeployTest),

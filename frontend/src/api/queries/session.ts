@@ -6,29 +6,15 @@ import {
   type UseMutationOptions,
   type UseMutationResult,
 } from '@tanstack/react-query'
-import { useEffect, useRef } from 'react'
-import { useAuth } from '@/auth/useAuth'
 
 /** Counts the ended sessions per query client, so a mutation can tell whether its session still lasts. */
 const endedSessions = new WeakMap<QueryClient, number>()
 export const sessionOf = (queryClient: QueryClient) => endedSessions.get(queryClient) ?? 0
 
-/** Signed out: the cached data of the last session (projects, their content, search results) is not shown. */
-export function useResetQueriesOnSignOut() {
-  const { status } = useAuth()
-  const queryClient = useQueryClient()
-  const previous = useRef(status)
-
-  useEffect(() => {
-    const ended = previous.current === 'authenticated' && status === 'unauthenticated'
-    previous.current = status
-    if (!ended) return
-    // Counted first, so mutations of the ended session no longer write into the cache (see `useSessionMutation`).
-    endedSessions.set(queryClient, sessionOf(queryClient) + 1)
-    // Cancelled first, so a request of the ended session cannot fill the cache again.
-    void queryClient.cancelQueries()
-    void queryClient.resetQueries()
-  }, [queryClient, status])
+export function endQuerySession(client: QueryClient) {
+  endedSessions.set(client, sessionOf(client) + 1)
+  void client.cancelQueries()
+  client.clear()
 }
 
 /** What `useSessionMutation` keeps of a mutation: its session and what the caller's `onMutate` returned. */

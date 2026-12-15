@@ -4,7 +4,7 @@ import { showToast } from '@/components/toast/showToast'
 import type { TreeNode } from '../../api/models/tree'
 import { AssetWithoutPropertiesError, useLinkInTree, useUndoTreeLink, useUnlinkInTree } from '../../api/queries/items'
 import { formatEntityId } from './entities'
-import { isLinkable, type TreeDrag } from './treeDragDrop'
+import { isLinkable, linkedParentIds, moveSource, type TreeDrag } from './treeDragDrop'
 
 /** Display ID of an element; items have none and are named instead. */
 function label(node: TreeNode) {
@@ -13,7 +13,8 @@ function label(node: TreeNode) {
 
 /**
  * Links a dropped element right away and reports it in a toast with an undo (#349), so a drop needs no confirmation.
- * An element dragged from below a parent keeps that link; the toast offers to move it here instead, i.e. to remove that link.
+ * An element that already has a parent keeps that link; the toast offers to move it here instead, i.e. to remove that link,
+ * unless it has several and the dragged position does not tell which one is meant (`moveSource`).
  * Each drop awaits its own request, so quick drops one after another each get their toast and undo.
  */
 export function useTreeLinkToast(projectId: string) {
@@ -51,9 +52,10 @@ export function useTreeLinkToast(projectId: string) {
     const { properties, undo: unlinkTarget } = result
     const description = properties && t('ui:treeLinkedProperties', { properties: properties.join(', ') })
     const undoAction = { label: t('ui:treeUndo'), icon: Undo2, onClick: () => void undoLink(unlinkTarget) }
-    const source = drag.parent
+    const source = moveSource(drag)
     if (!source) {
-      showToast({ tone: 'success', icon: Link2, title: t('ui:treeLinked', names), description, actions: [undoAction] })
+      const title = t(linkedParentIds(drag.item, drag.node).size > 0 ? 'ui:treeAdded' : 'ui:treeLinked', names)
+      showToast({ tone: 'success', icon: Link2, title, description, actions: [undoAction] })
       return
     }
 

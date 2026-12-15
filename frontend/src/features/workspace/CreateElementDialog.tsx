@@ -1,3 +1,4 @@
+import { useActionToast } from '@/components/toast/useActionToast'
 import { useTranslation } from 'react-i18next'
 import { useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { ListTree } from 'lucide-react'
@@ -61,6 +62,7 @@ export function CreateElementDialog({
   children,
 }: CreateElementDialogProps) {
   const { t } = useTranslation()
+  const notify = useActionToast()
   const id = useId()
   const navigate = useNavigate()
   const [name, setName] = useState(initialName)
@@ -112,6 +114,7 @@ export function CreateElementDialog({
         reset()
         setCreated(element.name)
       } else {
+        notify({ tone: 'success', title: t('feedback.elementCreated', { name: element.name }) })
         close()
         navigate(element.path)
       }

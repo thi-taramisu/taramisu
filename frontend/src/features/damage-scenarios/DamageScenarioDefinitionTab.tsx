@@ -1,3 +1,4 @@
+import { showToast } from '@/components/toast/showToast'
 import { isVersionConflict } from '../../api/versions'
 import { useTranslation } from 'react-i18next'
 import { useId, useState, type FormEvent } from 'react'
@@ -76,6 +77,7 @@ function DefinitionForm({ projectId, scenario }: { projectId: string; scenario: 
       {
         // Takes over the saved values only where nothing was edited while saving.
         onSuccess: (updated) => {
+          showToast({ tone: 'success', title: t('feedback.damageSaved', { name: updated.title }) })
           setValues((current) => (current === values ? toValues(updated) : current))
           setSaved(toValues(updated))
         },
@@ -119,9 +121,6 @@ function DefinitionForm({ projectId, scenario }: { projectId: string; scenario: 
       {canEdit && (
         <div className="flex items-center gap-3">
           <Button type="submit" disabled={!dirty || update.isPending}>{t('ui:save')}</Button>
-          <output aria-live="polite" className="text-sm text-muted-foreground">
-            {update.isSuccess && !dirty && t('ui:saved')}
-          </output>
           {update.isError && (
             <p role="alert" className="text-sm text-destructive">{t(isVersionConflict(update.error) ? 'ui:concurrentChange' : 'ui:saveDamageError')}</p>
           )}
