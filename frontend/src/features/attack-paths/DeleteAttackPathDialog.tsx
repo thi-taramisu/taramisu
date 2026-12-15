@@ -1,3 +1,4 @@
+import { showToast } from '@/components/toast/showToast'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
@@ -32,7 +33,12 @@ export function DeleteAttackPathDialog({ projectId, path }: { projectId: string;
           <AlertDialogCancel disabled={remove.isPending}>{t('ui:cancel')}</AlertDialogCancel>
           <AlertDialogAction variant="destructive" disabled={remove.isPending} onClick={(event) => {
             event.preventDefault()
-            remove.mutate(undefined, { onSuccess: () => navigate(`/projects/${projectId}/items/${path.item_definition_id}`) })
+            remove.mutate(undefined, {
+              onSuccess: () => {
+                showToast({ tone: 'success', title: t('feedback.elementDeleted', { name: path.title }) })
+                navigate(`/projects/${projectId}/items/${path.item_definition_id}`)
+              },
+            })
           }}>{t('ui:attackPathApi.delete')}</AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

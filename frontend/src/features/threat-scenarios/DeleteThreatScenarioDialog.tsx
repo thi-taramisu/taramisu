@@ -1,3 +1,4 @@
+import { showToast } from '@/components/toast/showToast'
 import { useTranslation } from 'react-i18next'
 import { useState } from 'react'
 import { Trash2 } from 'lucide-react'
@@ -65,7 +66,10 @@ export function DeleteThreatScenarioDialog({ projectId, scenario }: { projectId:
               // Keep the dialog open until the request finished.
               event.preventDefault()
               deleteScenario.mutate(deleteTarget?.version, {
-                onSuccess: () => navigate(entityPath(projectId, 'items', scenario.item_definition_id)),
+                onSuccess: () => {
+                  showToast({ tone: 'success', title: t('feedback.elementDeleted', { name: scenario.title }) })
+                  navigate(entityPath(projectId, 'items', scenario.item_definition_id))
+                },
               })
             }}
           >

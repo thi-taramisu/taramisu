@@ -1,3 +1,4 @@
+import { ListSkeleton } from '@/components/loading/ContentSkeletons'
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
@@ -179,9 +180,13 @@ export function SearchDialog({ sessionId, open, projectId, onOpenChange, returnF
             </div>
           ) : (
             <>
-              <output aria-live="polite" className="flex items-center gap-2 px-5 pt-3 text-xs text-muted-foreground">
-                {searching ? <><LoaderCircle aria-hidden="true" className="size-3 animate-spin motion-reduce:animate-none" />{t('search.searching')}</> : t('search.resultCount', { count: total })}
-              </output>
+              {searching && results.length === 0 ? (
+                <div className="px-5 pt-3"><ListSkeleton label={t('search.searching')} /></div>
+              ) : (
+                <output aria-live="polite" className="flex items-center gap-2 px-5 pt-3 text-xs text-muted-foreground">
+                  {searching ? <><LoaderCircle aria-hidden="true" className="size-3 animate-spin motion-reduce:animate-none" />{t('search.searching')}</> : t('search.resultCount', { count: total })}
+                </output>
+              )}
               {!searching && results.length === 0 && (
                 <p className="px-5 py-8 text-center text-muted-foreground">{t('search.noResults')}</p>
               )}

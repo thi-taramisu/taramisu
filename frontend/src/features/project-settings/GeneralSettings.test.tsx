@@ -6,6 +6,7 @@ import { mockProjects } from '@/api/mocks/data/projects'
 import { createMockItemApi } from '@/api/mocks/mockItemApi'
 import { createMockProjectApi } from '@/api/mocks/mockProjectApi'
 import type { ProjectRole } from '@/api/models/project'
+import { notifications } from '@/test/notifications'
 import { renderApp } from '@/test/renderApp'
 import { MAX_IMAGE_SIZE } from '@/lib/imageUpload'
 
@@ -32,8 +33,19 @@ describe('GeneralSettings', () => {
     await renderGeneral(createMockProjectApi(), 'battery-security')
 
     expect(screen.getByLabelText('Name')).toHaveValue('Battery Security')
-    expect(within(screen.getByRole('banner')).getByText('Battery Security')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: '← Back' })).toHaveAttribute('href', '/projects/battery-security')
+    const projectLink = within(screen.getByRole('banner')).getByRole('link', { name: 'Battery Security' })
+    expect(projectLink).toHaveAttribute('href', '/projects/battery-security')
+  })
+
+  it('keeps the project image in the breadcrumb when returning to the workspace', async () => {
+    const image = 'blob:http://localhost/headlamp'
+    const projects = createMockProjectApi(mockProjects.map(p => p.id === 'headlamp' ? { ...p, image } : p))
+    const { user } = await renderGeneral(projects)
+    const projectLink = within(screen.getByRole('banner')).getByRole('link', { name: 'Headlamp System' })
+
+    await user.click(within(projectLink).getByAltText(''))
+    await screen.findByRole('navigation', { name: 'Project elements' })
+    expect(within(screen.getByRole('banner')).getByAltText('')).toHaveAttribute('src', image)
   })
 
   it('saves a new name and description and shows them in the header', async () => {
@@ -46,12 +58,13 @@ describe('GeneralSettings', () => {
     await user.type(screen.getByLabelText('Description'), 'Pack TARA')
     await user.click(screen.getByRole('button', { name: 'Save' }))
 
-    expect(await screen.findByText('Saved.')).toBeInTheDocument()
+    expect(await notifications().findByText('Project “Battery Pack” saved')).toBeInTheDocument()
     expect(within(screen.getByRole('banner')).getByText('Battery Pack')).toBeInTheDocument()
     expect(await projects.get('battery-security')).toMatchObject({ name: 'Battery Pack', description: 'Pack TARA' })
 
     await user.type(screen.getByLabelText('Name'), ' 2')
-    expect(screen.queryByText('Saved.')).not.toBeInTheDocument()
+    expect(screen.getByLabelText('Name')).toHaveValue('Battery Pack 2')
+    expect(notifications().queryByText('Project “Battery Pack 2” saved')).not.toBeInTheDocument()
   })
 
   it('shows saving while the request runs and an error when it fails', async () => {
@@ -105,7 +118,7 @@ describe('GeneralSettings', () => {
     await within(lifecycle).findByRole('button', { name: 'Archive Project' })
     await user.click(screen.getByRole('button', { name: 'Save' }))
 
-    expect(await screen.findByText('Saved.')).toBeInTheDocument()
+    expect(await notifications().findByText('Project “Battery Security” saved')).toBeInTheDocument()
     expect(update).toHaveBeenCalledWith('battery-security', expect.objectContaining({ name: 'Battery Security' }), 5)
   })
 
@@ -167,7 +180,8 @@ describe('GeneralSettings', () => {
     const user = userEvent.setup()
     await renderGeneral()
 
-    const generatedImage = screen.getByAltText('').getAttribute('src')
+    const settings = within(screen.getByRole('main'))
+    const generatedImage = settings.getByAltText('').getAttribute('src')
     expect(generatedImage).toMatch(/^data:image\/svg\+xml[;,]/)
     expect(screen.getByRole('button', { name: 'Remove' })).toBeDisabled()
 
@@ -175,10 +189,11 @@ describe('GeneralSettings', () => {
     await user.upload(image, new File(['image'], 'headlamp.png', { type: 'image/png' }))
     expect(screen.getByAltText('Preview')).toHaveAttribute('src', 'blob:image')
 
-    expect(screen.queryByAltText('')).not.toBeInTheDocument()
+    expect(settings.queryByAltText('')).not.toBeInTheDocument()
+    expect(within(screen.getByRole('banner')).getByAltText('')).toHaveAttribute('src', generatedImage)
 
     await user.click(screen.getByRole('button', { name: 'Remove' }))
-    expect(screen.getByAltText('')).toHaveAttribute('src', generatedImage)
+    expect(settings.getByAltText('')).toHaveAttribute('src', generatedImage)
     expect(screen.queryByAltText('Preview')).not.toBeInTheDocument()
     expect(image).toHaveValue('')
     expect(revokeObjectURL).toHaveBeenCalledWith('blob:image')

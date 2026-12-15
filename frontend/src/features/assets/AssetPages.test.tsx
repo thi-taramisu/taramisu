@@ -1,3 +1,4 @@
+import { notifications } from '@/test/notifications'
 import { act, screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { ApiError } from '../../api/errors'
@@ -169,7 +170,7 @@ describe('asset definition', () => {
     await user.type(screen.getByLabelText('Confidentiality description'), 'Reveals when the driver is on the road.')
     await user.click(screen.getByRole('button', { name: 'Save' }))
 
-    expect(await screen.findByText('Saved.')).toBeInTheDocument()
+    expect((await notifications().findAllByText(/^Asset .+ saved$/)).at(-1)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
     expect(await within(tree()).findByRole('link', { name: /AS-1 Low beam command/ })).toBeInTheDocument()
     expect(await api.assets.get('headlamp', 'a-01')).toMatchObject({
@@ -194,7 +195,7 @@ describe('asset definition', () => {
     await user.selectOptions(source, 'Select…')
     await user.click(screen.getByRole('button', { name: 'Save' }))
 
-    expect(await screen.findByText('Saved.')).toBeInTheDocument()
+    expect((await notifications().findAllByText(/^Asset .+ saved$/)).at(-1)).toBeInTheDocument()
     expect(source).toHaveDisplayValue('Select…')
     expect(await api.assets.get('headlamp', 'a-01')).toMatchObject({ identification_source: null })
   })
@@ -215,7 +216,7 @@ describe('asset definition', () => {
     await user.click(await screen.findByRole('checkbox', { name: /Integrity/ }))
     await user.click(screen.getByRole('button', { name: 'Save' }))
 
-    expect(await screen.findByText('Saved.')).toBeInTheDocument()
+    expect((await notifications().findAllByText(/^Asset .+ saved$/)).at(-1)).toBeInTheDocument()
     expect((await api.assets.get('headlamp', 'a-02')).properties).toEqual([])
   })
 
@@ -406,6 +407,6 @@ describe('asset relations', () => {
     await user.click((await findSection('Damage Scenarios')).getByRole('button', { name: 'Remove link to DS-1 Headlamp turns off while driving at night' }))
     await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Remove link' }))
 
-    expect(await section('Damage Scenarios').findByRole('alert')).toHaveTextContent('The link could not be changed. Please try again.')
+    expect(await notifications().findByText('The link could not be changed. Please try again.')).toBeVisible()
   })
 })

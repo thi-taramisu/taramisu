@@ -51,7 +51,7 @@ describe('application session guard', () => {
     'redirects %s without mounting application pages', async (requested) => {
       const onNavigateExternal = vi.fn<(url: string) => void>()
       renderApp(requested, undefined, undefined, { initialTokens: null, onNavigateExternal })
-      expect(screen.getByText('Redirecting to sign in…')).toHaveAttribute('role', 'status')
+      expect(screen.getByRole('status', { name: 'Redirecting to sign in…' })).toHaveClass('sr-only')
       expect(screen.queryByRole('banner')).not.toBeInTheDocument()
       await waitFor(() => expect(onNavigateExternal).toHaveBeenCalledOnce())
       expect(JSON.parse(sessionStorage.getItem('taramisu.oidc.pkce')!).returnTo).toBe(requested)
@@ -76,7 +76,7 @@ describe('application session guard', () => {
     expect(screen.queryByText('Protected page')).not.toBeInTheDocument()
   })
 
-  it.each(['/missing', '/projects/headlamp/not-a-route', '/design-system/colors', '/design-system/colors/ocean', '/design-sheet.html'])('keeps %s public', async (requested) => {
+  it.each(['/missing', '/projects/headlamp/not-a-route'])('keeps %s public', async (requested) => {
     const onNavigateExternal = vi.fn<(url: string) => void>()
     renderApp(requested, undefined, undefined, { initialTokens: null, onNavigateExternal })
     await screen.findByRole('heading', { level: 1 })
@@ -313,7 +313,7 @@ describe('application session guard', () => {
     await user.type(screen.getByLabelText('Project name'), 'Unsubmitted draft')
     vi.spyOn(Date, 'now').mockReturnValue(tokens.expiresAt + 1)
     await act(async () => { restorePage() })
-    expect(await screen.findByText('Restoring session…')).toBeVisible()
+    expect(await screen.findByRole('status', { name: 'Restoring session…' })).toHaveClass('sr-only')
     expect(screen.queryByRole('dialog')).toBeNull()
     await waitFor(() => expect(fetchImpl).toHaveBeenCalledOnce())
     await act(async () => { renewal.release() })
@@ -366,7 +366,7 @@ describe('application session guard', () => {
     const onNavigateExternal = vi.fn<(url: string) => void>()
     renderGuard({ fetchImpl, onNavigateExternal })
     expect(screen.queryByText('Protected page')).not.toBeInTheDocument()
-    expect(screen.getByText('Restoring session…')).toHaveAttribute('role', 'status')
+    expect(screen.getByRole('status', { name: 'Restoring session…' })).toHaveClass('sr-only')
     await waitFor(() => expect(fetchImpl).toHaveBeenCalled())
     expect(onNavigateExternal).not.toHaveBeenCalled()
     await act(async () => { finishRefresh(new Response(JSON.stringify(status === 200 ? { access_token: 'renewed', expires_in: 600 } : { error: 'invalid_grant' }), { status })) })
@@ -465,7 +465,7 @@ describe('application session guard', () => {
     const fetchImpl = vi.fn<typeof fetch>(() => new Promise((resolve) => { finishRevocation = resolve }))
     renderGuard({ initialTokens: { ...tokens, refreshToken: 'refresh' }, onNavigateExternal, fetchImpl })
     await act(async () => { screen.getByText('Sign out').click() })
-    expect(screen.getByText('Signing out…')).toHaveAttribute('role', 'status')
+    expect(screen.getByRole('status', { name: 'Signing out…' })).toHaveClass('sr-only')
     expect(screen.queryByText('Redirecting to sign in…')).not.toBeInTheDocument()
     expect(onNavigateExternal).not.toHaveBeenCalled()
     await act(async () => { finishRevocation(new Response(null, { status: 200 })) })

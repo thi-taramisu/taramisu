@@ -1,7 +1,8 @@
+import { EntityPageSkeleton } from '@/components/loading/ContentSkeletons'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { UseQueryResult } from '@tanstack/react-query'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { isNotFound } from '../../api/errors'
 import type { EntityType } from '../../api/models/tree'
 import { formatEntityId } from './entities'
@@ -20,6 +21,7 @@ interface EntityDataPageProps {
 /** Page of an element loaded from its API, with the not-found, loading and error states around `EntityPage`. */
 export function EntityDataPage({ type, projectId, entity, tabCounts, actions }: EntityDataPageProps) {
   const { t } = useTranslation()
+  const [params] = useSearchParams()
 
   if (isNotFound(entity.error)) {
     return (
@@ -36,7 +38,7 @@ export function EntityDataPage({ type, projectId, entity, tabCounts, actions }: 
     return entity.isError ? (
       <p role="alert" className="text-sm text-destructive">{t(`ui:entityStates.${type}.loadError`)}</p>
     ) : (
-      <output className="text-sm text-muted-foreground">{t(`ui:entityStates.${type}.loading`)}</output>
+      <EntityPageSkeleton label={t(`ui:entityStates.${type}.loading`)} graph={params.get('view') === 'graph'} />
     )
   }
 
