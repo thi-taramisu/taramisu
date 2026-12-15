@@ -20,7 +20,7 @@ Rate four categories independently of each other:
 Each category has four levels: **Severe**, **Major**, **Moderate** and **Negligible**. Rate the consequence that you described in the
 damage scenario. Do not choose a lower level because an attack seems unlikely.
 
-**Example.** "Headlamp turns off while driving at night" can be severe for safety and at the same time only moderate for finances.
+**Example.** "Headlamp turns off while driving at night" is severe for safety and at the same time negligible for privacy.
 
 **Reference.** ISO/SAE 21434:2021, clause 15.5 (RQ-15-04, RQ-15-05, WP-15-04).
 
@@ -66,7 +66,8 @@ How hard would the financial loss hit the affected road user?
 Rate the loss of the road user, for example the owner or driver. Costs of the manufacturer, such as a recall, are a different question. If
 your team wants to consider them, note them separately.
 
-**Example.** The owner pays for a workshop visit and a replacement part. That is annoying but affordable, so the level is **Moderate**.
+**Example.** The headlamps fail while the vehicle is parked. The owner pays for a workshop visit and a replacement part. That is
+annoying but affordable, so the level is **Moderate**.
 
 **Reference.** ISO/SAE 21434:2021, Annex F (example criteria).
 
@@ -76,13 +77,14 @@ your team wants to consider them, note them separately.
 
 Which vehicle function is lost or limited?
 
-- **Severe:** a core function is lost, or the vehicle cannot be used.
-- **Major:** an important function is lost or clearly impaired.
+- **Severe:** a core function is lost, impaired or behaves unexpectedly, for example because the vehicle no longer works or only runs in
+  an emergency mode.
+- **Major:** an important function is lost or impaired.
 - **Moderate:** a function works only partly or less well.
 - **Negligible:** nobody notices a difference.
 
-**Example.** Without low beam, the vehicle cannot be driven at night until it is repaired. An important function is lost, so the level is
-**Major**.
+**Example.** The headlamps do not switch on, so the vehicle cannot be driven at night until it is repaired. An important function is
+lost, so the level is **Major**.
 
 **Reference.** ISO/SAE 21434:2021, Annex F (example criteria).
 
@@ -112,14 +114,14 @@ Is it already clear that this category is less critical than another one that yo
 **Omitted** means that you deliberately do not analyse a category any further. It is not a fifth level, and it does not mean "no impact" or
 "unknown":
 
-- Choose **Negligible** if you looked at the category and found no relevant consequence.
+- Choose **Negligible** if you looked at the category and found no relevant consequence, for example no personal data for privacy.
 - Choose **Omitted** if another category is clearly more critical and a closer look would not change the result.
 - Leave the category without a level if you still have to rate it.
 
 Omitting a category requires a rationale and at least one other category with a level. An omitted category gets no risk value.
 
-**Example.** Safety is rated **Severe**. Privacy is omitted with the rationale "No personal data is involved, so any privacy impact is less
-critical than the safety impact."
+**Example.** Safety is rated **Severe**. Financial is omitted with the rationale "A collision also causes financial loss, but this is less
+critical than possible fatal injuries."
 
 **Reference.** ISO/SAE 21434:2021, PM-15-07.
 
@@ -143,9 +145,9 @@ Impact rating for "Headlamp turns off while driving at night":
 | Category | Level | Rationale |
 | --- | --- | --- |
 | Safety | Severe | Severity S3 from the hazard analysis of the headlamp system. |
-| Financial | Moderate | The owner pays for a workshop visit and a replacement part. |
-| Operational | Major | The vehicle cannot be driven at night until it is repaired. |
-| Privacy | Omitted | No personal data is involved, so any privacy impact is less critical than the safety impact. |
+| Financial | Omitted | A collision also causes financial loss, but this is less critical than possible fatal injuries. |
+| Operational | Major | The low beam, an important function, is lost while driving. |
+| Privacy | Negligible | No personal data is involved. |
 
 Next, describe the threat scenarios that can lead to this damage.
 

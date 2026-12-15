@@ -82,8 +82,9 @@ tick it on the **Definition** tab of the asset first.
 
 The choice matters later: a threat scenario can only target properties that you linked here.
 
-**Example.** "Headlamp on/off command" is linked with integrity and availability. A forged command switches the headlamps off, and a
-blocked command leaves them off.
+**Example.** "Headlamp on/off command" is linked to "Headlamp turns off while driving at night" with integrity only, because a forged
+command switches the headlamps off. A blocked command keeps them off before the journey starts. That is a different damage scenario,
+"Vehicle cannot be driven at night", which is linked with integrity and availability.
 
 **Reference.** ISO/SAE 21434:2021, RQ-15-02.
 
@@ -94,7 +95,7 @@ blocked command leaves them off.
 | Name | Headlamp turns off while driving at night |
 | Relation to item functionality | The low beam switches off although the driver has requested it. The road ahead is no longer lit. |
 | Harm to road user | The driver sees the road, other road users and obstacles too late. A collision can injure or kill people. |
-| Linked asset | Headlamp on/off command, with integrity and availability |
+| Linked asset | Headlamp on/off command, with integrity |
 
 Next, [rate the impact](impact-rating.md) of the damage scenario.
 
