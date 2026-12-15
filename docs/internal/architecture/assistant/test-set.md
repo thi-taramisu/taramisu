@@ -29,12 +29,14 @@ python3 deploy/assistant-test-set/run.py                         # every questio
 python3 deploy/assistant-test-set/run.py --runs 1 --only list-projects
 ```
 
-The runner asks every question of `questions.json` as `dev`, several times because model output varies. When the model
-API answers 429, it waits and asks again.
+The runner asks every question of `questions.json` as `dev`, several times because model output varies.
 
-SAIA also limits calls over a longer time. One pass over 35 questions makes about 150 model calls; after about 450 calls within
-20 minutes, SAIA answered 429 and later 503 for a while (observed on 2026-12-08). Ask in portions with `--runs 1` and leave
-breaks between them. Each portion writes its own results file.
+SAIA limits the requests per API key: 10 per 10 seconds, 400 per hour and 800 per day (headers
+`x-ratelimit-*-requests-hour` and `-day`, as of 2026-12-10). One run of three takes about 370 model calls, so it can
+use up the hour, and two runs use up the day. When a limit is reached, the API answers 429 with SAIA's wait in
+`Retry-After`; the runner prints a long wait, waits it out (at most two hours per question) and asks again. After the
+daily limit, start the run the next day; use `--runs 1` and `--only` for a quick check. Each run of the script writes its
+own results file.
 
 ## Questions
 
@@ -81,5 +83,9 @@ The runner prints the totals and writes them with every answer to `results/<time
 The denial check only looks for keywords, so read the answers of wrong questions: a right answer in unusual words
 counts as wrong. After adding a keyword to `denials`, `run.py --rescore results/<time>.json` scores the answers of an
 earlier run again without asking the model, so earlier runs stay comparable.
+
+Results of the rounds reported in [#426](https://github.com/thi-taramisu/taramisu/issues/426) are committed to
+[`measurements/`](../../../../deploy/assistant-test-set/measurements) as `<date>-<round>.json`, unchanged, so the
+published numbers can be checked against every answer. Other runs stay in `results/`.
 
 `python3 -m unittest discover -s deploy/assistant-test-set` checks the scoring rules without a stack.
