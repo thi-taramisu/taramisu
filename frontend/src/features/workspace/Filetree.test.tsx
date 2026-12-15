@@ -374,34 +374,34 @@ describe('Filetree', () => {
       expect(targets()).toEqual([])
     })
 
-    it('shows the delete zone only while an item is dragged and passes the dropped item', () => {
+    it('shows the delete zone only while something is dragged and passes the dropped position', () => {
       const onDelete = vi.fn<NonNullable<FiletreeDragProps['onDelete']>>()
       renderDraggable({ onLink: vi.fn<NonNullable<FiletreeDragProps['onLink']>>(), onDelete })
 
       fireEvent.dragStart(row('DS-2 Unsafe cell operation'))
-      expect(screen.queryByText(/^Drop here to delete/)).not.toBeInTheDocument()
-      fireEvent.dragEnd(row('DS-2 Unsafe cell operation'))
+      fireEvent.drop(screen.getByText('Delete'))
+      expect(onDelete).toHaveBeenCalledWith(expect.objectContaining({ node: expect.objectContaining({ code: 'DS-2' }), item: expect.objectContaining({ id: 'i-01' }) }))
 
       fireEvent.dragStart(row('Rear lights'))
       expect(targets()).toEqual([])
       fireEvent.dragEnd(row('Rear lights'))
-      expect(screen.queryByText(/^Drop here to delete/)).not.toBeInTheDocument()
+      expect(screen.queryByText('Delete')).not.toBeInTheDocument()
 
       fireEvent.dragStart(row('IT-1 Headlamp'))
-      const zone = screen.getByText('Drop here to delete IT-1 Headlamp')
+      const zone = screen.getByText('Delete')
       fireEvent.dragOver(zone)
       fireEvent.drop(zone)
-      expect(onDelete).toHaveBeenCalledWith(expect.objectContaining({ id: 'i-01' }))
-      expect(screen.queryByText(/^Drop here to delete/)).not.toBeInTheDocument()
+      expect(onDelete).toHaveBeenLastCalledWith(expect.objectContaining({ node: expect.objectContaining({ id: 'i-01' }) }))
+      expect(screen.queryByText('Delete')).not.toBeInTheDocument()
     })
 
-    it('drags nothing without the callbacks and items only to delete them', () => {
+    it('drags nothing without the callbacks and every element to delete it', () => {
       const { unmount } = renderDraggable({})
       expect(document.querySelectorAll('[draggable]')).toHaveLength(0)
       unmount()
 
       renderDraggable({ onDelete: vi.fn<NonNullable<FiletreeDragProps['onDelete']>>() })
-      expect(Array.from(document.querySelectorAll('[draggable] > a'), (link) => link.textContent)).toEqual(['IT-1 Headlamp', 'Rear lights'])
+      expect(document.querySelectorAll('[draggable="true"]')).toHaveLength(document.querySelectorAll('[data-filetree-row] > a').length)
     })
 
     it('drags the row, not its link, so Safari shows the drag card instead of its link preview', () => {

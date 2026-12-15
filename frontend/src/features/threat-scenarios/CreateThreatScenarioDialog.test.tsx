@@ -24,6 +24,21 @@ async function openDialog(user: ReturnType<typeof renderApp>['user']) {
 }
 
 describe('create threat scenario', () => {
+  it('creates a threat scenario in a project from the backend, unassigned while damage scenarios are not connected', async () => {
+    const api = createMockItemApi()
+    const item = await api.items.create('battery-security', { name: 'Battery ECU', scope_type: 'ITEM' })
+    const { user } = renderApp(`/projects/battery-security/items/${item.id}`, api)
+    const dialog = await openDialog(user)
+
+    expect(within(dialog).getByLabelText('Item')).toHaveDisplayValue('Battery ECU')
+    await user.type(within(dialog).getByLabelText(/Name/), 'Forged cell voltages')
+    await user.click(within(dialog).getByRole('button', { name: 'Create & open' }))
+
+    expect(await screen.findByRole('heading', { name: /^Forged cell voltages, Threat Scenario TS-\d+$/ })).toBeInTheDocument()
+    expect(within(tree()).getByRole('link', { name: /TS-\d+ Forged cell voltages/ })).toHaveAttribute('aria-current', 'page')
+    expect(await api.content.unassigned('battery-security', item.id)).toMatchObject([{ type: 'threat-scenarios', name: 'Forged cell voltages' }])
+  })
+
   it('loads the damage scenarios of the item only once the dialog is opened', async () => {
     const api = createMockItemApi()
     const damageScenarios = api.content.damageScenarios

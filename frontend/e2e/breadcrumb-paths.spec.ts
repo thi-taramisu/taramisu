@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './fixtures.js'
 
 test('selects shared hierarchy paths from the tree and breadcrumbs across tabs and history', async ({ page }, testInfo) => {
   await page.goto('/projects/headlamp/damage-scenarios/ds-01/relations')
@@ -21,7 +21,7 @@ test('selects shared hierarchy paths from the tree and breadcrumbs across tabs a
   await page.goBack()
   await expect(breadcrumbs.getByRole('link', { name: /AS-2/ })).toBeVisible()
   const selected = new URL(page.url()).searchParams.get('hierarchy')
-  await page.getByRole('switch', { name: 'Graph', exact: true }).click()
+  await page.getByRole('button', { name: 'Graph', exact: true }).click()
   expect(new URL(page.url()).searchParams.get('hierarchy')).toBe(selected)
   await expect(breadcrumbs.getByRole('link', { name: /AS-2/ })).toBeVisible()
 })

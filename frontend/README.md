@@ -40,7 +40,6 @@ src/
   features/relations/          # shared Relations tab parts: section with linked elements, "+ Add …" dialog, read-only section
   features/search/             # global Spotlight overlay, project/type filters and keyboard navigation
   features/project-settings/   # project settings sections
-  features/design-system/      # colour scheme data and reusable palette previews
   features/item-definition/    # Item definition diagram (React Flow example, headlamp system)
   test/setup.ts                # jest-dom matchers, browser API mocks for jsdom
   test/renderApp.tsx           # renders the app with fresh mock item and project APIs and query cache
@@ -48,8 +47,8 @@ src/
 
 All routes from the concept exist, most of them as placeholders. Start at `/projects` and open a project, or the hard-coded example project,
 e.g. `/projects/headlamp/items/i-01` for the item pages. The project list and the items of a project come from the backend
-(`/api/v1/projects`, `/api/v1/projects/{project_id}/item-definitions`); assets, risks and scenarios exist only in the example project,
-which the mock APIs serve, so its changes last until reload.
+(`/api/v1/projects`, `/api/v1/projects/{project_id}/item-definitions`), and so do their assets, damage scenarios, threat scenarios,
+attack paths and the risks the backend calculates. The example project is served by the mock APIs, so its changes last until reload.
 The route concept is in [`docs/internal/frontend-routes.md`](../docs/internal/frontend-routes.md).
 
 The workspace `Filetree` takes a project ID and `TreeNode` entries. It uses shadcn/ui disclosure controls, keeps each occurrence of a shared
@@ -77,9 +76,11 @@ Drag and drop in the tree (#349) adds links:
   offers an undo, so there is nothing to confirm. An asset link gets all properties of the asset; they are refined on the Relations tab.
 - An element dragged from below a parent (not from "Unassigned") gets **Move** before the undo in its toast: it removes the link
   to that parent. The undo of the move restores the old link, for a damage scenario with its properties, and removes the new one.
-- While an item is dragged, a delete zone appears at the bottom centre. Dropping the item there opens its delete confirmation, which stays
-  a dialog because deleting cannot be undone. `isDeletable` in `treeDragDrop.ts` decides what the zone offers; only items so far, so it
-  has to be extended once other element types can be deleted.
+- While an element is dragged, a delete zone appears at the bottom centre. Dropping the element there opens its delete confirmation, which
+  stays a dialog because deleting cannot be undone. An item is deleted with everything in it; the elements linked to any other element
+  remain and move to "Unassigned" if that was their only parent. The page is left only if it shows something that was deleted.
+  An element with several parents is deleted below all of them, which the confirmation says. After a version conflict, **Reload** in the
+  confirmation loads the current version, so the deletion can be confirmed again.
 - Dragging uses the native HTML drag and drop of the browser and is only offered in editable projects; the Relations tabs remain the way
   to link without dragging. `e2e/tree-drag-drop.spec.ts` covers the drag in Chromium.
 - Toasts go through `showToast` in `src/components/toast/` ([ADR 0008](../docs/internal/adr/0008-frontend-toasts.md)).
@@ -117,9 +118,13 @@ src/api/
   projects.ts              # REAL: ProjectService on /api/v1/projects, with mocked extras (see below)
   items.ts                 # REAL: ItemService on /api/v1/projects/{project_id}/item-definitions (see below)
   assets.ts                # REAL: AssetService on /api/v1/item-definitions/{item_definition_id}/assets and their properties
+  threatScenarios.ts       # REAL: ThreatScenarioService on .../threat-scenarios, their asset property links and risks
+  attackPaths.ts           # REAL: attack paths and feasibility ratings
+  owners.ts                # finds the item of an element on item-scoped routes, whose page URL has only the element ID
+  itemTree.ts              # nests the elements of an item below the parents they are linked to
   pagination.ts            # reads all pages of a list route
   unwrap.ts                # turns openapi-fetch results into data or an ApiError
-  projectFeatures.ts       # which element types a project can show (scenarios only the example project so far)
+  projectFeatures.ts       # which element types a project can show
   errors.ts                # ApiError, which every service rejects with
   models/                  # domain types of the views; hand-written until their routes are in the spec
   services/                # service interfaces the views use (e.g. ItemService, ProjectService)
@@ -129,42 +134,47 @@ src/api/
   mocks/                   # MOCK: in-memory services and their seed data (mocks/data/)
 ```
 
-`ApiProvider` decides between real and mock services: by default it provides the real client, project, item and asset services and
-the mock scenario services; tests pass mocks through its `api` prop. Once a route is in the spec, implement its service on the client (rejecting
-with `ApiError` and the HTTP status), derive the model from `components['schemas']` in `schema.d.ts`, and use it as the default in
-`ApiProvider`.
+`ApiProvider` provides real services for projects, items, assets, damage scenarios, threat scenarios and
+attack paths. Tests pass mocks through the `api` prop. Implement newly connected services on the typed client, reject errors as
+`ApiError` with the HTTP status, and derive the model from `components['schemas']` in `schema.d.ts`.
 
 Project archive status comes from `archived_at` in the API. `favorite`, `owner` and `image` come from `mocks/mockProjectExtras.ts`, kept in
 memory by project ID and reset on reload; each is marked with the issue that moves it to the backend. The example project (`headlamp`) is
-served by the mock project and item APIs until it exists in the backend; the real services hand its calls to them
-(`isExampleProject` in `mocks/data/headlamp.ts`). Real items have only their assets below them: components ask
-`canShowElements(projectId, type)` (`projectFeatures.ts`) per element type, e.g. to show the tabs built on the scenarios (Risks, asset
-Relations) as placeholders and to offer in "+ New" only the types the project has; `hasScenarios` hides the scenario columns of the
-asset table. Backend projects get each type there once its routes are connected. The E2E tests run without a backend and stub
-`/api/v1/projects`, the item and the asset routes with `e2e/support/projectsApi.ts`, `e2e/support/itemsApi.ts` and
-`e2e/support/assetsApi.ts`. Components never import from `mocks/` except for data that has no service yet (project settings, example
-project).
+served by the mock project and item APIs until it exists in the backend; the real services hand its calls to them (`isExampleProject` in
+`mocks/data/headlamp.ts`). The tree of real items is built from the links (`itemTree.ts`) and nested as in the example project: asset,
+damage scenario, threat scenario, attack path. Damage scenarios without an asset, threat scenarios without a damage scenario and attack
+paths without a threat scenario are "Unassigned", with the elements below them. Components ask `canShowElements(projectId, type)`
+(`projectFeatures.ts`) per element type, e.g. to show the tabs built on the scenarios (Risks, asset Relations) as placeholders and to
+offer in "+ New" only the types the project has; `hasScenarios` hides the scenario columns of the asset table. All types are connected
+now; a new type is added there once its routes are.
+The E2E tests run without a backend and stub
+`/api/v1/projects`, item, asset, threat scenario and attack path routes with `e2e/support/projectsApi.ts`, `e2e/support/itemsApi.ts`,
+`e2e/support/assetsApi.ts` and `e2e/support/threatScenariosApi.ts`. Components never import from `mocks/` except for data that has no
+service yet (project settings, example project).
 
 Whether the current user can change a project comes from `useProjectAccess(projectId).canEdit` in `queries/projects.ts`. Components use it
-instead of checking `archived` or the role themselves: they disable New, hide delete and link actions and show forms disabled. Read-only roles
-can later be added there in one place. The backend rejects writes to archived projects itself (#233), so this only shapes the UI.
+instead of checking `archived` or the role themselves: they disable New, hide delete and link actions and show forms disabled.
+Only Owners and Editors can edit; Viewers and Reviewers are read-only. The backend rejects writes to archived projects itself
+(#233), so this only shapes the UI.
 
-When the session ends, `useResetQueriesOnSignOut` (in `App`) cancels and resets all queries, so the ended session's data is not shown
-again. Mutations use `useSessionMutation` instead of `useMutation`: its callbacks, which write responses into the cache or undo optimistic
-changes, are skipped when the session ended while the request ran.
+Each login owns a query client. Signing out or restoring a different session discards the old cache and mounted page state.
+Refreshing the current login keeps its cache. Mutations use `useSessionMutation` to skip cache updates and optimistic rollbacks
+when the session ends before a request completes.
 
 ## Global search
 
-Open Search from the project-list sidebar or the project header, or press **Ctrl/Cmd + K** on any route. The centered dialog
-focuses its input, searches names, internal IDs and display IDs (for example `TS-1`), and opens the selected result with Enter.
+Open Search from the shared project header, or press **Ctrl/Cmd + K** on any route. The centered dialog
+focuses its input, searches names, titles and element display IDs (for example `TS-1`), and opens the selected result with Enter.
 Arrow Up/Down moves through results; Escape, the close button or an outside click closes the dialog and returns focus.
 The dialog stays anchored near the top with a fixed-height, scrollable results area. Input is debounced by 250 ms; filters apply
 immediately. While typing, previous results stay visible but cannot be opened until the current search finishes.
 
 Project and element-type filters can be combined. Toggle a selected type button to remove that type; project chips have a remove button.
 Several types or projects are ORed within that filter; project and type filters
-are ANDed. Opening in a project workspace or its settings starts with that project's filter. Remove its chip to search all accessible
-projects; opening on the project list starts without a project filter. A new search session resets the query and filters.
+are ANDed. Opening in a project workspace or its settings starts with that project's filter when it appears in the search directory.
+Remove its chip to search all accessible
+projects. The project list and signed-in example routes such as `/projects/headlamp` start without a project filter.
+A new search session resets the query and filters. Signing out closes an open search.
 Results include the project, type and ID. Further matches are available through **Load more results**.
 
 Start with `item:` or type `item` and press Tab to activate the Item filter and keep typing a name or ID.
@@ -177,16 +187,11 @@ The project picker is a non-modal popover with its own local name/ID lookup. It 
 matches initially and offers **Show more projects** for browsing. Arrow keys and Enter work across these batches. Escape closes the
 picker first and returns focus to its trigger; the global query and selected filters stay intact.
 
-The frontend currently uses `SearchService` (`src/api/services/search.ts`) and the live in-memory mock stores. Project list changes
-survive route navigation and are shared with search; a reload still resets all mock data. The project service reuses the structure
-introduced in PR #286. Search reads all stored elements, including unlinked scenarios, rather than indexing only visible Filetree nodes.
-TanStack Query isolates requests by search session, query, filters and user identity and cancels outdated requests.
-Results from another query are never used as placeholder data. Mutations invalidate search results alongside their entity queries.
-
-The real search endpoint, generated API types, pagination contract and membership authorization are pending **#240** and **#239**.
-The mock scopes results to the projects returned by its project service, including when a caller supplies other project IDs. This models
-access restrictions for development; production authorization must be enforced by the backend. Replace the service in `ApiProvider`
-when that contract is available; do not fetch unauthorized project data and filter it in the component.
+Signed-in search uses the authenticated client for `GET /api/v1/search` and loads its project filter choices
+from `GET /api/v1/projects`. Enter a query to search. The server scopes matches to accessible projects and supplies
+the offset for the next page. Signed-out example sessions use the in-memory project and element stores.
+Selecting a match opens its project or element URL.
+Projects open in the workspace. Elements open on their usual detail pages with the current user’s project permissions.
 
 ## Sentry
 
@@ -217,15 +222,12 @@ npx shadcn@latest add select
 ```
 
 Import them via the `@/` alias, e.g. `import { Button } from '@/components/ui/button'`. The CSS entry point is `src/index.css`; the Tailwind
-v4 configuration, three colour schemes and shared TARA rating tokens are split into `src/styles/`. See the [colour
-sheet](src/styles/README.md) and the [palette comparison](http://localhost:5173/design-system/colors). The project list and workspace link
-to it; each palette has a dedicated URL for sharing. Reference screenshots: [Filetree](../docs/internal/assets/frontend/filetree.png),
-[palette comparison](../docs/internal/assets/frontend/color-schemes.png) and [Ocean detail](../docs/internal/assets/frontend/ocean.png).
+v4 configuration, the Neutral palette and semantic TARA rating tokens are split into `src/styles/`. See the [colour sheet](src/styles/README.md).
 
 ## Client rendering and deployment
 
 The frontend is a client-rendered React application. `src/main.tsx` mounts it with `createRoot`, and React Router handles navigation in the
-browser. The Filetree, colour previews and existing shadcn controls use this same setup. The item diagram is loaded on demand to keep
+browser. The Filetree and existing shadcn controls use this same setup. The item diagram is loaded on demand to keep
 React Flow out of the initial bundle.
 
 Build with Node 24 and `npm run build`, then serve the static `dist/` directory. Configure the web server to serve `index.html` for
@@ -240,6 +242,16 @@ Headers, breadcrumbs, graph labels, tables and relation pickers use this present
 Internal IDs and route parameters keep their original values. Item codes are displayed when supplied
 by the tree, using the IT prefix; no code is invented from an item's internal UUID.
 
+## Action feedback and loading
+
+Use `showToast` for the outcome of an action, for example saving an element or removing a link.
+Use the same [toast component](../docs/internal/adr/0008-frontend-toasts.md) for all features.
+Keep validation, version conflicts that require a form reload, and errors the user needs to act on inside the form or dialog.
+A create dialog that stays open can confirm creation there.
+
+For the first load of a page or section, use the matching skeleton with a translated loading label.
+Keep rendered data and form inputs in place during a background refresh, and render errors and empty results separately.
+
 ## Localization checks
 
 Run `npm run check:localization` from `frontend/`. Frontend PR lint runs the same command.
@@ -249,9 +261,16 @@ keys in `t(...)` and `i18n.t(...)`, including conditional branches and plural ke
 verify computed keys, variable-based lookups and translation quality.
 
 Literal JSX text and user-facing attributes such as labels, titles and placeholders produce advisory warnings.
-Tests, mocks, fixtures, stories and palette demos are excluded. For intentional text, put a comment
+Tests, mocks, fixtures and stories are excluded. For intentional text, put a comment
 such as `{/* i18n-allow-next-line */}` immediately above the line reported in the warning.
 The exception applies only to hardcoded text on that line.
+
+Graph node IDs are keyboard-accessible links to their detail pages in both display modes (#390); elements without an ID link their name.
+ID links leave graph mode, preserving unrelated query parameters. Clicking elsewhere on a node still opens its inspector.
+Drag nodes using their background or icon; moving the pointer over a link does not follow it.
+
+Double-clicking a node background focuses that element within the graph, preserving display mode and other query parameters.
+Single-click inspection remains available. Double-clicking does not zoom the canvas, and dragging never follows a link.
 
 ## Damage scenario API (#252)
 
@@ -271,8 +290,9 @@ A concurrency conflict requires reloading the form rather than silently adopting
 If initial asset links fail, creation attempts to delete the new scenario and preserves the initial error even if cleanup fails.
 Backend errors retain their HTTP status and never switch a real request to mock data.
 
-Backend display codes are used when available; none are synthesized. Asset columns that require complete scenario data remain hidden.
-The real threat-relations section stays unavailable until threat-scenario CRUD (#379) supplies names and codes.
+Backend display codes are used when available; none are synthesized. The asset table shows the scenario
+counts (#254); see below for the columns it leaves out.
+The threat-relations section names the linked threat scenarios through the threat scenario adapter (#254).
 Frontend API and browser tests intercept HTTP requests using the OpenAPI contract;
 they do not replace a deployed-backend acceptance test.
 
@@ -281,3 +301,49 @@ Successful damage scenario and impact rating saves update the query cache immedi
 related views in the background. A failed refresh keeps the saved data. Logout or an account change
 cancels pending project queries and clears project and analysis data from the cache; token refresh
 preserves it.
+
+## Threat scenario API (#254)
+
+Real projects use `src/api/threatScenarios.ts` for threat scenarios, their targets (`threat-scenario-asset-properties`) and the
+risks the backend calculates (`/api/v1/threat-scenarios/{threat_scenario_id}/risks`). `src/api/threatLinks.ts` reads and changes the
+`threat-damage-links` and `threat-attack-path-links` for the damage scenario, threat scenario and attack path adapters alike; links have
+no version, so they are removed without `If-Match`. Writes of threat scenarios and targets need the version that was shown and are
+refused with 428 without it, as for damage scenarios.
+
+A target has to lead to a linked damage scenario (RQ-15-03). The backend does not check this, so the adapter rejects other targets with
+422 and removes targets that no longer lead to one after a link, an asset property link or a damage scenario is removed, as the mock does.
+Creating a threat scenario or an attack path with links deletes the new element again when a link fails.
+
+The asset relations, the scenario counts of the asset table and the asset Risks tab are derived from the links. The asset table
+leaves the highest risk empty and has no Component / interface column, since backend assets have no such field. The risk table of
+an item is not part of #254 and stays a placeholder for backend projects (`hasItemRiskTable`).
+
+## Attack path API integration (#253)
+
+The attack path adapter builds on the project and item services from #314/#345. Real projects use
+`src/api/attackPaths.ts` for paginated attack path lists, creation, definition edits, deletion and
+attack-potential feasibility ratings (load, replace and delete). The example project stays in memory.
+The adapter uses the OpenAPI spec and generated TypeScript types, maps `display_id` to the view's
+`code`, and normalizes omitted optional fields to null without losing zero scores.
+Item and attack-path collections share `src/api/pagination.ts` (`readAllPages`, merged with #381).
+The adapter remembers each path's owning item within its project and shares concurrent owner lookups;
+item access is still checked on every call and definitions are always read from the backend.
+
+Use **+ New → Attack Path**, select its owning item and, optionally, the threat scenarios it realizes (#254).
+Paths without a threat scenario are listed in the item's "Unassigned" section. Definition and rating writes send the version the
+user actually edited as `If-Match`; a new rating sends `If-None-Match: *`. A stale version keeps the
+form input and shows a conflict message. Rating saves explicitly send `ATTACK_POTENTIAL`, independent
+of the method inherited from the project when the path was created. Viewers and archived projects have no edit actions.
+Deletion asks for confirmation and removes the path's rating and links, while linked threats stay.
+
+The Relations tab links threat scenarios of the same item (#254). The backend supports further rating methods since #283; this editor still
+only offers Attack Potential and leaves existing CVSS/Attack Vector ratings read-only.
+The editable step format is an array of objects containing only
+`description` strings. Paths with other step JSON still load and can be renamed and rated; their
+steps are shown as read-only and left out of every save, so no data is lost.
+
+Focused regression checks:
+
+```sh
+npm test -- src/api/attackPaths.test.ts src/features/attack-paths/BackendAttackPaths.test.tsx
+```

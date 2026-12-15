@@ -10,7 +10,7 @@ describe('routing', () => {
   it('redirects / to the project list', async () => {
     renderAt('/')
 
-    expect(screen.getByRole('heading', { name: 'Projects' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'All Projects' })).toBeInTheDocument()
     expect(await screen.findByRole('link', { name: /headlamp system \(example\)/i })).toHaveAttribute('href', project)
   })
 
@@ -23,6 +23,13 @@ describe('routing', () => {
       `${project}/items/i-01`,
     )
     expect(within(tree).getByRole('link', { name: 'AP-2 Malicious device on the OBD-II connector' })).toHaveAttribute('href', `${project}/attack-paths/ap-02`)
+    expect(screen.getByText('Select an element in the tree')).toBeVisible()
+  })
+
+  it('offers to define the first item in an empty project', async () => {
+    const { user } = renderAt('/projects/battery-security')
+    await user.click(await screen.findByRole('button', { name: 'Define the first item' }))
+    expect(await screen.findByRole('dialog', { name: 'New Item' })).toBeVisible()
   })
 
   it('shows the item definition diagram on the item route', async () => {
@@ -65,13 +72,13 @@ describe('routing', () => {
     expect(within(tree).getByRole('link', { name: 'AS-1 Headlamp on/off command' })).toHaveAttribute('href', `${project}/assets/a-01?view=graph`)
   })
 
-  it('toggles the graph view with the header switch', async () => {
+  it('toggles the graph view with the view switch', async () => {
     const { user } = renderAt(`${project}/damage-scenarios/ds-01`)
 
-    await user.click(screen.getByRole('switch', { name: 'Graph' }))
+    await user.click(await screen.findByRole('button', { name: 'Graph' }))
     expect(await screen.findByRole('region', { name: 'Relation graph' })).toBeInTheDocument()
 
-    await user.click(screen.getByRole('switch', { name: 'Graph' }))
+    await user.click(screen.getByRole('button', { name: 'Details' }))
     expect(screen.getByRole('navigation', { name: 'Damage Scenario tabs' })).toBeInTheDocument()
   })
 
@@ -79,14 +86,14 @@ describe('routing', () => {
     const { user } = renderAt(`${project}/settings`)
 
     expect(screen.getByRole('heading', { name: 'Settings', level: 2 })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Settings' })).toHaveAttribute('aria-current', 'page')
+    expect(screen.getByRole('link', { name: 'General' })).toHaveAttribute('aria-current', 'page')
     expect(screen.getByRole('link', { name: 'Projects' })).toHaveAttribute('href', '/projects')
     expect(await screen.findByRole('heading', { name: 'General', level: 1 })).toBeInTheDocument()
     await user.click(screen.getByRole('link', { name: 'Members' }))
 
     expect(screen.getByRole('link', { name: 'Members' })).toHaveAttribute('aria-current', 'page')
     expect(screen.getByRole('heading', { name: 'Members', level: 1 })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: '← Back' })).toHaveAttribute('href', project)
+    expect(within(screen.getByRole('banner')).getByRole('link', { name: 'Headlamp System' })).toHaveAttribute('href', project)
   })
 
   it.each([
