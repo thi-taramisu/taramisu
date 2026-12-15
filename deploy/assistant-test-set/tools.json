@@ -1,0 +1,10 @@
+[
+  "list_projects",
+  "get_project",
+  "list_item_definitions",
+  "list_assets",
+  "list_asset_cybersecurity_properties",
+  "list_damage_scenarios",
+  "list_impact_ratings",
+  "list_damage_scenario_asset_properties"
+]

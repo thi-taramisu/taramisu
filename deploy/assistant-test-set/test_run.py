@@ -216,5 +216,37 @@ class RescoreTest(unittest.TestCase):
         self.assertEqual((rescored["totals"]["correct"], rescored["totals"]["wrong_without_answer"]), (1, 1))
 
 
+class UnusedToolsTest(unittest.TestCase):
+    TOOLS = ["list_projects", "list_item_definitions", "list_assets", "list_impact_ratings"]
+    ANSWERS = [{"answer": "One item.", "tools_used": ["list_projects", "list_item_definitions", "list_projects"]},
+               {"answer": "One asset.", "tools_used": ["list_assets"]},
+               {"no_answer": "HTTP 502: the assistant did not finish its answer"}]
+
+    def unused(self, records: list[dict], only: list[str] | None = None) -> list[str] | None:
+        with tempfile.TemporaryDirectory() as tmp:
+            Path(tmp, "tools.json").write_text(json.dumps(self.TOOLS))
+            with patch.object(run, "TOOLS", Path(tmp, "tools.json")):
+                return run.unused_tools(records, only)
+
+    def test_names_the_tools_that_no_answer_used(self) -> None:
+        self.assertEqual(self.unused(self.ANSWERS), ["list_impact_ratings"])
+        self.assertEqual(self.unused(self.ANSWERS[1:]), ["list_impact_ratings", "list_item_definitions", "list_projects"])
+        self.assertEqual(self.unused([*self.ANSWERS, {"answer": "Severe.", "tools_used": ["list_impact_ratings"]}]), [])
+
+    def test_a_run_with_only_is_not_checked(self) -> None:
+        self.assertIsNone(self.unused(self.ANSWERS[1:], only=["one-asset"]))
+        self.assertEqual(run.unused_tools_warning(None, self.ANSWERS), "")
+
+    def test_the_warning_names_the_tools_and_the_questions_without_an_answer(self) -> None:
+        self.assertEqual(run.unused_tools_warning([], self.ANSWERS), "")
+        named = "No answer used: list_assets, list_impact_ratings. Add seed data and questions that need these tools."
+        self.assertEqual(run.unused_tools_warning(["list_assets", "list_impact_ratings"], self.ANSWERS[:2]), named)
+        self.assertEqual(run.unused_tools_warning(["list_assets", "list_impact_ratings"], self.ANSWERS),
+                         named + " 1 of 3 questions got no answer, so the list may be too long.")
+
+    def test_the_tool_list_of_the_repository_loads(self) -> None:
+        self.assertIn("list_projects", run.assistant_tools())
+
+
 if __name__ == "__main__":
     unittest.main()
