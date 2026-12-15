@@ -56,3 +56,8 @@ The landing page and the user-guide pages fit on about one screen. Only detail p
 
 Add screenshots only where text cannot show the location of a control. Crop them to the relevant area, provide alt
 text and update them with the interface.
+
+## Changing these rules
+
+Adjust these rules when they do not serve readers well. In the same change, check every page in `docs/external/`
+against the new rules, so that the documentation stays consistent and readers find their way around it intuitively.
