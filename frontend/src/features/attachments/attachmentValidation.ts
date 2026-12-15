@@ -6,4 +6,3 @@ export function fileError(file: File): string | undefined {
   if (file.size > 10 * 1024 * 1024) return 'ui:fileDrop.tooLarge'
   if (!MIME_TYPES.has(file.type) && (file.type !== '' || !EXTENSIONS.test(file.name))) return 'ui:fileDrop.invalidType'
 }
-
