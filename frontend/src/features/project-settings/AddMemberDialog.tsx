@@ -1,3 +1,5 @@
+import { showToast } from '@/components/toast/showToast'
+import { memberLabel } from '@/api/projectMembers'
 import { useTranslation } from 'react-i18next'
 import { type FormEvent, useState } from 'react'
 import { Plus } from 'lucide-react'
@@ -39,7 +41,12 @@ export function AddMemberDialog({ add, onSubmit, disabled }: {
     const form = new FormData(event.currentTarget)
     const identity = group ? { group_id: String(form.get('group')) } : { email: String(form.get('email')).trim() }
     onSubmit()
-    add.mutate({ ...identity, role: form.get('role') as ProjectMemberRole }, { onSuccess: () => setOpen(false) })
+    add.mutate({ ...identity, role: form.get('role') as ProjectMemberRole }, {
+      onSuccess: (member) => {
+        setOpen(false)
+        showToast({ tone: 'success', title: t('feedback.memberAdded', { name: memberLabel(member, t) }) })
+      },
+    })
   }
 
   return (

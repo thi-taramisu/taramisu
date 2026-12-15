@@ -5,6 +5,7 @@ import { setupServer } from 'msw/node'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { AppHeader } from '@/components/layout/AppHeader'
+import { LanguageSelector } from '@/components/layout/LanguageSelector'
 import { AuthCallbackPage } from '@/pages/AuthCallbackPage'
 import { RequireSession } from './RequireSession'
 import { AuthProvider } from './AuthContext'
@@ -158,13 +159,13 @@ describe('AuthProvider, AppHeader, and AuthCallbackPage', () => {
         <AuthProvider config={testOidcConfig} onNavigateExternal={vi.fn<(url: string) => void>()}>
           <Routes>
             <Route path="/auth/callback" element={<AuthCallbackPage />} />
-            <Route path="/projects" element={<AppHeader collapsed={false} onToggleSidebar={() => {}} />} />
+            <Route path="/projects" element={<AppHeader />} />
           </Routes>
         </AuthProvider>
       </MemoryRouter>,
     )
 
-    expect(await screen.findByText('Dev User')).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Dev User' })).toBeInTheDocument()
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
@@ -174,7 +175,7 @@ describe('AuthProvider, AppHeader, and AuthCallbackPage', () => {
     const app = (requiresSignIn: boolean) => (
       <MemoryRouter>
         <AuthProvider config={testOidcConfig} onNavigateExternal={navigateExternal}>
-          {requiresSignIn ? <RequireSession /> : <AppHeader collapsed={false} onToggleSidebar={() => {}} />}
+          {requiresSignIn ? <RequireSession /> : <LanguageSelector />}
         </AuthProvider>
       </MemoryRouter>
     )
@@ -242,7 +243,7 @@ describe('AuthProvider, AppHeader, and AuthCallbackPage', () => {
             <Route path="/auth/callback" element={<AuthCallbackPage />} />
             <Route
               path="/projects"
-              element={<AppHeader collapsed={false} onToggleSidebar={() => {}} />}
+              element={<AppHeader />}
             />
           </Routes>
         </AuthProvider>
@@ -250,7 +251,7 @@ describe('AuthProvider, AppHeader, and AuthCallbackPage', () => {
     )
 
     await waitFor(() => {
-      expect(screen.getByText('Dev User')).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Dev User' })).toBeInTheDocument()
     })
 
     // Simulate full browser page refresh (remounting the React tree from scratch)
@@ -262,20 +263,24 @@ describe('AuthProvider, AppHeader, and AuthCallbackPage', () => {
           apiBaseUrl="http://api.test"
           onNavigateExternal={navigateExternal}
         >
-          <AppHeader collapsed={false} onToggleSidebar={() => {}} />
+          <AppHeader />
         </AuthProvider>
       </MemoryRouter>,
     )
 
-    expect(screen.getByText('Dev User')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Dev User' })).toBeInTheDocument()
 
+    await user.click(screen.getByRole('button', { name: 'Dev User' }))
+    await user.click(screen.getByRole('button', { name: 'Dark' }))
+    expect(document.documentElement).toHaveClass('dark')
+    await user.click(screen.getByRole('button', { name: 'Light' }))
     const signOutBtn = screen.getByRole('button', { name: /sign out/i })
     await user.click(signOutBtn)
 
-    expect(revokedToken).toBe('rt-123')
-    expect(navigateExternal).toHaveBeenCalledWith(
+    await waitFor(() => expect(navigateExternal).toHaveBeenCalledWith(
       expect.stringContaining(testOidcConfig.endSessionEndpoint),
-    )
+    ))
+    expect(revokedToken).toBe('rt-123')
     expect(screen.queryByRole('button', { name: /sign in/i })).not.toBeInTheDocument()
     expect(localStorage.getItem('taramisu.oidc.login')).toBeNull()
   })

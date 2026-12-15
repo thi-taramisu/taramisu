@@ -4,13 +4,12 @@ Status: implemented with placeholder pages (#30). The routes follow the wirefram
 board](https://whimsical.com/taramisu-concept-MeRaRm6cqUmmG6KBFgjiim), sections "Concept 2: Hierarchical Workspace with Relations" and
 "Graph Concept". Backend endpoints are out of scope here.
 
-The additional design reference routes are `/design-system/colors` (all schemes) and `/design-system/colors/:schemeId` (`neutral`, `ocean`,
-`iris`). The project list and workspace link to them. Pages and Filetree navigation render in the browser through React Router.
+Pages and Filetree navigation render in the browser through React Router.
 Deployment serves the static Vite build with an SPA fallback; see the [frontend README](../../frontend/README.md#client-rendering-and-deployment).
 
-The interface supports English and German through the header's language selector (#256; [ADR 0004](adr/0004-frontend-internationalization.md)).
+The interface supports English and German through the account menu's language selector (#256; [ADR 0004](adr/0004-frontend-internationalization.md)).
 Working navigation, dialogs, forms, validation, and accessibility labels use translations, including controls backed by mock services.
-Stored data, internal design previews, demo diagrams, and unfinished-feature placeholders remain unchanged.
+Stored data, demo diagrams, and unfinished-feature placeholders remain unchanged.
 Switching language keeps the same URLs and entered values. Authentik manages its own language separately.
 
 ## Basis
@@ -42,13 +41,12 @@ verify that the entity's owning item belongs to the requested project; the curre
 | `/` | Redirect to `/projects` | | user |
 | `/signed-out` | Sign-out confirmation with a link to sign in again | | public |
 | `/auth/callback` | OIDC callback and sign-in errors | | public |
-| `/design-system/*`, `/design-sheet.html` | Design previews and legacy redirect | | public |
 | `/projects` | Project list | Project / Start | user |
 | `/projects/:projectId/settings` | Project settings, General | Project Settings (1) | user (planned: manage) |
 | `/projects/:projectId/settings/members` | Backend project settings, Members | Project Settings (2) | user (owners manage assignments, leaving returns to the project list if access ends) |
 | `/projects/:projectId` | Project workspace (header, element tree, empty content) | Add Items / Layout | user (planned: read) |
 | `/projects/:projectId/items/:itemId` | Item: Definition (form, supporting files, React Flow diagram) | Items / Item Definition | user (planned: read, edit needs write) |
-| `…/items/:itemId/assets` | Item: Assets table | Items / Item Assets | user (planned: read) |
+| `…/items/:itemId/assets` | Item: Assets relations list | Items / Item Assets | user (planned: read) |
 | `…/items/:itemId/risks` | Item: Risks | Summary / Item Summary | user (planned: read) |
 | `…/items/:itemId/review` | Item: Review | | user (planned: read) |
 | `/projects/:projectId/assets/:assetId` | Asset: Definition (incl. C / I / A) | Assets / Asset Definition | user (planned: read) |
@@ -74,8 +72,8 @@ Project files (#415): import a JSON export from the project list to open the new
 General settings offers a JSON download for server-backed projects.
 
 Projects (#248): the list, creating, renaming (Settings, General), archiving, restoring (#361) and deleting use `/api/v1/projects`.
-Favorites, owner and image are mocked in memory until they are connected (#375 favorites). Every project opens its workspace and has
-its settings, and the settings' Back link leads to the workspace.
+Favorites, owner and image are mocked in memory until they are connected (#375 favorites). Every project opens its workspace
+and has its own settings.
 
 Items (#250): projects from the backend show their items from `/api/v1/projects/{project_id}/item-definitions` in the tree. The Risks tab
 stays a placeholder; it is not part of #254. The Definition tab edits every field
@@ -151,7 +149,7 @@ These were the open questions in the first draft of this page. The wireframes an
 4. **Flat or nested URLs?** Flat per type under the project (`/projects/:projectId/threat-scenarios/:id`). This is a routing convention;
    each entity still has one owning item. Keeping the variable asset/scenario relation chain out of the URL allows links to stay stable
    when those relations change. The owning item and breadcrumb chips come from the data, not from the URL.
-5. **Where do graphs live?** The "Graph" switch in the header turns the selected element's page into a graph of its relations (Graph
+5. **Where do graphs live?** The "Graph" switch beside the element title turns the selected element's page into a graph of its relations (Graph
    Concept). This is a view mode, so it is a query parameter (`?view=graph`) and not a separate route. It stays on when you select another
    element in the tree. The item definition diagram (React Flow) is the Definition tab of an item.
 6. **Unassigned elements?** "Flexible Definition" in the wireframes adds an "Unassigned" section to the items in the tree for elements
@@ -166,12 +164,13 @@ These were the open questions in the first draft of this page. The wireframes an
 
 ## Global Spotlight search (#193)
 
-Search is a shared overlay, without its own URL. It is available from the project-list sidebar, project workspace/settings header,
+Search is a shared overlay, without its own URL. It is available from the shared header on the project list, workspace and settings,
 and Ctrl/Cmd + K on any route. Opening within `/projects/:projectId/*` applies a removable project filter.
 Signed-in routes outside the live project directory start with all accessible projects.
 Selecting a result closes the overlay and opens `/projects/:projectId` or the existing `entityPath` for that element. Element URLs stay flat.
 Accessible mock projects can open an empty workspace as well as the Headlamp example; unknown projects show the not-found page.
-Every project header links to the project's settings.
+The project sidebar links to the project's settings. The header breadcrumb links back to the project list from the workspace
+and settings. In settings, the project name also links back to the workspace.
 
 Signed-in search uses `GET /api/v1/search` with project and element-type filters and follows the returned offset for more results.
 The backend enforces project access. Signed-out example sessions search the in-memory stores.
