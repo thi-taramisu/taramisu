@@ -1,11 +1,11 @@
 ---
 description: "Use when writing or editing documentation. READMEs, ADRs, how-tos, reference pages, changelogs, docs/internal, docs/external."
-applyTo: "docs/**/*.md", "**/README.md"
+applyTo: "docs/**/*.md,**/README.md"
 ---
 
 # Documentation rules
 
-A reader open a doc to get an answer in under a minute. Every sentence that does not serve that answer is a defect.
+A reader opens a doc to get an answer in under a minute. Every sentence that does not serve that answer is a defect.
 These rules are mandatory. Do not trade them for completeness.
 
 ## Decide whether a doc is the right place
@@ -13,13 +13,15 @@ These rules are mandatory. Do not trade them for completeness.
 Put knowledge where people run into a problem. Write a doc only if none of these fit:
 
 - Failure output of a check or CI job prints the fix.
+- A label, hint or error message in the application.
 - A one-line comment next to the code.
 
 One fact lives in one place. Link to the primary source; never restate it.
 
-- Setup, build, test, CI: root `README.md`
+- Setup, build, test, CI: the area README linked from the root `AGENTS.md`
 - Architecture, design, internal how-tos and decisions: `docs/internal`
-- User facing features: `docs/external`
+- User-facing features: `docs/external`, following the
+  [authoring guide](../../docs/internal/documentation/contributing.md)
 
 ## Write
 
@@ -30,7 +32,7 @@ One fact lives in one place. Link to the primary source; never restate it.
 Never write:
 
 - Preambles: status or version banners, "This comment describes ...", an overview that repeats the title.
-- Negative scoping ("This is not X; it does not cover Y") unless reader demnostrably confuse the two.
+- Negative scoping ("This is not X; it does not cover Y") unless readers demonstrably confuse the two.
 - Hedging: "might", "should probably", "it is worth noting", "in general", "typically".
 - Summaries of linked docs. Link and stop.
 - History of changelogs inside living docs. Git keeps history.
