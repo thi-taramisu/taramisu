@@ -310,9 +310,8 @@ describe('AuthProvider, AppHeader, and AuthCallbackPage', () => {
       </MemoryRouter>,
     )
 
-    expect(screen.getByText(de
-      ? 'Der Autorisierungscode wird mit Authentik ausgetauscht.'
-      : 'Exchanging authorization code with Authentik.')).toBeInTheDocument()
+    const label = de ? 'Anmeldung wird abgeschlossen…' : 'Completing sign-in…'
+    expect(screen.getByRole('status', { name: label })).toHaveClass('sr-only')
     expect(await screen.findByRole('heading', { name: de ? 'Anmeldung fehlgeschlagen' : 'Sign-in failed' })).toBeInTheDocument()
     expect(screen.getByRole('alert')).toHaveTextContent(de
       ? 'Die Anmeldung ist fehlgeschlagen. Bitte melde dich erneut an.'
