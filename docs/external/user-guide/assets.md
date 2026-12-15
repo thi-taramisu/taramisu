@@ -121,7 +121,8 @@ What happens if the asset is missing, blocked or too late?
 
 This is often relevant for messages and functions that the vehicle needs while driving.
 
-**Example.** The CAN bus is flooded with messages. The command to switch on the low beam does not arrive, and the headlamps stay off.
+**Example.** The CAN bus is flooded with messages while the car is parked. The command to switch on the low beam does not arrive, the
+headlamps stay off, and the car cannot be driven at night.
 
 ## How the properties are used later
 
@@ -142,9 +143,13 @@ You cannot untick a property while it leads to a damage scenario. Remove the lin
 | Identification source | Item definition |
 | Description | Request from the body control ECU to the power switch actuator that switches the low beam on or off. |
 | Confidentiality | Not ticked |
-| Integrity | Ticked: a forged command switches the headlamps off. |
-| Availability | Ticked: a suppressed command leaves the headlamps off. |
+| Integrity | Ticked: a forged command switches the headlamps off while driving. |
+| Availability | Ticked: a blocked command leaves the headlamps off when the driver wants to set off. |
 
-Both ticked properties lead to the damage scenario "Headlamp turns off while driving at night".
+The properties can lead to different damage scenarios:
+
+- **"Headlamp turns off while driving at night"** is linked with integrity only. A forged command is needed to switch the headlamps off.
+- **"Vehicle cannot be driven at night"** is linked with integrity and availability. A forged command and a blocked command can both keep
+  the headlamps off while the car is parked.
 
 The references on this page follow the same rules as those for the [item definition](item-definition.md#about-the-references).

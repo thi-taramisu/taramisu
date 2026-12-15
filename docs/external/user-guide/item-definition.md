@@ -89,7 +89,7 @@ replace the text.
 
 - Inside: headlamp switch, body control ECU, camera ECU, power switch actuator, left and right LED lamps.
 - Outside: gateway ECU, navigation ECU, OBD-II connector, other ECUs.
-- Crossing interfaces: the CAN connections from the gateway ECU to the body control ECU and to the camera ECU.
+- Crossing interface: the connection between the gateway ECU and the CAN bus that the ECUs of the headlamp system share.
 
 **Reference.** ISO/SAE 21434:2021, RQ-09-01 (item boundary).
 
@@ -99,17 +99,19 @@ replace the text.
 
 What does the item do for the vehicle and the people in and around it?
 
-List the functions at vehicle level, not the tasks of single components. Each function is a starting point for a damage scenario: ask
-later what happens if it fails, starts unexpectedly or behaves wrongly.
+List the functions at vehicle level, not the tasks of single components. Include what the item is meant to do outside normal driving, for
+example during testing, production, maintenance or decommissioning. Each function is a starting point for a damage scenario: ask later
+what happens if it fails, starts unexpectedly or behaves wrongly.
 
 **Example.**
 
 - Switch the low and high beam when the driver requests it.
 - Switch the high beam off automatically when the camera detects an oncoming car.
+- Switch the headlamps on for a test when a workshop requests it.
 
 "The body control ECU sends a CAN message" does not belong here. It describes how a function is implemented.
 
-**Reference.** ISO/SAE 21434:2021, RQ-09-01 (item functions).
+**Reference.** ISO/SAE 21434:2021, RQ-09-01 (item functions) and note 2.
 
 <!-- guidance: item.operational-environment -->
 
@@ -170,7 +172,7 @@ preliminary architecture is enough.
 power switch actuator, which powers the LED lamps. The camera ECU tells the actuator whether there is an oncoming car.
 
 **Reference.** ISO/SAE 21434:2021, RQ-09-01 (preliminary architecture). Taramisu does not mark the field as required, but the standard
-expects this information for an item.
+requires this information for an item.
 
 ## Check your definition
 
