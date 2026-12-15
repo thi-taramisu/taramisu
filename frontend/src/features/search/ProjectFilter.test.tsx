@@ -118,3 +118,16 @@ describe('searchable project filter', () => {
     expect(screen.getByRole('button', { name: 'Nach Projekt filtern' })).toHaveFocus()
   })
 })
+
+it('allows removing a project when the selection limit is reached', async () => {
+  const user = userEvent.setup()
+  const selected = projects.slice(1, 101).map((project) => project.id)
+  const onChange = vi.fn<(ids: string[]) => void>()
+  render(<ProjectFilter projects={projects} selectedIds={selected} onChange={onChange} />)
+  await user.click(screen.getByRole('button', { name: 'Filter by project' }))
+  expect(screen.getByRole('option', { name: /Fleet project 0000/ })).toBeDisabled()
+  await user.keyboard('{Enter}')
+  expect(onChange).not.toHaveBeenCalled()
+  await user.click(screen.getByRole('option', { name: /Fleet project 0001/ }))
+  expect(onChange).toHaveBeenCalledWith(selected.slice(1))
+})

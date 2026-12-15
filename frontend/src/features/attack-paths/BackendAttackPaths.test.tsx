@@ -1,7 +1,9 @@
-import { cleanup, screen, within } from '@testing-library/react'
+import { notifications } from '@/test/notifications'
+import { cleanup, screen, waitFor, within } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
 import { setupServer } from 'msw/node'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
+import { QueryClient } from '@tanstack/react-query'
 import { createApiClient } from '../../api/client'
 import { createItemApi } from '../../api/items'
 import { createMockItemApi } from '../../api/mocks/mockItemApi'
@@ -34,6 +36,9 @@ async function setup({ readOnly = false, steps, initialRating = null }: { readOn
     http.get(`${baseUrl}/api/v1/item-definitions/${item.id}/assets`, () => HttpResponse.json([])),
     http.get(`${baseUrl}/api/v1/item-definitions/${item.id}/damage-scenarios`, () => HttpResponse.json([])),
     http.get(`${baseUrl}/api/v1/item-definitions/${item.id}/damage-scenario-asset-properties`, () => HttpResponse.json([])),
+    http.get(`${baseUrl}/api/v1/item-definitions/${item.id}/threat-scenarios`, () => HttpResponse.json([])),
+    http.get(`${baseUrl}/api/v1/item-definitions/${item.id}/threat-damage-links`, () => HttpResponse.json([])),
+    http.get(`${baseUrl}/api/v1/item-definitions/${item.id}/threat-attack-path-links`, () => HttpResponse.json([])),
     http.get(pathsUrl, () => HttpResponse.json(paths)),
     http.get(memberUrl, ({ params }) => {
       const path = paths.find((entry) => entry.id === params.id)
@@ -71,16 +76,19 @@ async function setup({ readOnly = false, steps, initialRating = null }: { readOn
       return new HttpResponse(null, { status: 204 })
     }),
   )
-  const real = createItemApi(createApiClient({ baseUrl }), api)
+  // Shared with the app, as in `ApiProvider`, so its invalidations reach the tree cached by the item API.
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  const real = createItemApi(createApiClient({ baseUrl }), api, queryClient)
   Object.assign(api, { items: real.items, content: real.content, attackPaths: real.attackPaths })
   const page = `/projects/${project.id}/attack-paths/path-1`
-  return { api, page, patches, pathsUrl, memberUrl, getRating: () => rating, project, item }
+  const renderPage = (path: string) => renderApp(path, api, api.projects, undefined, queryClient)
+  return { api, page, renderPage, patches, pathsUrl, memberUrl, getRating: () => rating, project, item }
 }
 
 describe('backend attack path workspace', () => {
   it('creates and opens a standalone path in the selected item', async () => {
-    const { api, page } = await setup()
-    const { user } = renderApp(page, api)
+    const { renderPage, page } = await setup()
+    const { user } = renderPage(page)
     await screen.findByRole('heading', { name: 'Diagnostic exploit, Attack Path AP-100' })
     await user.click(screen.getByRole('button', { name: /New/ }))
     await user.click(screen.getByRole('menuitem', { name: 'Attack Path' }))
@@ -93,37 +101,37 @@ describe('backend attack path workspace', () => {
   })
 
   it('persists definition edits across remounts and uses the new version for another save', async () => {
-    const { api, page } = await setup()
-    let { user } = renderApp(page, api)
+    const { renderPage, page } = await setup()
+    let { user } = renderPage(page)
     await user.clear(await screen.findByLabelText(/Name/))
     await user.type(screen.getByLabelText(/Name/), 'Edited exploit')
     await user.click(screen.getByRole('button', { name: 'Save' }))
-    await screen.findByText('Saved.')
+    await notifications().findByText('Attack path “Edited exploit” saved')
     await user.type(screen.getByLabelText(/Name/), ' again')
     await user.click(screen.getByRole('button', { name: 'Save' }))
-    await screen.findByText('Saved.')
+    await notifications().findByText('Attack path “Edited exploit again” saved')
     cleanup()
-    ;({ user } = renderApp(page, api))
+    ;({ user } = renderPage(page))
     expect(await screen.findByLabelText(/Name/)).toHaveValue('Edited exploit again')
     expect(await screen.findByRole('link', { name: /AP-100 Edited exploit again/ })).toBeInTheDocument()
   })
 
   it('keeps steps in an unsupported format read-only and leaves them out of the save', async () => {
-    const { api, page, patches } = await setup({ steps: { legacy: 'steps' } })
-    const { user } = renderApp(page, api)
+    const { renderPage, page, patches } = await setup({ steps: { legacy: 'steps' } })
+    const { user } = renderPage(page)
     expect(await screen.findByRole('note')).toHaveTextContent('format this view cannot edit')
     expect(screen.queryByRole('button', { name: /Add step/i })).not.toBeInTheDocument()
     await user.type(screen.getByLabelText(/Name/), ' v2')
     await user.click(screen.getByRole('button', { name: 'Save' }))
-    await screen.findByText('Saved.')
+    await notifications().findByText('Attack path “Diagnostic exploit v2” saved')
     expect(patches).toEqual([expect.not.objectContaining({ attack_steps_and_weaknesses: expect.anything() })])
     expect(patches[0]).toMatchObject({ title: 'Diagnostic exploit v2' })
   })
 
   it('keeps unsaved input and explains a stale-version rejection', async () => {
-    const { api, page, memberUrl } = await setup()
+    const { renderPage, page, memberUrl } = await setup()
     server.use(http.patch(memberUrl, () => HttpResponse.json({ detail: 'changed' }, { status: 412 })))
-    const { user } = renderApp(page, api)
+    const { user } = renderPage(page)
     await user.type(await screen.findByLabelText(/Name/), ' edited')
     await user.click(screen.getByRole('button', { name: 'Save' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('This record has changed')
@@ -131,18 +139,18 @@ describe('backend attack path workspace', () => {
   })
 
   it('creates, replaces, clears and deletes a rating without losing zero-valued factors', async () => {
-    const { api, page, getRating } = await setup()
-    const { user } = renderApp(`${page}/rating`, api)
+    const { renderPage, page, getRating } = await setup()
+    const { user } = renderPage(`${page}/rating`)
     for (const name of ['Elapsed Time', 'Specialist Expertise', 'Knowledge of the Item', 'Window of Opportunity', 'Equipment']) {
       const group = within(await screen.findByRole('radiogroup', { name }))
       await user.click(group.getAllByRole('radio')[0]!)
     }
     await user.click(screen.getByRole('button', { name: 'Save' }))
-    await screen.findByText('Saved.')
+    await notifications().findByText('Feasibility rating saved')
     expect(getRating()).toMatchObject({ version: 1, ap_total_score: 0, feasibility_rating: 'HIGH' })
     await user.click(screen.getByRole('button', { name: 'Clear Elapsed Time' }))
     await user.click(screen.getByRole('button', { name: 'Save' }))
-    await screen.findByText('Saved.')
+    await waitFor(() => expect(getRating()).toMatchObject({ version: 2 }))
     expect(getRating()).not.toHaveProperty('ap_total_score')
     await user.click(screen.getByRole('button', { name: 'Delete rating' }))
     const dialog = await screen.findByRole('alertdialog')
@@ -154,8 +162,8 @@ describe('backend attack path workspace', () => {
 
   it.each(['CVSS', 'ATTACK_VECTOR'] as const)('leaves an existing %s rating read-only', async (method) => {
     const stored = { id: 'rating-1', attack_path_id: 'path-1', rating_method: method, version: 3, rationale: 'Existing assessment' }
-    const { api, page, getRating } = await setup({ initialRating: stored })
-    renderApp(`${page}/rating`, api)
+    const { renderPage, page, getRating } = await setup({ initialRating: stored })
+    renderPage(`${page}/rating`)
     expect(await screen.findByRole('note')).toHaveTextContent(`This rating uses ${method}`)
     expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Delete rating' })).not.toBeInTheDocument()
@@ -163,9 +171,9 @@ describe('backend attack path workspace', () => {
   })
 
   it('keeps the confirmation open after a deletion error and retries without leaving stale tree entries', async () => {
-    const { api, page, memberUrl, item, project } = await setup()
+    const { renderPage, page, memberUrl, item, project } = await setup()
     server.use(http.delete(memberUrl, () => HttpResponse.json({ detail: 'failed' }, { status: 500 }), { once: true }))
-    const { user } = renderApp(page, api)
+    const { user } = renderPage(page)
     await user.click(await screen.findByRole('button', { name: 'Delete attack path' }))
     const dialog = await screen.findByRole('alertdialog')
     await user.click(within(dialog).getByRole('button', { name: 'Delete attack path' }))
@@ -176,9 +184,20 @@ describe('backend attack path workspace', () => {
     expect(screen.queryByRole('link', { name: /AP-100 Diagnostic exploit/ })).not.toBeInTheDocument()
   })
 
+  it('shows the number of linked threat scenarios on the Relations tab before it is opened', async () => {
+    const { renderPage, page, item } = await setup()
+    const inItem = `${baseUrl}/api/v1/item-definitions/${item.id}`
+    server.use(
+      http.get(`${inItem}/threat-scenarios`, () => HttpResponse.json([{ id: 'ts-1', item_definition_id: item.id, display_id: 'TS-1', version: 1, title: 'Spoofing' }])),
+      http.get(`${inItem}/threat-attack-path-links`, () => HttpResponse.json([{ id: 'link-1', threat_scenario_id: 'ts-1', attack_path_id: 'path-1' }])),
+    )
+    renderPage(page)
+    expect(await screen.findByRole('link', { name: /^Relations\s*1/ })).toBeInTheDocument()
+  })
+
   it('shows viewers disabled forms without save, delete or create actions', async () => {
-    const { api, page } = await setup({ readOnly: true })
-    renderApp(page, api)
+    const { renderPage, page } = await setup({ readOnly: true })
+    renderPage(page)
     expect(await screen.findByLabelText(/Name/)).toBeDisabled()
     expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Delete attack path' })).not.toBeInTheDocument()

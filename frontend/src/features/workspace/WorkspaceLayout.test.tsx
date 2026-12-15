@@ -54,7 +54,7 @@ describe('WorkspaceLayout assistant', () => {
     server.use(http.get(statusUrl, () => HttpResponse.json({ enabled: true })))
     renderWorkspace()
 
-    expect(await screen.findByRole('button', { name: 'Assistant' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Ask the assistant' })).toBeInTheDocument()
   })
 
   it('hides the assistant when the API reports it as disabled, even if the panel was left open', async () => {
@@ -68,7 +68,7 @@ describe('WorkspaceLayout assistant', () => {
 
     await waitForWorkspace()
     await waitFor(() => expect(asked).toBe(true))
-    expect(screen.queryByRole('button', { name: 'Assistant' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Ask the assistant' })).not.toBeInTheDocument()
     expect(screen.queryByRole('complementary', { name: 'Assistant' })).not.toBeInTheDocument()
   })
 
@@ -82,13 +82,13 @@ describe('WorkspaceLayout assistant', () => {
 
     await waitForWorkspace()
     await waitFor(() => expect(asked).toBe(true))
-    expect(screen.queryByRole('button', { name: 'Assistant' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Ask the assistant' })).not.toBeInTheDocument()
   })
 
   it('hides the assistant without asking the API when nobody is signed in', async () => {
     renderWorkspace({ ...defaultAuthContext, status: 'unauthenticated' })
 
     await waitForWorkspace()
-    expect(screen.queryByRole('button', { name: 'Assistant' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Ask the assistant' })).not.toBeInTheDocument()
   })
 })

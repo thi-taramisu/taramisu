@@ -11,11 +11,6 @@ export const pageParams = (itemId: string, query: PageRequest) => ({ params: { p
 export type RecordMetadata = { version?: number; display_id?: string }
 export const metadata = (row: object): RecordMetadata => row as RecordMetadata
 
-/** Never obtain a fresh version to replace the version a form was loaded with. */
-export function requireVersion(version: number | undefined): Record<string, string> {
-  if (version === undefined || !Number.isInteger(version) || version < 0) throw new ApiError(428, 'Reload the record before changing it: its original version is required.')
-  return { 'If-Match': `"${version}"` }
-}
 
 const key = (projectId: string, id: string) => `${projectId}:${id}`
 

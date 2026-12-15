@@ -34,8 +34,10 @@ export function createProjectApi(
       name: body.name,
       description: body.description ?? '',
       role: body.role,
-      updatedAt: body.created_at,
+      summary: body.summary,
+      updatedAt: body.updated_at ?? body.created_at,
       archived: body.archived_at != null,
+      favorite: body.is_favorite,
       ...extras.get(body.id),
     }
   }
@@ -71,8 +73,10 @@ export function createProjectApi(
     },
     setFavorite: async (projectId, favorite) => {
       if (isExampleProject(projectId)) return example.setFavorite(projectId, favorite)
-      // Favorites have no backend route yet, so nothing is sent.
-      extras.set(projectId, { favorite })
+      const params = { params: { path: { id: projectId } } }
+      await unwrap(favorite
+        ? client.PUT('/api/v1/projects/{id}/favorite', params)
+        : client.DELETE('/api/v1/projects/{id}/favorite', params))
     },
     archive: async (projectId) => {
       if (isExampleProject(projectId)) return example.archive(projectId)

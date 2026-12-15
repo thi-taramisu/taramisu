@@ -22,14 +22,15 @@ const EMPTY: Chat = { messages: [], draft: '' }
 export function AssistantProvider({ children }: { children: ReactNode }) {
   const { status } = useAuth()
   const signedIn = status === 'authenticated'
+  const sessionEnded = !signedIn && status !== 'refreshing'
   const { mutate, reset, isPending: pending, error } = useAskAssistant()
   const [chat, setChat] = useState(EMPTY)
 
   // Signed out: whoever signs in next does not see the conversation of the ended session or get its answer.
-  if (!signedIn && chat !== EMPTY) setChat(EMPTY)
+  if (sessionEnded && chat !== EMPTY) setChat(EMPTY)
   useEffect(() => {
-    if (!signedIn) reset()
-  }, [signedIn, reset])
+    if (sessionEnded) reset()
+  }, [sessionEnded, reset])
 
   const setDraft = useCallback((draft: string) => setChat((current) => ({ ...current, draft })), [])
 

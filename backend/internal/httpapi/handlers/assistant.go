@@ -33,11 +33,11 @@ import (
 )
 
 // maxToolRounds bounds the model calls per question, so a model that keeps asking for tools stops. The longest path,
-// from the project list to the asset whose cybersecurity property a damage scenario compromises, is not fixed: a link
-// names only the property, so the model reads list_projects, list_item_definitions, list_damage_scenarios,
-// list_damage_scenario_property_links and list_assets, then list_cybersecurity_properties for each asset until it
-// finds the property, then answers. Reading one asset per round, that fits four assets; reading all assets in one
-// round, it fits as many as maxToolCalls leaves (15). Every further page of a list takes one call more.
+// from the project list to the cybersecurity properties a damage scenario compromises, is not fixed: a link names
+// the property's ID and its asset, but not its type, so the model reads list_projects, list_item_definitions,
+// list_damage_scenarios and list_damage_scenario_property_links, then list_cybersecurity_properties for each linked
+// asset, then answers. Reading one asset per round, that fits five assets; reading all assets in one round, it fits
+// as many as maxToolCalls leaves (16). Every further page of a list takes one call more.
 // TestAssistantReachesLinkedPropertyWithinLimits runs both cases.
 const maxToolRounds = 10
 
@@ -466,7 +466,8 @@ func (h *Assistant) tools(authorization string) map[string]assistantTool {
 		"list_damage_scenario_property_links": h.itemTool(authorization, checked, nil, "/damage-scenario-asset-properties",
 			"Lists which damage scenario compromises which cybersecurity property in one item definition: "+
 				"damage_scenario_id (from list_damage_scenarios), asset_cybersecurity_property_id (from "+
-				"list_cybersecurity_properties) and a note on how the property is compromised."),
+				"list_cybersecurity_properties), asset_id and asset_name of the property's asset, and a note on "+
+				"how the property is compromised."),
 	}
 }
 

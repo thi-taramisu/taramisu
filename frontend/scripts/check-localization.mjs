@@ -88,7 +88,6 @@ function inspect(file) {
 function scan(directory) {
   for (const entry of readdirSync(directory, { withFileTypes: true })) {
     const path = directory + '/' + entry.name
-    if (path === 'src/features/design-system' || path === 'src/pages/ColorSchemesPage.tsx') continue
     if (entry.isDirectory() && !excluded.test(entry.name)) scan(path)
     if (entry.isFile() && /\.tsx?$/.test(entry.name) &&
         !/\.(?:d|test|spec|mock|demo|stories)\.tsx?$/.test(entry.name)) inspect(path)
