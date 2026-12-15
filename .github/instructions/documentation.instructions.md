@@ -1,0 +1,50 @@
+---
+description: "Use when writing or editing documentation. READMEs, ADRs, how-tos, reference pages, changelogs, docs/internal, docs/external."
+applyTo: "docs/**/*.md", "**/README.md"
+---
+
+# Documentation rules
+
+A reader open a doc to get an answer in under a minute. Every sentence that does not serve that answer is a defect.
+These rules are mandatory. Do not trade them for completeness.
+
+## Decide whether a doc is the right place
+
+Put knowledge where people run into a problem. Write a doc only if none of these fit:
+
+- Failure output of a check or CI job prints the fix.
+- A one-line comment next to the code.
+
+One fact lives in one place. Link to the primary source; never restate it.
+
+- Setup, build, test, CI: root `README.md`
+- Architecture, design, internal how-tos and decisions: `docs/internal`
+- User facing features: `docs/external`
+
+## Write
+
+- Lead with the answer: the command, the table, the decision. Background comes after, and only if needed.
+- Commands, tables and lists beat prose. Use prose only for reasoning that has no other form.
+- Short sentences. Active voice. Present tense.
+
+Never write:
+
+- Preambles: status or version banners, "This comment describes ...", an overview that repeats the title.
+- Negative scoping ("This is not X; it does not cover Y") unless reader demnostrably confuse the two.
+- Hedging: "might", "should probably", "it is worth noting", "in general", "typically".
+- Summaries of linked docs. Link and stop.
+- History of changelogs inside living docs. Git keeps history.
+- Speculative future work. Create an issue instead.
+- Closing summaries that repeat the body.
+
+## Edit existing docs
+
+- Leave every doc you touch shorter than you found it, unless you add a genuinely new fact.
+- Delete stale content without hesitation. If nobody would notice it missing, remove it.
+- Verify commands, option names and output keys against the code before keeping them. Fix wrong facts on sight.
+- Before deleting or renaming a file, grep the repository for links to it and fix them.
+
+## Before you finish
+
+- Reread and cut every sentence a hurried reader would skip.
+- Run `markdownlint` on the file. Fix all issues.
