@@ -628,5 +628,17 @@
     "uploadError": "Die Datei konnte nicht hochgeladen werden. Bitte versuche es erneut.",
     "downloadError": "Die Datei konnte nicht heruntergeladen werden. Bitte versuche es erneut.",
     "deleteError": "Die Datei konnte nicht gelöscht werden. Bitte versuche es erneut."
+  },
+  "fileDrop": {
+    "hint": "Dateien an {{name}} anhängen",
+    "uploads": "Datei-Uploads",
+    "dismiss": "Abgeschlossene Uploads schließen",
+    "destination": "Anhängen an {{name}}",
+    "progress": "{{name}} wird hochgeladen",
+    "queued": "Wartet…",
+    "uploading": "Wird hochgeladen…",
+    "done": "Hochgeladen",
+    "tooLarge": "Die Datei überschreitet die Grenze von 10 MiB.",
+    "invalidType": "Erlaubt sind PDF, PNG, JPEG, GIF, WebP oder Klartext."
   }
 }

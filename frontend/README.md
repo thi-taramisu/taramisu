@@ -353,3 +353,9 @@ confirmation. Viewers and archived projects cannot upload or delete files.
 Files and their metadata stay in memory for the current app session and disappear on reload. Only the Headlamp example has
 sample text files. Nothing is uploaded to the backend or included in project export; backend integration follows in #500.
 The item definition's former Supporting files placeholder is replaced by this tab. The UI builds on the meta sidebar from #536.
+
+Files can also be dropped on a hierarchy row, the selected element page or its Attachments tab (#501).
+The highlighted target names the destination. A shared upload queue shows each file's progress and error independently;
+PDF, PNG, JPEG, GIF, WebP and plain text up to 10 MiB are accepted. Viewers and archived projects cannot drop files.
+Internal tree dragging still creates or moves links; only external file drags enter the upload queue.
+This builds on the mock attachment service from #552. Real storage and transport progress depend on #500.
