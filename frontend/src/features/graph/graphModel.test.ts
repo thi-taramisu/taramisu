@@ -52,6 +52,21 @@ describe('relation graph', () => {
     expect(graph.elements.find((el) => el.id === 'ap2')?.risk).toBeNull()
     expect(graph.relations.some((edge) => edge.source === 'attack-paths:ap2' && edge.target === 'threat-scenarios:second-threat')).toBe(false)
   })
+  it('links the elements of a project from the backend to the parents they name instead of the item', () => {
+    const flat: TreeNode = { type: 'items', id: 'item', name: 'Item', children: [
+      { type: 'assets', id: 'asset', name: 'Asset' },
+      { type: 'damage-scenarios', id: 'ds', name: 'Damage', linkedTo: ['asset'] },
+      { type: 'threat-scenarios', id: 'ts', name: 'Threat', linkedTo: ['ds', 'ds2', 'deleted'] },
+      { type: 'attack-paths', id: 'ap', name: 'Path', linkedTo: ['ts'] },
+    ], unassigned: [{ type: 'damage-scenarios', id: 'ds2', name: 'Unassigned damage' }] }
+    expect(buildRelationGraph([{ tree: flat, risks: [] }]).relations.map((edge) => edge.id)).toEqual([
+      'items:item->assets:asset',
+      'assets:asset->damage-scenarios:ds',
+      'threat-scenarios:ts->damage-scenarios:ds',
+      'threat-scenarios:ts->damage-scenarios:ds2',
+      'attack-paths:ap->threat-scenarios:ts',
+    ])
+  })
   it('includes unassigned elements with the elements below them but without a relation to the item', () => {
     const item: TreeNode = { type: 'items', id: 'item', name: 'Item', children: [], unassigned: [damage] }
     const graph = buildRelationGraph([{ tree: item, risks: [] }])

@@ -42,6 +42,8 @@ type Config struct {
 	ProjectDeleteGracePeriod  time.Duration
 	// RequireIfMatch rejects a PUT, PATCH, or DELETE on a versioned record without If-Match with 428.
 	RequireIfMatch bool
+	// MCPWriteEnabled offers the experimental MCP tools that change project data (ADR 0007).
+	MCPWriteEnabled bool
 }
 
 // S3Config holds S3 settings.
@@ -152,6 +154,10 @@ func Load() (Config, error) {
 	if err != nil {
 		return Config{}, err
 	}
+	mcpWriteEnabled, err := boolEnv("MCP_WRITE_ENABLED")
+	if err != nil {
+		return Config{}, err
+	}
 
 	logLevel := slog.LevelInfo
 	if raw := os.Getenv("LOG_LEVEL"); raw != "" {
@@ -178,6 +184,7 @@ func Load() (Config, error) {
 		AuditRetentionAfterDelete: auditRetentionAfterDelete,
 		ProjectDeleteGracePeriod:  projectDeleteGracePeriod,
 		RequireIfMatch:            requireIfMatch,
+		MCPWriteEnabled:           mcpWriteEnabled,
 	}, nil
 }
 

@@ -1,3 +1,4 @@
+import { TableSkeleton } from '@/components/loading/ContentSkeletons'
 import { useTranslation } from 'react-i18next'
 import { useId } from 'react'
 import { ChevronDown, Pencil, TriangleAlert } from 'lucide-react'
@@ -29,7 +30,7 @@ export function ThreatScenarioRisksTab() {
     return risks.isError ? (
       <p role="alert" className="text-sm text-destructive">{t('ui:loadRisksError')}</p>
     ) : (
-      <output className="text-sm text-muted-foreground">{t('ui:loadingRisks')}</output>
+      <TableSkeleton label={t('ui:loadingRisks')} />
     )
   }
   const result = riskView(risks.data)

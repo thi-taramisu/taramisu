@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
+import { AuthLoading } from '@/auth/AuthLoading'
+import { getPendingReturnTo } from '@/auth/oidc'
 import { useAuth } from '@/auth/useAuth'
 import { Button } from '@/components/ui/button'
 import { useTranslation } from 'react-i18next'
@@ -8,7 +10,8 @@ export function AuthCallbackPage() {
   const { t } = useTranslation()
   const [searchParams] = useSearchParams()
   const navigate = useNavigate()
-  const { completeCallback, signIn } = useAuth()
+  const { completeCallback, signIn, status } = useAuth()
+  const [retryReturnTo] = useState(getPendingReturnTo)
   const [failed, setFailed] = useState(false)
   const handledRef = useRef(false)
 
@@ -20,8 +23,10 @@ export function AuthCallbackPage() {
       .then((returnTo) => {
         navigate(returnTo, { replace: true })
       })
-      .catch(() => setFailed(true))
-  }, [completeCallback, navigate, searchParams])
+      // A code already used (a duplicated or restored callback tab): if the browser is signed in, carry on. On purpose
+      // for any failure, as the login in place works; the page this sign-in was to return to is not kept then.
+      .catch(() => (status === 'authenticated' ? navigate('/projects', { replace: true }) : setFailed(true)))
+  }, [completeCallback, navigate, searchParams, status])
 
   if (failed) {
     return (
@@ -30,24 +35,12 @@ export function AuthCallbackPage() {
         <p role="alert" className="text-sm text-destructive">
           {t('ui:signInError')}
         </p>
-        <div className="flex gap-3">
-          <Button type="button" onClick={() => void signIn('/projects')}>
-            {t('ui:tryAgain')}
-          </Button>
-          <Button type="button" variant="outline" onClick={() => navigate('/projects')}>
-            {t('navigation.backToProjects')}
-          </Button>
-        </div>
+        <Button type="button" onClick={() => void signIn(retryReturnTo).catch(() => setFailed(true))}>
+          {t('ui:tryAgain')}
+        </Button>
       </main>
     )
   }
 
-  return (
-    <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center gap-2 p-6">
-      <h1 className="text-xl font-semibold">{t('ui:completingSignIn')}</h1>
-      <p className="text-sm text-muted-foreground">
-        {t('ui:authExchange')}
-      </p>
-    </main>
-  )
+  return <AuthLoading label={t('ui:completingSignIn')} />
 }

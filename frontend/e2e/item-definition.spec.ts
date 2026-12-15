@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './fixtures.js'
 
 test.describe('Item Definition page', () => {
   test('renders the headlamp React Flow diagram with nodes, edges, and controls', async ({ page }) => {

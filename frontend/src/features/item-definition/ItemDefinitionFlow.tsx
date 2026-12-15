@@ -79,7 +79,7 @@ export function ItemDefinitionFlow() {
 
   return (
     <ReactFlow
-      colorMode={theme}
+      forceColorMode={theme}
       nodes={nodes}
       edges={edges}
       nodeTypes={nodeTypes}

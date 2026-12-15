@@ -54,6 +54,11 @@ function renderPanel(onClose = () => {}, auth = signedIn) {
 
 const noUsage = { input_tokens: 0, output_tokens: 0 }
 
+/** The panel as the workspace of the given project shows it. */
+function projectPanel(projectId: string) {
+  return <AssistantPanel open onClose={() => {}} projectId={projectId} />
+}
+
 /** Answers the questions with "Answer 1", "Answer 2" and so on and holds the second answer back until release() is called. */
 function holdSecondAnswer() {
   let release: (() => void) | undefined
@@ -292,7 +297,7 @@ describe('AssistantPanel on the project list', () => {
     )
     const user = renderAt('/projects', pages, signedIn)
 
-    await user.click(await screen.findByRole('button', { name: 'Assistant' }))
+    await user.click(await screen.findByRole('button', { name: 'Ask the assistant' }))
     const panel = screen.getByRole('complementary', { name: 'Assistant' })
     await user.type(within(panel).getByRole('textbox', { name: 'Message to the assistant' }), 'Which projects do I have?{Enter}')
 
@@ -304,21 +309,21 @@ describe('AssistantPanel on the project list', () => {
   it('stays open when a project is opened', async () => {
     const user = renderAt('/projects', pages, signedIn)
 
-    await user.click(await screen.findByRole('button', { name: 'Assistant' }))
+    await user.click(await screen.findByRole('button', { name: 'Ask the assistant' }))
     expect(screen.getByRole('complementary', { name: 'Assistant' })).toBeInTheDocument()
 
     const allProjects = (await screen.findByRole('heading', { name: 'All Projects' })).closest('section')
     await user.click(await within(allProjects!).findByRole('link', { name: 'Battery Security' }))
 
     expect(await screen.findByRole('navigation', { name: 'Project elements' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Assistant' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: 'Ask the assistant' })).toHaveAttribute('aria-pressed', 'true')
     expect(screen.getByRole('complementary', { name: 'Assistant' })).toBeInTheDocument()
   })
 
   it('keeps the conversation and an answer that is on its way when a project is opened', async () => {
     const { bodies, release } = holdSecondAnswer()
     const user = renderAt('/projects', pages, signedIn)
-    await user.click(await screen.findByRole('button', { name: 'Assistant' }))
+    await user.click(await screen.findByRole('button', { name: 'Ask the assistant' }))
     const input = screen.getByRole('textbox', { name: 'Message to the assistant' })
     await user.type(input, 'First{Enter}')
     await screen.findByText('Answer 1')
@@ -342,6 +347,57 @@ describe('AssistantPanel on the project list', () => {
     expect(bodies).toHaveLength(2)
   })
 
+  it('names the open project with every question in the workspace, the one open now after a switch', async () => {
+    const first = '11111111-1111-4111-8111-111111111111'
+    const second = '22222222-2222-4222-8222-222222222222'
+    const bodies: unknown[] = []
+    server.use(
+      http.post(assistantUrl, async ({ request }) => {
+        bodies.push(await request.json())
+        return HttpResponse.json({ answer: `Answer ${bodies.length}`, tools_used: [], usage: noUsage })
+      }),
+    )
+    const tree = providers('/projects', projectPanel(first))
+    const { rerender } = render(tree(signedIn))
+    const user = userEvent.setup()
+
+    await user.click(screen.getByRole('button', { name: 'What is this project about?' }))
+    await screen.findByText('Answer 1')
+    // The conversation stays when the user opens another project; the next question names that one.
+    rerender(providers('/projects', projectPanel(second))(signedIn))
+    await user.type(screen.getByRole('textbox', { name: 'Message to the assistant' }), 'And this one?{Enter}')
+    await screen.findByText('Answer 2')
+
+    expect(bodies).toEqual([
+      { messages: [{ role: 'user', content: 'What is this project about?' }], project_id: first },
+      {
+        messages: [
+          { role: 'user', content: 'What is this project about?' },
+          { role: 'assistant', content: 'Answer 1' },
+          { role: 'user', content: 'And this one?' },
+        ],
+        project_id: second,
+      },
+    ])
+  })
+
+  it('does not name the example project, which only the frontend knows', async () => {
+    const bodies: unknown[] = []
+    server.use(
+      http.post(assistantUrl, async ({ request }) => {
+        bodies.push(await request.json())
+        return HttpResponse.json({ answer: 'ok', tools_used: [], usage: noUsage })
+      }),
+    )
+    const user = renderAt('/projects/headlamp', pages, signedIn)
+
+    await user.click(await screen.findByRole('button', { name: 'Ask the assistant' }))
+    await user.type(screen.getByRole('textbox', { name: 'Message to the assistant' }), 'Hi{Enter}')
+    await screen.findByText('ok')
+
+    expect(bodies).toEqual([{ messages: [{ role: 'user', content: 'Hi' }] }])
+  })
+
   it('hides the assistant when the API reports it as disabled, even if the panel was left open', async () => {
     localStorage.setItem('taramisu.assistant.open', '1')
     let statusRead = false
@@ -355,7 +411,7 @@ describe('AssistantPanel on the project list', () => {
 
     expect(await screen.findByRole('heading', { name: 'All Projects' })).toBeInTheDocument()
     await waitFor(() => expect(statusRead).toBe(true))
-    expect(screen.queryByRole('button', { name: 'Assistant' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Ask the assistant' })).not.toBeInTheDocument()
     expect(screen.queryByRole('complementary', { name: 'Assistant' })).not.toBeInTheDocument()
   })
 })
