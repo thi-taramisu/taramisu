@@ -11,8 +11,9 @@ import (
 )
 
 // The account sync runs at start and then every accountSyncInterval. A user or group missing from
-// Authentik is deleted at the first run at least accountSyncConfirmAfter after it was first found missing, so with
-// hourly runs at the second run (docs/internal/architecture/iam/project-roles.md#deleted-accounts).
+// Authentik is deleted at the first run at least accountSyncConfirmAfter after it was first found
+// missing, so with hourly runs at the second run
+// (docs/internal/architecture/iam/project-roles.md#deleted-accounts).
 const (
 	accountSyncInterval     = time.Hour
 	accountSyncRetry        = 15 * time.Minute
@@ -40,9 +41,11 @@ func syncAccounts(directory accountDirectory, store accountSyncer, confirmAfter 
 		if len(subjects) == 0 {
 			return errors.New("authentik lists no users; nothing was changed")
 		}
-		groups, err := directory.ListGroupIDs(ctx)
-		if err != nil {
-			return err
+		// Without a group list the users are still synced; deleted accounts matter more than stale
+		// group assignments.
+		groups, groupsErr := directory.ListGroupIDs(ctx)
+		if groupsErr != nil {
+			groups = nil
 		}
 		result, err := store.SyncAccounts(ctx, subjects, groups, cutoff(confirmAfter))
 		if err != nil {
@@ -63,8 +66,10 @@ func syncAccounts(directory accountDirectory, store accountSyncer, confirmAfter 
 		if result.MarkedGroups > 0 {
 			slog.InfoContext(ctx, "groups missing in Authentik, removed at a later run if still missing", "count", result.MarkedGroups)
 		}
-		if result.GroupsSkipped {
-			slog.WarnContext(ctx, "authentik lists none of the known groups; groups were left unchanged")
+		if groupsErr != nil {
+			slog.WarnContext(ctx, "authentik groups could not be read; groups were left unchanged", "error", groupsErr)
+		} else if result.GroupsSkipped {
+			slog.WarnContext(ctx, "authentik lists no groups; groups were left unchanged")
 		}
 		return nil
 	}

@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -170,8 +171,9 @@ func TestAccountSyncPostgres(t *testing.T) {
 
 // TestGroupSyncPostgres follows a group that an administrator deletes in Authentik: the sync first
 // only notes that it is missing, then deletes it with its role assignments. Groups that Authentik
-// still lists are kept, also after a gap in a single list, and a group list without any of the known
-// groups leaves groups unchanged.
+// still lists are kept, also after a gap in a single list. Without a group list, groups are left
+// unchanged while deleted accounts are still removed, and a list without any of the known groups
+// is accepted.
 func TestGroupSyncPostgres(t *testing.T) {
 	url := os.Getenv("TEST_DATABASE_URL")
 	if url == "" {
@@ -217,16 +219,27 @@ func TestGroupSyncPostgres(t *testing.T) {
 	// always listed. All have a role in the project, the team even as Owner, which does not count for
 	// the project's Owner.
 	team, reviewers := group("group-sync-team", "OWNER"), group("group-sync-reviewers", "VIEWER")
-	group("group-sync-designers", "EDITOR")
+	designers := group("group-sync-designers", "EDITOR")
+	leaver, err := store.UpsertIAMUser(ctx, "group-sync-leaver")
+	if err != nil {
+		t.Fatal(err)
+	}
 
 	// Every other user and group in the database stays listed, so that only these take part.
 	rows, err := tx.Query(ctx, `SELECT external_iam_sub FROM iam_user`)
 	if err != nil {
 		t.Fatal(err)
 	}
-	users, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	everyone, err := pgx.CollectRows(rows, pgx.RowTo[string])
 	if err != nil {
 		t.Fatal(err)
+	}
+	// The leaver's account was deleted in Authentik; every other user stays listed.
+	var users []string
+	for _, u := range everyone {
+		if u != "group-sync-leaver" {
+			users = append(users, u)
+		}
 	}
 	others := allGroups(ctx, t, tx)
 	var listed []string
@@ -255,10 +268,16 @@ func TestGroupSyncPostgres(t *testing.T) {
 		return n
 	}
 
-	// A group list without any of the known groups, for example because the API token lost the
-	// permission to read groups, leaves groups unchanged.
-	if got := sync([]string{}, later); !got.GroupsSkipped || got.MarkedGroups != 0 || len(got.DeletedGroups) != 0 {
-		t.Fatalf("sync with an empty group list = %+v, want groups skipped", got)
+	// Without a group list groups are left unchanged, but the leaver, missing since an earlier run, is
+	// still deleted.
+	if got := sync(withGroups("group-sync-team", "group-sync-reviewers"), early); got.Marked != 1 || got.MarkedGroups != 0 {
+		t.Fatalf("run before = %+v, want only the leaver marked", got)
+	}
+	if got := sync(nil, later); !got.GroupsSkipped || got.MarkedGroups != 0 || len(got.DeletedGroups) != 0 || len(got.Deleted) != 1 {
+		t.Fatalf("sync without a group list = %+v, want groups skipped and the leaver deleted", got)
+	}
+	if found := countRows(ctx, t, tx, `SELECT count(*) FROM iam_user WHERE id = $1`, mustUUID(leaver)); found != 0 {
+		t.Fatal("the leaver was not deleted without a group list")
 	}
 
 	// The first run only notes the team as missing.
@@ -286,6 +305,23 @@ func TestGroupSyncPostgres(t *testing.T) {
 	if assignments(reviewers) != 1 {
 		t.Fatal("the reviewers were removed after a gap in a single list")
 	}
+
+	// A list with none of the known groups is accepted: all assigned groups may have been deleted.
+	if got := sync([]string{"authentik-admins"}, early); got.GroupsSkipped || got.MarkedGroups < 2 {
+		t.Fatalf("sync with only unknown groups = %+v, want the known groups marked", got)
+	}
+	if got := sync([]string{"authentik-admins"}, later); !slices.Contains(got.DeletedGroups, reviewers) || !slices.Contains(got.DeletedGroups, designers) {
+		t.Fatalf("next run = %+v, want the reviewers and designers deleted", got)
+	}
+}
+
+func countRows(ctx context.Context, t *testing.T, tx pgx.Tx, sql string, args ...any) int {
+	t.Helper()
+	var n int
+	if err := tx.QueryRow(ctx, sql, args...).Scan(&n); err != nil {
+		t.Fatal(err)
+	}
+	return n
 }
 
 // allGroups returns the Authentik IDs of every group in the database.

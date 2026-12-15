@@ -236,8 +236,9 @@ Groups deleted in Authentik are removed the same way, with their role assignment
 - A group that only lost the attribute `taramisu_assignable` still exists and is kept. Its members no longer get access
   through it, but its assignments stay until an Owner removes them, so that an attribute removed by mistake costs no
   assignments.
-- If the group list contains none of the groups Taramisu knows, for example because the API token may no longer read
-  groups, groups are left unchanged and the API logs a warning. Deleted accounts are still removed.
+- If the group list cannot be read, for example because the API token may no longer read groups, or if it is empty,
+  groups are left unchanged and the API logs a warning. Deleted accounts are still removed. A list that holds none of
+  the groups Taramisu knows is accepted, because every assigned group may have been deleted.
 
 ## Deleting a project
 

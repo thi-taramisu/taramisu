@@ -73,7 +73,6 @@ func TestSyncAccountsChangesNothingWithoutAList(t *testing.T) {
 	}{
 		{"Authentik unavailable", &fakeAccountDirectory{err: errors.New("connection refused")}},
 		{"empty list", &fakeAccountDirectory{subjects: []string{}}},
-		{"groups unavailable", &fakeAccountDirectory{subjects: []string{"alice"}, groupsErr: errors.New("connection refused")}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			store := &fakeAccountSyncer{}
@@ -85,19 +84,38 @@ func TestSyncAccountsChangesNothingWithoutAList(t *testing.T) {
 			}
 		})
 	}
-	// Groups that Authentik does not list at all are left alone, and the operator is warned.
-	skipped := &fakeAccountSyncer{result: db.AccountSync{Locked: true, GroupsSkipped: true}}
-	logLines := captureLogLines(t, func() {
-		if err := syncAccounts(&fakeAccountDirectory{subjects: []string{"alice"}}, skipped, time.Minute)(t.Context()); err != nil {
-			t.Fatal(err)
-		}
-	})
-	if !strings.Contains(logLines, "groups were left unchanged") {
-		t.Errorf("log = %s, want a warning about the skipped groups", logLines)
-	}
 	store := &fakeAccountSyncer{err: db.ErrNoKnownAccounts}
 	if err := syncAccounts(&fakeAccountDirectory{subjects: []string{"stranger"}}, store, time.Minute)(t.Context()); !errors.Is(err, db.ErrNoKnownAccounts) {
 		t.Fatalf("error = %v, want the store's error", err)
+	}
+}
+
+// Without a group list the deleted accounts are still removed; groups are left alone, and the
+// operator is warned.
+func TestSyncAccountsWithoutGroupList(t *testing.T) {
+	for _, tc := range []struct {
+		name      string
+		directory *fakeAccountDirectory
+		warning   string
+	}{
+		{"groups unreadable", &fakeAccountDirectory{subjects: []string{"alice"}, groups: []string{"stale"}, groupsErr: errors.New("unexpected Authentik status 403")},
+			"authentik groups could not be read"},
+		{"no groups", &fakeAccountDirectory{subjects: []string{"alice"}, groups: []string{}}, "authentik lists no groups"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			store := &fakeAccountSyncer{result: db.AccountSync{Locked: true, GroupsSkipped: true}}
+			logLines := captureLogLines(t, func() {
+				if err := syncAccounts(tc.directory, store, time.Minute)(t.Context()); err != nil {
+					t.Fatal(err)
+				}
+			})
+			if !store.called || !reflect.DeepEqual(store.present, tc.directory.subjects) || len(store.groups) != 0 {
+				t.Fatalf("store called = %v with users %v and groups %v, want the users and no groups", store.called, store.present, store.groups)
+			}
+			if !strings.Contains(logLines, tc.warning) || !strings.Contains(logLines, "groups were left unchanged") {
+				t.Errorf("log = %s, want %q", logLines, tc.warning)
+			}
+		})
 	}
 }
 

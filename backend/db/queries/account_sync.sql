@@ -50,12 +50,6 @@ WHERE missing_since IS NOT NULL AND external_iam_sub = ANY(sqlc.arg(present)::te
 -- Groups: present is the list of every Authentik group's ID. Deleting a group also deletes its role
 -- assignments. Group Owners do not count as Owners, so no project loses its Owner this way.
 
--- How many of the known groups Authentik still lists; the sync leaves groups alone if it lists none.
--- name: CountPresentIAMGroups :one
-SELECT count(*) FILTER (WHERE external_iam_group_id = ANY(sqlc.arg(present)::text[]))::bigint AS present,
-       count(*)::bigint AS total
-FROM iam_group;
-
 -- Groups that were already missing before cutoff and are still missing: they were deleted.
 -- name: ListDeletedIAMGroups :many
 SELECT id FROM iam_group

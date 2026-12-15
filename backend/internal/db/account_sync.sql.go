@@ -38,28 +38,6 @@ func (q *Queries) ClearPresentIAMUsers(ctx context.Context, present []string) (i
 	return result.RowsAffected(), nil
 }
 
-const countPresentIAMGroups = `-- name: CountPresentIAMGroups :one
-
-SELECT count(*) FILTER (WHERE external_iam_group_id = ANY($1::text[]))::bigint AS present,
-       count(*)::bigint AS total
-FROM iam_group
-`
-
-type CountPresentIAMGroupsRow struct {
-	Present int64
-	Total   int64
-}
-
-// Groups: present is the list of every Authentik group's ID. Deleting a group also deletes its role
-// assignments. Group Owners do not count as Owners, so no project loses its Owner this way.
-// How many of the known groups Authentik still lists; the sync leaves groups alone if it lists none.
-func (q *Queries) CountPresentIAMGroups(ctx context.Context, present []string) (CountPresentIAMGroupsRow, error) {
-	row := q.db.QueryRow(ctx, countPresentIAMGroups, present)
-	var i CountPresentIAMGroupsRow
-	err := row.Scan(&i.Present, &i.Total)
-	return i, err
-}
-
 const countPresentIAMUsers = `-- name: CountPresentIAMUsers :one
 SELECT count(*) FILTER (WHERE external_iam_sub = ANY($1::text[]))::bigint AS present,
        count(*)::bigint AS total
@@ -106,6 +84,7 @@ func (q *Queries) DeleteIAMUsers(ctx context.Context, userIds []pgtype.UUID) (in
 }
 
 const listDeletedIAMGroups = `-- name: ListDeletedIAMGroups :many
+
 SELECT id FROM iam_group
 WHERE missing_since <= $1::timestamptz AND NOT (external_iam_group_id = ANY($2::text[]))
 ORDER BY id
@@ -116,6 +95,8 @@ type ListDeletedIAMGroupsParams struct {
 	Present []string
 }
 
+// Groups: present is the list of every Authentik group's ID. Deleting a group also deletes its role
+// assignments. Group Owners do not count as Owners, so no project loses its Owner this way.
 // Groups that were already missing before cutoff and are still missing: they were deleted.
 func (q *Queries) ListDeletedIAMGroups(ctx context.Context, arg ListDeletedIAMGroupsParams) ([]pgtype.UUID, error) {
 	rows, err := q.db.Query(ctx, listDeletedIAMGroups, arg.Cutoff, arg.Present)
