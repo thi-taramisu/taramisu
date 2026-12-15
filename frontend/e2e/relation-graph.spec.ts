@@ -102,6 +102,8 @@ test('retains connection ports and moves smoothly when dragging past the connect
     previousX = position.x
   }
   await page.mouse.up()
+  // Drag stop commits the saved node positions and can briefly rerender its edges.
+  await expect(graph.locator(edgeSelector)).toBeAttached()
   const final = await portOffset()
   expect(final.x).toBeGreaterThan(380)
   expect(final.offsetX).toBeCloseTo(initial.offsetX, 0)

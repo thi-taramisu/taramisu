@@ -146,7 +146,7 @@ function WorkspaceContent() {
         </AppSidebar>
         {/* relative keeps absolutely positioned content such as sr-only text inside the scroll area; it would extend the page otherwise. */}
         <main className="relative min-w-0 flex-1 overflow-y-auto p-6">
-          <AttachmentDropZone className="min-h-full" target={selected ? { type: selected.type, id: selected.id, name: entityTitle(selected) } : undefined}>
+          <AttachmentDropZone className="h-full" target={selected ? { type: selected.type, id: selected.id, name: entityTitle(selected) } : undefined}>
           {project.isPending ? (
             <EntityPageSkeleton label={t('ui:loadingProject')} graph={graph} />
           ) : project.data && !atRoot ? <Outlet /> : !loadError && (
