@@ -279,6 +279,10 @@ func TestGroupSyncPostgres(t *testing.T) {
 	if found := countRows(ctx, t, tx, `SELECT count(*) FROM iam_user WHERE id = $1`, mustUUID(leaver)); found != 0 {
 		t.Fatal("the leaver was not deleted without a group list")
 	}
+	// An empty group list, as Authentik would return it, is no list either.
+	if got := sync([]string{}, later); !got.GroupsSkipped || got.MarkedGroups != 0 {
+		t.Fatalf("sync with an empty group list = %+v, want groups skipped", got)
+	}
 
 	// The first run only notes the team as missing.
 	if got := sync(withGroups("group-sync-reviewers"), early); len(got.DeletedGroups) != 0 || got.MarkedGroups != 1 {

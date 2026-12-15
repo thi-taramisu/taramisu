@@ -33,11 +33,12 @@ type AccountSync struct {
 // SyncAccounts removes the users and groups that were deleted in Authentik
 // (docs/internal/architecture/iam/project-roles.md#deleted-accounts). present holds the token
 // subjects of every Authentik account, active or not, and presentGroups the IDs of every Authentik
-// group; nil if no group list could be read. A user or group missing from its list is marked first and deleted only if it was marked
-// before cutoff and is still missing, so a gap in a single list deletes nothing. Deleting a user
-// also deletes their role assignments and favourites; their files stay with the project. Deleting a
-// group also deletes its role assignments. This records no audit event, like the other changes the
-// system makes on its own. If another replica is syncing, it returns without waiting.
+// group; nil if no group list could be read. A user or group missing from its list is marked first
+// and deleted only if it was marked before cutoff and is still missing, so a gap in a single list
+// deletes nothing. Deleting a user also deletes their role assignments and favourites; their files
+// stay with the project. Deleting a group also deletes its role assignments. This records no audit
+// event, like the other changes the system makes on its own. If another replica is syncing, it
+// returns without waiting.
 func (s *Store) SyncAccounts(ctx context.Context, present, presentGroups []string, cutoff pgtype.Timestamptz) (AccountSync, error) {
 	var result AccountSync
 	tx, err := s.conn.Begin(ctx)
