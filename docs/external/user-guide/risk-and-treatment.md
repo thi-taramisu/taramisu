@@ -30,7 +30,8 @@ Taramisu calculates every risk value. You cannot enter or change one directly. I
 The values are updated as soon as a rating or a link changes.
 
 **Example.** Two attack paths are rated **Low** and **Medium**, so the feasibility is **Medium**. The impact is **Severe** for safety,
-**Major** for operational and **Moderate** for financial. This gives the risk values 4, 3 and 2, and the highest risk is 4.
+**Major** for operational and **Negligible** for privacy; financial is omitted. This gives the risk values 4, 3 and 1, and the highest risk
+is 4.
 
 **Reference.** ISO/SAE 21434:2021, clause 15.8.2, notes 1 and 2.
 
@@ -90,9 +91,13 @@ What will you do about the risk?
 
 You can combine options by recording several decisions.
 
-**Example.** **Reduce:** headlamp commands get a message authentication code, so that the actuator rejects forged commands.
+If you choose **Reduce**, also specify at least one cybersecurity goal: a requirement that says what has to be protected against the threat
+scenario. Taramisu has no field for it, so record it in your project documentation and name it in the decision rationale.
 
-**Reference.** ISO/SAE 21434:2021, RQ-15-17.
+**Example.** **Reduce:** headlamp commands get a message authentication code, so that the actuator rejects forged commands. The
+cybersecurity goal is "The integrity of the headlamp on/off command is protected against spoofing."
+
+**Reference.** ISO/SAE 21434:2021, RQ-15-17 and RQ-09-05 (cybersecurity goals).
 
 <!-- guidance: treatment.risk-value -->
 
@@ -104,7 +109,8 @@ Select a risk value if the decision only applies to that category. Leave the fie
 If the selected risk value disappears later, for example because the category is omitted, the decision stays but is no longer connected to
 a risk value. Review it in that case.
 
-**Example.** Insurance covers only the financial loss, so the decision **Share** refers to the risk value of the financial category.
+**Example.** For a threat scenario that leads to vehicle theft, insurance covers only the financial loss. The decision **Share** refers to
+the risk value of the financial category.
 
 <!-- guidance: treatment.rationale -->
 
@@ -129,7 +135,7 @@ monitors whether the claim still holds and repeats the assessment if it does not
 **Example.** "The risk is retained because the diagnostic function is only active while the vehicle is standing still." If a later software
 version also allows it while driving, the claim no longer holds.
 
-**Reference.** ISO/SAE 21434:2021, clause 15.9.2, note, and clause 8 (monitoring).
+**Reference.** ISO/SAE 21434:2021, RQ-09-06, note to RQ-15-17 and clause 8 (monitoring).
 
 <!-- guidance: treatment.after-decision -->
 

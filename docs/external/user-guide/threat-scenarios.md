@@ -110,8 +110,8 @@ If the property you need is missing, check these points in order:
 Select at least one target for each linked damage scenario. Otherwise the **Risks** tab shows the risk values of that damage scenario but
 does not count them for the highest risk.
 
-**Example.** The damage scenario is linked to the headlamp on/off command with integrity and availability. Spoofing forges the command, so
-only integrity is selected. Blocking the command is a different threat scenario that targets availability.
+**Example.** Spoofing forges the headlamp on/off command, so integrity is selected. Blocking the command is a different threat scenario. It
+targets availability and leads to a different damage scenario, "Vehicle cannot be driven at night".
 
 **Reference.** ISO/SAE 21434:2021, RQ-15-03.
 

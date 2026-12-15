@@ -83,7 +83,7 @@ Clear the box when the path is complete.
 
 **Example.** "Manipulated firmware update in the workshop" is marked as partial because the update process has not been defined yet.
 
-**Reference.** ISO/SAE 21434:2021, clause 15.6.2, notes 2 and 3.
+**Reference.** ISO/SAE 21434:2021, clause 15.6.2, note 3.
 
 <!-- guidance: attack-feasibility -->
 
@@ -111,9 +111,10 @@ for the factors explain these points.
 
 ## Elapsed time
 
-How long does it take to find the weakness, prepare the attack and carry it out?
+How long does it take to find the weakness, develop the attack and carry it out successfully?
 
-Count the whole effort of an attacker with the expertise that you choose for the next factor, not only the moment of the attack.
+Count the whole effort and not only the moment of the attack. Base the estimate on what experts know today, not on the expertise that you
+choose for the next factor. Newly published attacks or tools can shorten the time, so check this factor when you repeat the rating.
 
 - **≤1 day:** 0 points
 - **≤1 week:** 1 point
@@ -164,10 +165,11 @@ Rate the information that the attacker really needs. If it can also be worked ou
 
 How easily can the attacker reach the item, and for how long?
 
-- **Unlimited:** reachable remotely at any time, without physical access. 0 points
+- **Unlimited:** reachable at any time and for as long as needed, either remotely or because the attacker has the vehicle, for example as its
+  owner. 0 points
 - **Easy:** reachable remotely, but only for a limited time or under certain conditions. 1 point
 - **Moderate:** physical access to the inside or outside of the vehicle is needed, but no special tools to get there. 4 points
-- **Difficult / none:** access is rarely possible or takes great effort, for example opening a control unit. 10 points
+- **Difficult / none:** access is rarely possible or hardly practical, for example opening a chip to read out its content. 10 points
 
 **Example.** The attacker has to get into the vehicle once to plug in the device: **Moderate**, 4 points.
 
@@ -179,8 +181,9 @@ How easily can the attacker reach the item, and for how long?
 
 Which hardware and software does the attacker need?
 
-- **Standard:** easy to buy or download, for example a laptop or a simple OBD adapter. 0 points
-- **Specialized:** not common, but available with reasonable effort, for example professional CAN analysis tools. 4 points
+- **Standard:** easy to buy or download, for example a laptop, a CAN adapter or a protocol analyser. 0 points
+- **Specialized:** not at hand, but available with reasonable effort, for example a high-end oscilloscope or a hardware-in-the-loop test
+  rig. 4 points
 - **Bespoke:** specially made, very expensive or only sold to certain buyers. 7 points
 - **Multiple bespoke:** different steps need different bespoke equipment. 9 points
 
