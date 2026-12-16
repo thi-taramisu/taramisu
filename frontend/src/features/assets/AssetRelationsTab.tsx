@@ -3,6 +3,8 @@ import { useTranslation } from 'react-i18next'
 import { useParams } from 'react-router-dom'
 import type { Asset, AssetRelations } from '../../api/models/asset'
 import { useAsset, useAssetRelations, useItemDamageScenarios, useSetAssetDamageLink } from '../../api/queries/items'
+import { useProject } from '../../api/queries/projects'
+import { CreateDamageScenarioDialog } from '../damage-scenarios/CreateDamageScenarioDialog'
 import { CiaProperties } from '../items/RiskBadge'
 import { ReadOnlyRelationSection } from '../relations/ReadOnlyRelationSection'
 import { RelationSection } from '../relations/RelationSection'
@@ -26,6 +28,7 @@ function Relations({ projectId, asset }: { projectId: string; asset: Asset }) {
   // Links stay within the item that owns the asset.
   const itemDamageScenarios = useItemDamageScenarios(projectId, asset.item_definition_id)
   const damageLink = useSetAssetDamageLink(projectId, asset.id)
+  const projectName = useProject(projectId).data?.name ?? ''
 
   if (!relations.data) return <RelationsQueryStatus query={relations} />
 
@@ -75,6 +78,10 @@ function Relations({ projectId, asset }: { projectId: string; asset: Asset }) {
             />
           ),
         }))}
+        // Opened on this asset's page, the dialog starts linked to it, which needs a property.
+        renderCreateDialog={properties.length > 0 ? (dialog) => (
+          <CreateDamageScenarioDialog {...dialog} projectId={projectId} projectName={projectName} lockedItemId={asset.item_definition_id} />
+        ) : undefined}
       />
       <ReadOnlyRelationSection
         projectId={projectId}

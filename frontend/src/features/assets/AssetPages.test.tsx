@@ -338,6 +338,19 @@ describe('asset risks', () => {
 })
 
 describe('asset relations', () => {
+  it('creates a damage scenario that starts linked to the asset', async () => {
+    const { user, api } = renderApp(`${page}/relations`)
+    await user.click((await findSection('Damage scenarios')).getByRole('button', { name: 'Add damage scenario' }))
+    const picker = within(await screen.findByRole('dialog'))
+    await user.type(picker.getByRole('textbox'), 'Dazzled drivers')
+    await user.click(await picker.findByRole('button', { name: /Dazzled drivers/ }))
+    const dialog = within(await screen.findByRole('dialog', { name: 'New damage scenario' }))
+    await user.click(await dialog.findByRole('button', { name: 'Create & open' }))
+
+    expect(await screen.findByRole('heading', { name: /^Dazzled drivers/ })).toBeInTheDocument()
+    expect((await api.assets.relations('headlamp', 'a-01')).damageScenarios.map((damage) => damage.name)).toContain('Dazzled drivers')
+  })
+
   it('lists the damage scenarios with their properties and the threat scenarios that reach the asset', async () => {
     renderApp(`${page}/relations`)
 
