@@ -320,7 +320,6 @@
     "empty": "No treatment decisions yet.",
     "loadError": "The treatment decisions could not be loaded.",
     "add": "Add decision",
-    "edit": "Edit",
     "editTitle": "Edit decision",
     "delete": "Delete",
     "deleteTitle": "Delete treatment decision?",

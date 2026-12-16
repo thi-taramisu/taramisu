@@ -61,11 +61,13 @@ it('creates, edits and deletes a decision for a backend scenario', async () => {
       return HttpResponse.json(saved, { status: 201 })
     }),
     http.patch(`${decisionsUrl}/${decisionId}`, async ({ request }) => {
+      expect(request.headers.get('If-Match')).toBe('"1"')
       const body = await request.json() as TreatmentDecisionBody
       saved = { id: decisionId, threat_scenario_id: scenarioId, version: 2, ...body }
       return HttpResponse.json(saved)
     }),
-    http.delete(`${decisionsUrl}/${decisionId}`, () => {
+    http.delete(`${decisionsUrl}/${decisionId}`, ({ request }) => {
+      expect(request.headers.get('If-Match')).toBe('"2"')
       saved = undefined
       return new HttpResponse(null, { status: 204 })
     }),
@@ -107,3 +109,30 @@ it.each<[ProjectRole, boolean]>([['VIEWER', false], ['OWNER', true]])(
     expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull()
   },
 )
+
+it('reports a decision that was changed meanwhile and keeps it', async () => {
+  let current: TreatmentDecision = { id: 'decision-id', threat_scenario_id: scenarioId, treatment_option: 'REDUCING', decision_rationale: 'Limit the exposure', version: 1 }
+  const refused: (string | null)[] = []
+  const refuse = ({ request }: { request: Request }) => {
+    refused.push(request.headers.get('If-Match'))
+    return HttpResponse.json({ detail: 'changed' }, { status: 412 })
+  }
+  server.use(
+    http.get(decisionsUrl, () => HttpResponse.json([current])),
+    http.patch(`${decisionsUrl}/decision-id`, refuse),
+    http.delete(`${decisionsUrl}/decision-id`, refuse),
+  )
+  const { user } = renderProject('EDITOR')
+  await user.click(await screen.findByRole('button', { name: 'Edit' }))
+  current = { ...current, decision_rationale: 'Changed by someone else', version: 2 }
+  await user.click(screen.getByRole('button', { name: 'Save' }))
+  expect(await screen.findByRole('alert')).toHaveTextContent('This record has changed.')
+  expect(await screen.findByText('Changed by someone else')).toBeInTheDocument()
+
+  await user.click(screen.getByRole('button', { name: 'Cancel' }))
+  await user.click(screen.getByRole('button', { name: 'Delete' }))
+  const dialog = within(await screen.findByRole('alertdialog'))
+  await user.click(dialog.getByRole('button', { name: 'Delete' }))
+  expect(await dialog.findByRole('alert')).toHaveTextContent('This record has changed.')
+  expect(refused).toEqual(['"1"', '"2"'])
+})
