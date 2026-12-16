@@ -76,9 +76,11 @@ Drag and drop in the tree (#349) adds links:
   offers an undo, so there is nothing to confirm. An asset link gets all properties of the asset; they are refined on the Relations tab.
 - An element dragged from below a parent (not from "Unassigned") gets **Move** before the undo in its toast: it removes the link
   to that parent. The undo of the move restores the old link, for a damage scenario with its properties, and removes the new one.
-- While an item is dragged, a delete zone appears at the bottom centre. Dropping the item there opens its delete confirmation, which stays
-  a dialog because deleting cannot be undone. `isDeletable` in `treeDragDrop.ts` decides what the zone offers; only items so far, so it
-  has to be extended once other element types can be deleted.
+- While an element is dragged, a delete zone appears at the bottom centre. Dropping the element there opens its delete confirmation, which
+  stays a dialog because deleting cannot be undone. An item is deleted with everything in it; the elements linked to any other element
+  remain and move to "Unassigned" if that was their only parent. The page is left only if it shows something that was deleted.
+  An element with several parents is deleted below all of them, which the confirmation says. After a version conflict, **Reload** in the
+  confirmation loads the current version, so the deletion can be confirmed again.
 - Dragging uses the native HTML drag and drop of the browser and is only offered in editable projects; the Relations tabs remain the way
   to link without dragging. `e2e/tree-drag-drop.spec.ts` covers the drag in Chromium.
 - Toasts go through `showToast` in `src/components/toast/` ([ADR 0008](../docs/internal/adr/0008-frontend-toasts.md)).
@@ -119,6 +121,7 @@ src/api/
   threatScenarios.ts       # REAL: ThreatScenarioService on .../threat-scenarios, their asset property links and risks
   attackPaths.ts           # REAL: attack paths and feasibility ratings
   owners.ts                # finds the item of an element on item-scoped routes, whose page URL has only the element ID
+  itemTree.ts              # nests the elements of an item below the parents they are linked to
   pagination.ts            # reads all pages of a list route
   unwrap.ts                # turns openapi-fetch results into data or an ApiError
   projectFeatures.ts       # which element types a project can show
@@ -137,12 +140,13 @@ attack paths. Tests pass mocks through the `api` prop. Implement newly connected
 
 Project archive status comes from `archived_at` in the API. `favorite`, `owner` and `image` come from `mocks/mockProjectExtras.ts`, kept in
 memory by project ID and reset on reload; each is marked with the issue that moves it to the backend. The example project (`headlamp`) is
-served by the mock project and item APIs until it exists in the backend; the real services hand its calls to them
-(`isExampleProject` in `mocks/data/headlamp.ts`). Real items show their assets and the elements linked upwards in the tree; damage
-scenarios without an asset, threat scenarios without a damage scenario and attack paths without a threat scenario are "Unassigned", as
-in the example project. Components ask `canShowElements(projectId, type)` (`projectFeatures.ts`) per element type, e.g. to show the tabs
-built on the scenarios (Risks, asset Relations) as placeholders and to offer in "+ New" only the types the project has; `hasScenarios`
-hides the scenario columns of the asset table. All types are connected now; a new type is added there once its routes are.
+served by the mock project and item APIs until it exists in the backend; the real services hand its calls to them (`isExampleProject` in
+`mocks/data/headlamp.ts`). The tree of real items is built from the links (`itemTree.ts`) and nested as in the example project: asset,
+damage scenario, threat scenario, attack path. Damage scenarios without an asset, threat scenarios without a damage scenario and attack
+paths without a threat scenario are "Unassigned", with the elements below them. Components ask `canShowElements(projectId, type)`
+(`projectFeatures.ts`) per element type, e.g. to show the tabs built on the scenarios (Risks, asset Relations) as placeholders and to
+offer in "+ New" only the types the project has; `hasScenarios` hides the scenario columns of the asset table. All types are connected
+now; a new type is added there once its routes are.
 The E2E tests run without a backend and stub
 `/api/v1/projects`, item, asset, threat scenario and attack path routes with `e2e/support/projectsApi.ts`, `e2e/support/itemsApi.ts`,
 `e2e/support/assetsApi.ts` and `e2e/support/threatScenariosApi.ts`. Components never import from `mocks/` except for data that has no
@@ -260,6 +264,11 @@ Literal JSX text and user-facing attributes such as labels, titles and placehold
 Tests, mocks, fixtures and stories are excluded. For intentional text, put a comment
 such as `{/* i18n-allow-next-line */}` immediately above the line reported in the warning.
 The exception applies only to hardcoded text on that line.
+
+## Naming conventions
+
+Use the [frontend terminology](../docs/internal/frontend-terminology.md) for English and German labels, sentence case,
+translated sentence-internal terms and their corresponding domain symbols. UI text changes do not rename API contracts or user data.
 
 Graph node IDs are keyboard-accessible links to their detail pages in both display modes (#390); elements without an ID link their name.
 ID links leave graph mode, preserving unrelated query parameters. Clicking elsewhere on a node still opens its inspector.

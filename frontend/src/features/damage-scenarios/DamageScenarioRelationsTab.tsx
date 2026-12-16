@@ -57,7 +57,7 @@ function Relations({ projectId, scenario }: { projectId: string; scenario: Damag
         direction="up"
         title={t('ui:relationAssetsTitle')}
         pluralLabel={t('ui:relationAssetsPlural')}
-        elementLabel={t('entities.assets')}
+        elementLabel={t('entitiesInline.assets')}
         candidates={assetCandidates.map((asset) => ({ ...asset, details: <CiaProperties properties={asset.properties} /> }))}
         removeEffect={t('ui:removeLinkWithTargets')}
         pending={saving}
@@ -92,7 +92,7 @@ function Relations({ projectId, scenario }: { projectId: string; scenario: Damag
         direction="down"
         title={t('ui:relationThreatsTitle')}
         pluralLabel={t('ui:relationThreatsPlural')}
-        elementLabel={t('entities.threat-scenarios')}
+        elementLabel={t('entitiesInline.threat-scenarios')}
         candidates={threatCandidates}
         removeEffect={t('ui:removeLinkWithTargets')}
         pending={saving}
