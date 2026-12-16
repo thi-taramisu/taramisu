@@ -76,16 +76,23 @@ Favorites are persisted by the backend (#375). Project covers are generated from
 
 Project page (#494): the project is the top element of the tree, above the items, and the first step of all breadcrumbs. Its page is shown
 when a project is opened and has the subpages Coverage (the project URL itself) and Risk Overview. There is no graph of the whole project,
-so `?view=graph` only takes effect once an element is selected. In a project without items both subpages offer to define
-the first one.
+so `?view=graph` only takes effect once an element is selected.
 
-Coverage follows the steps of a TARA, which are done in breadth: all items, then all assets, then all damage scenarios, impact ratings,
-threat scenarios, attack paths, feasibility ratings and treatment decisions. A step counts how many elements of the step before lead on,
-e.g. assets with a damage scenario, and lists those without one by item, with a link to the tab where they are added. Items count once the
-fields marked * are filled in. The first step with gaps is selected, and going back from an element returns to its step; later steps
-without any progress are "Not started". A warning sign marks notes that the fraction does not count: unassigned elements, cybersecurity
-properties that lead to no damage scenario, and threat scenarios whose targets do not lead to a linked damage scenario. There is no
-overall percentage, as it is not agreed when a TARA is complete (#458).
+Coverage leads through the TARA in five numbered steps along an upright bar, with the names and colours of the project list
+(`features/tara-coverage/stages.ts`): items, assets, damage scenarios, threat scenarios and attack paths. The impact ratings belong to the
+damage scenarios and the feasibility ratings to the attack paths. The treatment stands apart below them in a neutral colour, as the
+project list does not count it. The project list counts neither the fields of an item nor the ratings, so a step can be open here although
+its part of the bar is full there.
+
+The usual order, each step for all items before the next one, is only a suggestion: the first step with open work is selected and marked
+as the suggested next one, but every step can be opened at any time. Going back from an element returns to its step. Later steps without
+any progress are "Not started". In a project without items the first step offers to define one; Risk Overview offers the same.
+
+The card below lists the work of the selected step by task, e.g. "Derive damage scenarios" and "Rate the impact of damage scenarios", each
+entry with a link to the tab where it is done. The number of open entries is the one next to the step. Items are done once the fields
+marked * are filled in. "Review links" lists what is not counted as open: unassigned elements, cybersecurity properties that lead to no
+damage scenario, and threat scenarios whose targets do not lead to a linked damage scenario. There is no overall percentage, as it is not
+agreed when a TARA is complete (#458).
 
 Risk Overview replaces the Risks tab of the items. It places every threat scenario in the risk matrix by its highest risk value, next to
 the number of threat scenarios per risk value; selecting a field or a value filters the list below. "Treatment open" narrows both to the
