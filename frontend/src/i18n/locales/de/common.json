@@ -33,7 +33,6 @@
     "expandElement": "{{name}} ausklappen",
     "collapseElement": "{{name}} einklappen",
     "dropToDelete": "Löschen",
-    "assetsWithCount": "Assets ({{count, number}})",
     "tabs": {
       "definition": "Definition",
       "assets": "Assets",

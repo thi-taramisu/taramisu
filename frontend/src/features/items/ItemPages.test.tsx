@@ -314,7 +314,7 @@ describe('item page', () => {
     const { user } = renderApp(`${project}/items/i-01/assets`)
 
     const tabs = await screen.findByRole('navigation', { name: 'Item tabs' })
-    expect(await within(tabs).findByRole('link', { name: 'Assets (4)' })).toHaveAttribute('aria-current', 'page')
+    expect(await within(tabs).findByRole('link', { name: 'Assets 4' })).toHaveAttribute('aria-current', 'page')
     const section = await screen.findByRole('region', { name: 'Assets' })
     const row = (await within(section).findByRole('link', { name: 'Headlamp on/off command' })).closest('li')!
     expect(within(row).getByText('AS-1')).toBeInTheDocument()
@@ -345,7 +345,7 @@ describe('item page', () => {
     await user.click(await screen.findByRole('link', { name: 'Risks' }))
 
     expect(await screen.findByText(/No risks yet/)).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Assets (0)' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Assets 0' })).toBeInTheDocument()
   })
 
   it('keeps the review tab as a placeholder', async () => {
@@ -513,7 +513,7 @@ describe('project from the backend', () => {
     expect(row).toHaveTextContent(/Damage scenarios\s*0/)
     expect(row).toHaveTextContent(/Threat scenarios\s*0/)
     expect(within(row).queryByText('Component / interface')).not.toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Assets (1)' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Assets 1' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Add asset' })).toBeInTheDocument()
     await user.click(screen.getByRole('link', { name: 'Risks' }))
     expect(await screen.findByText('Risks: not implemented yet')).toBeInTheDocument()

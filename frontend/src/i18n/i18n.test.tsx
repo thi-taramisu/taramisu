@@ -81,14 +81,14 @@ describe('language selector', () => {
 
   it('translates navigation without changing routes or entity names', async () => {
     const { user } = renderApp('/projects/headlamp/items/i-01/assets')
-    expect(await screen.findByRole('link', { name: 'Assets (4)' })).toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: 'Assets 4' })).toBeInTheDocument()
 
     await user.click(await screen.findByRole('button', { name: 'Authenticated User' }))
     await user.selectOptions(screen.getByRole('combobox', { name: 'Language' }), 'de')
     await user.keyboard('{Escape}')
     expect(screen.getByRole('navigation', { name: 'Projektelemente' })).toBeInTheDocument()
     expect(screen.getByRole('separator', { name: 'Breite der Seitenleiste ändern' })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Assets (4)' })).toHaveAttribute('aria-current', 'page')
+    expect(screen.getByRole('link', { name: 'Assets 4' })).toHaveAttribute('aria-current', 'page')
     expect(screen.getByRole('heading', { name: 'Headlamp system' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Headlamp system einklappen' })).toBeInTheDocument()
 
@@ -107,13 +107,11 @@ describe('language selector', () => {
 
 it('formats quantities when the language changes while preserving plural selection', async () => {
   await i18n.changeLanguage('en')
-  expect(i18n.t('navigation.assetsWithCount', { count: 1234 })).toBe('Assets (1,234)')
   expect(i18n.t('ui:assetCount', { count: 1 })).toBe('1 asset')
   expect(i18n.t('ui:assetCount', { count: 1234 })).toBe('1,234 assets')
   expect(i18n.t('ui:imageSizeError', { size: 1.5 })).toBe('Images can be at most 1.5 MB.')
 
   await i18n.changeLanguage('de')
-  expect(i18n.t('navigation.assetsWithCount', { count: 1234 })).toBe('Assets (1.234)')
   expect(i18n.t('ui:assetCount', { count: 1 })).toBe('1 Asset')
   expect(i18n.t('ui:assetCount', { count: 1234 })).toBe('1.234 Assets')
   expect(i18n.t('ui:imageSizeError', { size: 1.5 })).toBe('Bilder dürfen höchstens 1,5 MB groß sein.')

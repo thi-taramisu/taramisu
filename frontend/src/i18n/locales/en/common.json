@@ -33,7 +33,6 @@
     "expandElement": "Expand {{name}}",
     "collapseElement": "Collapse {{name}}",
     "dropToDelete": "Delete",
-    "assetsWithCount": "Assets ({{count, number}})",
     "tabs": {
       "definition": "Definition",
       "assets": "Assets",
