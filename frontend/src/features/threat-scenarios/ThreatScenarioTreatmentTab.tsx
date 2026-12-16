@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useId, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useParams } from 'react-router-dom'
@@ -6,11 +6,13 @@ import { useApi } from '@/api/ApiProvider'
 import { isExampleProject } from '@/api/mocks/data/headlamp'
 import type { RiskValue } from '@/api/models/threatScenario'
 import { useProjectAccess } from '@/api/queries/projects'
+import { useSessionMutation } from '@/api/queries/session'
 import {
   createTreatmentDecisionApi,
   type TreatmentDecision,
   type TreatmentDecisionBody,
 } from '@/api/treatmentDecisions'
+import { isVersionConflict } from '@/api/versions'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -29,6 +31,7 @@ import { Placeholder } from '../workspace/Placeholder'
 
 const options = ['AVOIDING', 'REDUCING', 'SHARING', 'RETAINING'] as const
 
+/** Treatment tab of a threat scenario: its risk treatment decisions [RQ-15-17]; the example project has none yet. */
 export function ThreatScenarioTreatmentTab() {
   const { projectId = '', entityId = '' } = useParams()
   const { t } = useTranslation()
@@ -50,19 +53,23 @@ function TreatmentDecisions({ projectId, scenarioId }: { projectId: string; scen
   })
   const [editor, setEditor] = useState<{ decision?: TreatmentDecision } | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<TreatmentDecision | null>(null)
-  const save = useMutation({
-    mutationFn: ({ id, body }: { id?: string; body: TreatmentDecisionBody }) => id ? api.update(id, body) : api.create(body),
+  // After a failure too, so a decision that was changed meanwhile is listed in its latest version.
+  const refresh = () => queryClient.invalidateQueries({ queryKey: key })
+  const save = useSessionMutation({
+    mutationFn: ({ decision, body }: { decision?: TreatmentDecision; body: TreatmentDecisionBody }) => decision ? api.update(decision, body) : api.create(body),
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: key })
+      await refresh()
       setEditor(null)
     },
+    onError: refresh,
   })
-  const remove = useMutation({
-    mutationFn: api.delete,
+  const remove = useSessionMutation({
+    mutationFn: (decision: TreatmentDecision) => api.delete(decision),
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: key })
+      await refresh()
       setDeleteTarget(null)
     },
+    onError: refresh,
   })
   const busy = save.isPending || remove.isPending
 
@@ -107,7 +114,7 @@ function TreatmentDecisions({ projectId, scenarioId }: { projectId: string; scen
                     <Button variant="outline" size="sm" disabled={busy || !!editor} onClick={() => {
                       save.reset()
                       setEditor({ decision })
-                    }}>{t('ui:treatment.edit')}</Button>
+                    }}>{t('ui:edit')}</Button>
                     <Button variant="outline" size="sm" disabled={busy || !!editor} onClick={() => {
                       remove.reset()
                       setDeleteTarget(decision)
@@ -126,9 +133,9 @@ function TreatmentDecisions({ projectId, scenarioId }: { projectId: string; scen
           riskError={risks.isError}
           retryRisks={() => void risks.refetch()}
           pending={save.isPending}
-          failed={save.isError}
+          error={save.error}
           cancel={() => setEditor(null)}
-          submit={(body) => save.mutate({ id: editor.decision?.id, body })}
+          submit={(body) => save.mutate({ decision: editor.decision, body })}
         />
       )}
       <AlertDialog open={!!deleteTarget} onOpenChange={(open) => { if (!open && !remove.isPending) setDeleteTarget(null) }}>
@@ -137,7 +144,7 @@ function TreatmentDecisions({ projectId, scenarioId }: { projectId: string; scen
             <AlertDialogTitle>{t('ui:treatment.deleteTitle')}</AlertDialogTitle>
             <AlertDialogDescription>{t('ui:cannotUndo')}</AlertDialogDescription>
           </AlertDialogHeader>
-          {remove.isError && <p role="alert" className="text-sm text-destructive">{t('ui:treatment.deleteError')}</p>}
+          {remove.isError && <p role="alert" className="text-sm text-destructive">{t(isVersionConflict(remove.error) ? 'ui:recordVersionConflict' : 'ui:treatment.deleteError')}</p>}
           <AlertDialogFooter>
             <AlertDialogCancel disabled={remove.isPending}>{t('ui:cancel')}</AlertDialogCancel>
             <AlertDialogAction
@@ -145,7 +152,7 @@ function TreatmentDecisions({ projectId, scenarioId }: { projectId: string; scen
               disabled={remove.isPending || !canEdit}
               onClick={(event) => {
                 event.preventDefault()
-                if (deleteTarget && !remove.isPending) remove.mutate(deleteTarget.id)
+                if (deleteTarget && !remove.isPending) remove.mutate(deleteTarget)
               }}
             >{t('ui:treatment.delete')}</AlertDialogAction>
           </AlertDialogFooter>
@@ -155,13 +162,13 @@ function TreatmentDecisions({ projectId, scenarioId }: { projectId: string; scen
   )
 }
 
-function DecisionForm({ decision, risks, riskError, retryRisks, pending, failed, cancel, submit }: {
+function DecisionForm({ decision, risks, riskError, retryRisks, pending, error, cancel, submit }: {
   decision?: TreatmentDecision
   risks?: RiskValue[]
   riskError: boolean
   retryRisks: () => void
   pending: boolean
-  failed: boolean
+  error: Error | null
   cancel: () => void
   submit: (body: TreatmentDecisionBody) => void
 }) {
@@ -236,7 +243,7 @@ function DecisionForm({ decision, risks, riskError, retryRisks, pending, failed,
           {requiresClaim && <p id={`${id}-claim-hint`} className="text-sm text-muted-foreground">{t('ui:treatment.claimRequired')}</p>}
         </div>
       </fieldset>
-      {failed && <p role="alert" className="text-sm text-destructive">{t('ui:treatment.saveError')}</p>}
+      {error && <p role="alert" className="text-sm text-destructive">{t(isVersionConflict(error) ? 'ui:recordVersionConflict' : 'ui:treatment.saveError')}</p>}
       <div className="flex gap-2">
         <Button type="submit" disabled={pending || (requiresClaim && !claim)}>{t('ui:save')}</Button>
         <Button type="button" variant="outline" disabled={pending} onClick={cancel}>{t('ui:cancel')}</Button>
