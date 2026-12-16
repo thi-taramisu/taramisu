@@ -11,7 +11,7 @@ const steps = () => within(screen.getByRole('navigation', { name: 'Breadcrumbs' 
 describe('project page', () => {
   it('is selected with its coverage when a project is opened', async () => {
     const { user } = renderApp('/projects')
-    await user.click(await screen.findByRole('link', { name: `${name} (example)` }))
+    await user.click(await within(screen.getByRole('main')).findByRole('link', { name }))
 
     expect(await screen.findByRole('heading', { name, level: 1 })).toBeInTheDocument()
     expect(screen.getByTestId('location')).toHaveTextContent(/^\/projects\/headlamp$/)

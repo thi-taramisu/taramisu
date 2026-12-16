@@ -91,7 +91,7 @@ describe('Filetree', () => {
     const links = within(tree).getAllByRole('link')
     for (const link of links) expect(link.title).not.toMatch(anyCode)
     expect(links.map((link) => link.title)).toEqual([
-      'Project: Vehicle lighting', 'Item: Gateway', 'Asset: CAN bus', 'Damage Scenario: Bus flooding', 'Threat Scenario: Spoofed frames', 'Attack Path: Compromised ECU',
+      'Project: Vehicle lighting', 'Item: Gateway', 'Asset: CAN bus', 'Damage scenario: Bus flooding', 'Threat scenario: Spoofed frames', 'Attack path: Compromised ECU',
     ])
     expect(within(tree).getByRole('link', { name: 'AS-12 CAN bus' })).toHaveAttribute('title', 'Asset: CAN bus')
     expect(within(tree).getByRole('button', { name: 'Collapse TS-14 Spoofed frames' })).toBeInTheDocument()
@@ -494,7 +494,9 @@ describe('Filetree', () => {
       unmount()
 
       renderDraggable({ onDelete: vi.fn<NonNullable<FiletreeDragProps['onDelete']>>() })
-      expect(document.querySelectorAll('[draggable="true"]')).toHaveLength(document.querySelectorAll('[data-filetree-row] > a').length)
+      const rows = Array.from(document.querySelectorAll('[data-filetree-row] > a'), (link) => link.closest('[data-filetree-row]')!)
+      // The project is no element, so it stays where it is.
+      expect(rows.filter((entry) => entry.getAttribute('draggable') !== 'true')).toEqual([screen.getByRole('link', { name: 'Vehicle lighting' }).closest('[data-filetree-row]')])
       expect(screen.getByTitle('Drag TS-2 Replayed command').closest('[data-filetree-row]')).toHaveAttribute('draggable', 'true')
       expect(screen.queryByTitle('Drag TS-1 Firmware tampering')).not.toBeInTheDocument()
       expect(screen.queryByTitle('Drag Rear lights')).not.toBeInTheDocument()
