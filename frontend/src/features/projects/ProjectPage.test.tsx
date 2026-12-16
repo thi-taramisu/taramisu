@@ -38,6 +38,17 @@ describe('project page', () => {
     expect(steps()).toEqual([name])
   })
 
+  it.each(['', '/risk-overview'])('offers to define the first item in an empty project (%s)', async (tab) => {
+    const { user } = renderApp(`/projects/battery-security${tab}`)
+    await user.click(await screen.findByRole('button', { name: 'Define the first item' }))
+
+    const dialog = within(await screen.findByRole('dialog', { name: 'New item' }))
+    await user.type(dialog.getByLabelText(/Name/), 'Battery ECU')
+    await user.click(dialog.getByRole('button', { name: 'Create & open' }))
+    expect(await screen.findByRole('heading', { name: 'Battery ECU' })).toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
   it('is reached from an element through the breadcrumbs', async () => {
     const { user } = renderApp(`${project}/items/i-01`)
     await screen.findByRole('heading', { name: 'Headlamp system' })

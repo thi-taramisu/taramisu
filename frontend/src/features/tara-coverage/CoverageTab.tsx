@@ -29,7 +29,6 @@ export function CoverageTab() {
     )
   }
   if (!tree.data || analysis.isPending) return <output className="text-sm text-muted-foreground">{t('ui:loading')}</output>
-  if (tree.data.length === 0) return <p className="max-w-3xl rounded-lg border border-dashed p-6 text-sm text-muted-foreground">{t('ui:coverage.noItems')}</p>
 
   const steps = coverageOf(analysis.items)
   const current = currentStep(steps)

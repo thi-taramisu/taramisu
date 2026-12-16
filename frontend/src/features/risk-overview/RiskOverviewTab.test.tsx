@@ -216,15 +216,9 @@ describe('risk overview', () => {
 
   it('says so when there are no threat scenarios', async () => {
     const api = createMockItemApi()
-    api.items.list = () => Promise.resolve([])
-    renderApp(page, api)
+    await api.items.create('battery-security', { name: 'Battery ECU', scope_type: 'ITEM' })
+    renderApp('/projects/battery-security/risk-overview', api)
 
     expect(await main().findByText('No risks yet.')).toBeInTheDocument()
-  })
-
-  it('stays a placeholder in projects without threat scenarios', async () => {
-    renderApp('/projects/battery-security/risk-overview')
-
-    expect(await screen.findByText('Risk Overview: not implemented yet')).toBeInTheDocument()
   })
 })

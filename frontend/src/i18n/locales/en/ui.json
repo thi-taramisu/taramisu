@@ -612,7 +612,6 @@
     "RETAINING": "Retain"
   },
   "coverage": {
-    "noItems": "No items yet.",
     "notStarted": "Not started",
     "step": "{{step}}: {{covered, number}} of {{total, number}}",
     "noGaps": "No gaps",

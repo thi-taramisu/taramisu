@@ -33,7 +33,8 @@ describe('sidebar tree', () => {
     api.content.unassigned = () => Promise.reject(new ApiError(500, 'server'))
     renderApp(project, api)
 
-    expect(await within(tree()).findByText('The elements could not be loaded.')).toBeInTheDocument()
+    expect(await screen.findByText('The elements could not be loaded.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument()
   })
 
   it('shows the item without "Unassigned" when the item is gone meanwhile', async () => {
