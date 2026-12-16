@@ -4,14 +4,9 @@ import { useTranslation } from 'react-i18next'
 import { useParams } from 'react-router-dom'
 import { useApi } from '@/api/ApiProvider'
 import { isExampleProject } from '@/api/mocks/data/headlamp'
-import type { RiskValue } from '@/api/models/threatScenario'
+import type { RiskValue, TreatmentDecision, TreatmentDecisionBody } from '@/api/models/threatScenario'
 import { useProjectAccess } from '@/api/queries/projects'
 import { useSessionMutation } from '@/api/queries/session'
-import {
-  createTreatmentDecisionApi,
-  type TreatmentDecision,
-  type TreatmentDecisionBody,
-} from '@/api/treatmentDecisions'
 import { isVersionConflict } from '@/api/versions'
 import {
   AlertDialog,
@@ -41,22 +36,23 @@ export function ThreatScenarioTreatmentTab() {
 
 function TreatmentDecisions({ projectId, scenarioId }: { projectId: string; scenarioId: string }) {
   const { t } = useTranslation()
-  const { client } = useApi()
+  const { threatScenarios } = useApi()
   const queryClient = useQueryClient()
   const { canEdit } = useProjectAccess(projectId)
-  const api = createTreatmentDecisionApi(client, scenarioId)
   const key = ['projects', projectId, 'threat-scenarios', scenarioId, 'treatment-decisions'] as const
-  const decisions = useQuery({ queryKey: key, queryFn: ({ signal }) => api.list(signal) })
+  const decisions = useQuery({ queryKey: key, queryFn: () => threatScenarios.treatmentDecisions(projectId, scenarioId) })
   const risks = useQuery({
     queryKey: ['projects', projectId, 'threat-scenarios', scenarioId, 'treatment-risk-values'],
-    queryFn: ({ signal }) => api.riskValues(signal),
+    queryFn: async () => (await threatScenarios.risks(projectId, scenarioId)).riskValues,
   })
   const [editor, setEditor] = useState<{ decision?: TreatmentDecision } | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<TreatmentDecision | null>(null)
   // After a failure too, so a decision that was changed meanwhile is listed in its latest version.
   const refresh = () => queryClient.invalidateQueries({ queryKey: key })
   const save = useSessionMutation({
-    mutationFn: ({ decision, body }: { decision?: TreatmentDecision; body: TreatmentDecisionBody }) => decision ? api.update(decision, body) : api.create(body),
+    mutationFn: ({ decision, body }: { decision?: TreatmentDecision; body: TreatmentDecisionBody }) => decision
+      ? threatScenarios.updateTreatmentDecision(projectId, decision, body)
+      : threatScenarios.createTreatmentDecision(projectId, scenarioId, body),
     onSuccess: async () => {
       await refresh()
       setEditor(null)
@@ -64,7 +60,7 @@ function TreatmentDecisions({ projectId, scenarioId }: { projectId: string; scen
     onError: refresh,
   })
   const remove = useSessionMutation({
-    mutationFn: (decision: TreatmentDecision) => api.delete(decision),
+    mutationFn: (decision: TreatmentDecision) => threatScenarios.deleteTreatmentDecision(projectId, decision),
     onSuccess: async () => {
       await refresh()
       setDeleteTarget(null)

@@ -54,6 +54,7 @@ function seed(): Map<string, StoredItem> {
     attackFeasibilityRatings: headlampAttackFeasibilityRatings,
     threatTargets: headlampThreatTargets,
     riskValues: [],
+    treatmentDecisions: [],
   })
   return new Map([[headlampItem.id, entry]])
 }
@@ -197,6 +198,7 @@ export function createMockItemApi(projects: ProjectService = createMockProjectAp
             attackFeasibilityRatings: [],
             threatTargets: [],
             riskValues: [],
+            treatmentDecisions: [],
           })
           return item
         }),

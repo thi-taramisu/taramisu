@@ -8,7 +8,7 @@ import { createMockItemApi } from '@/api/mocks/mockItemApi'
 import { createMockProjectApi } from '@/api/mocks/mockProjectApi'
 import type { ItemDefinition } from '@/api/models/item'
 import type { Project, ProjectRole } from '@/api/models/project'
-import type { TreatmentDecision, TreatmentDecisionBody } from '@/api/treatmentDecisions'
+import type { TreatmentDecision, TreatmentDecisionBody } from '@/api/models/threatScenario'
 import { renderApp } from '@/test/renderApp'
 
 const baseUrl = 'http://api.test'
@@ -29,8 +29,8 @@ const server = setupServer(
     .map((list) => http.get(`${baseUrl}/api/v1/item-definitions/${itemId}/${list}`, () => HttpResponse.json([]))),
   http.get(`${baseUrl}/api/v1/item-definitions/${itemId}/threat-scenarios`, () => HttpResponse.json([scenario])),
   http.get(`${baseUrl}/api/v1/item-definitions/${itemId}/threat-scenarios/${scenarioId}`, () => HttpResponse.json(scenario)),
-  http.get(`${baseUrl}/api/v1/threat-scenarios/${scenarioId}/risk-values`, () =>
-    HttpResponse.json([{ id: riskId, threat_scenario_id: scenarioId, risk_score: 3, determination_method: 'RISK_MATRIX' }]),
+  http.get(`${baseUrl}/api/v1/threat-scenarios/${scenarioId}/risks`, () =>
+    HttpResponse.json({ attack_paths: [], risk_values: [{ id: riskId, threat_scenario_id: scenarioId, risk_score: 3, determination_method: 'RISK_MATRIX' }] }),
   ),
 )
 
