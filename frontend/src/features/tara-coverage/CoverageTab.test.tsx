@@ -147,18 +147,4 @@ describe('coverage', () => {
     expect(await ready()).toBeInTheDocument()
     expect(main().queryByRole('alert')).not.toBeInTheDocument()
   })
-
-  it('says so when there are no items', async () => {
-    const api = createMockItemApi()
-    api.items.list = () => Promise.resolve([])
-    renderApp(page, api)
-
-    expect(await main().findByText('No items yet.')).toBeInTheDocument()
-  })
-
-  it('stays a placeholder in projects without threat scenarios', async () => {
-    renderApp('/projects/battery-security')
-
-    expect(await screen.findByText('Coverage: not implemented yet')).toBeInTheDocument()
-  })
 })

@@ -1,6 +1,11 @@
+import { useState } from 'react'
+import { FolderOpen, Plus } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Outlet, useParams } from 'react-router-dom'
-import { useProject } from '../../api/queries/projects'
+import { Button } from '@/components/ui/button'
+import { useProjectTree } from '../../api/queries/items'
+import { useProject, useProjectAccess } from '../../api/queries/projects'
+import { CreateItemDialog } from '../items/CreateItemDialog'
 import { Crumb } from '../workspace/Crumb'
 import { PageTabs } from '../workspace/PageTabs'
 
@@ -9,6 +14,9 @@ export function ProjectPage() {
   const { t } = useTranslation()
   const { projectId = '' } = useParams()
   const { data: project } = useProject(projectId)
+  const { canEdit } = useProjectAccess(projectId)
+  const { data: items } = useProjectTree(projectId)
+  const [firstItemButton, setFirstItemButton] = useState<HTMLButtonElement | null>(null)
 
   return (
     <div className="flex h-full flex-col gap-4">
@@ -29,8 +37,23 @@ export function ProjectPage() {
         ]}
       />
       <div className="min-h-0 flex-1">
-        <Outlet />
+        {items?.length === 0 ? (
+          <div className="flex max-w-3xl flex-col items-center gap-3 rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">
+            <FolderOpen aria-hidden="true" className="size-7" />
+            <p>{t('workspace.emptyProject')}</p>
+            {canEdit && <Button onClick={(event) => setFirstItemButton(event.currentTarget)}><Plus />{t('workspace.firstItem')}</Button>}
+          </div>
+        ) : <Outlet />}
       </div>
+      {/* Outside the empty state, which disappears as soon as the new item is in the tree. */}
+      {firstItemButton && project && (
+        <CreateItemDialog
+          projectId={projectId}
+          open
+          returnFocusTo={firstItemButton}
+          onOpenChange={(open) => { if (!open) setFirstItemButton(null) }}
+        />
+      )}
     </div>
   )
 }

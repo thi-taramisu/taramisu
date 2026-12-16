@@ -25,7 +25,7 @@ describe('routing', () => {
     )
     await openTree()
     expect(within(tree).getByRole('link', { name: 'AP-2 Malicious device on the OBD-II connector' })).toHaveAttribute('href', `${project}/attack-paths/ap-02`)
-    expect(screen.getByText('Select an element in the tree')).toBeVisible()
+    expect(await screen.findByRole('region', { name: 'Coverage' })).toBeVisible()
   })
 
   it('offers to define the first item in an empty project', async () => {

@@ -623,7 +623,6 @@
     "RETAINING": "Beibehalten"
   },
   "coverage": {
-    "noItems": "Noch keine Items.",
     "notStarted": "Noch nicht begonnen",
     "step": "{{step}}: {{covered, number}} von {{total, number}}",
     "noGaps": "Keine Lücken",
