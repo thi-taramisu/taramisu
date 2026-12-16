@@ -116,7 +116,7 @@ export function itemRisks({ item, threatScenarios }: Pick<ItemAnalysis, 'item' |
   return result
 }
 
-export function compareRisk(a: RatedThreat, b: RatedThreat) {
+function compareRisk(a: RatedThreat, b: RatedThreat) {
   return b.risk - a.risk || impactRank(a.impact) - impactRank(b.impact)
 }
 
