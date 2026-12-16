@@ -1,12 +1,13 @@
 import { useState } from 'react'
 import { Plus } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { CreateAssetDialog } from '../assets/CreateAssetDialog'
 import { CreateAttackPathDialog } from '../attack-paths/CreateAttackPathDialog'
 import { CreateDamageScenarioDialog } from '../damage-scenarios/CreateDamageScenarioDialog'
 import { CreateItemDialog } from '../items/CreateItemDialog'
 import { CreateThreatScenarioDialog } from '../threat-scenarios/CreateThreatScenarioDialog'
+import { NewElementMenuItem } from './NewElementMenuItem'
 import { canShowElements } from '../../api/projectFeatures'
 import type { EntityType } from '../../api/models/tree'
 import { useTranslation } from 'react-i18next'
@@ -39,26 +40,19 @@ export function NewElementMenu({ projectId, projectName, disabled = false }: New
             {t('navigation.new')}
           </Button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="min-w-44">
-          <DropdownMenuItem onSelect={() => setItemDialogOpen(true)}>{t('entities.items')}</DropdownMenuItem>
+        {/* Opens away from the sidebar, so most of the tree stays visible. */}
+        <DropdownMenuContent align="start" sideOffset={6} collisionPadding={8} className="w-108 max-w-[calc(100vw-1rem)] p-1.5">
+          <NewElementMenuItem type="items" onSelect={() => setItemDialogOpen(true)} />
           {/* A new key per opening, so the dialogs start from the item and element of the current page. */}
-          {canCreate('assets') && (
-            <DropdownMenuItem onSelect={() => setAssetDialog(({ key }) => ({ open: true, key: key + 1 }))}>{t('entities.assets')}</DropdownMenuItem>
-          )}
+          {canCreate('assets') && <NewElementMenuItem type="assets" onSelect={() => setAssetDialog(({ key }) => ({ open: true, key: key + 1 }))} />}
           {canCreate('damage-scenarios') && (
-            <DropdownMenuItem onSelect={() => setDamageScenarioDialog(({ key }) => ({ open: true, key: key + 1 }))}>
-              {t('entities.damage-scenarios')}
-            </DropdownMenuItem>
+            <NewElementMenuItem type="damage-scenarios" onSelect={() => setDamageScenarioDialog(({ key }) => ({ open: true, key: key + 1 }))} />
           )}
           {canCreate('threat-scenarios') && (
-            <DropdownMenuItem onSelect={() => setThreatScenarioDialog(({ key }) => ({ open: true, key: key + 1 }))}>
-              {t('entities.threat-scenarios')}
-            </DropdownMenuItem>
+            <NewElementMenuItem type="threat-scenarios" onSelect={() => setThreatScenarioDialog(({ key }) => ({ open: true, key: key + 1 }))} />
           )}
           {canCreate('attack-paths') && (
-            <DropdownMenuItem onSelect={() => setAttackPathDialog(({ key }) => ({ open: true, key: key + 1 }))}>
-              {t('entities.attack-paths')}
-            </DropdownMenuItem>
+            <NewElementMenuItem type="attack-paths" onSelect={() => setAttackPathDialog(({ key }) => ({ open: true, key: key + 1 }))} />
           )}
         </DropdownMenuContent>
       </DropdownMenu>

@@ -86,6 +86,13 @@
     "threat-scenarios": "Threat scenario",
     "attack-paths": "Attack path"
   },
+  "entityMeanings": {
+    "items": "Components that implement a function at vehicle level.",
+    "assets": "Object of value with cybersecurity properties to protect.",
+    "damage-scenarios": "Potential adverse consequence for road users.",
+    "threat-scenarios": "Potential cause of an asset being compromised.",
+    "attack-paths": "Deliberate actions that realize a threat scenario."
+  },
   "search": {
     "title": "Search projects and elements",
     "description": "Search by name or ID. Combine project and element type filters to narrow the results.",

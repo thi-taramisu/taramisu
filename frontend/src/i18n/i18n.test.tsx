@@ -205,7 +205,9 @@ it.each([
   const { user } = renderApp('/projects/headlamp/items/i-01')
   await screen.findByRole('heading', { name: 'Headlamp system' })
   await user.click(screen.getByRole('button', { name: button }))
-  expect(screen.getAllByRole('menuitem').map((entry) => entry.textContent)).toEqual(labels)
+  const entries = screen.getAllByRole('menuitem')
+  expect(entries).toHaveLength(labels.length)
+  entries.forEach((entry, index) => expect(entry).toHaveAccessibleName(labels[index]))
 })
 
 it('translates the attack potential factors and keeps the selected score', async () => {

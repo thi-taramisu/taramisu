@@ -86,6 +86,13 @@
     "threat-scenarios": "Bedrohungsszenario",
     "attack-paths": "Angriffspfad"
   },
+  "entityMeanings": {
+    "items": "Komponenten, die eine Funktion auf Fahrzeugebene umsetzen.",
+    "assets": "Objekt von Wert mit schützenswerten Eigenschaften.",
+    "damage-scenarios": "Mögliche nachteilige Folge für Verkehrsteilnehmer.",
+    "threat-scenarios": "Mögliche Ursache der Kompromittierung eines Assets.",
+    "attack-paths": "Gezielte Handlungen, die ein Bedrohungsszenario umsetzen."
+  },
   "search": {
     "title": "Projekte und Elemente suchen",
     "description": "Nach Name oder ID suchen. Projekt- und Elementtypfilter kombinieren, um die Ergebnisse einzugrenzen.",
