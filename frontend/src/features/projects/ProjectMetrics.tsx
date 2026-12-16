@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import type { ProjectSummary } from '@/api/models/project'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { RiskBadge } from '@/features/items/RiskBadge'
-import { STAGES } from '@/features/tara-coverage/stages'
+import { STAGES } from './stages'
 
 function coverage(s: ProjectSummary) {
   return {

@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next'
 import { Check, Flag } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import type { StepCoverage } from './coverage'
-import { STAGES } from './stages'
+import { STAGES } from '../projects/stages'
 
 /** Number of a step, checked once it is done. The treatment stands apart from the numbered steps, so it has a flag in a neutral colour. */
 export function StepMark({ coverage: { step, status } }: { coverage: StepCoverage }) {

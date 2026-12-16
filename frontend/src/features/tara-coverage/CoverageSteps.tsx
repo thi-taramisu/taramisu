@@ -5,7 +5,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { cn } from '@/lib/utils'
 import { RiskBadge } from '../items/RiskBadge'
 import type { StepCoverage } from './coverage'
-import { STAGES, stepLabel, type Step } from './stages'
+import { STAGES, stepLabel, type Step } from '../projects/stages'
 import { StepMark, StepState } from './StepState'
 
 interface CoverageStepsProps {

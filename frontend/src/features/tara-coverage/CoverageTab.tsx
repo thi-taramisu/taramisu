@@ -5,7 +5,7 @@ import { AnalysisError } from '../projects/AnalysisError'
 import { coverageOf, currentStep, highestRisk } from './coverage'
 import { CoverageFindings } from './CoverageFindings'
 import { CoverageSteps } from './CoverageSteps'
-import type { Step } from './stages'
+import type { Step } from '../projects/stages'
 
 /** Coverage of the project page: how far each step of the TARA is, and what the selected step is still missing. */
 export function CoverageTab() {
