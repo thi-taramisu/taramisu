@@ -144,10 +144,15 @@ Threat scenarios (#254): projects from the backend create, show, edit and delete
 change made meanwhile is reported instead of overwritten. "+ New" offers every element type. A threat scenario linked to a damage scenario
 is listed below it, otherwise as "Unassigned". The Definition tab edits the targets, the Relations tab links damage scenarios and
 attack paths (`threat-damage-links`, `threat-attack-path-links`) and the Risks tab shows the risk values the backend calculates
-(`/api/v1/threat-scenarios/{threat_scenario_id}/risks`, #413). The Treatment tab lists, adds, edits and deletes
-the risk treatment decisions (`/api/v1/threat-scenarios/{threat_scenario_id}/risk-treatment-decisions`, #356), each with an optional
-link to a risk value; sharing and retaining need a cybersecurity claim. The threat scenario page has "Delete threat scenario", which
-returns to the item.
+(`/api/v1/threat-scenarios/{threat_scenario_id}/risks`, #413). The Treatment tab (#356) is described below. The
+threat scenario page has "Delete threat scenario", which returns to the item.
+
+The Treatment tab lists every risk of the threat scenario from the highest down, with the impact category and damage scenario it comes from
+and how it is treated. A decision is made for one risk or for several open ones at once; the backend stores one per risk value
+(`/api/v1/threat-scenarios/{threat_scenario_id}/risk-treatment-decisions`), so if saving fails halfway, the risks saved before stay
+decided. A risk can have several options. For sharing and retaining the rationale is required and recorded as the cybersecurity claim.
+Decisions without a risk value, made for the whole threat scenario or left when their risk value disappeared, are listed separately and
+can be assigned to a risk.
 
 The "+ New" menu briefly explains each element type. The create dialogs give more detail (#571).
 
