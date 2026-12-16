@@ -234,7 +234,9 @@
     "memberRemoved": "„{{name}}“ entfernt",
     "memberRoleChanged": "Rolle für „{{name}}“ aktualisiert",
     "elementDeleted": "„{{name}}“ gelöscht",
-    "ratingDeleted": "Machbarkeitsbewertung gelöscht"
+    "ratingDeleted": "Machbarkeitsbewertung gelöscht",
+    "treatmentSaved": "Behandlungsentscheidung gespeichert",
+    "treatmentDeleted": "Behandlungsentscheidung gelöscht"
   },
   "entitiesInline": {
     "items": "Item",

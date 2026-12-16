@@ -1,7 +1,7 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
 import { setupServer } from 'msw/node'
-import { afterAll, afterEach, beforeAll, expect, it } from 'vitest'
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { createApiClient } from '@/api/client'
 import { createItemApi } from '@/api/items'
 import { createMockItemApi } from '@/test/mocks/mockItemApi'
@@ -16,6 +16,8 @@ const projectId = '50000000-0000-4000-8000-000000000001'
 const itemId = '50000000-0000-4000-8000-000000000002'
 const scenarioId = '50000000-0000-4000-8000-000000000003'
 const riskId = '50000000-0000-4000-8000-000000000004'
+const damage = { id: 'damage-1', item_definition_id: itemId, display_id: 'DS-1', title: 'Loss of control', version: 1 }
+const attackPath = { id: 'path-1', item_definition_id: itemId, display_id: 'AP-1', title: 'Forged message', version: 1 }
 const item: ItemDefinition = {
   id: itemId, display_id: 'IT-1', tara_project_id: projectId, name: 'Controller', scope_type: 'ITEM',
   created_at: '2026-11-28T12:00:00Z', version: 1,
@@ -25,13 +27,22 @@ const decisionsUrl = `${baseUrl}/api/v1/threat-scenarios/${scenarioId}/risk-trea
 const server = setupServer(
   http.get(`${baseUrl}/api/v1/projects/${projectId}/item-definitions`, () => HttpResponse.json([item])),
   http.get(`${baseUrl}/api/v1/projects/${projectId}/item-definitions/${itemId}`, () => HttpResponse.json(item)),
-  ...['assets', 'damage-scenarios', 'attack-paths', 'damage-scenario-asset-properties', 'threat-scenario-asset-properties', 'threat-damage-links', 'threat-attack-path-links']
+  ...['assets', 'damage-scenario-asset-properties', 'threat-scenario-asset-properties']
     .map((list) => http.get(`${baseUrl}/api/v1/item-definitions/${itemId}/${list}`, () => HttpResponse.json([]))),
   http.get(`${baseUrl}/api/v1/item-definitions/${itemId}/threat-scenarios`, () => HttpResponse.json([scenario])),
   http.get(`${baseUrl}/api/v1/item-definitions/${itemId}/threat-scenarios/${scenarioId}`, () => HttpResponse.json(scenario)),
-  http.get(`${baseUrl}/api/v1/threat-scenarios/${scenarioId}/risks`, () =>
-    HttpResponse.json({ attack_paths: [], risk_values: [{ id: riskId, threat_scenario_id: scenarioId, risk_score: 3, determination_method: 'RISK_MATRIX' }] }),
-  ),
+  http.get(`${baseUrl}/api/v1/item-definitions/${itemId}/damage-scenarios`, () => HttpResponse.json([damage])),
+  http.get(`${baseUrl}/api/v1/item-definitions/${itemId}/damage-scenarios/${damage.id}/impact-ratings`, () => HttpResponse.json([
+    { id: 'rating-1', damage_scenario_id: damage.id, impact_category: 'FINANCIAL', rating_value: 'MODERATE', version: 1 },
+  ])),
+  http.get(`${baseUrl}/api/v1/item-definitions/${itemId}/attack-paths`, () => HttpResponse.json([attackPath])),
+  http.get(`${baseUrl}/api/v1/item-definitions/${itemId}/threat-damage-links`, () => HttpResponse.json([{ id: 'link-1', threat_scenario_id: scenarioId, damage_scenario_id: damage.id }])),
+  http.get(`${baseUrl}/api/v1/item-definitions/${itemId}/threat-attack-path-links`, () => HttpResponse.json([{ id: 'link-2', threat_scenario_id: scenarioId, attack_path_id: attackPath.id }])),
+  http.get(`${baseUrl}/api/v1/threat-scenarios/${scenarioId}/risks`, () => HttpResponse.json({
+    feasibility: { rating: 'MEDIUM', attack_path_id: attackPath.id }, max_risk_score: 3,
+    attack_paths: [{ id: attackPath.id, feasibility_rating: 'MEDIUM', is_partial_early_stage: false }],
+    risk_values: [{ id: riskId, threat_scenario_id: scenarioId, impact_rating_id: 'rating-1', risk_score: 3, determination_method: 'RISK_MATRIX', version: 1 }],
+  })),
 )
 
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
@@ -41,7 +52,7 @@ afterAll(() => server.close())
 function renderProject(role: ProjectRole, archived = false, path = `/threat-scenarios/${scenarioId}/treatment`) {
   const project: Project = {
     id: projectId, name: 'Controls', description: '', role, archived,
-    favorite: false, updatedAt: item.created_at,
+    favorite: false, hasImage: false, updatedAt: item.created_at,
   }
   const projects = createMockProjectApi([project])
   const mocks = createMockItemApi(projects)
@@ -50,89 +61,162 @@ function renderProject(role: ProjectRole, archived = false, path = `/threat-scen
   })
 }
 
-it('creates, edits and deletes a decision for a backend scenario', async () => {
-  let saved: TreatmentDecision | undefined
-  const decisionId = '50000000-0000-4000-8000-000000000005'
-  server.use(
-    http.get(decisionsUrl, () => HttpResponse.json(saved ? [saved] : [])),
-    http.post(decisionsUrl, async ({ request }) => {
-      const body = await request.json() as TreatmentDecisionBody
-      saved = { id: decisionId, threat_scenario_id: scenarioId, version: 1, ...body }
-      return HttpResponse.json(saved, { status: 201 })
-    }),
-    http.patch(`${decisionsUrl}/${decisionId}`, async ({ request }) => {
-      expect(request.headers.get('If-Match')).toBe('"1"')
-      const body = await request.json() as TreatmentDecisionBody
-      saved = { id: decisionId, threat_scenario_id: scenarioId, version: 2, ...body }
-      return HttpResponse.json(saved)
-    }),
-    http.delete(`${decisionsUrl}/${decisionId}`, ({ request }) => {
-      expect(request.headers.get('If-Match')).toBe('"2"')
-      saved = undefined
-      return new HttpResponse(null, { status: 204 })
-    }),
-  )
-  const { user } = renderProject('EDITOR')
-  expect(await screen.findByRole('heading', { name: 'Risk treatment decisions' })).toBeInTheDocument()
-  await user.click(await screen.findByRole('button', { name: 'Add decision' }))
-  await user.selectOptions(screen.getByLabelText('Treatment option'), 'RETAINING')
-  expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
-  await user.click(screen.getByRole('checkbox', { name: 'Cybersecurity claim' }))
-  await user.selectOptions(screen.getByLabelText('Risk value'), riskId)
-  await user.type(screen.getByLabelText('Decision rationale'), 'Acceptance documented')
-  await user.click(screen.getByRole('button', { name: 'Save' }))
+const dialogNamed = async (name: string) => within(await screen.findByRole('dialog', { name }))
+const findRisk = async (name: RegExp) => {
+  const rows = within(await screen.findByRole('region', { name: 'Risk treatment' })).getAllByRole('listitem')
+  return within(rows.find((row) => name.test(row.textContent ?? ''))!)
+}
 
-  expect(await screen.findByText('Acceptance documented')).toBeInTheDocument()
-  expect(saved).toMatchObject({ risk_value_id: riskId, treatment_option: 'RETAINING', is_cybersecurity_claim: true })
-  await user.click(screen.getByRole('button', { name: 'Edit' }))
-  await user.selectOptions(screen.getByLabelText('Risk value'), '')
-  await user.clear(screen.getByLabelText('Decision rationale'))
-  await user.click(screen.getByRole('button', { name: 'Save' }))
-  await waitFor(() => expect(screen.queryByText('Acceptance documented')).toBeNull())
-  expect(saved).toMatchObject({ risk_value_id: null, decision_rationale: null })
+describe('treatment in a project from the backend', () => {
+  it('creates, edits and deletes the decision on a risk', async () => {
+    let saved: TreatmentDecision | undefined
+    const decisionId = '50000000-0000-4000-8000-000000000005'
+    server.use(
+      http.get(decisionsUrl, () => HttpResponse.json(saved ? [saved] : [])),
+      http.post(decisionsUrl, async ({ request }) => {
+        saved = { id: decisionId, threat_scenario_id: scenarioId, version: 1, ...await request.json() as TreatmentDecisionBody }
+        return HttpResponse.json(saved, { status: 201 })
+      }),
+      http.patch(`${decisionsUrl}/${decisionId}`, async ({ request }) => {
+        expect(request.headers.get('If-Match')).toBe('"1"')
+        saved = { id: decisionId, threat_scenario_id: scenarioId, version: 2, ...await request.json() as TreatmentDecisionBody }
+        return HttpResponse.json(saved)
+      }),
+      http.delete(`${decisionsUrl}/${decisionId}`, ({ request }) => {
+        expect(request.headers.get('If-Match')).toBe('"2"')
+        saved = undefined
+        return new HttpResponse(null, { status: 204 })
+      }),
+    )
+    const { user } = renderProject('EDITOR')
+    await user.click(await screen.findByRole('button', { name: 'Decide: DS-1 Financial' }))
+    let dialog = await dialogNamed('Decide risk treatment')
+    await user.click(dialog.getByRole('radio', { name: 'Retain' }))
+    await user.click(dialog.getByRole('button', { name: 'Save' }))
+    // Retaining is only allowed with a claim, which the rationale states.
+    expect(dialog.getByRole('alert')).toHaveTextContent('A cybersecurity claim is required')
+    expect(saved).toBeUndefined()
+    await user.type(dialog.getByLabelText(/Cybersecurity claim/), 'Acceptance documented')
+    await user.click(dialog.getByRole('button', { name: 'Save' }))
 
-  await user.click(screen.getByRole('button', { name: 'Delete' }))
-  const dialog = await screen.findByRole('alertdialog')
-  await user.click(within(dialog).getByRole('button', { name: 'Delete' }))
-  expect(await screen.findByText('No treatment decisions yet.')).toBeInTheDocument()
-})
+    expect(await screen.findByText('Acceptance documented')).toBeInTheDocument()
+    expect(saved).toMatchObject({ risk_value_id: riskId, treatment_option: 'RETAINING', is_cybersecurity_claim: true, decision_rationale: 'Acceptance documented' })
+    expect(screen.getByText('All risks decided')).toBeInTheDocument()
 
-it.each<[ProjectRole, boolean]>([['VIEWER', false], ['OWNER', true]])(
-  'shows decisions without editing controls for role %s and archived=%s',
-  async (role, archived) => {
+    await user.click(screen.getByRole('button', { name: 'Edit decision: Retain for DS-1 Financial' }))
+    dialog = await dialogNamed('Edit risk treatment')
+    await user.click(dialog.getByRole('radio', { name: 'Reduce' }))
+    await user.clear(dialog.getByLabelText(/Rationale/))
+    await user.click(dialog.getByRole('button', { name: 'Save' }))
+    await user.click(await screen.findByRole('button', { name: 'Delete decision: Reduce for DS-1 Financial' }))
+    expect(saved).toMatchObject({ risk_value_id: riskId, treatment_option: 'REDUCING', is_cybersecurity_claim: false, decision_rationale: null })
+
+    await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Delete' }))
+    expect(await screen.findByText('Not decided yet')).toBeInTheDocument()
+  })
+
+  it.each<[ProjectRole, boolean]>([['VIEWER', false], ['OWNER', true]])('shows decisions without editing controls for role %s and archived=%s', async (role, archived) => {
     server.use(http.get(decisionsUrl, () => HttpResponse.json([{
-      id: 'decision-id', threat_scenario_id: scenarioId, treatment_option: 'REDUCING', decision_rationale: 'Limit the exposure', version: 1,
+      id: 'decision-id', threat_scenario_id: scenarioId, risk_value_id: riskId, treatment_option: 'REDUCING', decision_rationale: 'Limit the exposure', version: 1,
     }])))
     renderProject(role, archived)
     expect(await screen.findByText('Limit the exposure')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Add decision' })).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull()
-  },
-)
+    expect(screen.queryByRole('button', { name: /decision:|Decide|Add another option/ })).not.toBeInTheDocument()
+  })
 
-it('reports a decision that was changed meanwhile and keeps it', async () => {
-  let current: TreatmentDecision = { id: 'decision-id', threat_scenario_id: scenarioId, treatment_option: 'REDUCING', decision_rationale: 'Limit the exposure', version: 1 }
-  const refused: (string | null)[] = []
-  const refuse = ({ request }: { request: Request }) => {
-    refused.push(request.headers.get('If-Match'))
-    return HttpResponse.json({ detail: 'changed' }, { status: 412 })
-  }
-  server.use(
-    http.get(decisionsUrl, () => HttpResponse.json([current])),
-    http.patch(`${decisionsUrl}/decision-id`, refuse),
-    http.delete(`${decisionsUrl}/decision-id`, refuse),
-  )
-  const { user } = renderProject('EDITOR')
-  await user.click(await screen.findByRole('button', { name: 'Edit' }))
-  current = { ...current, decision_rationale: 'Changed by someone else', version: 2 }
-  await user.click(screen.getByRole('button', { name: 'Save' }))
-  expect(await screen.findByRole('alert')).toHaveTextContent('This record has changed.')
-  expect(await screen.findByText('Changed by someone else')).toBeInTheDocument()
+  it('reports a decision that was changed meanwhile and keeps it', async () => {
+    let current: TreatmentDecision = { id: 'decision-id', threat_scenario_id: scenarioId, risk_value_id: riskId, treatment_option: 'REDUCING', decision_rationale: 'Limit the exposure', version: 1 }
+    const refused: (string | null)[] = []
+    const refuse = ({ request }: { request: Request }) => {
+      refused.push(request.headers.get('If-Match'))
+      return HttpResponse.json({ detail: 'changed' }, { status: 412 })
+    }
+    server.use(
+      http.get(decisionsUrl, () => HttpResponse.json([current])),
+      http.patch(`${decisionsUrl}/decision-id`, refuse),
+      http.delete(`${decisionsUrl}/decision-id`, refuse),
+    )
+    const { user } = renderProject('EDITOR')
+    await user.click(await screen.findByRole('button', { name: /^Edit decision/ }))
+    const dialog = await dialogNamed('Edit risk treatment')
+    current = { ...current, decision_rationale: 'Changed by someone else', version: 2 }
+    await user.click(dialog.getByRole('button', { name: 'Save' }))
+    expect(await dialog.findByRole('alert')).toHaveTextContent('This decision was changed meanwhile.')
+    await user.click(dialog.getByRole('button', { name: 'Cancel' }))
+    expect(await screen.findByText('Changed by someone else')).toBeInTheDocument()
 
-  await user.click(screen.getByRole('button', { name: 'Cancel' }))
-  await user.click(screen.getByRole('button', { name: 'Delete' }))
-  const dialog = within(await screen.findByRole('alertdialog'))
-  await user.click(dialog.getByRole('button', { name: 'Delete' }))
-  expect(await dialog.findByRole('alert')).toHaveTextContent('This record has changed.')
-  expect(refused).toEqual(['"1"', '"2"'])
+    await user.click(screen.getByRole('button', { name: /^Delete decision/ }))
+    const confirmation = within(await screen.findByRole('alertdialog'))
+    await user.click(confirmation.getByRole('button', { name: 'Delete' }))
+    expect(await confirmation.findByRole('alert')).toHaveTextContent('This decision was changed meanwhile.')
+    expect(refused).toEqual(['"1"', '"2"'])
+  })
+})
+
+describe('treatment in the example project', () => {
+  const page = '/projects/headlamp/threat-scenarios/ts-01'
+
+  it('decides all open risks at once and lets one risk have another option', async () => {
+    const { user, api } = renderApp(`${page}/treatment`)
+    const { riskValues } = await api.threatScenarios.risks('headlamp', 'ts-01')
+    await user.click(await screen.findByRole('button', { name: `Decide all open (${riskValues.length})` }))
+    const dialog = await dialogNamed('Decide risk treatment')
+    for (const risk of dialog.getAllByRole('checkbox')) expect(risk).toBeChecked()
+    await user.click(dialog.getByRole('button', { name: `Save for ${riskValues.length} risks` }))
+    expect(dialog.getByRole('alert')).toHaveTextContent('Select an option.')
+    await user.click(dialog.getByRole('radio', { name: 'Reduce' }))
+    await user.click(dialog.getByRole('button', { name: `Save for ${riskValues.length} risks` }))
+
+    expect(await screen.findByText('All risks decided')).toBeInTheDocument()
+    const decisions = await api.threatScenarios.treatmentDecisions('headlamp', 'ts-01')
+    expect(decisions.map((decision) => decision.risk_value_id).toSorted()).toEqual(riskValues.map(({ id }) => id).toSorted())
+
+    await user.click((await findRisk(/Safety/)).getByRole('button', { name: /^Add another option/ }))
+    const second = await dialogNamed('Decide risk treatment')
+    expect(second.getByRole('radio', { name: 'Reduce' })).toBeDisabled()
+    await user.click(second.getByRole('radio', { name: 'Avoid' }))
+    await user.click(second.getByRole('button', { name: 'Save' }))
+    expect(await (await findRisk(/Safety/)).findByText('Avoid')).toBeInTheDocument()
+  })
+
+  it('does not decide a risk twice when saving several fails halfway', async () => {
+    const api = createMockItemApi()
+    const create = api.threatScenarios.createTreatmentDecision
+    const { riskValues } = await api.threatScenarios.risks('headlamp', 'ts-01')
+    let calls = 0
+    api.threatScenarios.createTreatmentDecision = (...args) => ++calls === 2 ? Promise.reject(new Error('offline')) : create(...args)
+    const { user } = renderApp(`${page}/treatment`, api)
+    await user.click(await screen.findByRole('button', { name: /^Decide all/ }))
+    const dialog = await dialogNamed('Decide risk treatment')
+    await user.click(dialog.getByRole('radio', { name: 'Reduce' }))
+    await user.click(dialog.getByRole('button', { name: /^Save/ }))
+    expect(await dialog.findByRole('alert')).toHaveTextContent('could not be saved')
+    await user.click(dialog.getByRole('button', { name: /^Save/ }))
+
+    expect(await screen.findByText('All risks decided')).toBeInTheDocument()
+    expect(await api.threatScenarios.treatmentDecisions('headlamp', 'ts-01')).toHaveLength(riskValues.length)
+  })
+
+  it('assigns a decision without a risk to one', async () => {
+    const api = createMockItemApi()
+    await api.threatScenarios.createTreatmentDecision('headlamp', 'ts-01', { treatment_option: 'REDUCING', decision_rationale: 'For all of it' })
+    const { user } = renderApp(`${page}/treatment`, api)
+    const section = within(await screen.findByRole('region', { name: 'Decisions without a risk' }))
+    await user.click(section.getByRole('button', { name: /^Edit decision/ }))
+    const dialog = await dialogNamed('Edit risk treatment')
+    await user.click(dialog.getByRole('radio', { name: /Safety/ }))
+    await user.click(dialog.getByRole('button', { name: 'Save' }))
+
+    expect(await (await findRisk(/Safety/)).findByText('For all of it')).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Decisions without a risk' })).not.toBeInTheDocument()
+  })
+
+  it('says what is missing while there is no risk', async () => {
+    const api = createMockItemApi()
+    const { risks } = api.threatScenarios
+    api.threatScenarios.risks = async (...args) => ({ ...await risks(...args), riskValues: [] })
+    renderApp(`${page}/treatment`, api)
+    expect(await screen.findByText(/There is no risk value to treat yet/)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'See on the Risks tab what it depends on.' })).toHaveAttribute('href', `${page}/risks`)
+  })
 })

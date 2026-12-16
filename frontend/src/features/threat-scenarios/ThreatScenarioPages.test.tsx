@@ -54,12 +54,6 @@ describe('threat scenario page', () => {
     expect(await tabs.findByRole('link', { name: 'Relations 3' })).toHaveAttribute('href', `${page}/relations`)
   })
 
-  it('keeps the treatment tab as a placeholder', async () => {
-    renderApp(`${page}/treatment`)
-
-    expect(await screen.findByText('Treatment: not implemented yet')).toBeInTheDocument()
-  })
-
   it('shows a not-found state for unknown threat scenarios', async () => {
     renderApp(`${project}/threat-scenarios/nope`)
 

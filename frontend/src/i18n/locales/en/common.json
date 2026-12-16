@@ -234,7 +234,9 @@
     "memberRemoved": "“{{name}}” removed",
     "memberRoleChanged": "Role for “{{name}}” updated",
     "elementDeleted": "“{{name}}” deleted",
-    "ratingDeleted": "Feasibility rating deleted"
+    "ratingDeleted": "Feasibility rating deleted",
+    "treatmentSaved": "Treatment decision saved",
+    "treatmentDeleted": "Treatment decision deleted"
   },
   "entitiesInline": {
     "items": "item",

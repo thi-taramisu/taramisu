@@ -1,249 +1,170 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { useId, useState, type FormEvent } from 'react'
+import { useRef, useState, type MouseEvent, type ReactNode } from 'react'
+import { CircleCheck, Pencil, Plus, Trash2, TriangleAlert } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { useParams } from 'react-router-dom'
-import { useApi } from '@/api/ApiProvider'
-import { isExampleProject } from '@/test/mocks/data/headlamp'
-import type { RiskValue, TreatmentDecision, TreatmentDecisionBody } from '@/api/models/threatScenario'
-import { useProjectAccess } from '@/api/queries/projects'
-import { useSessionMutation } from '@/api/queries/session'
-import { isVersionConflict } from '@/api/versions'
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@/components/ui/alert-dialog'
+import { Link, useParams } from 'react-router-dom'
+import { TableSkeleton } from '@/components/loading/ContentSkeletons'
 import { Button } from '@/components/ui/button'
-import { Label } from '@/components/ui/label'
-import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
-import { Textarea } from '@/components/ui/textarea'
-import { Placeholder } from '../workspace/Placeholder'
+import type { TreatmentDecision } from '../../api/models/threatScenario'
+import { useThreatScenarioRisks } from '../../api/queries/items'
+import { useProjectAccess } from '../../api/queries/projects'
+import { useTreatmentDecisions } from '../../api/queries/treatment'
+import { entityPath } from '../workspace/entities'
+import { DeleteTreatmentDialog } from './DeleteTreatmentDialog'
+import { TreatmentDialog, type TreatmentTask } from './TreatmentDialog'
+import { TreatedRisk } from './TreatedRisk'
+import { TREATMENT_OPTIONS, riskName, treatmentView, type RiskToTreat } from './treatmentView'
 
-const options = ['AVOIDING', 'REDUCING', 'SHARING', 'RETAINING'] as const
+type Action = ({ kind: 'decide' } & TreatmentTask) | { kind: 'delete'; decision: TreatmentDecision }
 
-/** Treatment tab of a threat scenario: its risk treatment decisions [RQ-15-17]; the example project has none yet. */
+/** Treatment tab of a threat scenario: each of its risks with how it is treated [RQ-15-17]. */
 export function ThreatScenarioTreatmentTab() {
-  const { projectId = '', entityId = '' } = useParams()
   const { t } = useTranslation()
-  if (isExampleProject(projectId)) return <Placeholder title={t('navigation.tabs.treatment')} />
-  return <TreatmentDecisions key={`${projectId}/${entityId}`} projectId={projectId} scenarioId={entityId} />
+  const { projectId = '', entityId = '' } = useParams()
+  const risks = useThreatScenarioRisks(projectId, entityId)
+  const decisions = useTreatmentDecisions(projectId, entityId)
+
+  if (!risks.data || !decisions.data) {
+    if (!risks.isError && !decisions.isError) return <TableSkeleton label={t('ui:treatment.loading')} />
+    const retry = () => { for (const query of [risks, decisions]) if (query.isError) void query.refetch() }
+    return (
+      <div className="flex flex-wrap items-center gap-2">
+        <p role="alert" className="text-sm text-destructive">{t('ui:treatment.loadError')}</p>
+        <Button type="button" variant="outline" size="sm" disabled={risks.isFetching || decisions.isFetching} onClick={retry}>{t('ui:retry')}</Button>
+      </div>
+    )
+  }
+  return <Treatment key={entityId} projectId={projectId} threatScenarioId={entityId} {...treatmentView(risks.data, decisions.data)} />
 }
 
-function TreatmentDecisions({ projectId, scenarioId }: { projectId: string; scenarioId: string }) {
+function Treatment({ projectId, threatScenarioId, risks, unassigned }: { projectId: string; threatScenarioId: string } & ReturnType<typeof treatmentView>) {
   const { t } = useTranslation()
-  const { threatScenarios } = useApi()
-  const queryClient = useQueryClient()
   const { canEdit } = useProjectAccess(projectId)
-  const key = ['projects', projectId, 'threat-scenarios', scenarioId, 'treatment-decisions'] as const
-  const decisions = useQuery({ queryKey: key, queryFn: () => threatScenarios.treatmentDecisions(projectId, scenarioId) })
-  const risks = useQuery({
-    queryKey: ['projects', projectId, 'threat-scenarios', scenarioId, 'treatment-risk-values'],
-    queryFn: async () => (await threatScenarios.risks(projectId, scenarioId)).riskValues,
-  })
-  const [editor, setEditor] = useState<{ decision?: TreatmentDecision } | null>(null)
-  const [deleteTarget, setDeleteTarget] = useState<TreatmentDecision | null>(null)
-  // After a failure too, so a decision that was changed meanwhile is listed in its latest version.
-  const refresh = () => queryClient.invalidateQueries({ queryKey: key })
-  const save = useSessionMutation({
-    mutationFn: ({ decision, body }: { decision?: TreatmentDecision; body: TreatmentDecisionBody }) => decision
-      ? threatScenarios.updateTreatmentDecision(projectId, decision, body)
-      : threatScenarios.createTreatmentDecision(projectId, scenarioId, body),
-    onSuccess: async () => {
-      await refresh()
-      setEditor(null)
-    },
-    onError: refresh,
-  })
-  const remove = useSessionMutation({
-    mutationFn: (decision: TreatmentDecision) => threatScenarios.deleteTreatmentDecision(projectId, decision),
-    onSuccess: async () => {
-      await refresh()
-      setDeleteTarget(null)
-    },
-    onError: refresh,
-  })
-  const busy = save.isPending || remove.isPending
+  const [action, setAction] = useState<Action>()
+  const heading = useRef<HTMLHeadingElement>(null)
+  const opener = useRef<HTMLElement | null>(null)
+  const open = risks.filter((risk) => risk.decisions.length === 0)
+
+  const start = (next: Action) => (event: MouseEvent<HTMLElement>) => {
+    opener.current = event.currentTarget
+    setAction(next)
+  }
+  const dialog = {
+    projectId,
+    threatScenarioId,
+    onClose: () => setAction(undefined),
+    // The button is gone once its risk is decided or its decision is deleted.
+    returnFocus: () => (opener.current?.isConnected ? opener.current : heading.current)?.focus(),
+  }
+  const edit = (decision: TreatmentDecision, of: string, choices: RiskToTreat[]) => canEdit && (
+    <DecisionActions
+      name={t('ui:treatment.decisionOf', { option: t(`ui:treatment.options.${decision.treatment_option}.name`), risk: of })}
+      onEdit={start({ kind: 'decide', decision, risks: choices, selected: choices.filter((risk) => risk.id === decision.risk_value_id).map((risk) => risk.id) })}
+      onDelete={start({ kind: 'delete', decision })}
+    />
+  )
 
   return (
-    <section className="grid max-w-3xl gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-base font-semibold">{t('ui:treatment.heading')}</h2>
-        {canEdit && decisions.data && !editor && (
-          <Button size="sm" onClick={() => { save.reset(); setEditor({}) }} disabled={busy}>
-            {t('ui:treatment.add')}
-          </Button>
-        )}
-      </div>
-      {decisions.isPending && <output className="text-sm text-muted-foreground">{t('ui:loading')}</output>}
-      {decisions.isError && (
-        <div className="flex items-center justify-between gap-2">
-          <p role="alert" className="text-sm text-destructive">{t('ui:treatment.loadError')}</p>
-          <Button variant="outline" size="sm" onClick={() => void decisions.refetch()}>{t('ui:retry')}</Button>
+    <div className="@container max-w-4xl space-y-4 pb-6">
+      <section aria-labelledby="treatment" className="overflow-hidden rounded-lg border">
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 border-b bg-muted/50 px-4 py-3">
+          <div className="min-w-56 flex-1">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+              <h2 id="treatment" ref={heading} tabIndex={-1} className="text-sm font-medium outline-none">{t('ui:treatment.heading')}</h2>
+              {risks.length > 0 && (open.length > 0
+                ? <span className="rounded-full border bg-background px-2 py-0.5 text-xs font-medium tabular-nums">{t('ui:treatment.openOf', { open: open.length, total: risks.length })}</span>
+                : <span className="flex items-center gap-1 text-xs text-muted-foreground"><CircleCheck aria-hidden="true" className="size-3.5 text-primary" />{t('ui:treatment.allDecided')}</span>)}
+            </div>
+            <p className="mt-0.5 text-xs text-muted-foreground">{t('ui:treatment.explanation')}</p>
+          </div>
+          {canEdit && open.length > 1 && (
+            <Button type="button" size="sm" onClick={start({ kind: 'decide', risks: open, selected: open.map((risk) => risk.id) })}>
+              {t('ui:treatment.decideAll', { count: open.length })}
+            </Button>
+          )}
         </div>
-      )}
-      {decisions.data?.length === 0 && <p className="text-sm text-muted-foreground">{t('ui:treatment.empty')}</p>}
-      {!!decisions.data?.length && (
-        <ul className="divide-y rounded-lg border">
-          {decisions.data.map((decision) => {
-            const linkedRisk = risks.data?.find(({ id }) => id === decision.risk_value_id)
-            return (
-              <li key={decision.id} className="flex flex-wrap items-start justify-between gap-3 p-4">
-                <div className="min-w-0 space-y-1">
-                  <h3 className="text-sm font-semibold">{t(`ui:treatment.options.${decision.treatment_option}`)}</h3>
-                  {decision.risk_value_id && (
-                    <p className="text-sm text-muted-foreground">
-                      {linkedRisk
-                        ? t('ui:treatment.riskLabel', { score: linkedRisk.risk_score, reference: linkedRisk.id.slice(-8) })
-                        : t('ui:treatment.riskReference', { reference: decision.risk_value_id.slice(-8) })}
-                    </p>
-                  )}
-                  {decision.is_cybersecurity_claim && <p className="text-sm">{t('ui:treatment.claim')}</p>}
-                  {decision.decision_rationale && <p className="whitespace-pre-wrap wrap-break-word text-sm">{decision.decision_rationale}</p>}
-                </div>
-                {canEdit && (
-                  <div className="flex gap-2">
-                    <Button variant="outline" size="sm" disabled={busy || !!editor} onClick={() => {
-                      save.reset()
-                      setEditor({ decision })
-                    }}>{t('ui:edit')}</Button>
-                    <Button variant="outline" size="sm" disabled={busy || !!editor} onClick={() => {
-                      remove.reset()
-                      setDeleteTarget(decision)
-                    }}>{t('ui:treatment.delete')}</Button>
+        {risks.length === 0 ? (
+          <p className="px-4 py-6 text-sm text-muted-foreground">
+            {t('ui:treatment.noRisks')}{' '}
+            <Link to={`${entityPath(projectId, 'threat-scenarios', threatScenarioId)}/risks`} className="underline">{t('ui:treatment.toRisks')}</Link>
+          </p>
+        ) : (
+          <ul className="divide-y">
+            {risks.map((risk) => (
+              <li key={risk.id} className="grid gap-x-6 gap-y-3 px-4 py-3 @2xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+                <TreatedRisk risk={risk} />
+                {risk.decisions.length > 0 ? (
+                  <div className="grid gap-3">
+                    {risk.decisions.map((decision) => <Decision key={decision.id} decision={decision}>{edit(decision, riskName(t, risk), [risk])}</Decision>)}
+                    {canEdit && risk.decisions.length < TREATMENT_OPTIONS.length && (
+                      <Button type="button" variant="ghost" size="xs" className="-ml-2 justify-self-start text-muted-foreground" aria-label={`${t('ui:treatment.addOption')}: ${riskName(t, risk)}`} onClick={start({ kind: 'decide', risks: [risk], selected: [risk.id] })}>
+                        <Plus aria-hidden="true" />{t('ui:treatment.addOption')}
+                      </Button>
+                    )}
+                  </div>
+                ) : (
+                  <div className="flex min-h-8 items-center justify-between gap-3">
+                    <span className="text-sm text-muted-foreground">{t('ui:treatment.undecided')}</span>
+                    {canEdit && (
+                      <Button type="button" variant="outline" size="sm" aria-label={`${t('ui:treatment.decide')}: ${riskName(t, risk)}`} onClick={start({ kind: 'decide', risks: open, selected: [risk.id] })}>
+                        {t('ui:treatment.decide')}
+                      </Button>
+                    )}
                   </div>
                 )}
               </li>
-            )
-          })}
-        </ul>
+            ))}
+          </ul>
+        )}
+      </section>
+      {unassigned.length > 0 && (
+        <section aria-labelledby="unassigned-decisions" className="overflow-hidden rounded-lg border">
+          <div className="flex items-start gap-2 border-b bg-muted/50 px-4 py-3">
+            <TriangleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+            <div>
+              <h2 id="unassigned-decisions" className="text-sm font-medium">{t('ui:treatment.unassigned')}</h2>
+              <p className="mt-0.5 text-xs text-muted-foreground">{t('ui:treatment.unassignedExplanation')}</p>
+            </div>
+          </div>
+          <ul className="divide-y">
+            {unassigned.map((decision) => (
+              <li key={decision.id} className="px-4 py-3">
+                <Decision decision={decision}>{edit(decision, t('ui:treatment.unassigned'), risks)}</Decision>
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
-      {canEdit && editor && (
-        <DecisionForm
-          decision={editor.decision}
-          risks={risks.data}
-          riskError={risks.isError}
-          retryRisks={() => void risks.refetch()}
-          pending={save.isPending}
-          error={save.error}
-          cancel={() => setEditor(null)}
-          submit={(body) => save.mutate({ decision: editor.decision, body })}
-        />
-      )}
-      <AlertDialog open={!!deleteTarget} onOpenChange={(open) => { if (!open && !remove.isPending) setDeleteTarget(null) }}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{t('ui:treatment.deleteTitle')}</AlertDialogTitle>
-            <AlertDialogDescription>{t('ui:cannotUndo')}</AlertDialogDescription>
-          </AlertDialogHeader>
-          {remove.isError && <p role="alert" className="text-sm text-destructive">{t(isVersionConflict(remove.error) ? 'ui:recordVersionConflict' : 'ui:treatment.deleteError')}</p>}
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={remove.isPending}>{t('ui:cancel')}</AlertDialogCancel>
-            <AlertDialogAction
-              variant="destructive"
-              disabled={remove.isPending || !canEdit}
-              onClick={(event) => {
-                event.preventDefault()
-                if (deleteTarget && !remove.isPending) remove.mutate(deleteTarget)
-              }}
-            >{t('ui:treatment.delete')}</AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-    </section>
+      {action?.kind === 'decide' && <TreatmentDialog {...dialog} decision={action.decision} risks={action.risks} selected={action.selected} />}
+      {action?.kind === 'delete' && <DeleteTreatmentDialog {...dialog} decision={action.decision} />}
+    </div>
   )
 }
 
-function DecisionForm({ decision, risks, riskError, retryRisks, pending, error, cancel, submit }: {
-  decision?: TreatmentDecision
-  risks?: RiskValue[]
-  riskError: boolean
-  retryRisks: () => void
-  pending: boolean
-  error: Error | null
-  cancel: () => void
-  submit: (body: TreatmentDecisionBody) => void
-}) {
+/** The chosen option with its rationale; `children` are the actions on it. */
+function Decision({ decision, children }: { decision: TreatmentDecision; children: ReactNode }) {
   const { t } = useTranslation()
-  const id = useId()
-  const [option, setOption] = useState(decision?.treatment_option ?? options[0])
-  const [claim, setClaim] = useState(decision?.is_cybersecurity_claim ?? false)
-  const [risk, setRisk] = useState(decision?.risk_value_id ?? '')
-  const [rationale, setRationale] = useState(decision?.decision_rationale ?? '')
-  const requiresClaim = option === 'SHARING' || option === 'RETAINING'
-
-  function save(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    if (pending || (requiresClaim && !claim)) return
-    submit({
-      treatment_option: option,
-      is_cybersecurity_claim: claim,
-      decision_rationale: rationale.trim() || null,
-      risk_value_id: risk || null,
-    })
-  }
-
+  const Icon = TREATMENT_OPTIONS.find(({ value }) => value === decision.treatment_option)?.icon ?? CircleCheck
   return (
-    <form onSubmit={save} className="grid gap-4 rounded-lg border p-4">
-      <h3 className="text-sm font-semibold">{t(decision ? 'ui:treatment.editTitle' : 'ui:treatment.add')}</h3>
-      <fieldset disabled={pending} className="contents">
-        <div className="grid gap-2">
-          <Label htmlFor={`${id}-option`}>{t('ui:treatment.option')}</Label>
-          <NativeSelect
-            id={`${id}-option`}
-            value={option}
-            onChange={(event) => setOption(event.target.value as TreatmentDecisionBody['treatment_option'])}
-          >
-            {options.map((value) => <NativeSelectOption key={value} value={value}>{t(`ui:treatment.options.${value}`)}</NativeSelectOption>)}
-          </NativeSelect>
-        </div>
-        <div className="grid gap-2">
-          <Label htmlFor={`${id}-risk`}>{t('ui:treatment.risk')}</Label>
-          <NativeSelect id={`${id}-risk`} value={risk} disabled={!risks} onChange={(event) => setRisk(event.target.value)}>
-            <NativeSelectOption value="">{t('ui:treatment.noRisk')}</NativeSelectOption>
-            {risk && !risks?.some((value) => value.id === risk) && (
-              <NativeSelectOption value={risk}>{t('ui:treatment.riskReference', { reference: risk.slice(-8) })}</NativeSelectOption>
-            )}
-            {risks?.map((value) => (
-              <NativeSelectOption key={value.id} value={value.id}>
-                {t('ui:treatment.riskLabel', { score: value.risk_score, reference: value.id.slice(-8) })}
-              </NativeSelectOption>
-            ))}
-          </NativeSelect>
-          {riskError && (
-            <div className="flex items-center gap-2">
-              <p role="alert" className="text-sm text-destructive">{t('ui:treatment.riskLoadError')}</p>
-              <Button type="button" variant="outline" size="sm" onClick={retryRisks}>{t('ui:retry')}</Button>
-            </div>
-          )}
-        </div>
-        <div className="grid gap-2">
-          <Label htmlFor={`${id}-rationale`}>{t('ui:treatment.rationale')}</Label>
-          <Textarea id={`${id}-rationale`} value={rationale} onChange={(event) => setRationale(event.target.value)} />
-        </div>
-        <div className="grid gap-2">
-          <Label className="flex gap-2">
-            <input
-              type="checkbox"
-              checked={claim}
-              required={requiresClaim}
-              aria-describedby={requiresClaim ? `${id}-claim-hint` : undefined}
-              onChange={(event) => setClaim(event.target.checked)}
-            />
-            {t('ui:treatment.claim')}
-          </Label>
-          {requiresClaim && <p id={`${id}-claim-hint`} className="text-sm text-muted-foreground">{t('ui:treatment.claimRequired')}</p>}
-        </div>
-      </fieldset>
-      {error && <p role="alert" className="text-sm text-destructive">{t(isVersionConflict(error) ? 'ui:recordVersionConflict' : 'ui:treatment.saveError')}</p>}
-      <div className="flex gap-2">
-        <Button type="submit" disabled={pending || (requiresClaim && !claim)}>{t('ui:save')}</Button>
-        <Button type="button" variant="outline" disabled={pending} onClick={cancel}>{t('ui:cancel')}</Button>
+    <div className="flex items-start gap-3">
+      <div className="min-w-0 flex-1">
+        <p className="flex min-h-6 flex-wrap items-center gap-x-2 text-sm font-medium">
+          <Icon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+          {t(`ui:treatment.options.${decision.treatment_option}.name`)}
+          {decision.is_cybersecurity_claim && <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-normal text-muted-foreground">{t('ui:treatment.claim')}</span>}
+        </p>
+        {decision.decision_rationale && <p className="mt-0.5 text-sm whitespace-pre-wrap text-muted-foreground wrap-anywhere">{decision.decision_rationale}</p>}
       </div>
-    </form>
+      {children}
+    </div>
+  )
+}
+
+function DecisionActions({ name, onEdit, onDelete }: { name: string; onEdit: (event: MouseEvent<HTMLElement>) => void; onDelete: (event: MouseEvent<HTMLElement>) => void }) {
+  const { t } = useTranslation()
+  return (
+    <div className="flex shrink-0 gap-1">
+      <Button type="button" variant="ghost" size="icon-xs" className="text-muted-foreground" aria-label={t('ui:treatment.editNamed', { name })} title={t('ui:edit')} onClick={onEdit}><Pencil aria-hidden="true" /></Button>
+      <Button type="button" variant="ghost" size="icon-xs" className="text-muted-foreground" aria-label={t('ui:treatment.deleteNamed', { name })} title={t('ui:treatment.delete')} onClick={onDelete}><Trash2 aria-hidden="true" /></Button>
+    </div>
   )
 }
