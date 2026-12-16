@@ -639,6 +639,11 @@
     "allDone": "All steps are complete.",
     "missing": "Missing:",
     "showAll": "Show all {{count, number}}",
+    "buildsOn": "No open work yet. Prerequisite: {{step}}.",
+    "continue": "Continue with {{step}}",
+    "notNeeded": "Not needed",
+    "noRisks": "There is no risk to treat.",
+    "treatmentUnavailable": "Treatment options cannot be selected in the app yet. The entries lead to the risks they are about.",
     "tasks": {
       "define": {
         "title": "Complete item definitions",
@@ -647,6 +652,10 @@
       "addAsset": {
         "title": "Identify assets",
         "guide": "Which data, functions or components of the item need protection, and which cybersecurity properties matter?"
+      },
+      "declareProperties": {
+        "title": "Declare cybersecurity properties",
+        "guide": "Which of confidentiality, integrity and availability must be protected for the asset?"
       },
       "addDamage": {
         "title": "Derive damage scenarios",
@@ -677,8 +686,6 @@
         "guide": "A link between elements is missing or inconsistent. This does not keep the step open."
       }
     },
-    "buildsOn": "No open work yet. Prerequisite: {{step}}.",
-    "continue": "Continue with {{step}}",
     "steps": {
       "items": {
         "task": "Define boundary, functions and operational environment",
@@ -687,7 +694,7 @@
       },
       "assets": {
         "task": "Identify assets and their cybersecurity properties",
-        "description": "Complete when at least one asset is identified for every item.",
+        "description": "Complete when at least one asset is identified for every item and every asset has at least one cybersecurity property.",
         "explanation": "Assets are the objects to protect: if their confidentiality, integrity or availability is compromised, damage can follow."
       },
       "damages": {
