@@ -9,26 +9,25 @@ const gateway = { name: 'Gateway', scope_type: 'ITEM' as const, boundary: 'Gatew
 const withTelematics = () => createMockItemApi(undefined, [telematicsItem()])
 const main = () => within(screen.getByRole('main'))
 const steps = () => within(main().getByRole('region', { name: 'Coverage' }))
-const step = (name: RegExp) => steps().getByRole('button', { name })
+/** The button of a step, not the one of its notes ("Assets: 1 note"). */
+const step = (name: string) => steps().getByRole('button', { name: new RegExp(`^${name}(?!:)`) })
 const findings = (name: string) => within(main().getByRole('region', { name }))
-const rows = (name: string) => findings(name).getAllByRole('listitem').map((row) => row.textContent)
+/** The entries of a task of the selected step. */
+const rows = (task: string) => findings(task).getAllByRole('listitem').map((row) => row.textContent)
 const ready = () => main().findByRole('region', { name: 'Coverage' })
 
 describe('coverage', () => {
-  it('counts per step what the elements of the step before still need', async () => {
+  it('leads through the five steps of the project list and the treatment with what is open in each', async () => {
     renderApp(page, withTelematics())
     await ready()
 
-    const names = steps().getAllByRole('listitem').map((row) => within(row).getAllByRole('button')[0].getAttribute('aria-label'))
-    expect(names).toEqual([
-      'Items: 2 of 2',
-      'Assets: 2 of 2',
-      'Damage Scenarios: 4 of 7',
-      'Impact: 4 of 6',
-      'Threat Scenarios: 6 of 6',
-      'Attack Paths: 9 of 12',
-      'Feasibility: 10 of 12',
-      'Treatment: 6 of 9',
+    expect(steps().getAllByRole('listitem').map((row) => within(row).getAllByRole('button')[0])).toEqual([
+      step('Items 2 Define boundary, functions and operational environment Done'),
+      step('Assets 7 Identify assets and their cybersecurity properties Done'),
+      step('Damage scenarios 6 Identify damage scenarios and rate their impact 5 open'),
+      step('Threat scenarios 12 Identify the threat scenarios behind each damage scenario Done'),
+      step('Attack paths 12 Analyse attack paths and rate their feasibility 5 open'),
+      step('Treatment Decide how to treat each risk 3 open'),
     ])
   })
 
@@ -36,33 +35,45 @@ describe('coverage', () => {
     renderApp(page, withTelematics())
     await ready()
 
-    expect(step(/^Damage Scenarios: 4/)).toHaveAttribute('aria-pressed', 'true')
-    const list = findings('Assets without a damage scenario')
-    expect(list.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent)).toEqual(['Headlamp system', 'Telematics unit'])
+    expect(step('Damage scenarios')).toHaveAttribute('aria-pressed', 'true')
+    const list = findings('Damage scenarios')
+    expect(list.getByText('Next step')).toBeInTheDocument()
+    expect(list.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent)).toEqual([
+      'Derive damage scenarios', 'Rate the impact of damage scenarios', 'Review links',
+    ])
+    expect(findings('Derive damage scenarios').getByText('3 open')).toBeInTheDocument()
+    expect(findings('Review links').getByText('1 note')).toBeInTheDocument()
+    // The project has several items, so the entries name theirs.
+    expect(list.getByRole('link', { name: /^AS-2 / })).toHaveTextContent('Headlamp system')
     expect(list.getByRole('link', { name: /^AS-2 / })).toHaveAttribute('href', '/projects/headlamp/assets/a-02/relations')
     expect(list.queryByRole('link', { name: /^AS-1 / })).not.toBeInTheDocument()
     // Counted as covered, but one of its properties leads to no damage.
     expect(list.getByRole('link', { name: /^AS-6 / })).toHaveTextContent('No damage scenario: Integrity')
   })
 
-  it('shows the gaps of another step with what is missing', async () => {
+  it('lists the open ratings with the step that adds what they rate', async () => {
     const { user } = renderApp(page, withTelematics())
     await ready()
 
-    await user.click(step(/^Impact/))
-    expect(rows('Damage scenarios with open ratings')).toEqual([expect.stringMatching(/^DS-1 .*Not rated: Financial$/), expect.stringMatching(/^DS-5 .*Not rated: Financial$/)])
-    await user.click(step(/^Treatment/))
-    expect(rows('Risks without a decision').map((row) => row?.split(' ')[0])).toEqual(['TS-4', 'TS-7', 'TS-11'])
+    expect(rows('Derive damage scenarios')).toHaveLength(3)
+    expect(rows('Rate the impact of damage scenarios')).toEqual([expect.stringMatching(/^DS-1 .*Missing: Financial$/), expect.stringMatching(/^DS-5 .*Missing: Financial$/)])
+
+    await user.click(step('Attack paths'))
+    expect(rows('Derive attack paths')).toHaveLength(3)
+    expect(rows('Rate the feasibility of attack paths')).toEqual([expect.stringMatching(/^AP-/), expect.stringMatching(/^AP-/)])
+
+    await user.click(step('Treatment'))
+    expect(rows('Select treatment options').map((row) => row?.split(' ')[0])).toEqual(['TS-4', 'TS-7', 'TS-11'])
   })
 
   it('points out elements without a link in a step that is covered', async () => {
     const { user } = renderApp(page, withTelematics())
     await ready()
 
-    await user.hover(step(/^Threat Scenarios: 2 notes/))
+    await user.hover(steps().getByRole('button', { name: 'Threat scenarios: 2 notes' }))
     expect(await screen.findByRole('tooltip')).toHaveTextContent('A threat scenario is not assigned to a damage scenario, or')
-    await user.click(step(/^Threat Scenarios: 6/))
-    expect(rows('No gaps')).toEqual([expect.stringMatching(/^TS-2 .*Unassigned$/), expect.stringMatching(/^TS-3 .*Unassigned$/)])
+    await user.click(step('Threat scenarios'))
+    expect(rows('Review links')).toEqual([expect.stringMatching(/^TS-2 .*Unassigned$/), expect.stringMatching(/^TS-3 .*Unassigned$/)])
   })
 
   it('points out threat scenarios whose targets do not lead to the linked damage scenario', async () => {
@@ -72,8 +83,8 @@ describe('coverage', () => {
     await ready()
 
     // A note only: the damage scenario still has a threat scenario.
-    await user.click(step(/^Threat Scenarios: 6 of 6/))
-    const link = findings('No gaps').getByRole('link', { name: /^TS-4 / })
+    await user.click(step('Threat scenarios'))
+    const link = findings('Review links').getByRole('link', { name: /^TS-4 / })
     expect(link).toHaveTextContent('Targets do not lead to DS-2')
     expect(link).toHaveAttribute('href', '/projects/headlamp/threat-scenarios/ts-04')
   })
@@ -84,8 +95,8 @@ describe('coverage', () => {
     renderApp(page, api)
     await ready()
 
-    expect(step(/^Items: 1 of 2/)).toHaveAttribute('aria-pressed', 'true')
-    expect(rows('Items with an incomplete definition')).toEqual([expect.stringMatching(/^GatewayMissing: .*unctions, .*nvironment$/)])
+    expect(step('Items 2 Define boundary, functions and operational environment 1 open')).toHaveAttribute('aria-pressed', 'true')
+    expect(rows('Complete item definitions')).toEqual([expect.stringMatching(/^Gateway.*Missing: .*unctions, .*nvironment$/)])
   })
 
   it('links the highest risk to the risk overview', async () => {
@@ -102,9 +113,9 @@ describe('coverage', () => {
     renderApp(page, api)
     await ready()
 
-    expect(step(/^Assets: 0 of 1/)).toHaveAttribute('aria-pressed', 'true')
-    expect(findings('Items without assets').getByRole('link', { name: 'Gateway' })).toHaveAttribute('href', `/projects/headlamp/items/${id}/assets`)
-    expect(steps().getAllByRole('button', { name: /: Not started$/ })).toHaveLength(6)
+    expect(step('Assets')).toHaveAttribute('aria-pressed', 'true')
+    expect(findings('Identify assets').getByRole('link', { name: 'Gateway' })).toHaveAttribute('href', `/projects/headlamp/items/${id}/assets`)
+    expect(steps().getAllByRole('button', { name: /Not started$/ })).toHaveLength(4)
   })
 
   it('keeps the damage scenarios as the next step once the assets are defined', async () => {
@@ -112,14 +123,19 @@ describe('coverage', () => {
     const { id } = await api.items.create('headlamp', gateway)
     await api.items.delete('headlamp', 'i-01')
     await api.content.addAsset('headlamp', id, { name: 'Routing table', properties: ['I'] })
-    renderApp(page, api)
+    const { user } = renderApp(page, api)
     await ready()
 
-    expect(step(/^Damage Scenarios: 0 of 1/)).toHaveAttribute('aria-pressed', 'true')
-    expect(step(/^Impact: Not started/)).toBeDisabled()
+    expect(step('Damage scenarios')).toHaveAttribute('aria-pressed', 'true')
+    // The order is a suggestion, so a later step can be opened; it says why it is empty.
+    await user.click(step('Threat scenarios .* Not started'))
+    expect(findings('Threat scenarios').getByText('No open work yet. Prerequisite: Damage scenarios.')).toBeInTheDocument()
+    await user.click(step('Assets'))
+    await user.click(findings('Assets').getByRole('button', { name: 'Continue with Damage scenarios' }))
+    expect(step('Damage scenarios')).toHaveAttribute('aria-pressed', 'true')
   })
 
-  it('opens the impact once a category is rated, although no damage scenario is fully rated', async () => {
+  it('names the categories that are still open once one is rated', async () => {
     const api = createMockItemApi()
     const { analysis } = api.content
     api.content.analysis = async (projectId, id) => {
@@ -129,8 +145,32 @@ describe('coverage', () => {
     const { user } = renderApp(page, api)
     await ready()
 
-    await user.click(step(/^Impact: 0 of/))
-    expect(rows('Damage scenarios with open ratings')[0]).toMatch(/Not rated: Financial, Operational, Privacy$/)
+    await user.click(step('Damage scenarios'))
+    expect(rows('Rate the impact of damage scenarios').find((row) => row?.startsWith('DS-1'))).toMatch(/Missing: Financial, Operational, Privacy$/)
+  })
+
+  it('shows all steps in an empty project and starts with the first item', async () => {
+    renderApp('/projects/battery-security')
+    await ready()
+
+    expect(step('Items .* 1 open')).toHaveAttribute('aria-pressed', 'true')
+    expect(steps().getAllByRole('button', { name: /Not started$/ })).toHaveLength(5)
+    expect(findings('Items').getByRole('button', { name: 'Define the first item' })).toBeInTheDocument()
+  })
+
+  it('shortens a long list until all entries are wanted', async () => {
+    const api = createMockItemApi()
+    const { analysis } = api.content
+    api.content.analysis = async (projectId, id) => ({
+      ...await analysis(projectId, id),
+      damageScenarios: [], assets: Array.from({ length: 9 }, (_, index) => ({ id: `a-${index}`, code: `AS-${index}`, name: 'Asset', properties: [] })),
+    })
+    const { user } = renderApp(page, api)
+    await ready()
+
+    expect(rows('Derive damage scenarios')).toHaveLength(5)
+    await user.click(main().getByRole('button', { name: 'Show all 9' }))
+    expect(rows('Derive damage scenarios')).toHaveLength(9)
   })
 
   it('does not show gaps that come from a failed request', async () => {

@@ -1,24 +1,33 @@
 import { useTranslation } from 'react-i18next'
-import { Check, ChevronRight, TriangleAlert } from 'lucide-react'
+import { ChevronRight, TriangleAlert } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
 import { RiskBadge } from '../items/RiskBadge'
-import type { Step, StepCoverage } from './coverage'
+import type { StepCoverage } from './coverage'
+import { STAGES, stepLabel, type Step } from './stages'
+import { StepMark, StepState } from './StepState'
 
-/** The steps of the TARA in their order with what they cover; the selected one narrows the list below to its gaps. */
-export function CoverageSteps({ projectId, steps, risk, selected, onSelect }: { projectId: string; steps: StepCoverage[]; risk: number | null; selected: Step; onSelect: (step: Step) => void }) {
+interface CoverageStepsProps {
+  projectId: string
+  steps: StepCoverage[]
+  risk: number | null
+  /** The step to work on; undefined once nothing is open. */
+  next?: Step
+  selected: Step
+  onSelect: (step: Step) => void
+}
+
+/** The steps of the TARA along an upright bar in the colours of the project list; the selected one narrows the list below to its gaps. */
+export function CoverageSteps({ projectId, steps, risk, next, selected, onSelect }: CoverageStepsProps) {
   const { t } = useTranslation()
-  const heading = 'text-[11px] font-medium tracking-wide text-muted-foreground uppercase'
   return (
     <section aria-label={t('navigation.tabs.coverage')} className="@container overflow-hidden rounded-lg border">
-      <div aria-hidden="true" className={cn('flex h-9 items-center justify-between border-b pr-13 pl-5', heading)}>
-        <span>{t('ui:coverage.stepHeading')}</span>
-        <span>{t('ui:coverage.coveredHeading')}</span>
-      </div>
-      <ol className="p-3">
-        {steps.map((coverage, index) => (
-          <StepRow key={coverage.step} coverage={coverage} number={index + 1} last={index === steps.length - 1} selected={coverage.step === selected} onSelect={() => onSelect(coverage.step)} />
+      <ol className="grid grid-cols-1 gap-2 py-4 pr-3 pl-5">
+        {steps.map((coverage) => (
+          <li key={coverage.step} className={cn(coverage.step === 'treatment' && '-mr-3 -ml-5 mt-2 border-t pt-4 pr-3 pl-5')}>
+            <StepRow coverage={coverage} next={coverage.step === next} selected={coverage.step === selected} onSelect={() => onSelect(coverage.step)} />
+          </li>
         ))}
       </ol>
       {risk !== null && (
@@ -33,49 +42,34 @@ export function CoverageSteps({ projectId, steps, risk, selected, onSelect }: { 
   )
 }
 
-function StepRow({ coverage: { step, total, covered, elements, hints, status }, number, last, selected, onSelect }: { coverage: StepCoverage; number: number; last: boolean; selected: boolean; onSelect: () => void }) {
+function StepRow({ coverage, next, selected, onSelect }: { coverage: StepCoverage; next: boolean; selected: boolean; onSelect: () => void }) {
   const { t } = useTranslation()
-  const label = t(`ui:coverage.steps.${step}.label`)
+  const { step, total, covered, elements, hints, status } = coverage
+  // Set apart from the five steps: the decisions follow from the risks, and the project list does not count them.
+  const stage = STAGES.find(({ key }) => key === step)
+  const label = t(stepLabel(step))
   const notStarted = status === 'NOT_STARTED'
   return (
-    <li className="relative flex items-center">
-      {/* Joins the numbers, as the steps build on each other. */}
-      {!last && <span aria-hidden="true" className="absolute top-1/2 left-[1.1875rem] h-full w-px bg-border" />}
+    <div className="flex items-center gap-3">
+      <span aria-hidden="true" className={cn('w-2.5 shrink-0 self-stretch overflow-hidden rounded-[3px]', stage ? `bg-primary/10 ${stage.color}` : 'bg-foreground/10 text-foreground/55')}>
+        {covered > 0 && <span className="block w-full bg-current" style={{ height: `${(covered / total) * 100}%` }} />}
+      </span>
       <button
         type="button"
         aria-pressed={selected}
-        aria-label={notStarted ? `${label}: ${t('ui:coverage.notStarted')}` : t('ui:coverage.step', { step: label, covered, total })}
-        disabled={total === 0}
         onClick={onSelect}
-        className={cn('flex min-h-11 min-w-0 flex-1 items-center gap-3 rounded-md px-2 py-1.5 text-left text-sm outline-none enabled:cursor-pointer enabled:hover:bg-muted/60 focus-visible:ring-3 focus-visible:ring-ring/50', selected && 'bg-muted enabled:hover:bg-muted')}
+        className={cn('flex min-h-13 min-w-0 flex-1 items-center gap-3 rounded-md px-2 py-1.5 text-left text-sm outline-none cursor-pointer hover:bg-muted/60 focus-visible:ring-3 focus-visible:ring-ring/50', selected && 'bg-muted hover:bg-muted', notStarted && 'text-muted-foreground')}
       >
-        <span
-          className={cn(
-            'relative flex size-6 shrink-0 items-center justify-center rounded-full border bg-background text-xs font-medium tabular-nums',
-            status === 'DONE' && 'border-foreground bg-foreground text-background',
-            status === 'OPEN' && 'border-foreground',
-            notStarted && 'text-muted-foreground',
-          )}
-        >
-          {status === 'DONE' ? <Check aria-hidden="true" className="size-3.5" /> : number}
-        </span>
+        <StepMark coverage={coverage} />
+        {/* The spaces are only for the accessible name. */}
         <span className="grid min-w-0 flex-1 @lg:grid-cols-[11rem_1fr] @lg:items-baseline @lg:gap-3">
-          <span className={cn('truncate font-medium', notStarted && 'text-muted-foreground')}>{label}{elements ? <span className="ml-1.5 text-xs font-normal text-muted-foreground tabular-nums">{elements}</span> : null}</span>
-          <span className="truncate text-xs text-muted-foreground">{t(`ui:coverage.steps.${step}.measure`)}</span>
-        </span>
-        {notStarted ? (
-          <span className="text-xs text-muted-foreground">{t('ui:coverage.notStarted')}</span>
-        ) : (
-          <>
-            <span className="hidden h-1.5 w-16 shrink-0 overflow-hidden rounded-full bg-foreground/12 @sm:block @lg:w-32">
-              <span className="block h-full rounded-full bg-foreground/55" style={{ width: `${(covered / total) * 100}%` }} />
-            </span>
-            <span className="w-12 shrink-0 text-right tabular-nums">{covered}/{total}</span>
-          </>
-        )}
+          <span className="font-medium">{label}{elements ? <>{' '}<span className="ml-0.5 text-xs font-normal text-muted-foreground tabular-nums">{elements}</span></> : null}</span>{' '}
+          <span className="text-xs text-muted-foreground">{t(`ui:coverage.steps.${step}.task`)}</span>
+        </span>{' '}
+        <span className="flex shrink-0 justify-end @lg:ml-3 @lg:w-20"><StepState coverage={coverage} next={next} /></span>
       </button>
-      {/* Next to the button, as a tooltip needs its own trigger; the space stays, so the bars line up. */}
-      <span className="flex w-8 shrink-0 justify-center">
+      {/* Next to the button, as a tooltip needs its own trigger; the space stays, so the states line up. */}
+      <span className="-ml-3 flex w-8 shrink-0 justify-center">
         {hints > 0 && (
           <Tooltip>
             <TooltipTrigger asChild>
@@ -90,6 +84,6 @@ function StepRow({ coverage: { step, total, covered, elements, hints, status }, 
           </Tooltip>
         )}
       </span>
-    </li>
+    </div>
   )
 }

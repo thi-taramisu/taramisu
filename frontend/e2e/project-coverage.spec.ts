@@ -8,12 +8,12 @@ import { stubThreatLinksApi, stubThreatScenariosApi } from './support/threatScen
 test.describe('Coverage of the project page', () => {
   test('returns to the selected step when going back from an element', async ({ page }) => {
     await page.goto('/projects/headlamp')
-    await page.getByRole('button', { name: /^Feasibility: / }).click()
-    await page.getByRole('region', { name: 'Attack paths without a rating' }).getByRole('link', { name: /^AP-12 / }).click()
+    await page.getByRole('button', { name: /^Attack paths(?!:)/ }).click()
+    await page.getByRole('region', { name: 'Rate the feasibility of attack paths' }).getByRole('link', { name: /^AP-12 / }).click()
     await expect(page).toHaveURL(/\/attack-paths\/ap-12\/rating$/)
 
     await page.goBack()
-    await expect(page.getByRole('region', { name: 'Attack paths without a rating' })).toBeVisible()
+    await expect(page.getByRole('region', { name: 'Rate the feasibility of attack paths' })).toBeVisible()
   })
 
   test('follows the changes in a project from the backend', async ({ page }) => {
@@ -41,13 +41,13 @@ test.describe('Coverage of the project page', () => {
     const coverage = page.getByRole('region', { name: 'Coverage' })
     await create('Item', 'Brake controller')
     await tree.getByRole('link', { name: 'Brake system', exact: true }).click()
-    await expect(coverage.getByRole('button', { name: 'Items: 0 of 1' })).toBeVisible()
-    await expect(coverage.getByRole('button', { name: 'Assets: Not started' })).toBeVisible()
+    await expect(coverage.getByRole('button', { name: /^Items 1 .*1 open$/ })).toBeVisible()
+    await expect(coverage.getByRole('button', { name: /^Assets .*Not started$/ })).toBeVisible()
 
     await create('Damage scenario', 'Loss of braking')
     await tree.getByRole('link', { name: 'Brake system', exact: true }).click()
-    await coverage.getByRole('button', { name: 'Impact: Not started' }).click()
-    await expect(page.getByRole('region', { name: 'Damage scenarios with open ratings' }).getByRole('link', { name: /^DS-1 Loss of braking/ })).toBeVisible()
+    await coverage.getByRole('button', { name: /^Damage scenarios 1 .*Not started$/ }).click()
+    await expect(page.getByRole('region', { name: 'Rate the impact of damage scenarios' }).getByRole('link', { name: /^DS-1 Loss of braking/ })).toBeVisible()
 
     await page.getByRole('link', { name: 'Risk Overview' }).click()
     await expect(page.getByText('No risks yet.')).toBeVisible()

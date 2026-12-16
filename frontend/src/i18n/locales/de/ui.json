@@ -613,72 +613,95 @@
   },
   "coverage": {
     "notStarted": "Noch nicht begonnen",
-    "step": "{{step}}: {{covered, number}} von {{total, number}}",
-    "noGaps": "Keine Lücken",
+    "noGaps": "Dieser Schritt hat keine offenen Aufgaben.",
     "hints_one": "{{step}}: {{count, number}} Hinweis",
     "hints_other": "{{step}}: {{count, number}} Hinweise",
     "hintTitle_one": "{{count, number}} Hinweis",
     "hintTitle_other": "{{count, number}} Hinweise",
-    "unrated": "Nicht bewertet: {{categories}}",
     "unusedProperties": "Ohne Schadensszenario: {{properties}}",
     "untargeted": "Ziele führen nicht zu {{damageScenarios}}",
-    "stepHeading": "Schritt",
-    "coveredHeading": "Abgedeckt",
     "next": "Nächster Schritt",
-    "stepNumber": "Schritt {{number}}",
     "highestRisk": "Höchstes Risiko",
-    "incomplete": "Fehlt: {{fields}}",
+    "done": "Erledigt",
+    "open_one": "{{count, number}} offen",
+    "open_other": "{{count, number}} offen",
+    "stepNumber": "Schritt {{number}} von {{total}}",
+    "allDone": "Alle Schritte sind abgeschlossen.",
+    "missing": "Fehlt:",
+    "showAll": "Alle {{count, number}} anzeigen",
+    "tasks": {
+      "define": {
+        "title": "Item-Definitionen vervollständigen",
+        "guide": "Beschreiben, was zum Item gehört, was es leistet und in welcher Umgebung es betrieben wird."
+      },
+      "addAsset": {
+        "title": "Assets identifizieren",
+        "guide": "Welche Daten, Funktionen oder Komponenten des Items sind zu schützen, und welche Cybersecurity-Eigenschaften zählen dabei?"
+      },
+      "addDamage": {
+        "title": "Schadensszenarien ableiten",
+        "guide": "Welche nachteilige Folge entsteht, wenn eine Cybersecurity-Eigenschaft des Assets kompromittiert wird?"
+      },
+      "rateImpact": {
+        "title": "Auswirkungen der Schadensszenarien bewerten",
+        "guide": "Wie schwer sind die Folgen für Verkehrsteilnehmende in Sicherheit, Finanzen, Betrieb und Privatsphäre?"
+      },
+      "addThreat": {
+        "title": "Bedrohungsszenarien ableiten",
+        "guide": "Welche Bedrohung kompromittiert das Asset so, dass dieses Schadensszenario eintritt?"
+      },
+      "addPath": {
+        "title": "Angriffspfade ableiten",
+        "guide": "Welche Abfolge von Angriffsschritten setzt das Bedrohungsszenario um?"
+      },
+      "rateFeasibility": {
+        "title": "Durchführbarkeit der Angriffspfade bewerten",
+        "guide": "Wie viel Aufwand erfordert der Angriff, etwa an Zeit, Fachwissen und Ausrüstung?"
+      },
+      "decide": {
+        "title": "Behandlungsoptionen wählen",
+        "guide": "Soll das Risiko vermieden, reduziert, geteilt oder beibehalten werden?"
+      },
+      "check": {
+        "title": "Verknüpfungen prüfen",
+        "guide": "Eine Verknüpfung zwischen Elementen fehlt oder passt nicht. Das hält den Schritt nicht offen."
+      }
+    },
+    "buildsOn": "Noch keine offenen Aufgaben. Voraussetzung: {{step}}.",
+    "continue": "Weiter mit {{step}}",
     "steps": {
       "items": {
-        "label": "Items",
-        "measure": "Vollständig definierte Items",
-        "gap": "Items mit unvollständiger Definition",
-        "description": "Systemgrenze, Funktionen und Betriebsumgebung jedes Items"
+        "task": "Systemgrenze, Funktionen und Betriebsumgebung festlegen",
+        "description": "Abgeschlossen, wenn Systemgrenze, Funktionen und Betriebsumgebung jedes Items dokumentiert sind.",
+        "explanation": "Die Item-Definition grenzt das betrachtete System ab und ist die Grundlage der TARA."
       },
       "assets": {
-        "label": "Assets",
-        "measure": "Items mit Assets",
-        "gap": "Items ohne Assets",
-        "description": "Assets jedes Items mit ihren Cybersecurity-Eigenschaften"
+        "task": "Assets und ihre Cybersecurity-Eigenschaften identifizieren",
+        "description": "Abgeschlossen, wenn für jedes Item mindestens ein Asset identifiziert ist.",
+        "explanation": "Assets sind die schützenswerten Objekte: Wird ihre Vertraulichkeit, Integrität oder Verfügbarkeit kompromittiert, kann Schaden entstehen."
       },
-      "damageScenarios": {
-        "label": "Schadensszenarien",
-        "measure": "Assets mit Schadensszenario",
-        "gap": "Assets ohne Schadensszenario",
-        "description": "Nachteilige Folgen, wenn eine Cybersecurity-Eigenschaft eines Assets kompromittiert wird",
-        "hint": "Eine Cybersecurity-Eigenschaft führt zu keinem Schadensszenario, oder ein Schadensszenario ist keinem Asset zugeordnet."
+      "damages": {
+        "task": "Schadensszenarien ermitteln und Auswirkungen bewerten",
+        "description": "Abgeschlossen, wenn jedes Asset mit einem Schadensszenario verknüpft ist und die Auswirkungen jedes Schadensszenarios in allen Kategorien bewertet sind.",
+        "hint": "Eine Cybersecurity-Eigenschaft führt zu keinem Schadensszenario, oder ein Schadensszenario ist keinem Asset zugeordnet.",
+        "explanation": "Ein Schadensszenario beschreibt die nachteilige Folge einer kompromittierten Cybersecurity-Eigenschaft. Die Bewertung der Auswirkungen gibt an, wie schwer sie Verkehrsteilnehmende trifft."
       },
-      "impact": {
-        "label": "Auswirkungen",
-        "measure": "Vollständig bewertete Schadensszenarien",
-        "gap": "Schadensszenarien mit offener Bewertung",
-        "description": "Bewertung der Auswirkungen auf Sicherheit, Finanzen, Betrieb und Privatsphäre"
+      "threats": {
+        "task": "Bedrohungsszenarien zu jedem Schadensszenario ermitteln",
+        "description": "Abgeschlossen, wenn jedes Schadensszenario mit mindestens einem Bedrohungsszenario verknüpft ist.",
+        "hint": "Ein Bedrohungsszenario ist keinem Schadensszenario zugeordnet, oder seine Ziele führen nicht zum verknüpften Schadensszenario.",
+        "explanation": "Ein Bedrohungsszenario beschreibt die mögliche Ursache, die eine Cybersecurity-Eigenschaft kompromittiert und zu einem Schadensszenario führt."
       },
-      "threatScenarios": {
-        "label": "Bedrohungsszenarien",
-        "measure": "Schadensszenarien mit Bedrohungsszenario",
-        "gap": "Schadensszenarien ohne Bedrohungsszenario",
-        "description": "Mögliche Ursachen der Kompromittierung, die zu einem Schadensszenario führt",
-        "hint": "Ein Bedrohungsszenario ist keinem Schadensszenario zugeordnet, oder seine Ziele führen nicht zum verknüpften Schadensszenario."
-      },
-      "attackPaths": {
-        "label": "Angriffspfade",
-        "measure": "Bedrohungsszenarien mit Angriffspfad",
-        "gap": "Bedrohungsszenarien ohne Angriffspfad",
-        "description": "Gezielte Handlungen, die ein Bedrohungsszenario umsetzen",
-        "hint": "Ein Angriffspfad ist keinem Bedrohungsszenario zugeordnet."
-      },
-      "feasibility": {
-        "label": "Durchführbarkeit",
-        "measure": "Bewertete Angriffspfade",
-        "gap": "Angriffspfade ohne Bewertung",
-        "description": "Bewertung der Angriffsdurchführbarkeit jedes Angriffspfads"
+      "paths": {
+        "task": "Angriffspfade analysieren und Durchführbarkeit bewerten",
+        "description": "Abgeschlossen, wenn jedes Bedrohungsszenario mit einem Angriffspfad verknüpft und die Durchführbarkeit jedes Angriffspfads bewertet ist.",
+        "hint": "Ein Angriffspfad ist keinem Bedrohungsszenario zugeordnet.",
+        "explanation": "Ein Angriffspfad beschreibt die gezielten Handlungen, die ein Bedrohungsszenario umsetzen. Die Durchführbarkeit gibt an, wie leicht sie sich ausführen lassen."
       },
       "treatment": {
-        "label": "Risikobehandlung",
-        "measure": "Risiken mit Entscheidung",
-        "gap": "Risiken ohne Entscheidung",
-        "description": "Entscheidung, jedes Risiko zu vermeiden, zu reduzieren, zu teilen oder beizubehalten"
+        "task": "Für jedes Risiko eine Behandlung festlegen",
+        "description": "Abgeschlossen, wenn für jeden Risikowert eine Behandlungsoption gewählt ist (vermeiden, reduzieren, teilen oder beibehalten).",
+        "explanation": "Auswirkungen und Durchführbarkeit bestimmen den Risikowert. Die Behandlung legt fest, wie damit umgegangen wird."
       }
     }
   }
