@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { useParams } from 'react-router-dom'
 import { useProjectAnalysis, useProjectTree } from '../../api/queries/items'
 import { AnalysisError } from '../projects/AnalysisError'
+import { EmptyProject } from '../projects/EmptyProject'
 import { RiskList } from './RiskList'
 import { RiskSummary } from './RiskSummary'
 import { isTreatmentOpen, itemRisks, matchesFilter, type RiskFilter } from './riskOverview'
@@ -19,6 +20,8 @@ export function RiskOverviewTab() {
   if (tree.isError && !tree.data) return <AnalysisError message={t('ui:loadElementsError')} tree={tree} analysis={analysis} />
   // Shown at once, so the counts do not change while the risks arrive.
   if (!tree.data || analysis.isPending) return <output className="text-sm text-muted-foreground">{t('ui:loadingRisks')}</output>
+
+  if (tree.data.length === 0) return <div className="max-w-3xl rounded-lg border border-dashed"><EmptyProject /></div>
 
   const items = analysis.items.map(itemRisks)
   const all = items.flatMap((item) => item.rated)
