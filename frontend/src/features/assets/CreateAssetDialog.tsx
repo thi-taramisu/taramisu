@@ -14,7 +14,6 @@ import { findSimilarAsset } from './similarAsset'
 
 interface CreateAssetDialogProps {
   projectId: string
-  projectName: string
   open: boolean
   onOpenChange: (open: boolean) => void
   returnFocusTo?: HTMLButtonElement | null
@@ -26,7 +25,7 @@ interface CreateAssetDialogProps {
  * "+ New → Asset" wireframe: only the name is required, the rest follows on the asset page. Starts with the
  * item of the current page and points out a similar existing asset to avoid duplicates.
  */
-export function CreateAssetDialog({ projectId, projectName, open, onOpenChange, returnFocusTo, lockedItemId }: CreateAssetDialogProps) {
+export function CreateAssetDialog({ projectId, open, onOpenChange, returnFocusTo, lockedItemId }: CreateAssetDialogProps) {
   const { t } = useTranslation()
   const id = useId()
   const items = (useProjectTree(projectId).data ?? []).filter((node) => node.type === 'items')
@@ -53,7 +52,6 @@ export function CreateAssetDialog({ projectId, projectName, open, onOpenChange, 
     <CreateElementDialog
       type="assets"
       title={t('ui:assetPage.newAsset')}
-      description={t('ui:assetPage.context', { name: projectName })}
       open={open}
       onOpenChange={onOpenChange}
       returnFocusTo={returnFocusTo}

@@ -61,7 +61,7 @@ describe('create item', () => {
 
     // The dialog explains the chosen type in more detail.
     await user.keyboard('a{Enter}')
-    expect(await screen.findByRole('dialog', { name: 'New asset' })).toHaveAccessibleDescription(/^Object that has value or contributes to value\..* in project/)
+    expect(await screen.findByRole('dialog', { name: 'New asset' })).toHaveAccessibleDescription(/^Object that has value or contributes to value\..*damage scenario\.$/)
   })
 
   it('requires a name', async () => {

@@ -14,13 +14,12 @@ import { useTranslation } from 'react-i18next'
 
 interface NewElementMenuProps {
   projectId: string
-  projectName: string
   /** Keeps the button in place, e.g. in a read-only project. */
   disabled?: boolean
 }
 
 /** "+ New" button above the element tree (Add Items wireframes). */
-export function NewElementMenu({ projectId, projectName, disabled = false }: NewElementMenuProps) {
+export function NewElementMenu({ projectId, disabled = false }: NewElementMenuProps) {
   const { t } = useTranslation()
   const canCreate = (type: EntityType) => canShowElements(projectId, type)
   const [itemDialogOpen, setItemDialogOpen] = useState(false)
@@ -58,7 +57,6 @@ export function NewElementMenu({ projectId, projectName, disabled = false }: New
       </DropdownMenu>
       <CreateItemDialog
         projectId={projectId}
-        projectName={projectName}
         open={itemDialogOpen}
         onOpenChange={setItemDialogOpen}
         returnFocusTo={newButton}
@@ -68,7 +66,6 @@ export function NewElementMenu({ projectId, projectName, disabled = false }: New
         <CreateAssetDialog
           key={`asset-${assetDialog.key}`}
           projectId={projectId}
-          projectName={projectName}
           open={assetDialog.open}
           onOpenChange={(open) => setAssetDialog((prev) => ({ ...prev, open }))}
           returnFocusTo={newButton}
@@ -78,7 +75,6 @@ export function NewElementMenu({ projectId, projectName, disabled = false }: New
         <CreateDamageScenarioDialog
           key={`damage-scenario-${damageScenarioDialog.key}`}
           projectId={projectId}
-          projectName={projectName}
           open={damageScenarioDialog.open}
           onOpenChange={(open) => setDamageScenarioDialog((prev) => ({ ...prev, open }))}
           returnFocusTo={newButton}
@@ -88,7 +84,6 @@ export function NewElementMenu({ projectId, projectName, disabled = false }: New
         <CreateThreatScenarioDialog
           key={`threat-scenario-${threatScenarioDialog.key}`}
           projectId={projectId}
-          projectName={projectName}
           open={threatScenarioDialog.open}
           onOpenChange={(open) => setThreatScenarioDialog((prev) => ({ ...prev, open }))}
           returnFocusTo={newButton}
@@ -98,7 +93,6 @@ export function NewElementMenu({ projectId, projectName, disabled = false }: New
         <CreateAttackPathDialog
           key={`attack-path-${attackPathDialog.key}`}
           projectId={projectId}
-          projectName={projectName}
           open={attackPathDialog.open}
           onOpenChange={(open) => setAttackPathDialog((prev) => ({ ...prev, open }))}
           returnFocusTo={newButton}

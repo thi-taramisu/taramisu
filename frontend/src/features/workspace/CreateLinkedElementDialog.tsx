@@ -18,7 +18,6 @@ interface CreatedEntity {
 /** Props the "+ New" menu and the Relations tabs pass, the same as for the damage scenario dialog. */
 export interface CreateLinkedElementDialogProps<T extends CreatedEntity> {
   projectId: string
-  projectName: string
   open: boolean
   onOpenChange: (open: boolean) => void
   returnFocusTo?: HTMLButtonElement | null
@@ -34,7 +33,6 @@ export interface CreateLinkedElementDialogProps<T extends CreatedEntity> {
 /** Translated texts of the dialog; each type has its own, as the wording depends on the language. */
 interface DialogTexts {
   title: string
-  description: string
   namePlaceholder: string
   hint: string
   linksLoading: string
@@ -132,7 +130,6 @@ export function CreateLinkedElementDialog<T extends CreatedEntity>({
     <CreateElementDialog
       type={type}
       title={texts.title}
-      description={texts.description}
       open={open}
       onOpenChange={onOpenChange}
       returnFocusTo={returnFocusTo}
