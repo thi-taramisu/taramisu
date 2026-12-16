@@ -9,7 +9,7 @@ import { EmptyProject } from '../projects/EmptyProject'
 import { entityCodes, entityPath, formatEntityId } from '../workspace/entities'
 import { ENTITY_ICONS } from '../workspace/entityIcons'
 import type { Finding, StepCoverage, Task } from './coverage'
-import { STAGES, stepLabel, type Step } from './stages'
+import { STAGES, stepLabel, type Step } from '../projects/stages'
 import { StepMark, StepState } from './StepState'
 
 /** Entries of a task that are shown at first, so the tasks after a long one stay in sight. */

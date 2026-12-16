@@ -4,7 +4,7 @@ import type { EntityRef, EntityType } from '../../api/models/tree'
 import type { ItemAnalysis } from '../../api/models/analysis'
 import { IMPACT_CATEGORIES } from '../damage-scenarios/impactScale'
 import { isTreatmentOpen, rateThreat, untargetedDamage } from '../risk-overview/riskOverview'
-import { STAGES, type Step } from './stages'
+import { STAGES, type Step } from '../projects/stages'
 
 const STEPS: readonly Step[] = [...STAGES.map(({ key }) => key), 'treatment']
 
