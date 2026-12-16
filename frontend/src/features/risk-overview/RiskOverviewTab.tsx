@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useParams } from 'react-router-dom'
 import { useProjectAnalysis, useProjectTree } from '../../api/queries/items'
+import { AnalysisError } from '../projects/AnalysisError'
 import { RiskList } from './RiskList'
 import { RiskSummary } from './RiskSummary'
 import { isTreatmentOpen, itemRisks, matchesFilter, type RiskFilter } from './riskOverview'
@@ -15,7 +16,7 @@ export function RiskOverviewTab() {
   const tree = useProjectTree(projectId)
   const analysis = useProjectAnalysis(projectId, tree.data)
 
-  if (tree.isError && !tree.data) return <p role="alert" className="text-sm text-destructive">{t('ui:loadElementsError')}</p>
+  if (tree.isError && !tree.data) return <AnalysisError message={t('ui:loadElementsError')} tree={tree} analysis={analysis} />
   // Shown at once, so the counts do not change while the risks arrive.
   if (!tree.data || analysis.isPending) return <output className="text-sm text-muted-foreground">{t('ui:loadingRisks')}</output>
 
@@ -34,7 +35,7 @@ export function RiskOverviewTab() {
 
   return (
     <div className="max-w-3xl space-y-6 pb-6">
-      {analysis.isError && <p role="alert" className="text-sm text-destructive">{t('ui:assetPage.someRisksLoadError')}</p>}
+      {analysis.isError && <AnalysisError message={t('ui:assetPage.someRisksLoadError')} tree={tree} analysis={analysis} />}
       {shown.length > 0 ? (
         <>
           <RiskSummary

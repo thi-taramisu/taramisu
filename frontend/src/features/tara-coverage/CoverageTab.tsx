@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
-import { Button } from '@/components/ui/button'
 import { useProjectAnalysis, useProjectTree } from '../../api/queries/items'
+import { AnalysisError } from '../projects/AnalysisError'
 import { coverageOf, currentStep, highestRisk, type Step } from './coverage'
 import { CoverageFindings } from './CoverageFindings'
 import { CoverageSteps } from './CoverageSteps'
@@ -18,16 +18,7 @@ export function CoverageTab() {
   const analysis = useProjectAnalysis(projectId, tree.data)
 
   // A missing item would look like a gap that is closed, so nothing is counted then.
-  if (analysis.isError || (tree.isError && !tree.data)) {
-    // The tree too, as an item that was deleted meanwhile would fail again.
-    const retry = () => { void tree.refetch().then(analysis.retry) }
-    return (
-      <div className="flex flex-wrap items-center gap-2">
-        <p role="alert" className="text-sm text-destructive">{t('ui:loadElementsError')}</p>
-        <Button type="button" variant="outline" size="sm" disabled={tree.isFetching || analysis.isFetching} onClick={retry}>{t('ui:retry')}</Button>
-      </div>
-    )
-  }
+  if (analysis.isError || (tree.isError && !tree.data)) return <AnalysisError message={t('ui:loadElementsError')} tree={tree} analysis={analysis} />
   if (!tree.data || analysis.isPending) return <output className="text-sm text-muted-foreground">{t('ui:loading')}</output>
 
   const steps = coverageOf(analysis.items)
