@@ -338,7 +338,7 @@
     "claim": "Cybersecurity-Claim",
     "rationaleHint": "Dokumentiert die Begründung der Entscheidung für Reviews und Audits.",
     "claimHint": "Legt dar, warum das Risiko vertretbar ist. Gilt dies nicht mehr, ist das Risiko neu zu bewerten.",
-    "claimRequired": "Zum Teilen oder Akzeptieren eines Risikos ist ein Cybersecurity-Claim erforderlich.",
+    "claimRequired": "Zum Teilen oder Beibehalten eines Risikos ist ein Cybersecurity-Claim erforderlich.",
     "placeholders": {
       "NONE": "Begründung der gewählten Behandlungsoption",
       "AVOIDING": "z. B. Die Ferndiagnose entfällt im Item, wodurch der Angriffspfad nicht mehr besteht.",
@@ -367,7 +367,7 @@
         "description": "Das Risiko aufteilen, z. B. durch Vertrag oder Versicherung. Erfordert einen Claim."
       },
       "RETAINING": {
-        "name": "Akzeptieren",
+        "name": "Beibehalten",
         "description": "Das Risiko ohne weitere Maßnahmen tragen. Erfordert einen Claim."
       }
     }
