@@ -34,6 +34,7 @@ export function CreateItemDialog({ projectId, projectName, open, onOpenChange, r
 
   return (
     <CreateElementDialog
+      type="items"
       title={t('ui:newItem')}
       description={t('ui:itemContext', { name: projectName })}
       open={open}

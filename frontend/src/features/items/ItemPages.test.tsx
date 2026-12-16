@@ -58,6 +58,10 @@ describe('create item', () => {
       expect(entry).toHaveAccessibleDescription(/.+\.$/)
     }
     expect(screen.getByRole('menuitem', { name: 'Asset' })).toHaveAccessibleDescription('Object of value with cybersecurity properties to protect.')
+
+    // The dialog explains the chosen type in more detail.
+    await user.keyboard('a{Enter}')
+    expect(await screen.findByRole('dialog', { name: 'New asset' })).toHaveAccessibleDescription(/^Object that has value or contributes to value\..* in project/)
   })
 
   it('requires a name', async () => {

@@ -7,6 +7,8 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import type { EntityType } from '../../api/models/tree'
+import { EntityIconTile } from './EntityIconTile'
 
 export interface CreatedElement {
   name: string
@@ -14,6 +16,8 @@ export interface CreatedElement {
 }
 
 interface CreateElementDialogProps {
+  /** Explained below the title. */
+  type: EntityType
   title: string
   description: string
   open: boolean
@@ -45,6 +49,7 @@ interface CreateElementDialogProps {
  * opens on top of the current page, no own route.
  */
 export function CreateElementDialog({
+  type,
   title,
   description,
   open,
@@ -128,7 +133,7 @@ export function CreateElementDialog({
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent
-        className="sm:max-w-xl"
+        className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-xl"
         onCloseAutoFocus={(event) => {
           if (returnFocusTo?.isConnected) {
             event.preventDefault()
@@ -137,9 +142,14 @@ export function CreateElementDialog({
         }}
       >
         <form ref={formRef} onSubmit={handleSubmit} noValidate className="grid gap-4">
-          <DialogHeader>
-            <DialogTitle>{title}</DialogTitle>
-            <DialogDescription>{description}</DialogDescription>
+          <DialogHeader className="-mx-4 flex-row items-start gap-3 border-b px-4 pr-12 pb-4">
+            <EntityIconTile type={type} className="size-10" />
+            <div className="grid min-w-0 gap-1.5">
+              <DialogTitle>{title}</DialogTitle>
+              <DialogDescription>
+                {t(`entityDescriptions.${type}`)} <span className="mt-1.5 block text-xs">{description}</span>
+              </DialogDescription>
+            </div>
           </DialogHeader>
           <div className="grid gap-2">
             <Label htmlFor={`${id}-name`}>{t('ui:requiredName')}</Label>

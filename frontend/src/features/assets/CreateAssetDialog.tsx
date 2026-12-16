@@ -51,6 +51,7 @@ export function CreateAssetDialog({ projectId, projectName, open, onOpenChange, 
 
   return (
     <CreateElementDialog
+      type="assets"
       title={t('ui:assetPage.newAsset')}
       description={t('ui:assetPage.context', { name: projectName })}
       open={open}

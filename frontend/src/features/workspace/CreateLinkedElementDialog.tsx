@@ -130,6 +130,7 @@ export function CreateLinkedElementDialog<T extends CreatedEntity>({
 
   return (
     <CreateElementDialog
+      type={type}
       title={texts.title}
       description={texts.description}
       open={open}

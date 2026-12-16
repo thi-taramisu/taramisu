@@ -112,6 +112,7 @@ export function CreateDamageScenarioDialog({ projectId, projectName, open, onOpe
 
   return (
     <CreateElementDialog
+      type="damage-scenarios"
       title={t('ui:newDamageScenario')}
       description={t('ui:damageContext', { name: projectName })}
       open={open}
