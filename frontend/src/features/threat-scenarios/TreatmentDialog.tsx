@@ -44,14 +44,16 @@ export function TreatmentDialog({ projectId, threatScenarioId, decision, risks: 
   const error = decide.error ?? update.error
 
   const needsClaim = TREATMENT_OPTIONS.find(({ value }) => value === option)?.needsClaim ?? false
+  // Deciding twice for the same option says nothing new.
+  const taken = new Set(risks.filter((risk) => selected.includes(risk.id)).flatMap((risk) => risk.decisions).filter((other) => other.id !== decision?.id).map((other) => other.treatment_option))
+  // The option of a decision can be taken on the risk it is assigned to; one that stays on its risk can still be edited.
+  const duplicate = option !== undefined && taken.has(option) && selected[0] !== decision?.risk_value_id
   // A decision without a risk can stay without one, e.g. if it was made for the whole threat scenario.
   const errors = submitted && {
     risks: !decision && selected.length === 0,
-    option: !option,
+    option: !option || duplicate,
     rationale: needsClaim && !rationale.trim(),
   }
-  // Deciding twice for the same option says nothing new.
-  const taken = new Set(risks.filter((risk) => selected.includes(risk.id)).flatMap((risk) => risk.decisions).filter((other) => other.id !== decision?.id).map((other) => other.treatment_option))
 
   function finish() {
     showToast({ tone: 'success', title: t('feedback.treatmentSaved') })
@@ -61,7 +63,7 @@ export function TreatmentDialog({ projectId, threatScenarioId, decision, risks: 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setSubmitted(true)
-    if (pending || !option || (!decision && selected.length === 0) || (needsClaim && !rationale.trim())) return
+    if (pending || !option || duplicate || (!decision && selected.length === 0) || (needsClaim && !rationale.trim())) return
     const body = {
       treatment_option: option,
       // A claim that was recorded for another option is kept as long as the option stays.
@@ -97,7 +99,7 @@ export function TreatmentDialog({ projectId, threatScenarioId, decision, risks: 
             <div role="radiogroup" aria-labelledby={`${id}-option`} aria-describedby={errors && errors.option ? `${id}-option-error` : undefined} className="grid gap-2">
               <div className="flex flex-wrap items-baseline justify-between gap-x-3">
                 <span id={`${id}-option`} className="text-sm font-medium">{t('ui:treatment.option')}</span>
-                {errors && errors.option && <p id={`${id}-option-error`} role="alert" className="text-sm text-destructive">{t('ui:treatment.optionRequired')}</p>}
+                {errors && errors.option && <p id={`${id}-option-error`} role="alert" className="text-sm text-destructive">{t(duplicate ? 'ui:treatment.alreadyChosen' : 'ui:treatment.optionRequired')}</p>}
               </div>
               <div className="grid gap-2 sm:grid-cols-2">
                 {TREATMENT_OPTIONS.map(({ value, icon: Icon }) => {

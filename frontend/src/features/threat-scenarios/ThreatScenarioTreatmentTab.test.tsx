@@ -211,6 +211,24 @@ describe('treatment in the example project', () => {
     expect(screen.queryByRole('region', { name: 'Decisions without a risk' })).not.toBeInTheDocument()
   })
 
+  it('does not assign a decision to a risk that already has its option', async () => {
+    const api = createMockItemApi()
+    const { riskValues } = await api.threatScenarios.risks('headlamp', 'ts-01')
+    for (const { id } of riskValues) await api.threatScenarios.createTreatmentDecision('headlamp', 'ts-01', { treatment_option: 'REDUCING', risk_value_id: id })
+    await api.threatScenarios.createTreatmentDecision('headlamp', 'ts-01', { treatment_option: 'REDUCING' })
+    const { user } = renderApp(`${page}/treatment`, api)
+    const section = within(await screen.findByRole('region', { name: 'Decisions without a risk' }))
+    await user.click(section.getByRole('button', { name: /^Edit decision/ }))
+    const dialog = await dialogNamed('Edit risk treatment')
+    await user.click(dialog.getByRole('radio', { name: /Safety/ }))
+    await user.click(dialog.getByRole('button', { name: 'Save' }))
+    expect(dialog.getByRole('alert')).toHaveTextContent('Already chosen for this risk.')
+
+    await user.click(dialog.getByRole('radio', { name: 'Avoid' }))
+    await user.click(dialog.getByRole('button', { name: 'Save' }))
+    expect(await (await findRisk(/Safety/)).findByText('Avoid')).toBeInTheDocument()
+  })
+
   it('says what is missing while there is no risk', async () => {
     const api = createMockItemApi()
     const { risks } = api.threatScenarios
