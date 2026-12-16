@@ -12,13 +12,13 @@ export function CoverageFindings({ projectId, coverage: { step, items, total, co
   const gaps = total - covered
   return (
     <section aria-labelledby="coverage-findings" className="overflow-hidden rounded-lg border">
-      <header className="px-5 py-3">
+      <div className="px-5 py-3">
         <p className="mb-1 text-[11px] font-medium tracking-wide text-muted-foreground uppercase">{next ? t('ui:coverage.next') : t('ui:coverage.stepNumber', { number })}</p>
         <h2 id="coverage-findings" className="text-sm font-medium">
           {gaps > 0 ? t(`ui:coverage.steps.${step}.gap`) : t('ui:coverage.noGaps')}
         </h2>
         <p className="text-sm text-muted-foreground">{t(`ui:coverage.steps.${step}.description`)}</p>
-      </header>
+      </div>
       {items.map(({ item, gaps: open, hints }) => (
         <div key={item.id} className="border-t text-sm">
           {/* The first steps are about the items themselves. */}
