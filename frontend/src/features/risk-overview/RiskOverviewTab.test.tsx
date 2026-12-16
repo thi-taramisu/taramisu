@@ -183,11 +183,16 @@ describe('risk overview', () => {
     const api = withTelematics()
     const { analysis } = api.content
     api.content.analysis = (projectId, id) => id === 'i-01' ? Promise.reject(new Error('network')) : analysis(projectId, id)
-    renderApp(page, api)
+    const { user } = renderApp(page, api)
 
     expect(await main().findByRole('alert')).toHaveTextContent('Some risk values could not be loaded.')
     expect(listed()).not.toContain('TS-1')
     expect(listed()).toContain('TS-5')
+
+    api.content.analysis = analysis
+    await user.click(main().getByRole('button', { name: 'Retry' }))
+    expect(await main().findByRole('link', { name: /^TS-1 / })).toBeInTheDocument()
+    expect(main().queryByRole('alert')).not.toBeInTheDocument()
   })
 
   it('keeps the treatment open until every risk value has a decision', async () => {
