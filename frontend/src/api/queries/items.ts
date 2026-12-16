@@ -1,6 +1,7 @@
 import { useSearchParams } from 'react-router-dom'
 import { queryOptions, useQueries, useQuery, useQueryClient, type QueryClient, type QueryKey } from '@tanstack/react-query'
 import { projectKeys } from './projects'
+import { analysisKey, refreshProject } from './refreshProject'
 import { useApi } from '../ApiProvider'
 import { linkOnce } from './linkOnce'
 import { useSessionMutation } from './session'
@@ -32,7 +33,7 @@ const keys = {
   itemAttackPaths: (projectId: string, itemId: string) => ['projects', projectId, 'items', itemId, 'attack-paths'] as const,
   threatScenario: (projectId: string, id: string) => ['projects', projectId, 'threat-scenarios', id] as const,
   threatScenarioRelations: (projectId: string, id: string) => ['projects', projectId, 'threat-scenarios', id, 'relations'] as const,
-  analysis: (projectId: string, itemId: string) => ['projects', projectId, 'items', itemId, 'analysis'] as const,
+  analysis: analysisKey,
   threatScenarioRisks: (projectId: string, id: string) => ['projects', projectId, 'threat-scenarios', id, 'risks'] as const,
 }
 
@@ -135,7 +136,7 @@ export function useItemThreatScenarios(projectId: string, itemId: string) {
 function useInvalidateProject(projectId: string) {
   const queryClient = useQueryClient()
   return () => Promise.all([
-    queryClient.invalidateQueries({ queryKey: keys.project(projectId) }),
+    refreshProject(queryClient, projectId),
     queryClient.invalidateQueries({ queryKey: projectKeys.list }),
     queryClient.invalidateQueries({ queryKey: ['search'] }),
   ])
@@ -231,12 +232,8 @@ export function useDeleteAsset(projectId: string, assetId: string) {
   return useSessionMutation({
     mutationFn: (version?: number) => api.assets.delete(projectId, assetId, version),
     onSuccess: () => {
-      const own = keys.asset(projectId, assetId)
       void queryClient.invalidateQueries({ queryKey: ['search'] })
-      return queryClient.invalidateQueries({
-        queryKey: keys.project(projectId),
-        predicate: (query) => !own.every((part, index) => query.queryKey[index] === part),
-      })
+      return refreshProject(queryClient, projectId, keys.asset(projectId, assetId))
     },
   })
 }
@@ -454,12 +451,8 @@ export function useDeleteThreatScenario(projectId: string, threatScenarioId: str
   return useSessionMutation({
     mutationFn: (version?: number) => api.threatScenarios.delete(projectId, threatScenarioId, version),
     onSuccess: () => {
-      const own = keys.threatScenario(projectId, threatScenarioId)
       void queryClient.invalidateQueries({ queryKey: ['search'] })
-      return queryClient.invalidateQueries({
-        queryKey: keys.project(projectId),
-        predicate: (query) => !own.every((part, index) => query.queryKey[index] === part),
-      })
+      return refreshProject(queryClient, projectId, keys.threatScenario(projectId, threatScenarioId))
     },
   })
 }
