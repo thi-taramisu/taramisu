@@ -76,7 +76,8 @@ Favorites are persisted by the backend (#375). Project covers are generated from
 
 Project page (#494): the project is the top element of the tree, above the items, and the first step of all breadcrumbs. Its page is shown
 when a project is opened and has the subpages Coverage (the project URL itself) and Risk Overview. There is no graph of the whole project,
-so `?view=graph` only takes effect once an element is selected.
+so `?view=graph` only takes effect once an element is selected. In a project without items both subpages offer to define
+the first one.
 
 Coverage follows the steps of a TARA, which are done in breadth: all items, then all assets, then all damage scenarios, impact ratings,
 threat scenarios, attack paths, feasibility ratings and treatment decisions. A step counts how many elements of the step before lead on,
