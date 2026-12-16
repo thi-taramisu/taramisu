@@ -1,7 +1,10 @@
 ---
 title: Impact rating
-sidebar_position: 7
+sidebar_position: 6
 ---
+
+Look up the criteria for each impact category and level, and when to omit a category. To rate a damage scenario, see
+[Rate the impact](../user-guide/rate-impact.md).
 
 <!-- guidance: impact-rating -->
 
@@ -18,21 +21,16 @@ Rate four categories independently of each other:
 - **Privacy:** misuse of personal data
 
 Each category has four levels: **Severe**, **Major**, **Moderate** and **Negligible**. Rate the consequence that you described in the
-damage scenario. Do not choose a lower level because an attack seems unlikely.
+[damage scenario](damage-scenarios.md). Do not choose a lower level because an attack seems unlikely.
 
 **Example.** "Headlamp turns off while driving at night" is severe for safety and at the same time negligible for privacy.
 
 **Reference.** ISO/SAE 21434:2021, clause 15.5 (RQ-15-04, RQ-15-05, WP-15-04).
 
-## Rate a damage scenario
+## Categories without a level
 
-1. Open the damage scenario and select the **Impact** tab.
-2. Choose a level for each category.
-3. Open **Rationale** below a category and note why you chose the level.
-4. Select **Save**.
-
-A category without a level counts as not rated. It gets no risk value and is shown as open work on the **Risks** tab of the threat scenario.
-The eraser button clears the level and the rationale of a category.
+A category without a level counts as not rated and is shown as open work on the **Risks** tab of the threat scenario. The eraser button
+**Clear rating and rationale** removes the level and the rationale of a category.
 
 <!-- guidance: impact-rating.safety -->
 
@@ -118,7 +116,7 @@ Is it already clear that this category is less critical than another one that yo
 - Choose **Omitted** if another category is clearly more critical and a closer look would not change the result.
 - Leave the category without a level if you still have to rate it.
 
-Omitting a category requires a rationale and at least one other category with a level. An omitted category gets no risk value.
+Omitting a category requires a rationale and at least one other category with a level.
 
 **Example.** Safety is rated **Severe**. Financial is omitted with the rationale "A collision also causes financial loss, but this is less
 critical than possible fatal injuries."
@@ -137,21 +135,3 @@ Name the consequence that decided the level, your assumptions and any source, su
 If you hesitate between two levels, note what speaks for each and decide in the team.
 
 **Example.** "Severity S3 from the hazard analysis of the headlamp system: collision with a pedestrian at country road speed."
-
-## Complete example
-
-Impact rating for "Headlamp turns off while driving at night":
-
-| Category | Level | Rationale |
-| --- | --- | --- |
-| Safety | Severe | Severity S3 from the hazard analysis of the headlamp system. |
-| Financial | Omitted | A collision also causes financial loss, but this is less critical than possible fatal injuries. |
-| Operational | Major | The low beam, an important function, is lost while driving. |
-| Privacy | Negligible | No personal data is involved. |
-
-Next, describe the threat scenarios that can lead to this damage.
-
-## About the references
-
-The references name the part of ISO/SAE 21434:2021 that a section relates to. The explanations are written in our own words and do not
-replace the standard. See also the [TARA context](../concepts/tara.md).

@@ -1,7 +1,10 @@
 ---
 title: Damage scenarios
-sidebar_position: 6
+sidebar_position: 5
 ---
+
+Look up what each field of a damage scenario means and how assets are linked to it. To create one, see
+[Describe damage scenarios](../user-guide/describe-damage-scenarios.md).
 
 <!-- guidance: damage-scenario -->
 
@@ -18,15 +21,7 @@ it describes an attack.
 
 **Reference.** ISO/SAE 21434:2021, clause 15.3 (RQ-15-01, WP-15-01).
 
-## Create and complete a damage scenario
-
-You need an item first, and at least one asset with a cybersecurity property if you want to link it.
-
-1. Select **New → Damage scenario**, or select **Add damage scenario** on the **Relations** tab of an asset.
-2. Enter a name and check the item.
-3. Under **Link to**, add the assets whose compromise leads to this damage and select the affected properties.
-4. Select **Create & open**, complete the **Definition** tab and select **Save**.
-5. Rate the consequences on the **Impact** tab. See [Impact rating](impact-rating.md).
+## Required fields
 
 Only the name is required. A damage scenario without an asset appears under **Unassigned** of the item until you link it.
 
@@ -60,7 +55,7 @@ Use a function from the item definition. Say whether it is missing, starts unexp
 Who could be harmed if the function fails, and under what driving conditions?
 
 Think of everyone on the road and not only of the driver. Harm is not limited to injuries. It can also be a financial loss, a vehicle that
-cannot be used or a loss of privacy. Describe a realistic consequence that you can rate on the **Impact** tab.
+cannot be used or a loss of privacy. Describe a realistic consequence that you can [rate](impact-rating.md) on the **Impact** tab.
 
 **Example.** If the headlamps turn off on an unlit road, the driver may see a pedestrian too late to stop. Record the harm to the
 pedestrian as well as the loss of visibility for the driver.
@@ -87,19 +82,3 @@ command switches the headlamps off. A blocked command keeps them off before the 
 "Vehicle cannot be driven at night", which is linked with integrity and availability.
 
 **Reference.** ISO/SAE 21434:2021, RQ-15-02.
-
-## Complete example
-
-| Field | Entry |
-| --- | --- |
-| Name | Headlamp turns off while driving at night |
-| Relation to item functionality | The low beam switches off although the driver has requested it. The road ahead is no longer lit. |
-| Harm to road user | The driver sees the road, other road users and obstacles too late. A collision can injure or kill people. |
-| Linked asset | Headlamp on/off command, with integrity |
-
-Next, [rate the impact](impact-rating.md) of the damage scenario.
-
-## About the references
-
-The references name the part of ISO/SAE 21434:2021 that a section relates to. The explanations are written in our own words and do not
-replace the standard. See also the [TARA context](../concepts/tara.md).
