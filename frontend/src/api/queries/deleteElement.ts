@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useApi } from '../ApiProvider'
 import type { EntityType } from '../models/tree'
+import { refreshProject } from './refreshProject'
 import { useSessionMutation } from './session'
 
 /** An element below an item, as the tree knows it: by type and item, but without its version. */
@@ -56,10 +57,7 @@ export function useDeleteElement(projectId: string, { type, id, itemId }: Elemen
       const own = ['projects', projectId, type, id]
       await queryClient.cancelQueries({ queryKey: own })
       void queryClient.invalidateQueries({ queryKey: ['search'] })
-      return queryClient.invalidateQueries({
-        queryKey: ['projects', projectId],
-        predicate: (query) => !own.every((part, index) => query.queryKey[index] === part),
-      })
+      return refreshProject(queryClient, projectId, own)
     },
   })
 }
