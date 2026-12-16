@@ -92,8 +92,10 @@ Threat scenarios (#254): projects from the backend create, show, edit and delete
 change made meanwhile is reported instead of overwritten. "+ New" offers every element type. A threat scenario linked to a damage scenario
 is listed below it, otherwise as "Unassigned". The Definition tab edits the targets, the Relations tab links damage scenarios and
 attack paths (`threat-damage-links`, `threat-attack-path-links`) and the Risks tab shows the risk values the backend calculates
-(`/api/v1/threat-scenarios/{threat_scenario_id}/risks`, #413). The Treatment tab follows with #356. The threat scenario page has
-"Delete threat scenario", which returns to the item.
+(`/api/v1/threat-scenarios/{threat_scenario_id}/risks`, #413). The Treatment tab lists, adds, edits and deletes
+the risk treatment decisions (`/api/v1/threat-scenarios/{threat_scenario_id}/risk-treatment-decisions`, #356), each with an optional
+link to a risk value; sharing and retaining need a cybersecurity claim. The threat scenario page has "Delete threat scenario", which
+returns to the item.
 
 Implemented with content: the item pages (#94): "+ New → Item" dialog, delete confirmation, and the Definition, Assets and Risks tabs.
 The local graph prototype (#184) adds a relation view for every element via `?view=graph`, with
@@ -112,7 +114,8 @@ deletes it after a confirmation (#498); if its own page is open, the workspace g
 
 The threat scenario page (#194) has the Definition tab (name, cause, elicitation, technical notes, targets) and the Relations tab (damage
 scenarios, attack paths), both on the mock API. Its Risks tab calculates the risk values with the
-risk matrix from the impact of the linked damage scenarios and the most feasible linked attack path. Treatment is still a placeholder.
+risk matrix from the impact of the linked damage scenarios and the most feasible linked attack path. In
+the example project Treatment is still a placeholder.
 
 The attack path page (#195) has the Definition tab (name, analysis approach, partial flag, steps), the Rating tab (attack potential with
 the five factors, total and feasibility) and the Relations tab (threat scenarios). All of them use the backend for real projects
@@ -123,7 +126,7 @@ description), the Risks tab (one row per damage scenario × threat scenario of t
 scenario's Risks tab) and the Relations tab (damage scenarios with their properties; threat scenarios that target the asset or reach it
 only via damage, both read-only); in the example project all on the mock API. The fields follow the data model: the wireframe's
 "Group" is not in the data model, so it is left out. A property that leads to a damage scenario can only be removed after its links are
-removed. The Risks tab has no treatment column yet, as treatment decisions are still a placeholder.
+removed. The Risks tab has no treatment column yet.
 
 Assets are created in the "New Asset" dialog ("+ New → Asset", or "Add Asset" on the item's Assets tab with the item fixed): only the name
 is required; item and C / I / A properties are optional (the wireframe's "Component / Interface" is not in the data model either), and a
