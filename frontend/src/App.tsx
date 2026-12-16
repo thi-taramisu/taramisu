@@ -84,47 +84,47 @@ export default function App(props: SessionDataOptions) {
   const { search } = useLocation()
   return (
     <TooltipProvider>
-    <Routes>
-      <Route path="/signed-out" element={<SignedOutPage />} />
-      <Route path="/auth/callback" element={<AuthCallbackPage />} />
-      <Route element={<SessionData key={dataSession} {...props}><AssistantProvider><SearchProvider><Outlet /><ToastNotifications /></SearchProvider></AssistantProvider></SessionData>}>
-        <Route element={<RequireSession />}>
-          <Route path="/" element={<Navigate to={{ pathname: '/projects', search }} replace />} />
-          <Route path="/projects" element={<ProjectListPage />} />
-          <Route path="/projects/:projectId/settings" element={<ProjectSettingsPage />}>
-            <Route index element={<GeneralSettings />} />
-            <Route path="members" element={<MembersSettings />} />
-          </Route>
-          <Route path="/projects/:projectId" element={<WorkspaceLayout />}>
-            <Route element={<ProjectPage />}>
-              <Route
-                index
-                element={
-                  <AvailableElementsOnly tab="coverage" types={['assets', 'damage-scenarios', 'threat-scenarios', 'attack-paths']}><CoverageTab /></AvailableElementsOnly>
-                }
-              />
-              <Route
-                path="risk-overview"
-                element={<AvailableElementsOnly tab="riskOverview" types={['threat-scenarios']}><RiskOverviewTab /></AvailableElementsOnly>}
-              />
+      <Routes>
+        <Route path="/signed-out" element={<SignedOutPage />} />
+        <Route path="/auth/callback" element={<AuthCallbackPage />} />
+        <Route element={<SessionData key={dataSession} {...props}><AssistantProvider><SearchProvider><Outlet /><ToastNotifications /></SearchProvider></AssistantProvider></SessionData>}>
+          <Route element={<RequireSession />}>
+            <Route path="/" element={<Navigate to={{ pathname: '/projects', search }} replace />} />
+            <Route path="/projects" element={<ProjectListPage />} />
+            <Route path="/projects/:projectId/settings" element={<ProjectSettingsPage />}>
+              <Route index element={<GeneralSettings />} />
+              <Route path="members" element={<MembersSettings />} />
             </Route>
-            {(Object.keys(ENTITY_TYPES) as EntityType[]).map((type) => (
-              <Route key={type} path={`${type}/:entityId`} element={PAGES[type] ?? <EntityPage type={type} />}>
-                {ENTITY_TYPES[type].tabs.map(({ path }) => {
-                  const element = TAB_CONTENT[`${type}/${path}`] ?? <Placeholder title={t(`navigation.tabs.${path || 'definition'}`)} />
-                  return path ? (
-                    <Route key={path} path={path} element={element} />
-                  ) : (
-                    <Route key="index" index element={element} />
-                  )
-                })}
+            <Route path="/projects/:projectId" element={<WorkspaceLayout />}>
+              <Route element={<ProjectPage />}>
+                <Route
+                  index
+                  element={
+                    <AvailableElementsOnly tab="coverage" types={['assets', 'damage-scenarios', 'threat-scenarios', 'attack-paths']}><CoverageTab /></AvailableElementsOnly>
+                  }
+                />
+                <Route
+                  path="risk-overview"
+                  element={<AvailableElementsOnly tab="riskOverview" types={['threat-scenarios']}><RiskOverviewTab /></AvailableElementsOnly>}
+                />
               </Route>
-            ))}
+              {(Object.keys(ENTITY_TYPES) as EntityType[]).map((type) => (
+                <Route key={type} path={`${type}/:entityId`} element={PAGES[type] ?? <EntityPage type={type} />}>
+                  {ENTITY_TYPES[type].tabs.map(({ path }) => {
+                    const element = TAB_CONTENT[`${type}/${path}`] ?? <Placeholder title={t(`navigation.tabs.${path || 'definition'}`)} />
+                    return path ? (
+                      <Route key={path} path={path} element={element} />
+                    ) : (
+                      <Route key="index" index element={element} />
+                    )
+                  })}
+                </Route>
+              ))}
+            </Route>
           </Route>
+          <Route path="*" element={<NotFoundPage />} />
         </Route>
-        <Route path="*" element={<NotFoundPage />} />
-      </Route>
-    </Routes>
+      </Routes>
     </TooltipProvider>
   )
 }
