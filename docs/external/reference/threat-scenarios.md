@@ -1,7 +1,10 @@
 ---
 title: Threat scenarios
-sidebar_position: 8
+sidebar_position: 7
 ---
+
+Look up what each field of a threat scenario means and how to choose its targets. To create one, see
+[Describe threat scenarios](../user-guide/describe-threat-scenarios.md).
 
 <!-- guidance: threat-scenario -->
 
@@ -14,26 +17,18 @@ three questions:
 - Which of its properties is lost?
 - What causes the loss?
 
-The damage scenario describes the consequence, the threat scenario describes the cause, and the attack path describes the single steps of
-an attacker.
+The damage scenario describes the consequence, the threat scenario describes the cause, and the [attack path](attack-paths.md)
+describes the single steps of an attacker.
 
 **Example.** An attacker spoofs the headlamp on/off command on the CAN bus. The command loses its integrity, and the headlamps turn off
 while driving at night.
 
 **Reference.** ISO/SAE 21434:2021, clause 15.4 (RQ-15-03, WP-15-03).
 
-## Create and complete a threat scenario
+## Required fields
 
-You need a damage scenario that is linked to an asset.
-
-1. Select **New → Threat scenario**, or select **Add threat scenario** on the **Relations** tab of a damage scenario.
-2. Enter a name and check the item.
-3. Under **Link to**, add the damage scenarios that the threat can lead to.
-4. Select **Create & open** and complete the fields on the **Definition** tab.
-5. Select the targeted assets and compromised properties, then select **Save**.
-
-Only the name is required. Without a damage scenario, the threat scenario appears under **Unassigned** of the item, has no targets to
-choose from and gets no risk value.
+Only the name is required. Without a damage scenario, the threat scenario appears under **Unassigned** of the item and has no targets to
+choose from.
 
 <!-- guidance: threat-scenario.name -->
 
@@ -88,7 +83,7 @@ through the selected method.
 What else does a reviewer need to know to understand the threat?
 
 Useful points are the attack surface, the kind of attacker, the tools needed, affected neighbouring systems and open assumptions. Put the
-order of the attack steps into an attack path instead.
+order of the attack steps into an [attack path](attack-paths.md#steps) instead.
 
 **Example.** "The attacker needs access to the vehicle CAN bus behind the gateway. Headlamp commands are not authenticated."
 
@@ -107,8 +102,8 @@ If the property you need is missing, check these points in order:
 2. The asset and the property are linked to that damage scenario on the **Relations** tab of the damage scenario.
 3. The property is ticked on the **Definition** tab of the asset.
 
-Select at least one target for each linked damage scenario. Otherwise the **Risks** tab shows the risk values of that damage scenario but
-does not count them for the highest risk.
+Select at least one target for each linked damage scenario. Otherwise it does not count for the
+[highest risk](risk-values.md#how-the-risk-is-calculated).
 
 **Example.** Spoofing forges the headlamp on/off command, so integrity is selected. Blocking the command is a different threat scenario. It
 targets availability and leads to a different damage scenario, "Vehicle cannot be driven at night".
@@ -122,21 +117,3 @@ can have several of both, and they can also belong to other threat scenarios.
 
 Removing a link does not delete the linked element. If you unlink a damage scenario, the targets that no other linked damage scenario
 leads to are removed as well.
-
-## Complete example
-
-| Field | Entry |
-| --- | --- |
-| Name | Spoofed headlamp command on the CAN bus |
-| Cause of compromise | Spoofing of CAN messages |
-| Elicitation | STRIDE |
-| Technical notes | The attacker needs access to the vehicle CAN bus behind the gateway. |
-| Linked damage scenario | Headlamp turns off while driving at night |
-| Target | Headlamp on/off command, integrity |
-
-Next, describe how an attacker could do this in an [attack path](attack-paths.md).
-
-## About the references
-
-The references name the part of ISO/SAE 21434:2021 that a section relates to. The explanations are written in our own words and do not
-replace the standard. See also the [TARA context](../concepts/tara.md).

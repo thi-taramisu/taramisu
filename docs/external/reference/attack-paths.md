@@ -1,15 +1,18 @@
 ---
 title: Attack paths and attack feasibility
 sidebar_label: Attack paths
-sidebar_position: 9
+sidebar_position: 8
 ---
+
+Look up what each field of an attack path means and how the five factors lead to the attack feasibility. To create and rate one, see
+[Describe and rate attack paths](../user-guide/rate-attack-paths.md).
 
 <!-- guidance: attack-path -->
 
 ## What an attack path describes
 
-An attack path lists the steps an attacker takes to carry out a threat scenario, from the first access to the compromised asset. Different
-ways to the same goal are different attack paths.
+An attack path lists the steps an attacker takes to carry out a [threat scenario](threat-scenarios.md), from the first access to the
+compromised asset. Different ways to the same goal are different attack paths.
 
 The steps show how much effort the attack needs. You rate that effort on the **Rating** tab.
 
@@ -18,16 +21,10 @@ navigation ECU and one through a device on the OBD-II connector.
 
 **Reference.** ISO/SAE 21434:2021, clause 15.6 (RQ-15-08, RQ-15-09, WP-15-05).
 
-## Create and complete an attack path
+## Required fields
 
-1. Select **New → Attack path**, or select **Add attack path** on the **Relations** tab of a [threat scenario](threat-scenarios.md).
-2. Enter a name and check the item.
-3. Under **Link to**, add the threat scenarios that this path can carry out.
-4. Select **Create & open**, complete the **Definition** tab and select **Save**.
-5. Rate the attack on the **Rating** tab.
-
-Only the name is required. If you open the dialog on the page of a threat scenario, that threat scenario is already selected. Without a
-link, the attack path appears under **Unassigned** of the item. You can add the link later on its **Relations** tab.
+Only the name is required. Without a threat scenario, the attack path appears under **Unassigned** of the item until you link it on its
+**Relations** tab.
 
 <!-- guidance: attack-path.name -->
 
@@ -202,23 +199,3 @@ rating, for example a planned countermeasure. This makes it easier to repeat the
 
 **Example.** "Comparable attacks with a device on the OBD-II connector have been published. The rating has to be repeated if the gateway
 ECU starts to filter diagnostic messages."
-
-## Complete example
-
-Rating of the attack path "Malicious device on the OBD-II connector":
-
-| Factor | Option | Points |
-| --- | --- | --- |
-| Elapsed time | ≤1 month | 4 |
-| Specialist expertise | Expert | 6 |
-| Knowledge of the item | Restricted | 3 |
-| Window of opportunity | Moderate | 4 |
-| Equipment | Standard | 0 |
-| **Sum** | **Medium feasibility** | **17** |
-
-Next, see how Taramisu calculates the [risk](risk-and-treatment.md).
-
-## About the references
-
-The references name the part of ISO/SAE 21434:2021 that a section relates to. The explanations are written in our own words and do not
-replace the standard. See also the [TARA context](../concepts/tara.md).
