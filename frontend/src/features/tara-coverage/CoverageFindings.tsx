@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ArrowRight, ChevronRight, CircleCheck, Flag, Gauge, TriangleAlert, type LucideIcon } from 'lucide-react'
+import { ArrowRight, ChevronRight, CircleCheck, Flag, Gauge, ShieldCheck, TriangleAlert, type LucideIcon } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { CIA_PROPERTIES } from '../assets/ciaProperties'
@@ -19,6 +19,7 @@ const SHOWN = 5
 const TASK_ICONS: Record<Task, LucideIcon> = {
   define: ENTITY_ICONS.items,
   addAsset: ENTITY_ICONS.assets,
+  declareProperties: ShieldCheck,
   addDamage: ENTITY_ICONS['damage-scenarios'],
   rateImpact: Gauge,
   addThreat: ENTITY_ICONS['threat-scenarios'],
@@ -50,8 +51,7 @@ export function CoverageFindings({ projectId, coverage, next, severalItems, onSe
   const hints = entries('hints')
   const noItems = step === 'items' && gaps.length === 0 && covered < total
   const tasks = [...new Set(gaps.flatMap(({ finding }) => finding.task ?? []))]
-  // The first two steps are about the items themselves.
-  const list = { projectId, nameItems: severalItems && step !== 'items' && step !== 'assets' }
+  const list = { projectId, nameItems: severalItems }
   return (
     <section aria-labelledby="coverage-findings" className="@container overflow-hidden rounded-lg border">
       <div className="flex flex-wrap items-start gap-x-3 gap-y-2 px-5 py-4">
@@ -64,14 +64,14 @@ export function CoverageFindings({ projectId, coverage, next, severalItems, onSe
           <p className="mt-1 text-sm">{t(`ui:coverage.steps.${step}.explanation`)}</p>
           <p className="mt-1 text-xs text-muted-foreground">{t(`ui:coverage.steps.${step}.description`)}</p>
         </div>
-        <p className="order-first w-full text-[11px] @lg:order-none @lg:w-auto @lg:leading-6 font-medium tracking-wide text-muted-foreground uppercase">
+        <p className="order-first w-full text-[11px] font-medium tracking-wide text-muted-foreground uppercase @lg:order-none @lg:w-auto @lg:leading-6">
           {step === next ? t('ui:coverage.next') : number > 0 && t('ui:coverage.stepNumber', { number, total: STAGES.length })}
         </p>
       </div>
       {status === 'DONE' && (
         <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t bg-muted/30 px-5 py-2.5 text-sm">
           <p className="flex min-h-7 items-center gap-2 text-muted-foreground">
-            <CircleCheck aria-hidden="true" className="size-4 shrink-0 text-primary" />{t(next ? 'ui:coverage.noGaps' : 'ui:coverage.allDone')}
+            <CircleCheck aria-hidden="true" className="size-4 shrink-0 text-primary" />{t(total === 0 ? 'ui:coverage.noRisks' : next ? 'ui:coverage.noGaps' : 'ui:coverage.allDone')}
           </p>
           {next && (
             <Button type="button" variant="ghost" size="sm" onClick={() => onSelect(next)}>
@@ -80,7 +80,8 @@ export function CoverageFindings({ projectId, coverage, next, severalItems, onSe
           )}
         </div>
       )}
-      {total === 0 && before && <p className="border-t bg-muted/30 px-5 py-3 text-sm text-muted-foreground">{t('ui:coverage.buildsOn', { step: t(before.label) })}</p>}
+      {total === 0 && status !== 'DONE' && before && <p className="border-t bg-muted/30 px-5 py-3 text-sm text-muted-foreground">{t('ui:coverage.buildsOn', { step: t(before.label) })}</p>}
+      {step === 'treatment' && gaps.length > 0 && <p className="border-t bg-muted/30 px-5 py-3 text-sm text-muted-foreground">{t('ui:coverage.treatmentUnavailable')}</p>}
       {noItems && <div className="border-t"><EmptyProject /></div>}
       {tasks.map((task) => (
         <FindingList
@@ -128,7 +129,7 @@ function FindingList({ projectId, nameItems, icon: Icon, title, guide, count, en
         <span className="shrink-0 text-xs leading-5 text-muted-foreground tabular-nums">{t(`ui:coverage.${count}`, { count: entries.length })}</span>
       </div>
       <ul className="divide-y">
-        {shown.map(({ finding, item }) => <FindingRow key={`${finding.entity.id}/${finding.tab}`} projectId={projectId} finding={finding} item={nameItems ? item : undefined} />)}
+        {shown.map(({ finding, item }) => <FindingRow key={`${finding.entity.id}/${finding.tab}`} projectId={projectId} finding={finding} item={nameItems && finding.type !== 'items' ? item : undefined} />)}
       </ul>
       {shown.length < entries.length && (
         <div className="border-t px-3 py-1.5">

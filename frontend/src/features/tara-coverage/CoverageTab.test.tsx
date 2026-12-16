@@ -64,6 +64,8 @@ describe('coverage', () => {
 
     await user.click(step('Treatment'))
     expect(rows('Select treatment options').map((row) => row?.split(' ')[0])).toEqual(['TS-4', 'TS-7', 'TS-11'])
+    // The Treatment tab is a placeholder until #356.
+    expect(findings('Select treatment options').getByRole('link', { name: /^TS-4 / })).toHaveAttribute('href', `${page}/threat-scenarios/ts-04/risks`)
   })
 
   it('points out elements without a link in a step that is covered', async () => {
@@ -158,12 +160,46 @@ describe('coverage', () => {
     expect(findings('Items').getByRole('button', { name: 'Define the first item' })).toBeInTheDocument()
   })
 
+  it('asks for the cybersecurity properties of an asset before its damage scenario', async () => {
+    const api = createMockItemApi()
+    const { analysis } = api.content
+    api.content.analysis = async (projectId, id) => {
+      const item = await analysis(projectId, id)
+      return { ...item, assets: item.assets.map((asset) => asset.id === 'a-02' ? { ...asset, properties: [] } : asset) }
+    }
+    const { user } = renderApp(page, api)
+    await ready()
+
+    expect(step('Assets')).toHaveAttribute('aria-pressed', 'true')
+    expect(findings('Declare cybersecurity properties').getByRole('link', { name: /^AS-2 / })).toHaveAttribute('href', `${page}/assets/a-02`)
+    await user.click(step('Damage scenarios'))
+    expect(findings('Damage scenarios').queryByRole('link', { name: /^AS-2 / })).not.toBeInTheDocument()
+  })
+
+  it('has nothing to treat if all impacts are omitted', async () => {
+    const api = createMockItemApi()
+    const { analysis } = api.content
+    const omitted = (['SAFETY', 'FINANCIAL', 'OPERATIONAL', 'PRIVACY'] as const).map((category) => ({ id: category, impact_category: category, rating_value: 'OMITTED' as const }))
+    api.content.analysis = async (projectId, id) => {
+      const { assets: [asset], damageScenarios: [damage], threatScenarios: [threat], attackPaths: [path], ...item } = await analysis(projectId, id)
+      return {
+        ...item, assets: [asset], attackPaths: [{ ...path, rated: true }], damageScenarios: [{ ...damage, impactRatings: omitted }],
+        threatScenarios: [{ ...threat, decisions: [], risks: { ...threat.risks, riskValues: [], damageScenarios: threat.risks.damageScenarios.map((entry) => ({ ...entry, impactRatings: omitted })) } }],
+      }
+    }
+    const { user } = renderApp(page, api)
+    await ready()
+
+    await user.click(step('Treatment .* Not needed'))
+    expect(findings('Treatment').getByText('There is no risk to treat.')).toBeInTheDocument()
+  })
+
   it('shortens a long list until all entries are wanted', async () => {
     const api = createMockItemApi()
     const { analysis } = api.content
     api.content.analysis = async (projectId, id) => ({
       ...await analysis(projectId, id),
-      damageScenarios: [], assets: Array.from({ length: 9 }, (_, index) => ({ id: `a-${index}`, code: `AS-${index}`, name: 'Asset', properties: [] })),
+      damageScenarios: [], assets: Array.from({ length: 9 }, (_, index) => ({ id: `a-${index}`, code: `AS-${index}`, name: 'Asset', properties: ['I' as const] })),
     })
     const { user } = renderApp(page, api)
     await ready()

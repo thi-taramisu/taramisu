@@ -25,7 +25,10 @@ export function StepMark({ coverage: { step, status } }: { coverage: StepCoverag
 /** What is open in a step. Only open work stands out, most of all in the step to work on next. */
 export function StepState({ coverage: { status, total, covered }, next }: { coverage: StepCoverage; next: boolean }) {
   const { t } = useTranslation()
-  if (status !== 'OPEN') return <span className="shrink-0 px-2 text-xs text-muted-foreground">{t(status === 'DONE' ? 'ui:coverage.done' : 'ui:coverage.notStarted')}</span>
+  if (status !== 'OPEN') {
+    const text = status === 'NOT_STARTED' ? 'ui:coverage.notStarted' : total === 0 ? 'ui:coverage.notNeeded' : 'ui:coverage.done'
+    return <span className="shrink-0 px-2 text-xs text-muted-foreground">{t(text)}</span>
+  }
   return (
     <span className={cn('shrink-0 rounded-full border px-2 py-0.5 text-xs font-medium whitespace-nowrap tabular-nums', next ? 'border-primary bg-primary text-primary-foreground' : 'bg-background text-foreground')}>
       {t('ui:coverage.open', { count: total - covered })}

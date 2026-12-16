@@ -628,6 +628,11 @@
     "allDone": "Alle Schritte sind abgeschlossen.",
     "missing": "Fehlt:",
     "showAll": "Alle {{count, number}} anzeigen",
+    "buildsOn": "Noch keine offenen Aufgaben. Voraussetzung: {{step}}.",
+    "continue": "Weiter mit {{step}}",
+    "notNeeded": "Entfällt",
+    "noRisks": "Es gibt kein Risiko zu behandeln.",
+    "treatmentUnavailable": "Behandlungsoptionen lassen sich in der Anwendung noch nicht wählen. Die Einträge führen zu den betroffenen Risiken.",
     "tasks": {
       "define": {
         "title": "Item-Definitionen vervollständigen",
@@ -636,6 +641,10 @@
       "addAsset": {
         "title": "Assets identifizieren",
         "guide": "Welche Daten, Funktionen oder Komponenten des Items sind zu schützen, und welche Cybersecurity-Eigenschaften zählen dabei?"
+      },
+      "declareProperties": {
+        "title": "Cybersecurity-Eigenschaften festlegen",
+        "guide": "Müssen Vertraulichkeit, Integrität oder Verfügbarkeit des Assets geschützt werden?"
       },
       "addDamage": {
         "title": "Schadensszenarien ableiten",
@@ -666,8 +675,6 @@
         "guide": "Eine Verknüpfung zwischen Elementen fehlt oder passt nicht. Das hält den Schritt nicht offen."
       }
     },
-    "buildsOn": "Noch keine offenen Aufgaben. Voraussetzung: {{step}}.",
-    "continue": "Weiter mit {{step}}",
     "steps": {
       "items": {
         "task": "Systemgrenze, Funktionen und Betriebsumgebung festlegen",
@@ -676,7 +683,7 @@
       },
       "assets": {
         "task": "Assets und ihre Cybersecurity-Eigenschaften identifizieren",
-        "description": "Abgeschlossen, wenn für jedes Item mindestens ein Asset identifiziert ist.",
+        "description": "Abgeschlossen, wenn für jedes Item mindestens ein Asset identifiziert ist und jedes Asset mindestens eine Cybersecurity-Eigenschaft hat.",
         "explanation": "Assets sind die schützenswerten Objekte: Wird ihre Vertraulichkeit, Integrität oder Verfügbarkeit kompromittiert, kann Schaden entstehen."
       },
       "damages": {

@@ -16,7 +16,7 @@ const DEFINITION_FIELDS = [
 ] as const
 
 /** The work within the steps. */
-export type Task = 'define' | 'addAsset' | 'addDamage' | 'rateImpact' | 'addThreat' | 'addPath' | 'rateFeasibility' | 'decide'
+export type Task = 'define' | 'addAsset' | 'declareProperties' | 'addDamage' | 'rateImpact' | 'addThreat' | 'addPath' | 'rateFeasibility' | 'decide'
 
 /** An element the step is still missing for, or that needs a look although the step counts it as covered. */
 export interface Finding {
@@ -57,18 +57,27 @@ function stepsOf({ item, definition, assets, damageScenarios, threatScenarios, a
   const hasDamage = (asset: EntityRef) => propertiesWithDamage(asset.id).length > 0
   const atRisk = threatScenarios.flatMap((threat) => rateThreat(threat) ?? [])
   const linkedPaths = new Set(threatScenarios.flatMap(({ risks }) => risks.attackPaths.map((path) => path.id)))
+  // A damage scenario is linked to the properties of an asset, so an asset without any has to get them first [RQ-15-02].
+  const declared = assets.filter(({ properties }) => properties.length > 0)
   return {
     items: {
       total: 1,
       elements: 1,
       gaps: missingFields.length ? [{ task: 'define', type: 'items', entity: item, tab: '', detail: { kind: 'INCOMPLETE', fields: missingFields } }] : [],
     },
-    assets: { total: 1, elements: assets.length, gaps: assets.length ? [] : [finding('addAsset', 'items', 'assets')(item)] },
+    assets: {
+      total: 1 + assets.length,
+      elements: assets.length,
+      gaps: [
+        ...(assets.length ? [] : [finding('addAsset', 'items', 'assets')(item)]),
+        ...assets.filter((asset) => !declared.includes(asset)).map(finding('declareProperties', 'assets', '')),
+      ],
+    },
     damages: {
-      total: assets.length + damageScenarios.length,
+      total: declared.length + damageScenarios.length,
       elements: damageScenarios.length,
       gaps: [
-        ...assets.filter((asset) => !hasDamage(asset)).map(finding('addDamage', 'assets', 'relations')),
+        ...declared.filter((asset) => !hasDamage(asset)).map(finding('addDamage', 'assets', 'relations')),
         ...damageScenarios.flatMap((damage): Finding[] => {
           // Omitted categories are a justified decision [PM-15-07], so only those without any rating are open.
           const categories = IMPACT_CATEGORIES.map(({ value }) => value).filter((category) => !damage.impactRatings.some((rating) => rating.impact_category === category && rating.rating_value))
@@ -105,11 +114,11 @@ function stepsOf({ item, definition, assets, damageScenarios, threatScenarios, a
       ],
       hints: unassigned('attack-paths', attackPaths.filter((path) => !linkedPaths.has(path.id))),
     },
-    // Only a risk value can be treated.
+    // Only a risk value can be treated. Until decisions can be made on the Treatment tab (#356), the entries lead to the risks.
     treatment: {
       total: atRisk.length,
       gaps: atRisk.filter(isTreatmentOpen).map(({ threat, treatment }): Finding => ({
-        task: 'decide', type: 'threat-scenarios', entity: threat, tab: 'treatment', ...(treatment.options.length > 0 && { detail: { kind: 'PARTLY_OPEN' } }),
+        task: 'decide', type: 'threat-scenarios', entity: threat, tab: 'risks', ...(treatment.options.length > 0 && { detail: { kind: 'PARTLY_OPEN' } }),
       })),
     },
   }
@@ -131,7 +140,8 @@ export function coverageOf(project: ItemAnalysis[]): StepCoverage[] {
     const total = step === 'items' ? Math.max(1, needed) : needed
     const items = byItem.map(({ item, steps }) => ({ item, gaps: steps[step].gaps, hints: steps[step].hints ?? [] }))
     const covered = needed - sum(items.map(({ gaps }) => gaps.length))
-    const done = total > 0 && covered === total
+    // Without any risk value there is nothing to treat, e.g. if all impacts are omitted.
+    const done = covered === total && (total > 0 || (step === 'treatment' && !earlierOpen))
     const begun = covered > 0 || items.some(({ gaps }) => gaps.some(isBegun))
     const status = done ? 'DONE' : !begun && (earlierOpen || total === 0) ? 'NOT_STARTED' : 'OPEN'
     earlierOpen ||= !done
