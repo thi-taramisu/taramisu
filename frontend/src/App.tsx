@@ -70,7 +70,7 @@ const TAB_CONTENT: Partial<Record<`${EntityType}/${string}`, ReactNode>> = {
   'damage-scenarios/relations': <DamageScenarioRelationsTab />,
   'threat-scenarios/': <ThreatScenarioDefinitionTab />,
   'threat-scenarios/risks': <AvailableElementsOnly tab="risks" types={['damage-scenarios']}><ThreatScenarioRisksTab /></AvailableElementsOnly>,
-  'threat-scenarios/treatment': <ThreatScenarioTreatmentTab />,
+  'threat-scenarios/treatment': <AvailableElementsOnly tab="treatment" types={['damage-scenarios']}><ThreatScenarioTreatmentTab /></AvailableElementsOnly>,
   'threat-scenarios/relations': (
     <AvailableElementsOnly tab="relations" types={['damage-scenarios', 'attack-paths']}><ThreatScenarioRelationsTab /></AvailableElementsOnly>
   ),
