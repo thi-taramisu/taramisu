@@ -34,6 +34,7 @@ describe('sidebar tree', () => {
     renderApp(project, api)
 
     expect(await screen.findByText('The elements could not be loaded.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument()
   })
 
   it('shows the item without "Unassigned" when the item is gone meanwhile', async () => {
@@ -324,30 +325,6 @@ describe('item page', () => {
     expect(await screen.findByLabelText(/Boundary/)).toBeInTheDocument()
   })
 
-  it('shows the risks grouped per asset', async () => {
-    renderApp(`${project}/items/i-01/risks`)
-
-    const table = await screen.findByRole('table')
-    expect(within(table).getByRole('rowheader', { name: /AS-1 Headlamp on\/off command/ })).toBeInTheDocument()
-    expect(within(table).getAllByRole('link', { name: /TS-1 Spoofed headlamp command/ })[0]).toHaveAttribute(
-      'href',
-      `${project}/threat-scenarios/ts-01`,
-    )
-    expect(within(table).getAllByText('Risk 4').length).toBeGreaterThan(0)
-  })
-
-  it('shows an empty state for risks of a new item', async () => {
-    const { user } = renderApp(project)
-    const dialog = await openNewItemDialog(user)
-    await user.type(within(dialog).getByLabelText(/Name/), 'Empty item')
-    await user.click(within(dialog).getByRole('button', { name: 'Create & open' }))
-
-    await user.click(await screen.findByRole('link', { name: 'Risks' }))
-
-    expect(await screen.findByText(/No risks yet/)).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Assets (0)' })).toBeInTheDocument()
-  })
-
   it('keeps the review tab as a placeholder', async () => {
     renderApp(`${project}/items/i-01/review`)
 
@@ -453,14 +430,6 @@ describe('review findings', () => {
     expect(screen.getByRole('dialog')).toBeInTheDocument()
   })
 
-  it('shows an error instead of an empty table when the risks cannot be loaded', async () => {
-    const api = createMockItemApi()
-    api.content.risks = () => Promise.reject(new Error('network'))
-    renderApp(`${project}/items/i-01/risks`, api)
-
-    expect(await screen.findByRole('alert')).toHaveTextContent('could not be loaded')
-  })
-
   it('still shows the tree when the elements below one item cannot be loaded', async () => {
     const api = createMockItemApi()
     const extra = await api.items.create('headlamp', { name: 'Extra item', scope_type: 'ITEM' })
@@ -501,11 +470,11 @@ describe('project from the backend', () => {
     await waitFor(async () => expect(await api.items.list('battery-security')).toEqual([]))
   })
 
-  it('shows the assets of the item with scenario totals but no component, and Risks as a placeholder', async () => {
+  it('shows the assets of the item with scenario totals but no component', async () => {
     const api = createMockItemApi()
     const item = await api.items.create('battery-security', { name: 'Battery ECU', scope_type: 'ITEM' })
     await api.content.addAsset('battery-security', item.id, { name: 'Cell voltages', properties: ['I'] })
-    const { user } = renderApp(`${battery}/items/${item.id}/assets`, api)
+    renderApp(`${battery}/items/${item.id}/assets`, api)
 
     const section = within(await screen.findByRole('region', { name: 'Assets' }))
     const row = (await section.findByRole('link', { name: 'Cell voltages' })).closest('li')!
@@ -515,7 +484,5 @@ describe('project from the backend', () => {
     expect(within(row).queryByText('Component / interface')).not.toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Assets (1)' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Add asset' })).toBeInTheDocument()
-    await user.click(screen.getByRole('link', { name: 'Risks' }))
-    expect(await screen.findByText('Risks: not implemented yet')).toBeInTheDocument()
   })
 })

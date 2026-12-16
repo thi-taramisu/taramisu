@@ -10,6 +10,7 @@ import type { ItemApi, ItemContentService, ItemService } from './services/items'
 import { createDamageScenarioApi } from './damageScenarios'
 import { buildItemTree } from './itemTree'
 import type { ThreatScenarioService } from './services/threatScenarios'
+import { createItemAnalysis } from './itemAnalysis'
 import { createThreatLinks } from './threatLinks'
 import { createTreeCache } from './treeCache'
 import { createThreatScenarioApi } from './threatScenarios'
@@ -118,7 +119,17 @@ export function createItemApi(client: ApiClient, example: ItemApi, queryClient =
     })
   })
 
+  const realAnalysis = createItemAnalysis(client, {
+    getItem: items.get,
+    assets: realAssets,
+    damageScenarios: { list: damage.list, impactRatings: (projectId, id, itemId) => damage.service.impactRatings(projectId, id, itemId) },
+    threatScenarios: realThreats,
+    attackPaths,
+    links,
+  })
+
   const content: ItemContentService = {
+    analysis: (projectId, itemId) => (isExampleProject(projectId) ? example.content.analysis(projectId, itemId) : realAnalysis(projectId, itemId)),
     children: async (projectId, itemId) => {
       if (isExampleProject(projectId)) return example.content.children(projectId, itemId)
       return (await itemTree(projectId, itemId)).children

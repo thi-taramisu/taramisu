@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { createApiClient, type ApiClient } from './client'
 import { createItemApi } from './items'
 import { createSearchApi } from './search'
+import { telematicsItem } from './mocks/data/telematics'
 import { createMockItemApi } from './mocks/mockItemApi'
 import { createExampleProjectApi } from './mocks/mockProjectApi'
 import { createMockProjectExtras } from './mocks/mockProjectExtras'
@@ -45,7 +46,7 @@ export function ApiProvider({
   const { getAccessToken, recoverSession, status } = useAuth()
   const queryClient = useQueryClient()
   // Created once, so the mocked parts of the projects survive a new client.
-  const defaultMocks = useMemo(() => createMockItemApi(createExampleProjectApi()), [])
+  const defaultMocks = useMemo(() => createMockItemApi(createExampleProjectApi(), [telematicsItem()]), [])
   const projectMocks = useMemo(
     () => ({ extras: createMockProjectExtras(), example: defaultMocks.projects }),
     [defaultMocks],

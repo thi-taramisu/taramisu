@@ -165,13 +165,11 @@
   "refreshItemError": "The item could not be refreshed.",
   "loadRisksError": "The risks could not be loaded.",
   "loadingRisks": "Loading risks…",
-  "noRisks": "No risks yet. Risks appear once threat scenarios are linked to the item's assets and rated.",
-  "risksDescription": "One row per asset × damage scenario × threat scenario. Risk = highest value over the impact categories of that damage scenario.",
+  "noRisks": "No risks yet.",
   "property": "Property",
   "feasibility": "Attack feasibility",
   "risk": "Risk",
   "maxRisk": "Highest risk",
-  "noLinkedDamage": "no damage scenario linked",
   "notRated": "Not rated",
   "open": "Open",
   "noProperties": "No properties",
@@ -227,10 +225,7 @@
   "omitRequiresRationale": "A rationale is required to omit {{category}}.",
   "clearCategory": "Clear {{category}}",
   "categoryRationale": "{{category}} rationale",
-  "rowCount_one": "{{count, number}} row",
-  "rowCount_other": "{{count, number}} rows",
   "propertiesList": "Properties {{properties}}",
-  "via": "via {{path}}",
   "imageTypeError": "Only PNG, JPEG and WebP images are supported.",
   "imageSizeError": "Images can be at most {{size, number}} MB.",
   "signInError": "Authentication failed. Please sign in again.",
@@ -289,7 +284,6 @@
   "membersLoadError": "Could not load project members.",
   "exampleMembersHint": "Member management is available for backend projects.",
   "notImplemented": "{{title}}: not implemented yet",
-  "selectTreeElement": "Select an element in the tree",
   "graphView": "Graph view",
   "supportingFiles": "Supporting files",
   "supportingFilesHint": "sketches, architecture, interface lists · optional, never a substitute for the written definition",
@@ -299,18 +293,6 @@
   "loadingDiagram": "Loading item diagram…",
   "targetedRelation": "targeted",
   "viaDamageRelation": "via damage",
-  "feasibilityValues": {
-    "Very low": "Very low",
-    "Low": "Low",
-    "Medium": "Medium",
-    "High": "High"
-  },
-  "treatmentValues": {
-    "Reduce": "Reduce",
-    "Avoid": "Avoid",
-    "Share": "Share",
-    "Retain": "Retain"
-  },
   "createNamedRelatedElement": "Create \"{{name}}\" as new {{element}}…",
   "createdNextStepError": "{{code}} was created, but the next step failed. Please try again.",
   "removeLinkWithTargets": "The link and any threat scenario targets that depend on it are removed.",
@@ -447,7 +429,7 @@
   "in": "in",
   "notDeterminedYet": "Not determined yet",
   "max": "max.",
-  "noneOfTheTargetsOfThisThreatScenarioLeadsToThisDamageScenarioSoItsRiskValuesDoNotCountForTheThreatScenario": "None of the targets of this threat scenario leads to this damage scenario, so its risk values do not count for the threat scenario.",
+  "noTargetLeadsToThisDamageScenario": "None of the targets of this threat scenario leads to this damage scenario. Its risk values still count for the threat scenario.",
   "checkTheTargets": "Check the targets",
   "riskValuesPerImpactCategory": "Risk values per impact category",
   "impact": "impact",
@@ -605,5 +587,128 @@
     "deleteRatingDescription": "This removes the saved feasibility rating. The attack path stays.",
     "deleteRatingError": "The rating could not be deleted. Please try again.",
     "unsupportedSteps": "These steps were saved in a format this view cannot edit. They are kept unchanged when you save."
+  },
+  "riskSummary": {
+    "matrix": "Threat scenarios by impact and attack feasibility",
+    "field_one": "{{impact}}, {{feasibility}}: {{count, number}} threat scenario with risk {{risk}}",
+    "field_other": "{{impact}}, {{feasibility}}: {{count, number}} threat scenarios with risk {{risk}}",
+    "level_one": "Risk {{risk}}: {{count, number}} threat scenario",
+    "level_other": "Risk {{risk}}: {{count, number}} threat scenarios",
+    "notRated_one": "{{count, number}} not rated",
+    "notRated_other": "{{count, number}} not rated",
+    "showAll": "Show all",
+    "details": "Details",
+    "treatmentOpen": "Treatment open",
+    "canChange": "Risk can still change",
+    "unratedImpact": "is not rated yet for: {{categories}}.",
+    "untargetedDamage": "is not reached by any target of the threat scenario. Check the targets and the link.",
+    "partlyOpen": "Partly open"
+  },
+  "treatmentOptions": {
+    "AVOIDING": "Avoid",
+    "REDUCING": "Reduce",
+    "SHARING": "Share",
+    "RETAINING": "Retain"
+  },
+  "coverage": {
+    "notStarted": "Not started",
+    "noGaps": "This step has no open work.",
+    "hints_one": "{{step}}: {{count, number}} note",
+    "hints_other": "{{step}}: {{count, number}} notes",
+    "hintTitle_one": "{{count, number}} note",
+    "hintTitle_other": "{{count, number}} notes",
+    "unusedProperties": "No damage scenario: {{properties}}",
+    "untargeted": "Targets do not lead to {{damageScenarios}}",
+    "next": "Next step",
+    "highestRisk": "Highest risk",
+    "done": "Done",
+    "open_one": "{{count, number}} open",
+    "open_other": "{{count, number}} open",
+    "stepNumber": "Step {{number}} of {{total}}",
+    "allDone": "All steps are complete.",
+    "missing": "Missing:",
+    "showAll": "Show all {{count, number}}",
+    "buildsOn": "No open work yet. Prerequisite: {{step}}.",
+    "continue": "Continue with {{step}}",
+    "notNeeded": "Not needed",
+    "noRisks": "There is no risk to treat.",
+    "treatmentUnavailable": "Treatment options cannot be selected in the app yet. The entries lead to the risks they are about.",
+    "tasks": {
+      "define": {
+        "title": "Complete item definitions",
+        "guide": "Describe what belongs to the item, what it does and in which environment it operates."
+      },
+      "addAsset": {
+        "title": "Identify assets",
+        "guide": "Which data, functions or components of the item need protection, and which cybersecurity properties matter?"
+      },
+      "declareProperties": {
+        "title": "Declare cybersecurity properties",
+        "guide": "Which of confidentiality, integrity and availability must be protected for the asset?"
+      },
+      "addDamage": {
+        "title": "Derive damage scenarios",
+        "guide": "What adverse consequence follows if a cybersecurity property of the asset is compromised?"
+      },
+      "rateImpact": {
+        "title": "Rate the impact of damage scenarios",
+        "guide": "How severe are the safety, financial, operational and privacy consequences for road users?"
+      },
+      "addThreat": {
+        "title": "Derive threat scenarios",
+        "guide": "Which threat compromises the asset in a way that leads to this damage scenario?"
+      },
+      "addPath": {
+        "title": "Derive attack paths",
+        "guide": "Which sequence of attack steps realises the threat scenario?"
+      },
+      "rateFeasibility": {
+        "title": "Rate the feasibility of attack paths",
+        "guide": "How much effort does the attack take, e.g. in time, expertise and equipment?"
+      },
+      "decide": {
+        "title": "Select treatment options",
+        "guide": "Should the risk be avoided, reduced, shared or retained?"
+      },
+      "check": {
+        "title": "Review links",
+        "guide": "A link between elements is missing or inconsistent. This does not keep the step open."
+      }
+    },
+    "steps": {
+      "items": {
+        "task": "Define boundary, functions and operational environment",
+        "description": "Complete when the boundary, functions and operational environment of every item are documented.",
+        "explanation": "The item definition delimits the system under analysis and is the basis of the TARA."
+      },
+      "assets": {
+        "task": "Identify assets and their cybersecurity properties",
+        "description": "Complete when at least one asset is identified for every item and every asset has at least one cybersecurity property.",
+        "explanation": "Assets are the objects to protect: if their confidentiality, integrity or availability is compromised, damage can follow."
+      },
+      "damages": {
+        "task": "Identify damage scenarios and rate their impact",
+        "description": "Complete when every asset is linked to a damage scenario and the impact of every damage scenario is rated in all categories.",
+        "hint": "A cybersecurity property leads to no damage scenario, or a damage scenario is not assigned to an asset.",
+        "explanation": "A damage scenario describes the adverse consequence of a compromised cybersecurity property. The impact rating states how severe it is for road users."
+      },
+      "threats": {
+        "task": "Identify the threat scenarios behind each damage scenario",
+        "description": "Complete when every damage scenario is linked to at least one threat scenario.",
+        "hint": "A threat scenario is not assigned to a damage scenario, or its targets do not lead to the linked damage scenario.",
+        "explanation": "A threat scenario describes the potential cause that compromises a cybersecurity property and leads to a damage scenario."
+      },
+      "paths": {
+        "task": "Analyse attack paths and rate their feasibility",
+        "description": "Complete when every threat scenario is linked to an attack path and the feasibility of every attack path is rated.",
+        "hint": "An attack path is not assigned to a threat scenario.",
+        "explanation": "An attack path describes the deliberate actions that realise a threat scenario. The attack feasibility states how easily they can be carried out."
+      },
+      "treatment": {
+        "task": "Decide how to treat each risk",
+        "description": "Complete when a treatment option (avoid, reduce, share or retain) is selected for every risk value.",
+        "explanation": "Impact and attack feasibility determine the risk value. The treatment states how to deal with it."
+      }
+    }
   }
 }

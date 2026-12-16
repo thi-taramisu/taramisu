@@ -30,9 +30,10 @@ tabs. Relations between scenarios are many-to-many (see #43 and PR #29), so an e
 navigation branches do not define ownership.
 
 Assets, damage scenarios, threat scenarios and attack paths each belong to exactly one item through `item_definition_id`, as defined in
-the [data model](architecture/data-model.md) and `backend/db/schema.sql`. In the URL, `projectId` identifies the workspace and access-control
-scope; it does not replace that item ownership. The owning item and breadcrumb context come from entity data. Future API lookups must
-verify that the entity's owning item belongs to the requested project; the current mock routes do not implement authorization guards.
+the [data model](architecture/data-model.md) and `backend/db/schema.sql`. In the URL, `projectId` identifies the workspace and
+access-control scope; it does not replace that item ownership. The owning item and breadcrumb context come from entity data. Future API
+lookups must verify that the entity's owning item belongs to the requested project; the current mock routes do not implement authorization
+guards.
 
 ## Route table
 
@@ -44,10 +45,10 @@ verify that the entity's owning item belongs to the requested project; the curre
 | `/projects` | Project list | Project / Start | user |
 | `/projects/:projectId/settings` | Project settings, General | Project Settings (1) | user (planned: manage) |
 | `/projects/:projectId/settings/members` | Backend project settings, Members | Project Settings (2) | user (owners manage assignments, leaving returns to the project list if access ends) |
-| `/projects/:projectId` | Project workspace (header, element tree, empty content) | Add Items / Layout | user (planned: read) |
+| `/projects/:projectId` | Project workspace (header, element tree) with the project page: Coverage | Add Items / Layout | user (planned: read) |
+| `/projects/:projectId/risk-overview` | Project page: Risk Overview | Summary / Item Summary | user (planned: read) |
 | `/projects/:projectId/items/:itemId` | Item: Definition (form, supporting files, React Flow diagram) | Items / Item Definition | user (planned: read, edit needs write) |
 | `…/items/:itemId/assets` | Item: Assets relations list | Items / Item Assets | user (planned: read) |
-| `…/items/:itemId/risks` | Item: Risks | Summary / Item Summary | user (planned: read) |
 | `…/items/:itemId/review` | Item: Review | | user (planned: read) |
 | `/projects/:projectId/assets/:assetId` | Asset: Definition (incl. C / I / A) | Assets / Asset Definition | user (planned: read) |
 | `…/assets/:assetId/risks`, `…/relations` | Asset: Risks, Relations | Asset Relation, Asset Summary | user (planned: read) |
@@ -75,11 +76,47 @@ Projects (#248): the list, creating, renaming (Settings, General), archiving, re
 Favorites, owner and image are mocked in memory until they are connected (#375 favorites). Every project opens its workspace
 and has its own settings.
 
-Items (#250): projects from the backend show their items from `/api/v1/projects/{project_id}/item-definitions` in the tree. The Risks tab
-stays a placeholder; it is not part of #254. The Definition tab edits every field
-of the item: name, boundary, functions and operational environment (marked * as needed for a complete item definition), scope type,
-lifecycle phase, and the optional unstructured item definition [WP-09-01], cybersecurity specifications [WP-10-01] and architectural
-design. The example project (`headlamp`) keeps its mocked content.
+Project page (#494): the project is the top element of the tree, above the items, and the first step of all breadcrumbs. Its page is shown
+when a project is opened and has the subpages Coverage (the project URL itself) and Risk Overview. There is no graph of the whole project,
+so `?view=graph` only takes effect once an element is selected.
+
+Coverage leads through the TARA in five numbered steps along an upright bar, with the names and colours of the project list
+(`features/projects/stages.ts`): items, assets, damage scenarios, threat scenarios and attack paths. The impact ratings belong to the
+damage scenarios and the feasibility ratings to the attack paths. The treatment stands apart below them in a neutral colour, as the
+project list does not count it. The project list counts neither the fields of an item nor the ratings, so a step can be open here although
+its part of the bar is full there.
+
+The usual order, each step for all items before the next one, is only a suggestion: the first step with open work is selected and marked
+as the suggested next one, but every step can be opened at any time. Going back from an element returns to its step. Later steps without
+any progress are "Not started". In a project without items the first step offers to define one; Risk Overview offers the same.
+
+The card below lists the work of the selected step by task, e.g. "Derive damage scenarios" and "Rate the impact of damage scenarios", each
+entry with a link to the tab where it is done. The number of open entries is the one next to the step. Items are done once the fields
+marked * are filled in. An asset without a cybersecurity property is open work of the assets, as no damage scenario can be linked to it.
+The treatment entries lead to the risks until decisions can be made (#356); without any risk value the treatment is "Not needed". "Review
+links" lists what is not counted as open: unassigned elements, cybersecurity properties that lead to no damage scenario, and threat
+scenarios whose targets do not lead to a linked damage scenario. There is no overall percentage, as it is not agreed when a TARA is
+complete (#458).
+
+Risk Overview replaces the Risks tab of the items. It places every threat scenario in the risk matrix by its highest risk value, next to
+the number of threat scenarios per risk value; selecting a field or a value filters the list below. "Treatment open" narrows both to the
+threat scenarios without a treatment decision. The list has one row per threat scenario, grouped by item and sorted by risk, which opens
+the assets, the damage scenario and the decisive attack path behind the value. A warning sign marks a value that open work can still
+change (partial or unrated attack path, unrated impact category, a damage scenario that no target leads to); its tooltip and the opened
+row say why. Threat scenarios without a risk value are folded at the end of their item as "not rated". The values are those of the threat
+scenario's Risks tab and the backend: every linked damage scenario counts (see [risk calculation](architecture/risk-calculation.md)). A
+treatment is open until every risk value has a decision. A decision without a risk value leaves it partly open, as it may have lost its
+risk value and cannot be told from one for the whole threat scenario.
+
+Both subpages load the same analysis of each item (`content.analysis`, `frontend/src/api/itemAnalysis.ts`). In projects from the backend it
+reads the lists and links once per item, and the impact ratings, feasibility ratings, risks and treatment decisions with one request per
+element, so large projects take many requests until an endpoint returns them together. Decisions are only read; the Treatment tab of the
+threat scenario, where they are made, is still a placeholder (#356).
+
+Items (#250): projects from the backend show their items from `/api/v1/projects/{project_id}/item-definitions` in the tree. The Definition
+tab edits every field of the item: name, boundary, functions and operational environment (marked * as needed for a complete item
+definition), scope type, lifecycle phase, and the optional unstructured item definition [WP-09-01], cybersecurity specifications
+[WP-10-01] and architectural design. The example project (`headlamp`) keeps its mocked content.
 
 Assets (#251): projects from the backend create, show, edit and delete their assets through
 `/api/v1/item-definitions/{item_definition_id}/assets` and the C / I / A properties through its `cybersecurity-properties`. "+ New"
@@ -95,7 +132,7 @@ attack paths (`threat-damage-links`, `threat-attack-path-links`) and the Risks t
 (`/api/v1/threat-scenarios/{threat_scenario_id}/risks`, #413). The Treatment tab follows with #356. The threat scenario page has
 "Delete threat scenario", which returns to the item.
 
-Implemented with content: the item pages (#94): "+ New → Item" dialog, delete confirmation, and the Definition, Assets and Risks tabs.
+Implemented with content: the item pages (#94): "+ New → Item" dialog, delete confirmation, and the Definition and Assets tabs.
 The local graph prototype (#184) adds a relation view for every element via `?view=graph`, with
 `&graphMode=minimal` for compact node labels. Other unimplemented views render placeholders.
 Items come from the item API in `frontend/src/api/`: the backend's item routes, and for the example project an in-memory mock

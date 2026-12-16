@@ -40,6 +40,7 @@ src/
   features/relations/          # shared Relations tab parts: section with linked elements, "+ Add …" dialog, read-only section
   features/search/             # global Spotlight overlay, project/type filters and keyboard navigation
   features/project-settings/   # project settings sections
+  features/risk-overview/      # Risk Overview of the project page: risk matrix as a filter and the threat scenarios per item
   features/item-definition/    # Item definition diagram (React Flow example, headlamp system)
   test/setup.ts                # jest-dom matchers, browser API mocks for jsdom
   test/renderApp.tsx           # renders the app with fresh mock item and project APIs and query cache
@@ -51,7 +52,8 @@ e.g. `/projects/headlamp/items/i-01` for the item pages. The project list and th
 attack paths and the risks the backend calculates. The example project is served by the mock APIs, so its changes last until reload.
 The route concept is in [`docs/internal/frontend-routes.md`](../docs/internal/frontend-routes.md).
 
-The workspace `Filetree` takes a project ID and `TreeNode` entries. It uses shadcn/ui disclosure controls, keeps each occurrence of a shared
+The workspace `Filetree` takes the project's ID and name and `TreeNode` entries. The project is the top row, above the items, and links to
+the project page (`features/projects/ProjectPage.tsx`). The tree uses shadcn/ui disclosure controls, keeps each occurrence of a shared
 entity independently expandable, highlights the active entity on its subpages, and preserves URL query parameters (including graph view).
 Entries show the element name only; the code (e.g. `A-01`) stays in the accessible names of tree links and toggles, so screen readers
 can tell same-named elements apart. The element's page header shows its ID as `#` plus the number (e.g. `A-01` → `#01`) next to the type.

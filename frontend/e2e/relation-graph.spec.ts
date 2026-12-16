@@ -36,7 +36,7 @@ test('new mock damage scenarios appear in the graph after creation', async ({ pa
   await dialog.getByRole('button', { name: 'Create & open' }).click()
   await page.getByRole('button', { name: 'Graph', exact: true }).click()
   const graph = page.getByRole('region', { name: 'Relation graph' })
-  await expect(graph.getByRole('button', { name: /Damage scenario DS-2 Firmware disables lighting, Not rated/ })).toBeVisible()
+  await expect(graph.getByRole('button', { name: /Damage scenario DS-7 Firmware disables lighting, Not rated/ })).toBeVisible()
   await expect(graph.getByRole('button', { name: /Asset AS-2 Body control ECU firmware, Not rated/ })).toBeVisible()
 })
 

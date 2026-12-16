@@ -29,6 +29,7 @@ import {
   validateTitle,
   type StoredItem,
 } from './mockStore'
+import { createMockAnalysis } from './mockAnalysis'
 import { createMockAssetService } from './mockAssets'
 import { createMockAttackPathService } from './mockAttackPaths'
 import { summarizeMockProject } from './mockProjectSummary'
@@ -37,7 +38,7 @@ import { createMockThreatScenarioService } from './mockThreatScenarios'
 // MOCK: in-memory item API for tests and the example project, which the real item service (`../items.ts`)
 // serves from it.
 
-function seed(): Map<string, StoredItem> {
+function seed(moreItems: StoredItem[]): Map<string, StoredItem> {
   const [headlamp] = exampleProject.tree
   const entry = structuredClone({
     item: headlampItem,
@@ -54,8 +55,9 @@ function seed(): Map<string, StoredItem> {
     attackFeasibilityRatings: headlampAttackFeasibilityRatings,
     threatTargets: headlampThreatTargets,
     riskValues: [],
+    decisions: { 'ts-01': 'REDUCING' as const },
   })
-  return new Map([[headlampItem.id, entry]])
+  return new Map([entry, ...moreItems].map((stored) => [stored.item.id, stored]))
 }
 
 function validateName(name: string | undefined) {
@@ -102,15 +104,15 @@ function relationsOf(entry: StoredItem, damageScenarioId: string): DamageScenari
 
 /**
  * In-memory implementation of the item API, seeded with the headlamp example. Each call returns
- * copies, so callers cannot change the stored state by accident.
+ * copies, so callers cannot change the stored state by accident. `moreItems` are stored next to the headlamp item.
  */
-export function createMockItemApi(projects: ProjectService = createMockProjectApi()): ItemApi & {
+export function createMockItemApi(projects: ProjectService = createMockProjectApi(), moreItems: StoredItem[] = []): ItemApi & {
   projects: ProjectService
   search: SearchService
   /** Search over the stored elements with another project service, e.g. the real one. */
   searchWith: (projects: ProjectService) => SearchService
 } {
-  const db = seed()
+  const db = seed(moreItems)
   // Last item number per project, from the seeded items on.
   const lastItemNumber = new Map<string, number>()
   for (const { item } of db.values()) {
@@ -131,6 +133,8 @@ export function createMockItemApi(projects: ProjectService = createMockProjectAp
     }
     throw new ApiError(404, 'Damage scenario not found.')
   }
+
+  const threatService = createMockThreatScenarioService(db)
 
   const documents = (): SearchDocument[] => [...db.values()].flatMap((entry) => {
     const { item, assets, damageScenarios, threatScenarios, attackPaths } = entry
@@ -197,6 +201,7 @@ export function createMockItemApi(projects: ProjectService = createMockProjectAp
             attackFeasibilityRatings: [],
             threatTargets: [],
             riskValues: [],
+            decisions: {},
           })
           return item
         }),
@@ -253,6 +258,7 @@ export function createMockItemApi(projects: ProjectService = createMockProjectAp
       threatScenarios: (projectId, itemId) => run(() => find(projectId, itemId).threatScenarios.map(titleRef)),
       damageScenarios: (projectId, itemId) => run(() => find(projectId, itemId).damageScenarios.map(titleRef)),
       attackPaths: (projectId, itemId) => run(() => find(projectId, itemId).attackPaths.map(titleRef)),
+      analysis: createMockAnalysis(db, threatService),
     },
     damageScenarios: {
       create: (projectId, body) =>
@@ -365,7 +371,7 @@ export function createMockItemApi(projects: ProjectService = createMockProjectAp
         }),
     },
     assets: createMockAssetService(db),
-    threatScenarios: createMockThreatScenarioService(db),
+    threatScenarios: threatService,
     attackPaths: createMockAttackPathService(db),
   }
 }
