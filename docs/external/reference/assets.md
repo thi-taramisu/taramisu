@@ -1,7 +1,10 @@
 ---
 title: Assets
-sidebar_position: 5
+sidebar_position: 4
 ---
+
+Look up what each field of an asset means and how to choose its cybersecurity properties. To create an asset, see
+[Identify assets](../user-guide/identify-assets.md).
 
 <!-- guidance: asset -->
 
@@ -12,7 +15,7 @@ It matters for the assessment because harm can follow if someone reads it, chang
 
 The item is the whole system that you assess. Assets are the individual things of value that belong to it.
 
-To find assets, go through the item definition and ask for each function and interface:
+To find assets, go through the [item definition](item-definition.md) and ask for each function and interface:
 
 - Which data or commands does it depend on?
 - Which software and keys does it use?
@@ -21,17 +24,6 @@ To find assets, go through the item definition and ask for each function and int
 **Example.** The "Headlamp system" is the item. Its assets include the "Headlamp on/off command" and the "Body control ECU firmware".
 
 **Reference.** ISO/SAE 21434:2021, clause 15.3 (asset identification, RQ-15-02).
-
-## Create and complete an asset
-
-You need an item first. See [Item definition](item-definition.md).
-
-1. Select **New → Asset**, or add the asset on the **Assets** tab of the item.
-2. Enter a name, check the item it belongs to and tick the cybersecurity properties you already know.
-3. Select **Create & open**.
-4. Complete the fields on the **Definition** tab and select **Save**.
-
-Only the name is required. If Taramisu shows **Similar existing**, check whether the asset is already there before you create it again.
 
 <!-- guidance: asset.name -->
 
@@ -44,6 +36,9 @@ two parts need different protection, create two assets.
 
 **Example.** "Headlamp on/off command". "CAN bus" is too broad because it carries many different messages. "Manipulated headlamp" describes
 a consequence, not an asset.
+
+Only the name is required. If Taramisu shows **Similar existing:** while you enter it, check whether the asset is already there before you
+create it again.
 
 <!-- guidance: asset.identification-source -->
 
@@ -126,30 +121,7 @@ headlamps stay off, and the car cannot be driven at night.
 
 ## How the properties are used later
 
-Ticking a property does not create a damage scenario. It makes the property available for the next steps:
-
-1. **Asset:** tick the property on the **Definition** tab and save.
-2. **Damage scenario:** on the asset's **Relations** tab, select **Add damage scenario**. A new link starts with all properties of the
-   asset. Use the **C**, **I** and **A** buttons to keep only those whose loss leads to this damage. At least one must stay selected.
-3. **Threat scenario:** once a threat scenario is linked to that damage scenario, it can target the linked property of the asset.
+Ticking a property does not create a damage scenario. It makes the property available for the next steps: you can link it to a damage
+scenario on the **Relations** tab of the asset, and a threat scenario that leads to this damage scenario can then target it.
 
 You cannot untick a property while it leads to a damage scenario. Remove the link on the **Relations** tab first.
-
-## Complete example
-
-| Field | Entry |
-| --- | --- |
-| Name | Headlamp on/off command |
-| Identification source | Item definition |
-| Description | Request from the body control ECU to the power switch actuator that switches the low beam on or off. |
-| Confidentiality | Not ticked |
-| Integrity | Ticked: a forged command switches the headlamps off while driving. |
-| Availability | Ticked: a blocked command leaves the headlamps off when the driver wants to set off. |
-
-The properties can lead to different damage scenarios:
-
-- **"Headlamp turns off while driving at night"** is linked with integrity only. A forged command is needed to switch the headlamps off.
-- **"Vehicle cannot be driven at night"** is linked with integrity and availability. A forged command and a blocked command can both keep
-  the headlamps off while the car is parked.
-
-The references on this page follow the same rules as those for the [item definition](item-definition.md#about-the-references).

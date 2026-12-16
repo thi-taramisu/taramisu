@@ -171,8 +171,8 @@ guidance.
 
 Related topics:
 
-- [Item definition](item-definition.md)
-- [Assets](assets.md)
+- [Define an item](define-item.md)
+- [Identify assets](identify-assets.md)
 - [Sharing](sharing.md)
 - [Import and export](import-export.md)
 - [TARA context](../concepts/tara.md)

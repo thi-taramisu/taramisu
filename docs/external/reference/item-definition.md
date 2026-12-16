@@ -1,7 +1,10 @@
 ---
 title: Item definition
-sidebar_position: 4
+sidebar_position: 3
 ---
+
+Look up what each field of an item definition means and how to fill it in. To create an item, see
+[Define an item](../user-guide/define-item.md).
 
 <!-- guidance: item -->
 
@@ -17,14 +20,10 @@ Write it so that a colleague who does not know the system can tell whether a giv
 **Reference.** ISO/SAE 21434:2021, clause 9.3 (item definition, WP-09-01). It is the starting point for identifying assets and threat
 scenarios in clause 15.
 
-## Create and complete an item
+## Required fields
 
-1. Open a project and select **New → Item**.
-2. Enter a name, choose the scope type and lifecycle phase, and select **Create & open**.
-3. Fill in the fields on the **Definition** tab and select **Save**.
-
-You can save a draft as soon as it has a name. The other fields marked with * are needed for a complete item definition; fill them in
-before you rely on the results of the assessment.
+Only the name is needed to save a draft. The other fields marked * are needed for a complete item definition; fill them in before you rely
+on the results of the assessment.
 
 <!-- guidance: item.name -->
 
@@ -42,14 +41,15 @@ Use a short name for the system itself. Leave out the project name, version numb
 
 Are you assessing a function of the vehicle or one part that is developed separately?
 
-- **Item:** one or more components that together provide a function at vehicle level. The assessment builds on the item definition.
-- **Component:** a single part that can be separated from the rest, such as one ECU or its software. The assessment builds on the
-  cybersecurity specifications for that part.
+- **Item (item definition, WP-09-01):** one or more components that together provide a function at vehicle level. The assessment
+  builds on the item definition.
+- **Component (cybersecurity specification, WP-10-01):** a single part that can be separated from the rest, such as one ECU or its
+  software. The assessment builds on the cybersecurity specifications for that part.
 
-If you can describe what the driver or another road user notices when it works, **Item** is usually the right choice.
+If you can describe what the driver or another road user notices when it works, the item scope is usually the right choice.
 
-**Example.** A vehicle manufacturer assesses the complete headlamp system as an **Item**. A supplier that only develops the body control
-ECU assesses that ECU as a **Component**.
+**Example.** A vehicle manufacturer assesses the complete headlamp system as an item. A supplier that only develops the body control
+ECU assesses that ECU as a component.
 
 **Reference.** ISO/SAE 21434:2021, WP-09-01 for items and WP-10-01 for components.
 
@@ -134,7 +134,7 @@ from the navigation ECU; this is not confirmed yet.
 
 <!-- guidance: item.unstructured-definition -->
 
-## Item definition (unstructured)
+## Item definition (unstructured, WP-09-01)
 
 Do you already have an item definition in another document?
 
@@ -147,11 +147,11 @@ not copy anything between this field and the others. Leave the field empty if yo
 
 <!-- guidance: item.cybersecurity-specifications -->
 
-## Cybersecurity specifications
+## Cybersecurity specifications (WP-10-01)
 
 Which cybersecurity requirements or controls are already specified for the item or component?
 
-Summarise them or name the document and its version. This field is optional, but it matters most for the scope type **Component** and for
+Summarise them or name the document and its version. This field is optional, but it matters most if you assess a component and for
 assessments during product development. It helps you avoid rating an attack without considering the controls that are already planned.
 
 **Example.** "Headlamp commands on the CAN bus carry a message authentication code (headlamp security specification, version 1.2)."
@@ -182,10 +182,3 @@ Before you continue, check that:
 - every connection between inside and outside is listed as a crossing interface;
 - the functions describe effects on the vehicle and not the implementation;
 - open assumptions are marked as such.
-
-Next, identify the [assets](assets.md) of the item.
-
-## About the references
-
-The references name the part of ISO/SAE 21434:2021 that a field relates to. The explanations are written in our own words and do not
-replace the standard. Filling in every field does not prove conformity. See also the [TARA context](../concepts/tara.md).
