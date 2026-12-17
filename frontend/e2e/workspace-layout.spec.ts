@@ -16,6 +16,31 @@ test.describe('Workspace layout', () => {
     expect(documentHeight).toBe(windowHeight)
     expect(contentScrolls).toBe(true)
   })
+
+  test('scrolls the sidebar content above its footer and not behind it', async ({ page }) => {
+    await page.setViewportSize({ width: 1300, height: 500 })
+    await page.goto('/projects/headlamp')
+    const settings = page.locator('#main-sidebar').getByRole('link', { name: 'Settings' })
+    await expect(settings).toBeInViewport({ ratio: 1 })
+
+    const { scrollers, containsFooter, scrollerBottom, footerTop } = await settings.evaluate((link) => {
+      const nav = link.closest('nav')!
+      const view = link.ownerDocument.defaultView!
+      const scrolling = [nav, ...nav.querySelectorAll('*')].filter((element) =>
+        ['auto', 'scroll'].includes(view.getComputedStyle(element).overflowY) && element.scrollHeight > element.clientHeight)
+      return {
+        scrollers: scrolling.length,
+        containsFooter: scrolling.some((element) => element.contains(link)),
+        scrollerBottom: scrolling[0]?.getBoundingClientRect().bottom ?? 0,
+        footerTop: link.getBoundingClientRect().top,
+      }
+    })
+
+    // One scroll area for the long tree, which ends where the footer starts.
+    expect(scrollers).toBe(1)
+    expect(containsFooter).toBe(false)
+    expect(scrollerBottom).toBeLessThanOrEqual(footerTop)
+  })
 })
 
 test('keeps global search and account actions accessible across project routes on a narrow screen', async ({ page }) => {
