@@ -260,10 +260,11 @@ export function useDamageScenario(projectId: string, damageScenarioId: string) {
   })
 }
 
-export function useImpactRatings(projectId: string, damageScenarioId: string) {
+export function useImpactRatings(projectId: string, damageScenarioId: string, { enabled = true } = {}) {
   const itemId = useDamageItemId(projectId, damageScenarioId)
   const api = useApi()
   return useQuery({
+    enabled,
     queryKey: keys.impactRatings(projectId, damageScenarioId),
     queryFn: () => api.damageScenarios.impactRatings(projectId, damageScenarioId, itemId),
   })
