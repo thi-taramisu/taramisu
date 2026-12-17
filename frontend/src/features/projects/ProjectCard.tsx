@@ -54,7 +54,7 @@ export function ProjectCard({ project, grid, now, favoritePending, onFavorite, o
   const opener = useRef<HTMLButtonElement>(null)
   const identity = (
     <>
-      <ProjectImage projectId={project.id} image={project.image} className="size-9 rounded-lg" />
+      <ProjectImage projectId={project.id} className="size-9 rounded-lg" />
       <Link
         to={`/projects/${project.id}`}
         className="min-w-0 flex-1 after:absolute after:inset-0 after:z-1 focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-ring"
@@ -167,11 +167,11 @@ export function ArchivedProjectRow({ project, onRestore }: { project: Project; o
   const { t } = useTranslation()
   return (
     <Card className="flex-row flex-wrap items-center gap-3 border px-4 py-2.5 shadow-xs ring-0">
-      <ProjectImage projectId={project.id} image={project.image} className="size-9 rounded-lg" />
+      <ProjectImage projectId={project.id} className="size-9 rounded-lg" />
       <div className="min-w-0 flex-[1_1_10rem] wrap-anywhere">
         <CardTitle className="text-sm font-semibold">{project.name}</CardTitle>
         <CardDescription className="text-[13px]">
-          {[project.description, project.owner].filter(Boolean).join(' · ')}
+          {project.description}
         </CardDescription>
       </div>
       <Button type="button" variant="outline" onClick={onRestore}

@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { ApiError } from '../../api/errors'
 import type { Project } from '../../api/models/project'
 import { createMockProjectApi } from './mockProjectApi'
@@ -10,7 +10,6 @@ const owned: Project = {
   role: 'OWNER',
   favorite: true,
   archived: false,
-  owner: 'Demo User',
   updatedAt: '2026-11-01',
 }
 const shared: Project = { ...owned, id: 'shared', name: 'Shared', role: 'EDITOR' }
@@ -23,10 +22,6 @@ function rejection(promise: Promise<unknown>) {
 }
 
 describe('createMockProjectApi', () => {
-  afterEach(() => {
-    vi.restoreAllMocks()
-  })
-
   it('archives and restores a project and keeps its favorite status', async () => {
     const api = createMockProjectApi([owned])
 
@@ -77,18 +72,6 @@ describe('createMockProjectApi', () => {
     expect(await rejection(api.update('owned', { name: '  ', description: '' }))).toBe(422)
     expect(await rejection(api.update('shared', { name: 'Shared', description: '' }))).toBe(403)
     expect(await rejection(api.update('missing', { name: 'Missing', description: '' }))).toBe(404)
-  })
-
-  it('releases the image URL of a deleted project', async () => {
-    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:image')
-    const revoke = vi.spyOn(URL, 'revokeObjectURL')
-    const api = createMockProjectApi([])
-
-    const project = await api.create({ name: 'With image', image: new File(['x'], 'a.png', { type: 'image/png' }) })
-    expect(project.image).toBe('blob:image')
-
-    await api.delete(project.id)
-    expect(revoke).toHaveBeenCalledWith('blob:image')
   })
 
   it('returns copies, so callers cannot change the stored projects', async () => {

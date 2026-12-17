@@ -36,18 +36,15 @@ export function createMockProjectApi(seed: Project[] = mockProjects): ProjectSer
   return {
     list: () => run(() => [...db.values()]),
     get: (projectId) => run(() => find(projectId)),
-    create: ({ name, description = '', image }) =>
+    create: ({ name, description = '' }) =>
       run(() => {
         const project: Project = {
           id: crypto.randomUUID(),
           name: validateName(name),
           description,
           role: 'OWNER',
-          // The mock owns the object URL and releases it when the project is deleted.
-          image: image ? URL.createObjectURL(image) : undefined,
           favorite: false,
           archived: false,
-          owner: 'Demo User',
           updatedAt: new Date().toISOString(),
         }
         db.set(project.id, project)
@@ -79,8 +76,7 @@ export function createMockProjectApi(seed: Project[] = mockProjects): ProjectSer
       }),
     delete: (projectId) =>
       run(() => {
-        const project = findOwned(projectId)
-        if (project.image?.startsWith('blob:')) URL.revokeObjectURL(project.image)
+        findOwned(projectId)
         db.delete(projectId)
       }),
   }

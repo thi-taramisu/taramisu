@@ -7,14 +7,11 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
-import { generatedProjectImage } from '../projects/projectImageSource'
 import { ApiError, isNotFound } from '../../api/errors'
 import { isVersionConflict } from '../../api/versions'
 import type { Project } from '../../api/models/project'
 import { resetFailed, useProject, useProjectAccess, useUpdateProject } from '../../api/queries/projects'
-import { ProjectImageInput } from './ProjectImageInput'
 import { ExportProjectFile } from '../projects/ExportProjectFile'
-import { isExampleProject } from '@/test/mocks/data/headlamp'
 import { ProjectLifecycleSettings } from './ProjectLifecycleSettings'
 
 /** Translation key of the message for a failed save. */
@@ -24,7 +21,7 @@ function saveError(error: unknown) {
   return 'ui:theProjectCouldNotBeSavedPleaseTryAgain'
 }
 
-/** Name, description and image; Save sends name and description, the image is not uploaded yet (#231). */
+/** Name and description are edited separately from project lifecycle actions. */
 function DetailsForm({ project }: { project: Project }) {
   const { t } = useTranslation()
   // The backend lets only owners change the project settings (`update-tara-project`).
@@ -62,7 +59,7 @@ function DetailsForm({ project }: { project: Project }) {
       {/* Archived projects and members other than owners see the details disabled and no Save. */}
       <fieldset disabled={!canEdit} className="contents">
         <div className="grid gap-2">
-          <Label htmlFor="project-name">{t('ui:name')}</Label>
+          <Label htmlFor="project-name" required>{t('ui:name')}</Label>
           {/* The pattern also rejects names that only contain spaces. */}
           <Input id="project-name" name="name" defaultValue={project.name} required pattern=".*\S.*" />
         </div>
@@ -70,7 +67,6 @@ function DetailsForm({ project }: { project: Project }) {
           <Label htmlFor="project-description">{t('ui:description')}</Label>
           <Textarea id="project-description" name="description" defaultValue={project.description} className="min-h-32" />
         </div>
-        <ProjectImageInput defaultValue={project.image ?? null} generatedImage={generatedProjectImage(project.id)} />
       </fieldset>
       {updateProject.isError && (
         <p role="alert" className="text-sm text-destructive">
@@ -111,7 +107,7 @@ export function GeneralSettings() {
           archived state: archiving and unarchiving raise the version, and the read-only form has no draft to keep. */}
       {project.data && <DetailsForm key={`${project.data.id}:${project.data.archived}`} project={project.data} />}
       {/* Outside the form, so its buttons do not submit it. */}
-      {project.data && !isExampleProject(projectId) && <ExportProjectFile key={`backup-${projectId}`} project={project.data} />}
+      {project.data && <ExportProjectFile key={`backup-${projectId}`} project={project.data} />}
       <ProjectLifecycleSettings projectId={projectId} />
     </div>
   )
