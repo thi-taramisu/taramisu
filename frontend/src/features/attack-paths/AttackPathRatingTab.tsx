@@ -179,11 +179,8 @@ function RatingForm({ projectId, attackPathId, rating }: { projectId: string; at
             </AlertDialogContent>
           </AlertDialog>
         )}
-      >
-        {update.isError && (
-          <p role="alert" className="text-sm text-destructive">{t(isVersionConflict(update.error) ? 'ui:attackPathApi.conflict' : 'ui:theRatingCouldNotBeSavedPleaseTryAgain')}</p>
-        )}
-      </WorkspaceFormActions>
+        saveError={update.isError ? t(isVersionConflict(update.error) ? 'ui:attackPathApi.conflict' : 'ui:theRatingCouldNotBeSavedPleaseTryAgain') : undefined}
+      />
     </form>
   )
 }

@@ -228,6 +228,22 @@ describe('item page', () => {
     expect((await api.items.get('headlamp', 'i-01')).name).toBe('Headlamp system v2')
   })
 
+  it('focuses a save conflict after submitting from the header and preserves the draft', async () => {
+    const api = createMockItemApi()
+    api.items.update = async () => { throw new ApiError(412, 'Conflict') }
+    const { user } = renderApp(`${project}/items/i-01`, api)
+
+    const name = await screen.findByRole('textbox', { name: 'Name' })
+    await user.type(name, ' draft')
+    await user.click(screen.getByRole('button', { name: 'Save changes' }))
+
+    const error = await screen.findByRole('alert')
+    expect(error).toHaveTextContent(/record has changed/i)
+    await waitFor(() => expect(error).toHaveFocus())
+    expect(name).toHaveValue('Headlamp system draft')
+    expect(screen.getByRole('button', { name: 'Next: Assets' })).toBeDisabled()
+  })
+
   it('shows the type label and name in the header', async () => {
     renderApp(`${project}/items/i-01`)
 

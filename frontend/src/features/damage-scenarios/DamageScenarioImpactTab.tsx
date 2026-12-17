@@ -175,11 +175,8 @@ function ImpactForm({ projectId, damageScenarioId, ratings }: { projectId: strin
           disabledReason: rated ? undefined : t('ui:rateImpactToContinue'),
         }}
         hint={rated ? t('ui:damageThreatNextHint') : undefined}
-      >
-        {update.isError && (
-          <p role="alert" className="text-sm text-destructive">{t(isVersionConflict(update.error) ? 'ui:concurrentChange' : 'ui:partialRatingsError')}</p>
-        )}
-      </WorkspaceFormActions>
+        saveError={update.isError ? t(isVersionConflict(update.error) ? 'ui:concurrentChange' : 'ui:partialRatingsError') : undefined}
+      />
     </form>
   )
 }

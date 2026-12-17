@@ -1,4 +1,4 @@
-import { useId, type ReactNode } from 'react'
+import { useEffect, useId, useRef, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { ArrowRight, Check, LoaderCircle } from 'lucide-react'
 import { Link, useLocation, useOutletContext } from 'react-router-dom'
@@ -21,7 +21,10 @@ interface SaveControl {
   readOnly: boolean
 }
 
-function SaveButton({ formId, dirty, saving, persisted, disabledReason, readOnly, inHeader = false }: SaveControl & { inHeader?: boolean }) {
+function SaveButton({ formId, dirty, saving, persisted, disabledReason, readOnly, onClick, inHeader = false }: SaveControl & {
+  onClick: () => void
+  inHeader?: boolean
+}) {
   const { t } = useTranslation()
   const reasonId = useId()
   const unchanged = !dirty && !saving && !disabledReason
@@ -35,6 +38,7 @@ function SaveButton({ formId, dirty, saving, persisted, disabledReason, readOnly
       <Button
         type="submit"
         form={formId}
+        onClick={onClick}
         size={inHeader ? 'sm' : 'default'}
         variant={dirty && !disabledReason ? 'default' : 'outline'}
         disabled={!dirty || saving || !!disabledReason}
@@ -53,7 +57,7 @@ function SaveButton({ formId, dirty, saving, persisted, disabledReason, readOnly
 }
 
 /** Both Save controls submit the same form. Next uses persisted data. */
-export function WorkspaceFormActions({ formId, access, dirty, saving, persisted = true, busyReason, next, hint, trailing, children }: {
+export function WorkspaceFormActions({ formId, access, dirty, saving, persisted = true, busyReason, next, hint, trailing, saveError }: {
   formId: string
   access: ReturnType<typeof useProjectAccess>
   dirty: boolean
@@ -64,13 +68,22 @@ export function WorkspaceFormActions({ formId, access, dirty, saving, persisted 
   next?: NextAction
   hint?: string
   trailing?: ReactNode
-  children?: ReactNode
+  saveError?: string
 }) {
   const { t } = useTranslation()
   const { search } = useLocation()
   const { canEdit, archived } = access
   const header = useOutletContext<HTMLDivElement | null>()
   const reasonId = useId()
+  const headerSubmission = useRef(false)
+  const errorMessage = useRef<HTMLParagraphElement>(null)
+  useEffect(() => {
+    if (!saving && saveError && headerSubmission.current) {
+      headerSubmission.current = false
+      errorMessage.current?.focus()
+    }
+  }, [saveError, saving])
+
   const disabledReason = canEdit ? busyReason : t(archived ? 'ui:unarchiveToSave' : 'ui:projectEditPermissionRequired')
   const save = { formId, dirty, saving, persisted, disabledReason, readOnly: !canEdit }
   const nextLabel = next && t('ui:nextWorkspaceAction', { action: next.label })
@@ -80,10 +93,10 @@ export function WorkspaceFormActions({ formId, access, dirty, saving, persisted 
 
   return (
     <>
-      {header && createPortal(<SaveButton {...save} inHeader />, header)}
+      {header && createPortal(<SaveButton {...save} inHeader onClick={() => { headerSubmission.current = true }} />, header)}
       <div className="grid gap-2 border-t pt-3">
         <div className="flex flex-wrap items-center gap-2">
-          <SaveButton {...save} />
+          <SaveButton {...save} onClick={() => { headerSubmission.current = false }} />
           {next && (nextReason ? (
             <Button type="button" variant="outline" aria-describedby={reasonId} disabled>
               {nextLabel}<ArrowRight aria-hidden="true" />
@@ -97,7 +110,7 @@ export function WorkspaceFormActions({ formId, access, dirty, saving, persisted 
         </div>
         {disabledReason && <p id={message === disabledReason ? reasonId : undefined} className="text-xs text-muted-foreground">{disabledReason}</p>}
         {message && message !== disabledReason && <p id={reasonId} className="text-xs text-muted-foreground">{message}</p>}
-        {children}
+        {saveError && <p ref={errorMessage} role="alert" tabIndex={-1} className="scroll-m-3 text-sm text-destructive">{saveError}</p>}
       </div>
     </>
   )

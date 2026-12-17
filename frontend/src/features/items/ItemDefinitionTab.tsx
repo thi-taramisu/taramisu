@@ -205,13 +205,8 @@ function DefinitionForm({ item }: { item: ItemDefinition }) {
           saving={update.isPending}
           next={{ path: `${entityPath(item.tara_project_id, 'items', item.id)}/assets`, label: t('navigation.tabs.assets') }}
           hint={assets?.length === 0 ? t('ui:addFirstAssetHint') : undefined}
-        >
-          {update.isError && (
-            <p role="alert" className="text-sm text-destructive">
-              {t(isVersionConflict(update.error) ? 'ui:recordVersionConflict' : 'ui:saveItemError')}
-            </p>
-          )}
-        </WorkspaceFormActions>
+          saveError={update.isError ? t(isVersionConflict(update.error) ? 'ui:recordVersionConflict' : 'ui:saveItemError') : undefined}
+        />
       </form>
     </div>
   )

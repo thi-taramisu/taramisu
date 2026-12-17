@@ -135,11 +135,8 @@ function DefinitionForm({ projectId, scenario }: { projectId: string; scenario: 
           disabledReason: ratings.isPending ? t('ui:loadingImpact') : undefined,
         }}
         hint={rated ? t('ui:damageThreatNextHint') : undefined}
-      >
-        {update.isError && (
-          <p role="alert" className="text-sm text-destructive">{t(isVersionConflict(update.error) ? 'ui:concurrentChange' : 'ui:saveDamageError')}</p>
-        )}
-      </WorkspaceFormActions>
+        saveError={update.isError ? t(isVersionConflict(update.error) ? 'ui:concurrentChange' : 'ui:saveDamageError') : undefined}
+      />
     </form>
   )
 }

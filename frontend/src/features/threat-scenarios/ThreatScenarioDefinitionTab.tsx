@@ -234,17 +234,17 @@ function DefinitionForm({ projectId, scenario, relations, withTargets }: {
           />
         )}
       </fieldset>
-      <WorkspaceFormActions formId={id} access={{ canEdit, archived }} dirty={dirty} saving={status === 'pending'}>
-        {status === 'fields-failed' && (
-          <p role="alert" className="text-sm text-destructive">
-            {t(isVersionConflict(updateScenario.error) ? 'ui:recordVersionConflict' : 'ui:saveThreatError')}
-          </p>
-        )}
-        {status === 'targets-failed' && (
-          <p role="alert" className="text-sm text-destructive">
-            {t(fieldsSaved ? 'ui:fieldsSavedTargetsError' : 'ui:saveTargetsError')} </p>
-        )}
-      </WorkspaceFormActions>
+      <WorkspaceFormActions
+        formId={id}
+        access={{ canEdit, archived }}
+        dirty={dirty}
+        saving={status === 'pending'}
+        saveError={status === 'fields-failed'
+          ? t(isVersionConflict(updateScenario.error) ? 'ui:recordVersionConflict' : 'ui:saveThreatError')
+          : status === 'targets-failed'
+            ? t(fieldsSaved ? 'ui:fieldsSavedTargetsError' : 'ui:saveTargetsError')
+            : undefined}
+      />
     </form>
   )
 }

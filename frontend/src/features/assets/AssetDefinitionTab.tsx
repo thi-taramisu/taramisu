@@ -196,17 +196,12 @@ function DefinitionForm({ projectId, asset, relations }: { projectId: string; as
           disabledReason: hasProperties ? undefined : t('ui:assetPropertyNextHint'),
         } : undefined}
         hint={hasProperties && !hasDamageScenarios ? t('ui:assetDamageNextHint') : undefined}
-      >
-        {update.isError && (
-          <p role="alert" className="text-sm text-destructive">
-            {isVersionConflict(update.error)
-              ? t('ui:recordVersionConflict')
-              : update.error instanceof ApiError && update.error.status === 409
-                ? t('ui:assetPage.propertyInUseError')
-                : t('ui:assetPage.saveError')}
-          </p>
-        )}
-      </WorkspaceFormActions>
+        saveError={update.isError ? t(isVersionConflict(update.error)
+          ? 'ui:recordVersionConflict'
+          : update.error instanceof ApiError && update.error.status === 409
+            ? 'ui:assetPage.propertyInUseError'
+            : 'ui:assetPage.saveError') : undefined}
+      />
     </form>
   )
 }

@@ -166,11 +166,8 @@ function DefinitionForm({ projectId, path }: { projectId: string; path: AttackPa
         dirty={dirty}
         saving={update.isPending}
         next={{ path: `${entityPath(projectId, 'attack-paths', path.id)}/rating`, label: t('navigation.tabs.rating') }}
-      >
-        {update.isError && (
-          <p role="alert" className="text-sm text-destructive">{t(isVersionConflict(update.error) ? 'ui:attackPathApi.conflict' : 'ui:theAttackPathCouldNotBeSavedPleaseTryAgain')}</p>
-        )}
-      </WorkspaceFormActions>
+        saveError={update.isError ? t(isVersionConflict(update.error) ? 'ui:attackPathApi.conflict' : 'ui:theAttackPathCouldNotBeSavedPleaseTryAgain') : undefined}
+      />
     </form>
   )
 }
