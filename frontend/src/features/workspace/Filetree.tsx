@@ -1,6 +1,6 @@
 import { useId, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { flushSync } from 'react-dom'
-import { ChevronRight, Inbox } from 'lucide-react'
+import { ChevronRight, GripVertical, Inbox } from 'lucide-react'
 import { matchPath, useLocation } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
@@ -51,10 +51,11 @@ interface BranchProps {
   ancestors: readonly TreeNode[]
   shared: ReadonlySet<string>
   activeKey: string
+  showDragHandle?: boolean
   onKeyDown: (event: KeyboardEvent<HTMLElement>) => void
 }
 
-function FiletreeBranch({ node, item = node, parent, projectId, selectedPath, search, ancestors, shared, activeKey, onKeyDown }: BranchProps) {
+function FiletreeBranch({ node, item = node, parent, projectId, selectedPath, search, ancestors, shared, activeKey, showDragHandle, onKeyDown }: BranchProps) {
   const { t } = useTranslation()
   const itemId = node.type === 'items' ? node.id : ancestors.find((ancestor) => ancestor.type === 'items')?.id
   const path = [...ancestors, node]
@@ -93,6 +94,11 @@ function FiletreeBranch({ node, item = node, parent, projectId, selectedPath, se
             </CollapsibleTrigger>
           ) : <span aria-hidden="true" className="w-6 shrink-0" />}
           <FiletreeLink itemId={itemId} node={node} projectId={projectId} search={linkSearch} selected={selected} icon={Icon} onKeyDown={onKeyDown} draggable={rowDrag.props.draggable && false} />
+          {showDragHandle && rowDrag.props.draggable && (
+            <span aria-hidden="true" title={t('navigation.dragElement', { name: entityTitle(node) })} className="flex size-5 shrink-0 cursor-grab items-center justify-center text-muted-foreground active:cursor-grabbing">
+              <GripVertical className="size-3.5" />
+            </span>
+          )}
         </div>
         {hasChildren && (
           <CollapsibleContent asChild forceMount hidden={!expanded}>
@@ -164,7 +170,7 @@ function FiletreeUnassigned({ item, nodes, projectId, selectedPath, search, ance
                 </div>
                 <ul aria-labelledby={`${id}-${group.type}`} className="space-y-[3px]">
                   {group.nodes.map((node) => (
-                    <FiletreeBranch key={`${node.type}/${node.id}`} node={node} item={item} ancestors={ancestors} shared={shared} activeKey={activeKey} projectId={projectId} selectedPath={selectedPath} search={search} onKeyDown={onKeyDown} />
+                    <FiletreeBranch key={`${node.type}/${node.id}`} node={node} item={item} ancestors={ancestors} shared={shared} activeKey={activeKey} projectId={projectId} selectedPath={selectedPath} search={search} onKeyDown={onKeyDown} showDragHandle />
                   ))}
                 </ul>
               </li>
