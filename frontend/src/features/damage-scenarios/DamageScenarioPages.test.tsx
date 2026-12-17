@@ -198,6 +198,27 @@ describe('create damage scenario', () => {
     expect(await screen.findByRole('heading', { name: 'Manipulated firmware, Damage scenario DS-2' })).toBeInTheDocument()
   })
 
+  it('keeps a requested asset link until the list can resolve it', async () => {
+    const api = createMockItemApi()
+    const assets = api.content.assets
+    api.content.assets = async (...args) => (await assets(...args)).filter(({ id }) => id !== 'a-02')
+    const { user } = renderApp(`${project}/assets/a-02`, api)
+    const dialog = await openNewDamageScenarioDialog(user)
+    const name = 'Manipulated firmware'
+
+    await user.type(within(dialog).getByLabelText(/Name/), name)
+    await user.click(within(dialog).getByRole('button', { name: 'Create & open' }))
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('Some selected assets are unavailable.')
+    expect(await api.content.damageScenarios('headlamp', 'i-01')).not.toContainEqual(expect.objectContaining({ name }))
+
+    api.content.assets = assets
+    await user.click(within(dialog).getByRole('button', { name: 'Retry' }))
+    await within(dialog).findByRole('button', { name: 'AS-2 Integrity' })
+    await user.click(within(dialog).getByRole('button', { name: 'Create & open' }))
+    expect(await screen.findByRole('heading', { name: `${name}, Damage scenario DS-2` })).toBeInTheDocument()
+    expect((await api.content.assets('headlamp', 'i-01')).find(({ id }) => id === 'a-02')).toMatchObject({ damageScenarios: 1 })
+  })
+
   it('keeps the dialog open with "Create & add another"', async () => {
     const { user } = renderApp(`${project}/assets/a-02`)
     const dialog = await openNewDamageScenarioDialog(user)

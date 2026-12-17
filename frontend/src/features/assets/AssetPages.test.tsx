@@ -34,9 +34,11 @@ async function apiWithSecondScenario() {
 }
 
 describe('asset page', () => {
-  it('guides a new asset from its first saved property to a linked damage scenario', async () => {
+  it('links a new damage scenario to the opened asset even when the item asset list is stale', async () => {
     const api = createMockItemApi()
     const asset = await api.content.addAsset('headlamp', 'i-01', { name: 'Light sensor', properties: [] })
+    const listAssets = api.content.assets
+    api.content.assets = async (...args) => (await listAssets(...args)).filter(({ id }) => id !== asset.id)
     const { user } = renderApp(`${project}/assets/${asset.id}`, api)
 
     const next = await screen.findByRole('button', { name: 'Next: Relations' })

@@ -66,6 +66,8 @@
   "availability": "Availability",
   "addAssetError": "The asset could not be added. Please try again.",
   "assetsDescription": "Assets belong to this item. Their links are edited on each asset's Relations tab.",
+  "unavailableAssetLinks": "Some selected assets are unavailable. Reload the list or remove these links before creating the scenario.",
+  "removeUnavailableLinks": "Remove unavailable links",
   "loadAssetsError": "The assets could not be loaded.",
   "componentInterface": "Component / interface",
   "properties": "Properties",

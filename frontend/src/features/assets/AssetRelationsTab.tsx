@@ -62,7 +62,7 @@ function Relations({ projectId, asset }: { projectId: string; asset: Asset }) {
         onAdd={(damageScenarioId) => damageLink.mutate({ damageScenarioId, properties }, feedback('linked', candidates.find((entry) => entry.id === damageScenarioId)))}
         onRemove={(damageScenarioId) => damageLink.mutate({ damageScenarioId, properties: [] }, feedback('unlinked', damageScenarios.find((entry) => entry.id === damageScenarioId)))}
         renderCreateDialog={properties.length > 0 ? (dialog) => (
-          <CreateDamageScenarioDialog {...dialog} projectId={projectId} lockedItemId={asset.item_definition_id} />
+          <CreateDamageScenarioDialog {...dialog} projectId={projectId} sourceAsset={asset} />
         ) : undefined}
         rows={damageScenarios.map((ds) => ({
           id: ds.id,

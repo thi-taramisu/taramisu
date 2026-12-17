@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import { useState } from 'react'
-import type { CiaProperty } from '../../api/models/asset'
+import { Button } from '@/components/ui/button'
+import type { Asset, CiaProperty, ItemAsset } from '../../api/models/asset'
 import type { DamageScenario } from '../../api/models/damageScenario'
 import type { TreeNode } from '../../api/models/tree'
 import { useCreateDamageScenario, useItemAssets, useProjectTree } from '../../api/queries/items'
@@ -31,6 +32,8 @@ interface CreateDamageScenarioDialogProps {
   initialName?: string
   /** Fixes the owning item, e.g. when the new damage scenario is linked to an element of that item. */
   lockedItemId?: string
+  /** Detail record for the asset whose Relations tab opened this dialog. */
+  sourceAsset?: Pick<Asset, 'id' | 'item_definition_id' | 'name' | 'code' | 'properties'>
   /** Runs after creating, before the dialog goes on; rejecting keeps the dialog open, and trying again only repeats this step. */
   onCreated?: (scenario: DamageScenario) => Promise<unknown>
   /** Shown when `onCreated` rejects. */
@@ -41,32 +44,43 @@ interface CreateDamageScenarioDialogProps {
  * "+ New → Damage Scenario" wireframe: name, owning item and the asset properties whose compromise leads to it.
  * Defaults to the item and asset of the current page; without assets it is created in "Unassigned" of the item.
  */
-export function CreateDamageScenarioDialog({ projectId, open, onOpenChange, returnFocusTo, initialName, lockedItemId, onCreated, onCreatedError }: CreateDamageScenarioDialogProps) {
+export function CreateDamageScenarioDialog({ projectId, open, onOpenChange, returnFocusTo, initialName, lockedItemId, sourceAsset, onCreated, onCreatedError }: CreateDamageScenarioDialogProps) {
   const { t } = useTranslation()
   const tree = useProjectTree(projectId)
   const items = (tree.data ?? []).filter((node) => node.type === 'items')
-  const defaults = useContextDefaults(items, lockedItemId)
+  const fixedItemId = sourceAsset?.item_definition_id ?? lockedItemId
+  const defaults = useContextDefaults(items, fixedItemId)
   // Only the user's choices are stored, so defaults that arrive later (the tree loads after opening) still apply.
   const [chosenItemId, setChosenItemId] = useState<string>()
   const [chosenLinks, setChosenLinks] = useState<AssetLink[]>()
-  const itemId = lockedItemId ?? chosenItemId ?? defaults.itemId
-  const links = chosenLinks ?? defaults.links
-  const [linkError, setLinkError] = useState<{ key: string; code?: string }>()
+  const itemId = fixedItemId ?? chosenItemId ?? defaults.itemId
+  const links = chosenLinks ?? (sourceAsset ? [{ assetId: sourceAsset.id }] : defaults.links)
+  const [linkError, setLinkError] = useState<{ kind: 'missing' } | { kind: 'property'; code?: string }>()
   // Create was tried without an item; the message is derived, so it goes away once the items are there.
   const [itemMissing, setItemMissing] = useState(false)
   const itemError = itemMissing && !itemId
     ? (tree.isPending ? 'ui:itemsLoading' : tree.isError ? 'ui:loadItemsError' : 'ui:itemRequired')
     : undefined
   const assetQuery = useItemAssets(projectId, itemId, { enabled: open && Boolean(itemId) })
-  const assets = assetQuery.data
+  const listedAssets = assetQuery.data ?? []
+  const assets: Pick<ItemAsset, 'id' | 'name' | 'code' | 'properties'>[] = sourceAsset && !listedAssets.some(({ id }) => id === sourceAsset.id)
+    ? [...listedAssets, { ...sourceAsset, properties: sourceAsset.properties.map(({ property }) => property) }]
+    : listedAssets
   const createDamageScenario = useCreateDamageScenario(projectId)
   // Created, but `onCreated` failed; trying again must not create a second one with the same name.
   const [unfinished, setUnfinished] = useState<DamageScenario>()
 
   const linked = links.flatMap((link) => {
-    const asset = assets?.find((a) => a.id === link.assetId)
+    const asset = assets.find((a) => a.id === link.assetId)
     return asset ? [{ asset, properties: link.properties ?? asset.properties }] : []
   })
+
+  const missingLinks = linked.length !== links.length
+  const linkErrorText = linkError?.kind === 'property'
+    ? t('ui:propertyRequired', { code: linkError.code })
+    : linkError?.kind === 'missing' && missingLinks
+      ? t(assetQuery.isFetching ? 'ui:assetsLoading' : 'ui:unavailableAssetLinks')
+      : undefined
 
   /** Undefined goes back to the default links. */
   function changeLinks(next: AssetLink[] | undefined) {
@@ -93,13 +107,13 @@ export function CreateDamageScenarioDialog({ projectId, open, onOpenChange, retu
       return undefined
     }
     // The chosen links only count once the assets are there; creating before would leave it unassigned by accident.
-    if (links.length > 0 && !assets) {
-      setLinkError({ key: assetQuery.isError ? 'ui:loadAssetsError' : 'ui:assetsLoading' })
+    if (missingLinks) {
+      setLinkError({ kind: 'missing' })
       return undefined
     }
     const empty = linked.find((link) => link.properties.length === 0)
     if (empty) {
-      setLinkError({ key: 'ui:propertyRequired', code: formatEntityId(empty.asset.code) })
+      setLinkError({ kind: 'property', code: formatEntityId(empty.asset.code) })
       return undefined
     }
     const scenario = await createDamageScenario.mutateAsync({
@@ -119,12 +133,11 @@ export function CreateDamageScenarioDialog({ projectId, open, onOpenChange, retu
       returnFocusTo={returnFocusTo}
       initialName={initialName}
       namePlaceholder={t('ui:damageNamePlaceholder')}
-      // Matches the asset chips once the assets are there; until then the chosen links say where it will appear.
-      // Without an item (none in the project, or they could not be loaded) it cannot appear anywhere yet.
+      // A pending or unavailable asset link still counts as a requested link.
       hint={
         !itemId && !tree.isPending
           ? t('ui:damageItemNeededHint')
-          : (assets ? linked : links).length > 0
+          : links.length > 0
             ? t('ui:damageTreeHint')
             : t('ui:unassignedHint')
       }
@@ -145,7 +158,7 @@ export function CreateDamageScenarioDialog({ projectId, open, onOpenChange, retu
       <ItemSelectField
         projectId={projectId}
         value={itemId}
-        locked={Boolean(lockedItemId)}
+        locked={Boolean(fixedItemId)}
         error={itemError && t(itemError)}
         onChange={(next) => {
           setChosenItemId(next)
@@ -165,14 +178,22 @@ export function CreateDamageScenarioDialog({ projectId, open, onOpenChange, retu
             />
           ),
         }))}
-        candidates={assets?.filter((asset) => !links.some((link) => link.assetId === asset.id)) ?? []}
+        candidates={assets.filter((asset) => !links.some((link) => link.assetId === asset.id))}
         disabled={!itemId}
         loading={itemId && assetQuery.isPending ? t('ui:assetsLoading') : undefined}
-        loadError={assetQuery.isError && !assets ? t('ui:loadAssetsError') : undefined}
+        loadError={assetQuery.isError && !assetQuery.data ? t('ui:loadAssetsError') : undefined}
         onAdd={(asset) => changeLinks([...links, { assetId: asset.id }])}
         onRemove={(asset) => changeLinks(links.filter((link) => link.assetId !== asset.id))}
-        error={linkError && t(linkError.key, { code: linkError.code })}
+        error={linkErrorText}
       />
+      {missingLinks && linkError?.kind === 'missing' && !assetQuery.isFetching && (
+        <div className="flex flex-wrap gap-2">
+          <Button type="button" size="sm" variant="outline" onClick={() => void assetQuery.refetch()}>{t('ui:retry')}</Button>
+          <Button type="button" size="sm" variant="ghost" onClick={() => {
+            changeLinks(links.filter((link) => linked.some(({ asset }) => asset.id === link.assetId)))
+          }}>{t('ui:removeUnavailableLinks')}</Button>
+        </div>
+      )}
     </CreateElementDialog>
   )
 }

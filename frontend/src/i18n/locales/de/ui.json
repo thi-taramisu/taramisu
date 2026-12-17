@@ -66,6 +66,8 @@
   "availability": "Verfügbarkeit",
   "addAssetError": "Das Asset konnte nicht hinzugefügt werden. Bitte versuche es erneut.",
   "assetsDescription": "Die Assets gehören zu diesem Item. Ihre Verknüpfungen werden beim jeweiligen Asset unter „Verknüpfungen“ bearbeitet.",
+  "unavailableAssetLinks": "Einige ausgewählte Assets sind nicht verfügbar. Lade die Liste neu oder entferne diese Verknüpfungen, bevor du das Szenario erstellst.",
+  "removeUnavailableLinks": "Nicht verfügbare Verknüpfungen entfernen",
   "loadAssetsError": "Die Assets konnten nicht geladen werden.",
   "componentInterface": "Komponente / Schnittstelle",
   "properties": "Eigenschaften",
