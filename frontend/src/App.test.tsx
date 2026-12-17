@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import type { EntityType } from './api/models/tree'
 import { ENTITY_TYPES } from './features/workspace/entities'
@@ -11,7 +11,7 @@ describe('routing', () => {
     renderAt('/')
 
     expect(screen.getByRole('heading', { name: 'All projects' })).toBeInTheDocument()
-    expect(await screen.findByRole('link', { name: /headlamp system \(example\)/i })).toHaveAttribute('href', project)
+    expect(await within(screen.getByRole('main')).findByRole('link', { name: 'Headlamp System' })).toHaveAttribute('href', project)
   })
 
   it('shows the workspace with the element tree', async () => {
@@ -26,18 +26,36 @@ describe('routing', () => {
     expect(screen.getByText('Select an element in the tree')).toBeVisible()
   })
 
+  it('describes the element types when opening the New menu with the keyboard', async () => {
+    const { user } = renderAt(project)
+    const trigger = await screen.findByRole('button', { name: 'New' })
+    await waitFor(() => expect(trigger).toBeEnabled())
+    trigger.focus()
+    await user.keyboard('{ArrowDown}')
+    const item = await screen.findByRole('menuitem', { name: 'Item' })
+    expect(item).toHaveFocus()
+    expect(item.querySelector('[aria-hidden=true] svg')).toBeInTheDocument()
+    expect(item).toHaveAccessibleDescription('Components that implement a function at vehicle level.')
+
+    await user.keyboard('{ArrowDown}')
+    const asset = screen.getByRole('menuitem', { name: 'Asset' })
+    expect(asset).toHaveFocus()
+    expect(asset).toHaveAccessibleDescription('Object of value with cybersecurity properties to protect.')
+    await user.keyboard('{Enter}')
+    expect(await screen.findByRole('dialog', { name: 'New asset' })).toBeVisible()
+  })
+
   it('offers to define the first item in an empty project', async () => {
     const { user } = renderAt('/projects/battery-security')
     await user.click(await screen.findByRole('button', { name: 'Define the first item' }))
     expect(await screen.findByRole('dialog', { name: 'New item' })).toBeVisible()
   })
 
-  it('shows the item definition diagram on the item route', async () => {
+  it('shows the item definition form on the item route', async () => {
     renderAt(`${project}/items/i-01`)
 
     expect(await screen.findByRole('heading', { name: 'Headlamp system' })).toBeInTheDocument()
-    expect(await screen.findByText('Gateway ECU')).toBeInTheDocument()
-    expect(screen.getByText('Item boundary: Headlamp system')).toBeInTheDocument()
+    expect((screen.getByRole('textbox', { name: /boundary/i }) as HTMLTextAreaElement).value).toContain('Headlamp system')
   })
 
   it.each(
