@@ -3,9 +3,8 @@ import { FormSkeleton } from '@/components/loading/ContentSkeletons'
 import { useTranslation } from 'react-i18next'
 import { useId, useState, type FormEvent } from 'react'
 import { useParams } from 'react-router-dom'
-import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
+import { Label, RequiredFieldsHint } from '@/components/ui/label'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { Textarea } from '@/components/ui/textarea'
 import { cn } from '@/lib/utils'
@@ -13,10 +12,13 @@ import { ApiError } from '../../api/errors'
 import { isVersionConflict } from '../../api/versions'
 import type { Asset, AssetRelations, CiaProperty, IdentificationSource } from '../../api/models/asset'
 import { useAsset, useAssetRelations, useUpdateAsset } from '../../api/queries/items'
+import { useProjectAccess } from '../../api/queries/projects'
 import { entityPath } from '../workspace/entities'
 import { hasScenarios } from '../../api/projectFeatures'
 import { AssetPropertiesField, type PropertyValues } from './AssetPropertiesField'
 import { CIA_PROPERTIES } from './ciaProperties'
+import { WorkspaceFormActions } from '../workspace/WorkspaceFormActions'
+import { WorkspaceFormSection } from '../workspace/WorkspaceFormSection'
 
 const IDENTIFICATION_SOURCES: IdentificationSource[] = ['ITEM_DEF', 'IMPACT_RATING', 'THREAT_DERIVED', 'CATALOGUE']
 
@@ -81,7 +83,11 @@ function DefinitionForm({ projectId, asset, relations }: { projectId: string; as
   const [seen, setSeen] = useState(asset)
   const [nameError, setNameError] = useState<string>()
   const update = useUpdateAsset(projectId, asset.id)
+  const { canEdit, archived } = useProjectAccess(projectId)
   const dirty = !isSame(values, saved)
+  const hasProperties = seen.properties.length > 0
+  const hasDamageScenarios = relations.damageScenarios.length > 0
+  const path = entityPath(projectId, 'assets', asset.id)
 
   function change(next: Partial<FormValues>) {
     setValues((prev) => ({ ...prev, ...next }))
@@ -91,6 +97,7 @@ function DefinitionForm({ projectId, asset, relations }: { projectId: string; as
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (!canEdit || !dirty || update.isPending) return
     const name = values.name.trim()
     if (!name) {
       setNameError(t('ui:nameRequired'))
@@ -121,63 +128,75 @@ function DefinitionForm({ projectId, asset, relations }: { projectId: string; as
   }
 
   return (
-    <form onSubmit={handleSubmit} noValidate className="grid max-w-3xl gap-4">
-      <p className="text-xs text-muted-foreground">{t('ui:requiredFields')}</p>
-      <div className="grid gap-2">
-        <Label htmlFor={`${id}-name`}>{t('ui:name')} *</Label>
-        <Input
-          id={`${id}-name`}
-          value={values.name}
-          required
-          placeholder={t('ui:assetPage.namePlaceholder')}
-          onChange={(event) => change({ name: event.target.value })}
-          aria-invalid={Boolean(nameError)}
-          aria-describedby={nameError ? `${id}-name-error` : undefined}
+    <form id={id} onSubmit={handleSubmit} noValidate className="@container grid max-w-3xl gap-4">
+      <fieldset disabled={!canEdit} className="contents">
+        <RequiredFieldsHint />
+        <WorkspaceFormSection title={t('navigation.details')} className="@lg:grid-cols-2">
+          <div className="grid min-w-0 content-start gap-2">
+            <Label htmlFor={`${id}-name`} required>{t('ui:name')}</Label>
+            <Input
+              id={`${id}-name`}
+              value={values.name}
+              required
+              placeholder={t('ui:assetPage.namePlaceholder')}
+              onChange={(event) => change({ name: event.target.value })}
+              aria-invalid={Boolean(nameError)}
+              aria-describedby={nameError ? `${id}-name-error` : undefined}
+            />
+            {nameError && (
+              <p id={`${id}-name-error`} role="alert" className="text-sm text-destructive">
+                {nameError}
+              </p>
+            )}
+          </div>
+          <div className="grid min-w-0 content-start gap-2">
+            <Label htmlFor={`${id}-source`}>{t('ui:assetPage.identificationSource')}</Label>
+            <NativeSelect
+              id={`${id}-source`}
+              value={values.identification_source}
+              onChange={(event) => change({ identification_source: event.target.value as FormValues['identification_source'] })}
+              className={cn('w-full', !values.identification_source && 'text-muted-foreground')}
+            >
+              {/* The source is optional (nullable in the data model), so it can be emptied again. */}
+              <NativeSelectOption value="">{t('ui:select')}</NativeSelectOption>
+              {IDENTIFICATION_SOURCES.map((source) => (
+                <NativeSelectOption key={source} value={source}>
+                  {t(`ui:assetPage.identificationSources.${source}`)}
+                </NativeSelectOption>
+              ))}
+            </NativeSelect>
+          </div>
+          <div className="grid gap-2 @lg:col-span-2">
+            <Label htmlFor={`${id}-description`}>{t('ui:description')}</Label>
+            <Textarea
+              id={`${id}-description`}
+              value={values.description}
+              placeholder={t('ui:assetPage.descriptionPlaceholder')}
+              onChange={(event) => change({ description: event.target.value })}
+            />
+          </div>
+        </WorkspaceFormSection>
+        <AssetPropertiesField
+          idPrefix={id}
+          value={values.properties}
+          onChange={(property: CiaProperty, value) => change({ properties: { ...values.properties, [property]: value } })}
+          relations={relations}
+          relationsPath={`${path}/relations`}
+          showUsage={hasScenarios(projectId)}
         />
-        {nameError && (
-          <p id={`${id}-name-error`} role="alert" className="text-sm text-destructive">
-            {nameError}
-          </p>
-        )}
-      </div>
-      <div className="grid gap-2">
-        <Label htmlFor={`${id}-source`}>{t('ui:assetPage.identificationSource')}</Label>
-        <NativeSelect
-          id={`${id}-source`}
-          value={values.identification_source}
-          onChange={(event) => change({ identification_source: event.target.value as FormValues['identification_source'] })}
-          className={cn('w-full', !values.identification_source && 'text-muted-foreground')}
-        >
-          {/* The source is optional (nullable in the data model), so it can be emptied again. */}
-          <NativeSelectOption value="">{t('ui:select')}</NativeSelectOption>
-          {IDENTIFICATION_SOURCES.map((source) => (
-            <NativeSelectOption key={source} value={source}>
-              {t(`ui:assetPage.identificationSources.${source}`)}
-            </NativeSelectOption>
-          ))}
-        </NativeSelect>
-      </div>
-      <div className="grid gap-2">
-        <Label htmlFor={`${id}-description`}>{t('ui:description')}</Label>
-        <Textarea
-          id={`${id}-description`}
-          value={values.description}
-          placeholder={t('ui:assetPage.descriptionPlaceholder')}
-          onChange={(event) => change({ description: event.target.value })}
-        />
-      </div>
-      <AssetPropertiesField
-        idPrefix={id}
-        value={values.properties}
-        onChange={(property: CiaProperty, value) => change({ properties: { ...values.properties, [property]: value } })}
-        relations={relations}
-        relationsPath={`${entityPath(projectId, 'assets', asset.id)}/relations`}
-        showUsage={hasScenarios(projectId)}
-      />
-      <div className="flex items-center gap-3">
-        <Button type="submit" disabled={!dirty || update.isPending}>
-          {t('ui:save')}
-        </Button>
+      </fieldset>
+      <WorkspaceFormActions
+        formId={id}
+        access={{ canEdit, archived }}
+        dirty={dirty}
+        saving={update.isPending}
+        next={hasScenarios(projectId) ? {
+          path: `${path}/${hasDamageScenarios ? 'risks' : 'relations'}`,
+          label: t(hasDamageScenarios ? 'navigation.tabs.risks' : 'navigation.tabs.relations'),
+          disabledReason: hasProperties ? undefined : t('ui:assetPropertyNextHint'),
+        } : undefined}
+        hint={hasProperties && !hasDamageScenarios ? t('ui:assetDamageNextHint') : undefined}
+      >
         {update.isError && (
           <p role="alert" className="text-sm text-destructive">
             {isVersionConflict(update.error)
@@ -187,7 +206,7 @@ function DefinitionForm({ projectId, asset, relations }: { projectId: string; as
                 : t('ui:assetPage.saveError')}
           </p>
         )}
-      </div>
+      </WorkspaceFormActions>
     </form>
   )
 }
