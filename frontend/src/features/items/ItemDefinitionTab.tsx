@@ -1,22 +1,17 @@
 import { showToast } from '@/components/toast/showToast'
 import { useTranslation } from 'react-i18next'
 import { useId, useState, type FormEvent } from 'react'
-import { Upload } from 'lucide-react'
 import { useParams } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { Textarea } from '@/components/ui/textarea'
-import { ItemDefinitionDiagram } from '../item-definition/ItemDefinitionDiagram'
 import { ITEM_NAME_MAX_LENGTH, type ItemDefinition, type PatchItemDefinitionBody, type ScopeType } from '../../api/models/item'
 import { useItem, useUpdateItem } from '../../api/queries/items'
 import { useProjectAccess } from '../../api/queries/projects'
 import { LIFECYCLE_PHASES, SCOPE_TYPES } from './itemOptions'
 import { isVersionConflict } from '../../api/versions'
-
-// The React Flow diagram only exists for the headlamp example so far.
-const EXAMPLE_DIAGRAM_ITEM = 'i-01'
 
 interface TextFieldDefinition {
   /** A text field of the item that PATCH can change. */
@@ -51,7 +46,7 @@ function toValues(item: ItemDefinition): FormValues {
 
 /**
  * Definition tab of an item (interactive wireframe): name, scope type, lifecycle phase, boundary, functions, environment, the
- * unstructured item definition, cybersecurity specifications, architectural design and files.
+ * unstructured item definition, cybersecurity specifications, architectural design.
  */
 export function ItemDefinitionTab() {
   const { projectId = '', entityId = '' } = useParams()
@@ -195,28 +190,7 @@ function DefinitionForm({ item }: { item: ItemDefinition }) {
         )}
       </form>
 
-      <section aria-labelledby={`${id}-files`} className="overflow-hidden rounded-lg border">
-        <div className="flex items-center gap-2 border-b bg-muted/50 px-4 py-2">
-          <h2 id={`${id}-files`} className="text-sm font-medium">
-            {t('ui:supportingFiles')}
-          </h2>
-          <span className="rounded-full bg-muted px-1.5 text-xs text-muted-foreground">0</span>
-          <span className="text-xs text-muted-foreground">{t('ui:supportingFilesHint')}</span>
-        </div>
-        <div className="p-4">
-          <div className="flex w-56 flex-col items-center gap-1 rounded-lg border border-dashed p-4 text-center text-sm text-muted-foreground">
-            <Upload aria-hidden="true" className="size-4" />
-            <span>{t('ui:dropFiles')}</span>
-            <span className="text-xs">{t('ui:fileUploadPending')}</span>
-          </div>
-        </div>
-      </section>
 
-      {item.id === EXAMPLE_DIAGRAM_ITEM && (
-        <section aria-label={t('ui:itemDiagram')} className="h-[480px] overflow-hidden rounded-lg border">
-          <ItemDefinitionDiagram />
-        </section>
-      )}
     </div>
   )
 }
