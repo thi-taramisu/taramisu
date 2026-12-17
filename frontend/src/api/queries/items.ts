@@ -55,7 +55,8 @@ export function useProjectTree(projectId: string, { enabled = true } = {}) {
     enabled,
     queryKey: keys.tree(projectId),
     queryFn: async (): Promise<TreeNode[]> => {
-      const items = await queryClient.fetchQuery(projectItemsOptions(api, projectId))
+      // The tree query retries already; retrying here too would multiply the requests.
+      const items = await queryClient.fetchQuery({ ...projectItemsOptions(api, projectId), retry: false })
       return Promise.all(
         items.map(async (item) => {
           // One item failing (e.g. deleted meanwhile) must not hide the whole tree.
@@ -260,11 +261,10 @@ export function useDamageScenario(projectId: string, damageScenarioId: string) {
   })
 }
 
-export function useImpactRatings(projectId: string, damageScenarioId: string, { enabled = true } = {}) {
+export function useImpactRatings(projectId: string, damageScenarioId: string) {
   const itemId = useDamageItemId(projectId, damageScenarioId)
   const api = useApi()
   return useQuery({
-    enabled,
     queryKey: keys.impactRatings(projectId, damageScenarioId),
     queryFn: () => api.damageScenarios.impactRatings(projectId, damageScenarioId, itemId),
   })

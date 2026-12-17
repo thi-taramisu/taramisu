@@ -168,6 +168,7 @@ function ImpactForm({ projectId, damageScenarioId, ratings }: { projectId: strin
         access={{ canEdit, archived }}
         dirty={dirty}
         saving={update.isPending}
+        persisted={Object.values(saved).some(({ rating }) => rating)}
         next={{
           path: `${entityPath(projectId, 'damage-scenarios', damageScenarioId)}/relations`,
           label: t('navigation.tabs.relations'),

@@ -8,9 +8,9 @@ import { renderApp } from '@/test/renderApp'
 
 const project = '/projects/headlamp'
 
-function renderArchived(path: string) {
+function renderArchived(path: string, api = createMockItemApi()) {
   const projects = createMockProjectApi(mockProjects.map((p) => (p.id === 'headlamp' ? { ...p, archived: true } : p)))
-  return renderApp(path, createMockItemApi(), projects)
+  return renderApp(path, api, projects)
 }
 
 /** The banner appears once the project is loaded, so the page has its final read-only state then. */
@@ -64,6 +64,23 @@ describe('archived project', () => {
     expect(screen.queryByRole('button', { name: 'Add asset' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Add threat scenario' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /^Remove link to/ })).not.toBeInTheDocument()
+  })
+
+  it('offers Next on a damage scenario definition once its ratings are loaded', async () => {
+    renderArchived(`${project}/damage-scenarios/ds-01`)
+    await findBanner()
+
+    expect(await screen.findByRole('link', { name: 'Next: Relations' })).toBeInTheDocument()
+  })
+
+  it('does not ask read-only users to rate the impact before continuing', async () => {
+    const api = createMockItemApi()
+    api.damageScenarios.impactRatings = async () => []
+    renderArchived(`${project}/damage-scenarios/ds-01/impact`, api)
+    await findBanner()
+
+    expect(await screen.findByRole('link', { name: 'Next: Relations' })).toBeInTheDocument()
+    expect(screen.queryByText('Save at least one impact rating to continue.')).not.toBeInTheDocument()
   })
 
   it('shows the impact ratings disabled, but the rationale can still be read', async () => {

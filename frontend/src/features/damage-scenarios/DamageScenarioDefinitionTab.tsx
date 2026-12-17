@@ -50,7 +50,7 @@ function DefinitionForm({ projectId, scenario }: { projectId: string; scenario: 
   const [titleError, setTitleError] = useState<string>()
   const update = useUpdateDamageScenario(projectId, scenario.id)
   const { canEdit, archived } = useProjectAccess(projectId)
-  const ratings = useImpactRatings(projectId, scenario.id, { enabled: canEdit })
+  const ratings = useImpactRatings(projectId, scenario.id)
   const rated = ratings.data?.some(({ rating_value }) => rating_value && rating_value !== 'OMITTED') ?? false
   const dirty = (Object.keys(values) as (keyof FormValues)[]).some((key) =>
     // The title is saved trimmed, so surrounding spaces alone are no change.

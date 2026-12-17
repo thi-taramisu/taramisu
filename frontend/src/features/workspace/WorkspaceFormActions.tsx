@@ -16,16 +16,18 @@ interface SaveControl {
   formId: string
   dirty: boolean
   saving: boolean
+  persisted: boolean
   disabledReason?: string
   readOnly: boolean
 }
 
-function SaveButton({ formId, dirty, saving, disabledReason, readOnly, inHeader = false }: SaveControl & { inHeader?: boolean }) {
+function SaveButton({ formId, dirty, saving, persisted, disabledReason, readOnly, inHeader = false }: SaveControl & { inHeader?: boolean }) {
   const { t } = useTranslation()
   const reasonId = useId()
-  const saved = !dirty && !saving && !disabledReason
+  const unchanged = !dirty && !saving && !disabledReason
+  const saved = unchanged && persisted
   const label = readOnly ? t('ui:readOnly') : saving ? t('ui:saving') : saved ? t('ui:saved') : t('ui:save')
-  const description = disabledReason ?? (saved ? t('ui:noUnsavedChanges') : undefined)
+  const description = disabledReason ?? (unchanged ? t('ui:noUnsavedChanges') : undefined)
   const headerLabel = readOnly ? label : saving ? t('ui:savingChanges') : saved ? t('ui:changesSaved') : t('ui:saveChanges')
 
   return (
@@ -51,11 +53,13 @@ function SaveButton({ formId, dirty, saving, disabledReason, readOnly, inHeader 
 }
 
 /** Both Save controls submit the same form. Next uses persisted data. */
-export function WorkspaceFormActions({ formId, access, dirty, saving, busyReason, next, hint, trailing, children }: {
+export function WorkspaceFormActions({ formId, access, dirty, saving, persisted = true, busyReason, next, hint, trailing, children }: {
   formId: string
   access: ReturnType<typeof useProjectAccess>
   dirty: boolean
   saving: boolean
+  /** False while there is no stored record yet, so an empty form is not shown as saved. */
+  persisted?: boolean
   busyReason?: string
   next?: NextAction
   hint?: string
@@ -68,9 +72,10 @@ export function WorkspaceFormActions({ formId, access, dirty, saving, busyReason
   const header = useOutletContext<HTMLDivElement | null>()
   const reasonId = useId()
   const disabledReason = canEdit ? busyReason : t(archived ? 'ui:unarchiveToSave' : 'ui:projectEditPermissionRequired')
-  const save = { formId, dirty, saving, disabledReason, readOnly: !canEdit }
+  const save = { formId, dirty, saving, persisted, disabledReason, readOnly: !canEdit }
   const nextLabel = next && t('ui:nextWorkspaceAction', { action: next.label })
-  const nextReason = next && (saving ? t('ui:savingChanges') : busyReason ?? (dirty ? t('ui:saveToContinue') : next.disabledReason))
+  // Prerequisites ask for a change, which read-only users cannot make.
+  const nextReason = next && (saving ? t('ui:savingChanges') : busyReason ?? (dirty ? t('ui:saveToContinue') : canEdit ? next.disabledReason : undefined))
   const message = nextReason ?? hint
 
   return (

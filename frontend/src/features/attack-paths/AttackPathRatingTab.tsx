@@ -154,6 +154,7 @@ function RatingForm({ projectId, attackPathId, rating }: { projectId: string; at
         access={{ canEdit, archived }}
         dirty={dirty}
         saving={update.isPending}
+        persisted={hasRating}
         busyReason={remove.isPending ? t('ui:deletingRating') : undefined}
         trailing={hasRating && (
           <AlertDialog open={deleteOpen} onOpenChange={(next) => { if (!remove.isPending) { remove.reset(); setDeleteOpen(next) } }}>

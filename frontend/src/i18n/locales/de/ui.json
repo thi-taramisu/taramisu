@@ -290,7 +290,6 @@
   "loadItemThreatsError": "Die Bedrohungsszenarien dieses Items konnten nicht geladen werden.",
   "saveRelationError": "Die Verknüpfung konnte nicht geändert werden. Bitte versuche es erneut.",
   "relationsHint": "Das Entfernen einer Verknüpfung löscht das Element nicht. Ohne Asset wird das Schadensszenario unter „Nicht zugeordnet“ des Items verschoben, ebenso ein Bedrohungsszenario ohne Schadensszenario. Eine Asset-Verknüpfung benötigt mindestens eine Eigenschaft.",
-  "optionalProjectImage": "Optional. PNG, JPEG oder WebP, bis zu {{size, number}} MB.",
   "search": "Suchen",
   "memberGroupName": "Gruppe · {{name}}",
   "memberIdentityUnavailable": "Dein Konto konnte nicht ermittelt werden. Versuche es erneut, um dieses Projekt verlassen zu können.",
@@ -304,8 +303,6 @@
   "notImplemented": "{{title}}: noch nicht implementiert",
   "selectTreeElement": "Wähle ein Element in der Baumansicht aus",
   "graphView": "Graphansicht",
-  "itemDiagram": "Item-Diagramm",
-  "loadingDiagram": "Item-Diagramm wird geladen…",
   "targetedRelation": "direkt betroffen",
   "viaDamageRelation": "über Schadensszenario",
   "feasibilityValues": {

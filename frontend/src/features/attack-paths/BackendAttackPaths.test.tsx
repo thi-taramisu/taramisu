@@ -158,6 +158,7 @@ describe('backend attack path workspace', () => {
     expect(await screen.findByText('5 of 5 factors open')).toBeInTheDocument()
     expect(getRating()).toBeNull()
     expect(screen.queryByRole('button', { name: 'Delete rating' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Saved' })).not.toBeInTheDocument()
   })
 
   it.each(['CVSS', 'ATTACK_VECTOR'] as const)('leaves an existing %s rating read-only', async (method) => {
