@@ -39,7 +39,7 @@ export function DeleteAssetDialog({ projectId, asset }: { projectId: string; ass
       }}
     >
       <AlertDialogTrigger asChild>
-        <Button variant="outline" size="sm">
+        <Button variant="destructive" size="sm">
           <Trash2 aria-hidden="true" />
           {t('ui:deleteAsset')}
         </Button>
