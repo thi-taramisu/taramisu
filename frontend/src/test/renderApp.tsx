@@ -4,7 +4,8 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import App from '../App'
 import { createApiClient } from '../api/client'
-import { createMockItemApi } from './mocks/mockItemApi'
+import { createMockItemApi } from '@/test/mocks/mockItemApi'
+import type { ItemApi } from '../api/services/items'
 import type { ProjectService } from '../api/services/projects'
 import type { AuthProviderProps } from '../auth/AuthContext'
 import { AuthProvider } from '../auth/AuthContext'
@@ -18,7 +19,7 @@ function LocationDisplay() {
 /** Pass the item API's query client when the test needs to exercise shared cache invalidation. */
 export function renderApp(
   path: string,
-  api = createMockItemApi(),
+  api: ItemApi & Pick<ReturnType<typeof createMockItemApi>, 'projects' | 'search'> = createMockItemApi(),
   projects: ProjectService = api.projects,
   auth: Omit<AuthProviderProps, 'children'> = {},
   initialClient?: QueryClient,

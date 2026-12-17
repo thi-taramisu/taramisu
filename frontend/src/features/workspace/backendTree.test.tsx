@@ -72,7 +72,7 @@ async function setup(page = '') {
     ]),
   )
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  const api = { ...mock, ...createItemApi(createApiClient({ baseUrl }), mock, queryClient) }
+  const api = { ...mock, ...createItemApi(createApiClient({ baseUrl }), queryClient) }
   renderApp(`/projects/${project.id}${page}`, api, mock.projects, undefined, queryClient)
   await within(tree()).findByRole('link', { name: /^TS-1 / })
   /** The stored links of a route as the IDs of their other ends. */

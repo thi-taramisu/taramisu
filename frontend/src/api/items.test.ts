@@ -4,7 +4,6 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { createApiClient } from './client'
 import { ApiError } from './errors'
 import { createItemApi } from './items'
-import { createMockItemApi } from '@/test/mocks/mockItemApi'
 import type { ItemDefinition } from './models/item'
 
 const baseUrl = 'http://api.test'
@@ -29,7 +28,7 @@ afterEach(() => server.resetHandlers())
 afterAll(() => server.close())
 
 function createApi() {
-  return createItemApi(createApiClient({ baseUrl }), createMockItemApi())
+  return createItemApi(createApiClient({ baseUrl }))
 }
 
 async function rejection(promise: Promise<unknown>) {
@@ -182,7 +181,7 @@ describe('createItemApi', () => {
     )
     const api = createApi()
 
-    expect(await api.content.risks(projectId, ecu.id)).toEqual([])
+    expect(api.content.risks).toBeUndefined()
     expect(await api.content.damageScenarios(projectId, ecu.id)).toEqual([])
     expect(await api.content.attackPaths(projectId, ecu.id)).toEqual([])
   })
@@ -247,16 +246,4 @@ describe('createItemApi', () => {
     expect((await api.assets.get(projectId, firmware.id)).name).toBe('Firmware')
   })
 
-  it('serves the example project from the mock item API, without asking the backend', async () => {
-    const api = createApi()
-
-    const [headlamp] = await api.items.list('headlamp')
-    expect(headlamp.id).toBe('i-01')
-    expect((await api.content.children('headlamp', 'i-01')).length).toBeGreaterThan(0)
-
-    const created = await api.items.create('headlamp', { name: 'Rear lamp', scope_type: 'COMPONENT' })
-    expect((await api.items.update('headlamp', created.id, { functions: 'Brake light' })).functions).toBe('Brake light')
-    await api.items.delete('headlamp', created.id)
-    expect((await rejection(api.items.get('headlamp', created.id))).status).toBe(404)
-  })
 })

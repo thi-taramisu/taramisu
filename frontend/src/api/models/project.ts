@@ -18,7 +18,7 @@ export type Project = Versioned & {
   image?: string
   favorite: boolean
   archived: boolean
-  owner: string
+  owner?: string
   updatedAt: string
   summary?: ProjectSummary
 }

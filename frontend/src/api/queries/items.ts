@@ -115,7 +115,7 @@ export function useAssetsWithoutProperties(projectId: string, itemIds: readonly 
 
 export function useItemRisks(projectId: string, itemId: string) {
   const api = useApi()
-  return useQuery({ queryKey: keys.risks(projectId, itemId), queryFn: () => api.content.risks(projectId, itemId) })
+  return useQuery({ queryKey: keys.risks(projectId, itemId), queryFn: () => api.content.risks?.(projectId, itemId) ?? [] })
 }
 
 /** Damage or threat scenarios of an item, e.g. the elements a new one can be linked to; shares the cache with the hooks per type. */

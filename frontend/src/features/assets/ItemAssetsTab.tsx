@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import { useParams } from 'react-router-dom'
 import type { ItemAsset } from '../../api/models/asset'
-import { hasAssetComponents, hasScenarios } from '../../api/projectFeatures'
+import { hasScenarios } from '../../api/projectFeatures'
 import { useItemAssets } from '../../api/queries/items'
 import { useProject } from '../../api/queries/projects'
 import { CiaProperties, RiskBadge } from '../items/RiskBadge'
@@ -16,7 +16,6 @@ export function ItemAssetsTab() {
   const assets = useItemAssets(projectId, entityId)
   const { data: project } = useProject(projectId)
   const withScenarios = hasScenarios(projectId)
-  const withComponent = hasAssetComponents(projectId)
 
   if (!assets.data) return <RelationsQueryStatus query={assets} />
 
@@ -41,8 +40,8 @@ export function ItemAssetsTab() {
               <CiaProperties properties={asset.properties} />
             </div>
           ),
-          summary: (withComponent || withScenarios) && (
-            <AssetSummary asset={asset} withComponent={withComponent} withScenarios={withScenarios} />
+          summary: (Boolean(asset.component) || withScenarios) && (
+            <AssetSummary asset={asset} withScenarios={withScenarios} />
           ),
         }))}
         renderCreateDialog={({ open, onOpenChange, returnFocusTo }) => (
@@ -61,11 +60,11 @@ export function ItemAssetsTab() {
 }
 
 /** Preserves the component, linked scenario counts and highest related risk from the table. */
-function AssetSummary({ asset, withComponent, withScenarios }: { asset: ItemAsset; withComponent: boolean; withScenarios: boolean }) {
+function AssetSummary({ asset, withScenarios }: { asset: ItemAsset; withScenarios: boolean }) {
   const { t } = useTranslation()
   return (
     <dl className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
-      {withComponent && asset.component && (
+      {asset.component && (
         <div className="flex flex-wrap gap-x-1">
           <dt>{t('ui:componentInterface')}</dt>
           <dd className="text-foreground">{asset.component}</dd>

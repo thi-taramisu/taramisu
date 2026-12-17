@@ -3,7 +3,6 @@ import { setupServer } from 'msw/node'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { createApiClient } from './client'
 import { createItemApi } from './items'
-import { createMockItemApi } from '@/test/mocks/mockItemApi'
 import type { ImpactRatingBody } from './models/damageScenario'
 
 const origin = 'http://api.test'
@@ -87,7 +86,7 @@ function api() {
     http.get(`${base}/threat-scenarios`, () => HttpResponse.json([])),
     http.get(`${base}/threat-scenario-asset-properties`, () => HttpResponse.json([])),
   )
-  return createItemApi(createApiClient({ baseUrl: origin }), createMockItemApi())
+  return createItemApi(createApiClient({ baseUrl: origin }))
 }
 const safety: ImpactRatingBody = {
   impact_category: 'SAFETY',
@@ -237,18 +236,6 @@ describe('damage scenario backend integration', () => {
     await expect(service.updateImpactRatings(projectId, scenario.id, values)).rejects.toMatchObject({ status: 500 })
     expect(await service.updateImpactRatings(projectId, scenario.id, values.map((value) => ({ ...value, expectedVersion: storedRatings.find((row) => row.impact_category === value.impact_category)?.version })))).toHaveLength(2)
     expect(storedRatings.filter((row) => row.impact_category === 'SAFETY')).toHaveLength(1)
-  })
-  it('keeps Headlamp creations and ratings in the mock store', async () => {
-    const service = api().damageScenarios
-    const created = await service.create('headlamp', {
-      title: 'Example only',
-      item_definition_id: 'i-01',
-      asset_properties: [],
-    })
-    expect(await service.get('headlamp', created.id)).toMatchObject({ title: 'Example only' })
-    expect(scenarios).toEqual([])
-    await service.delete('headlamp', created.id)
-    await expect(service.get('headlamp', created.id)).rejects.toMatchObject({ status: 404 })
   })
 })
 
