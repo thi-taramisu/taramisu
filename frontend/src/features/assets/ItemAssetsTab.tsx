@@ -3,6 +3,7 @@ import { useParams } from 'react-router-dom'
 import type { ItemAsset } from '../../api/models/asset'
 import { hasScenarios } from '../../api/projectFeatures'
 import { useItemAssets } from '../../api/queries/items'
+import { useProject } from '../../api/queries/projects'
 import { CiaProperties, RiskBadge } from '../items/RiskBadge'
 import { RelationSection } from '../relations/RelationSection'
 import { RelationsQueryStatus } from '../relations/RelationsQueryStatus'
@@ -13,6 +14,7 @@ export function ItemAssetsTab() {
   const { t } = useTranslation()
   const { projectId = '', entityId = '' } = useParams()
   const assets = useItemAssets(projectId, entityId)
+  const { data: project } = useProject(projectId)
   const withScenarios = hasScenarios(projectId)
 
   if (!assets.data) return <RelationsQueryStatus query={assets} />
@@ -45,6 +47,7 @@ export function ItemAssetsTab() {
         renderCreateDialog={({ open, onOpenChange, returnFocusTo }) => (
           <CreateAssetDialog
             projectId={projectId}
+            projectName={project?.name ?? ''}
             lockedItemId={entityId}
             open={open}
             onOpenChange={onOpenChange}

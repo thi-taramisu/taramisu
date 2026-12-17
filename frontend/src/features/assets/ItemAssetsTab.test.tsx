@@ -43,7 +43,7 @@ describe('ItemAssetsTab', () => {
     const row = (await section.findByRole('link', { name: 'LED driver config' })).closest('li')!
     expect(within(row).getByText('AS-5')).toBeInTheDocument()
     expect(within(row).getByLabelText('Properties I')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Assets 5' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Assets (5)' })).toBeInTheDocument()
     expect(within(screen.getByRole('navigation', { name: 'Project elements' })).getByRole('link', { name: 'AS-5 LED driver config' })).toBeInTheDocument()
     expect(await api.content.assets('headlamp', 'i-01')).toHaveLength(5)
   })

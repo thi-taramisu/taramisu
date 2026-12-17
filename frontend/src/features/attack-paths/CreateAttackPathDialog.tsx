@@ -18,6 +18,7 @@ export function CreateAttackPathDialog(props: CreateLinkedElementDialogProps<Att
         link: { type: 'threat-scenarios', label: t('entitiesInline.threat-scenarios') },
         texts: {
           title: t('ui:newAttackPath'),
+          description: t('ui:attackPathContext', { name: props.projectName }),
           namePlaceholder: t('ui:attackPathNamePlaceholder'),
           hint: t('ui:attackPathTreeHint'),
           linksLoading: t('ui:threatScenariosLoading'),

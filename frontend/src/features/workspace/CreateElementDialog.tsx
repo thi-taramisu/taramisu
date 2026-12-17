@@ -7,8 +7,6 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label, RequiredFieldsHint } from '@/components/ui/label'
-import type { EntityType } from '../../api/models/tree'
-import { EntityIconTile } from './EntityIconTile'
 
 export interface CreatedElement {
   name: string
@@ -16,11 +14,8 @@ export interface CreatedElement {
 }
 
 interface CreateElementDialogProps {
-  /** Explained below the title. */
-  type: EntityType
   title: string
-  /** Shown where the page does not name the project, i.e. in the project list. */
-  projectName?: string
+  description: string
   open: boolean
   onOpenChange: (open: boolean) => void
   /** Gets the focus back on close; opened from a menu, the dialog would otherwise drop it after Cancel. */
@@ -50,9 +45,8 @@ interface CreateElementDialogProps {
  * opens on top of the current page, no own route.
  */
 export function CreateElementDialog({
-  type,
   title,
-  projectName,
+  description,
   open,
   onOpenChange,
   returnFocusTo,
@@ -143,15 +137,9 @@ export function CreateElementDialog({
         }}
       >
         <form ref={formRef} onSubmit={handleSubmit} noValidate className="grid gap-4">
-          <DialogHeader className="-mx-4 flex-row items-start gap-3 border-b px-4 pr-12 pb-4">
-            <EntityIconTile type={type} className="size-10" />
-            <div className="grid min-w-0 gap-1.5">
-              <DialogTitle>{title}</DialogTitle>
-              <DialogDescription>
-                {t(`entityDescriptions.${type}`)}{' '}
-                {projectName && <span className="mt-1.5 block text-xs">{t('ui:inProject', { name: projectName })}</span>}
-              </DialogDescription>
-            </div>
+          <DialogHeader>
+            <DialogTitle>{title}</DialogTitle>
+            <DialogDescription>{description}</DialogDescription>
           </DialogHeader>
           <div className="grid gap-2">
             <Label htmlFor={`${id}-name`} required>{t('ui:name')}</Label>
@@ -181,8 +169,8 @@ export function CreateElementDialog({
             {children}
           </fieldset>
           <RequiredFieldsHint />
-          <p className="flex items-start gap-2 rounded-lg bg-muted px-3 py-2 text-xs text-muted-foreground">
-            <ListTree aria-hidden="true" className="size-3.5 shrink-0" />
+          <p className="flex items-center gap-2 rounded-lg border border-dashed px-3 py-2 text-xs text-muted-foreground">
+            <ListTree aria-hidden="true" className="size-3.5" />
             {hint}
           </p>
           {failed && (
@@ -190,7 +178,7 @@ export function CreateElementDialog({
               {errorMessage}
             </p>
           )}
-          <DialogFooter className="items-stretch sm:flex-wrap sm:items-center">
+          <DialogFooter className="items-center sm:flex-wrap">
             <output className="w-full text-sm text-muted-foreground">{created && t('ui:created', { name: created })}</output>
             <Button type="button" variant="ghost" disabled={pending} onClick={() => handleOpenChange(false)}>
               {t('ui:cancel')}

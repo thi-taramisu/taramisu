@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import type { EntityType } from './api/models/tree'
 import { ENTITY_TYPES } from './features/workspace/entities'
@@ -24,25 +24,6 @@ describe('routing', () => {
     )
     expect(within(tree).getByRole('link', { name: 'AP-2 Malicious device on the OBD-II connector' })).toHaveAttribute('href', `${project}/attack-paths/ap-02`)
     expect(screen.getByText('Select an element in the tree')).toBeVisible()
-  })
-
-  it('describes the element types when opening the New menu with the keyboard', async () => {
-    const { user } = renderAt(project)
-    const trigger = await screen.findByRole('button', { name: 'New' })
-    await waitFor(() => expect(trigger).toBeEnabled())
-    trigger.focus()
-    await user.keyboard('{ArrowDown}')
-    const item = await screen.findByRole('menuitem', { name: 'Item' })
-    expect(item).toHaveFocus()
-    expect(item.querySelector('[aria-hidden=true] svg')).toBeInTheDocument()
-    expect(item).toHaveAccessibleDescription('Components that implement a function at vehicle level.')
-
-    await user.keyboard('{ArrowDown}')
-    const asset = screen.getByRole('menuitem', { name: 'Asset' })
-    expect(asset).toHaveFocus()
-    expect(asset).toHaveAccessibleDescription('Object of value with cybersecurity properties to protect.')
-    await user.keyboard('{Enter}')
-    expect(await screen.findByRole('dialog', { name: 'New asset' })).toBeVisible()
   })
 
   it('offers to define the first item in an empty project', async () => {

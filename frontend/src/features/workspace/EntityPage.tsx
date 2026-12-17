@@ -18,6 +18,8 @@ interface EntityPageProps {
   code?: string
   /** Buttons on the right of the header, e.g. delete. */
   actions?: ReactNode
+  /** Tab labels by tab path, e.g. to show a count. */
+  tabLabels?: Record<string, string>
   /** Numbers shown in a circle after the tab label, by tab path. */
   tabCounts?: Record<string, number>
 }
@@ -26,7 +28,7 @@ interface EntityPageProps {
  * Page of one element (item, asset, ...) with its tabs as child routes.
  * With `?view=graph` it shows the relation graph instead (Graph Concept wireframes).
  */
-export function EntityPage({ type, name, code, actions, tabCounts = {} }: EntityPageProps) {
+export function EntityPage({ type, name, code, actions, tabLabels = {}, tabCounts = {} }: EntityPageProps) {
   const { t, i18n } = useTranslation()
   const { projectId = '', entityId = '' } = useParams()
   const [searchParams] = useSearchParams()
@@ -75,7 +77,7 @@ export function EntityPage({ type, name, code, actions, tabCounts = {} }: Entity
                   `-mb-px inline-flex items-center gap-1.5 border-b-2 pb-2 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${isActive ? 'border-primary font-semibold text-primary' : 'border-transparent text-muted-foreground hover:text-foreground'}`
                 }
               >
-                {t(`navigation.tabs.${tab.path || 'definition'}`)}{' '}
+                {tabLabels[tab.path] ?? t(`navigation.tabs.${tab.path || 'definition'}`)}{' '}
                 {tabCounts[tab.path] !== undefined && (
                   <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-muted px-1 text-xs tabular-nums">
                     {tabCounts[tab.path].toLocaleString(i18n.resolvedLanguage)}

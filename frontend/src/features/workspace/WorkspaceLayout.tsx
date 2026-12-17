@@ -102,7 +102,7 @@ export function WorkspaceLayout() {
         <AppSidebar open={sidebar.open} projectId={projectId} label={t('navigation.projectElements')} resizeLabel={t('navigation.resizeProjectElements')}>
           <div className="mb-3 flex items-center justify-between gap-2 px-1.5">
             <h2 className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">{t('navigation.projectElements')}</h2>
-            <NewElementMenu projectId={projectId} disabled={!canEdit} />
+            <NewElementMenu projectId={projectId} projectName={project.data?.name ?? t('search.types.projects')} disabled={!canEdit} />
           </div>
           {tree.data ? (
             <Filetree
@@ -130,7 +130,7 @@ export function WorkspaceLayout() {
         </main>
       </AppLayout>
       {firstItemButton && project.data && (
-        <CreateItemDialog projectId={projectId} open
+        <CreateItemDialog projectId={projectId} projectName={project.data.name} open
           returnFocusTo={firstItemButton} onOpenChange={open => { if (!open) setFirstItemButton(null) }} />
       )}
       {deleting && (deleting.node.type === 'items' ? (

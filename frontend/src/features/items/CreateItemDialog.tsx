@@ -10,8 +10,7 @@ import { LIFECYCLE_PHASES, SCOPE_TYPES } from './itemOptions'
 
 interface CreateItemDialogProps {
   projectId: string
-  /** Shown where the page does not name the project, i.e. in the project list. */
-  projectName?: string
+  projectName: string
   open: boolean
   onOpenChange: (open: boolean) => void
   returnFocusTo?: HTMLButtonElement | null
@@ -35,9 +34,8 @@ export function CreateItemDialog({ projectId, projectName, open, onOpenChange, r
 
   return (
     <CreateElementDialog
-      type="items"
       title={t('ui:newItem')}
-      projectName={projectName}
+      description={t('ui:itemContext', { name: projectName })}
       open={open}
       onOpenChange={onOpenChange}
       returnFocusTo={returnFocusTo}
