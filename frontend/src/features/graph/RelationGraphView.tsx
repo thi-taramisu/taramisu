@@ -8,16 +8,18 @@ import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
 import { ENTITY_ICONS } from '@/lib/entityIcons'
+import type { TreeNode } from '../../api/models/tree'
+import { findNodePaths, formatEntityId, selectedHierarchyPath } from '../workspace/entities'
 import { elementKey, graphNeighborhood, type GraphElement } from './graphModel'
 import type { RelationNode } from './GraphNode'
 import { GraphCanvas } from './GraphCanvas'
 import { riskClasses, riskStroke, riskText } from './riskStyles'
 import { useRelationGraph } from './useRelationGraph'
-import { entityPath, formatEntityId } from '../workspace/entities'
+import { graphDestination } from './graphDestination'
 import '@xyflow/react/dist/style.css'
 
-/** Local graph prototype: the query string carries focus and display mode through tree navigation. */
-export function RelationGraphView({ type }: { type: GraphElement['type'] }) {
+/** Relation graph: the query string carries focus and display mode through tree navigation. */
+export function RelationGraphView({ type, tree = [] }: { type: GraphElement['type']; tree?: TreeNode[] }) {
   const { t } = useTranslation()
   const { projectId = '', entityId = '' } = useParams()
   const [params, setParams] = useSearchParams()
@@ -28,6 +30,7 @@ export function RelationGraphView({ type }: { type: GraphElement['type'] }) {
   const layoutKey = `${projectId}:${focus}`
   const [layouts, setLayouts] = useState<Record<string, Record<string, XYPosition>>>({})
   const graph = useRelationGraph(projectId)
+  const currentPath = selectedHierarchyPath(findNodePaths(type, entityId, tree), params.toString()) ?? []
 
   if (!graph.data) {
     if (graph.isError) return (
@@ -91,10 +94,7 @@ export function RelationGraphView({ type }: { type: GraphElement['type'] }) {
     (relation.source === inspected.key && relation.target === element.key) || (relation.target === inspected.key && relation.source === element.key),
   )) : []
   function destination(element: GraphElement, editing = false) {
-    const next = new URLSearchParams(params)
-    if (editing) { next.delete('view'); next.delete('graphMode') }
-    else next.set('view', 'graph')
-    return `${entityPath(projectId, element.type, element.id)}${next.size ? `?${next}` : ''}`
+    return graphDestination(projectId, element, params, tree, currentPath, editing)
   }
 
   return (

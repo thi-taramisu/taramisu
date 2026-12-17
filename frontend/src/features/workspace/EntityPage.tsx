@@ -62,7 +62,7 @@ export function EntityPage({ type, name, code, actions, tabLabels = {}, tabCount
         </div>
       </div>
       {searchParams.get('view') === 'graph' ? (
-        <Suspense fallback={<GraphSkeleton label={t('ui:loadingGraph')} />}><RelationGraphView type={type} /></Suspense>
+        <Suspense fallback={<GraphSkeleton label={t('ui:loadingGraph')} />}><RelationGraphView type={type} tree={tree} /></Suspense>
       ) : (
         <>
           <nav aria-label={t('navigation.entityTabs', { type: label })} className="flex flex-wrap gap-4 border-b">
