@@ -34,6 +34,7 @@
   "remove": "Entfernen",
   "retry": "Erneut versuchen",
   "graphNavigationHint": "Knoten zum Anordnen ziehen · IDs zum Öffnen anklicken · Knoten für Details anklicken · Doppelklick zentriert das Element",
+  "requiredField": "Pflichtfeld",
   "name": "Name",
   "requiredName": "Name *",
   "nameRequired": "Bitte einen Namen eingeben.",
