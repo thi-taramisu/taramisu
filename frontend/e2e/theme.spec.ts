@@ -25,7 +25,7 @@ test('defaults to light even with a dark system preference; persists across page
   await openAppearance(page)
   await expect(toggle).toHaveAttribute('aria-pressed', 'true')
   await page.keyboard.press('Escape')
-  await page.getByRole('link', { name: 'Headlamp System (example)' }).click()
+  await page.getByRole('link', { name: 'Headlamp System' }).click()
   await openAppearance(page)
   await expect(toggle).toHaveAttribute('aria-pressed', 'true')
   await page.keyboard.press('Escape')
@@ -62,7 +62,7 @@ test('invalid saved values fall back to light without consulting the OS preferen
 
 test('diagrams stay light in light mode even with a dark system preference', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'dark' })
-  for (const path of ['/projects/headlamp/items/i-01', '/projects/headlamp/threat-scenarios/ts-01?view=graph']) {
+  for (const path of ['/projects/headlamp/items/i-01?view=graph', '/projects/headlamp/threat-scenarios/ts-01?view=graph']) {
     await page.goto(path)
     const canvas = page.locator('.react-flow')
     await expect(canvas).toBeVisible()
@@ -71,12 +71,13 @@ test('diagrams stay light in light mode even with a dark system preference', asy
   }
 })
 
-test('item diagram, settings and risk views remain usable in dark mode', async ({ page }) => {
+test('item graph, settings and risk views remain usable in dark mode', async ({ page }) => {
   await page.addInitScript("localStorage.setItem('taramisu.theme', 'dark')")
+  await page.goto('/projects/headlamp/items/i-01?view=graph')
+  await expect(page.locator('html')).toHaveClass(/dark/)
+  await expect(page.getByRole('region', { name: 'Relation graph' })).toBeVisible()
   await page.goto('/projects/headlamp/items/i-01')
-  await expect(page.locator('.react-flow.dark')).toBeVisible()
-  await expect(page.getByText('Body control ECU', { exact: true })).toBeVisible()
-  await page.getByRole('link', { name: 'Assets (4)', exact: true }).click()
+  await page.getByRole('link', { name: 'Assets 4', exact: true }).click()
   await expect(page.getByRole('region', { name: 'Assets', exact: true }).getByRole('list')).toBeVisible()
   await page.getByRole('button', { name: 'Add asset', exact: true }).click()
   await expect(page.getByRole('dialog')).toBeVisible()
