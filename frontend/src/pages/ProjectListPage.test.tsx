@@ -18,7 +18,7 @@ async function renderAt(path: string) {
 
 /** What a project shows about itself, without its name and description. */
 async function facts() {
-  const card = (await screen.findByRole('link', { name: 'Headlamp System (example)' })).closest<HTMLElement>('[data-slot=card]')!
+  const card = (await within(screen.getByRole('main')).findByRole('link', { name: 'Headlamp System' })).closest<HTMLElement>('[data-slot=card]')!
   const row = within(card)
   expect(row.getByRole('button', { name: 'TARA coverage' })).toBeVisible()
   expect(row.getByRole('button', { name: 'Actions for Headlamp System' })).toBeVisible()
@@ -80,7 +80,7 @@ describe('Main Page project management', () => {
     expect(filter).toHaveValue('')
     await user.type(filter, 'headlamp')
     expect(main.queryByText('Battery Security')).not.toBeInTheDocument()
-    await user.click(main.getByRole('link', { name: 'Headlamp System (example)' }))
+    await user.click(main.getByRole('link', { name: 'Headlamp System' }))
     await waitFor(() => expect(screen.getByTestId('location').textContent).toMatch(/^\/projects\/headlamp/))
   })
 
@@ -111,7 +111,7 @@ describe('Main Page project management', () => {
 
   it('sorts all projects together and filters the full collection by status', async () => {
     const { user } = renderApp('/projects')
-    await screen.findByRole('link', { name: 'Headlamp System (example)' })
+    await within(screen.getByRole('main')).findByRole('link', { name: 'Headlamp System' })
     await user.click(screen.getByRole('button', { name: 'Project' }))
     expect(projectOrder()).toEqual(['/projects/battery-security', '/projects/headlamp', '/projects/vehicle-gateway'])
     await user.click(screen.getByRole('button', { name: 'Not started' }))
@@ -127,6 +127,8 @@ describe('Main Page project management', () => {
     const path = project.getAttribute('href')
     const row = within(project.closest<HTMLElement>('[data-slot=card]')!)
     await user.click(row.getByRole('button', { name: 'Define the first item' }))
+    // The list does not name one project, so the dialog does.
+    expect(await screen.findByRole('dialog', { name: 'New item' })).toHaveAccessibleDescription(/in project .+/)
     const dialog = within(screen.getByRole('dialog'))
     await user.type(dialog.getByLabelText(/Name/), 'Gateway controller')
     await user.click(dialog.getByRole('button', { name: 'Create & open' }))
@@ -135,7 +137,7 @@ describe('Main Page project management', () => {
 
   it('opens coverage details in place and shows the unrated threat count', async () => {
     const { user } = renderApp('/projects')
-    const row = (await screen.findByRole('link', { name: 'Headlamp System (example)' })).closest('[data-slot=card]')!
+    const row = (await within(screen.getByRole('main')).findByRole('link', { name: 'Headlamp System' })).closest('[data-slot=card]')!
     const controls = within(row as HTMLElement)
     expect(controls.getByTitle('Threat scenarios without a risk score')).toHaveTextContent('2')
     await user.click(controls.getByRole('button', { name: 'TARA coverage' }))
@@ -145,7 +147,7 @@ describe('Main Page project management', () => {
     expect(screen.getByTestId('location').textContent).toBe('/projects')
   })
 
-  it('creates a project with a generated image when no file is uploaded', async () => {
+  it('creates a project with a generated image', async () => {
     const user = userEvent.setup()
     await renderAt('/projects')
 
@@ -485,7 +487,7 @@ describe('Main Page project management', () => {
 
   it('opens the project directly from its row', async () => {
     const { user } = renderApp('/projects')
-    const row = await screen.findByRole('link', { name: 'Headlamp System (example)' })
+    const row = await within(screen.getByRole('main')).findByRole('link', { name: 'Headlamp System' })
     await user.click(within(row).getByText('Headlamp System'))
     await waitFor(() => expect(screen.getByTestId('location').textContent).toMatch(/^\/projects\/headlamp/))
   })
