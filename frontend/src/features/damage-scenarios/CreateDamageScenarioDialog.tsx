@@ -18,14 +18,13 @@ interface AssetLink {
 }
 
 /** Item and asset of the page the dialog is opened on, used as the defaults. */
-function useContextDefaults(items: TreeNode[]): { itemId: string; links: AssetLink[] } {
+function useContextDefaults(items: TreeNode[], lockedItemId?: string): { itemId: string; links: AssetLink[] } {
   const { itemId, type, entityId } = usePageContext(items)
-  return { itemId, links: type === 'assets' && itemId ? [{ assetId: entityId }] : [] }
+  return { itemId, links: type === 'assets' && (lockedItemId || itemId) ? [{ assetId: entityId }] : [] }
 }
 
 interface CreateDamageScenarioDialogProps {
   projectId: string
-  projectName: string
   open: boolean
   onOpenChange: (open: boolean) => void
   returnFocusTo?: HTMLButtonElement | null
@@ -42,11 +41,11 @@ interface CreateDamageScenarioDialogProps {
  * "+ New → Damage Scenario" wireframe: name, owning item and the asset properties whose compromise leads to it.
  * Defaults to the item and asset of the current page; without assets it is created in "Unassigned" of the item.
  */
-export function CreateDamageScenarioDialog({ projectId, projectName, open, onOpenChange, returnFocusTo, initialName, lockedItemId, onCreated, onCreatedError }: CreateDamageScenarioDialogProps) {
+export function CreateDamageScenarioDialog({ projectId, open, onOpenChange, returnFocusTo, initialName, lockedItemId, onCreated, onCreatedError }: CreateDamageScenarioDialogProps) {
   const { t } = useTranslation()
   const tree = useProjectTree(projectId)
   const items = (tree.data ?? []).filter((node) => node.type === 'items')
-  const defaults = useContextDefaults(items)
+  const defaults = useContextDefaults(items, lockedItemId)
   // Only the user's choices are stored, so defaults that arrive later (the tree loads after opening) still apply.
   const [chosenItemId, setChosenItemId] = useState<string>()
   const [chosenLinks, setChosenLinks] = useState<AssetLink[]>()
@@ -58,7 +57,8 @@ export function CreateDamageScenarioDialog({ projectId, projectName, open, onOpe
   const itemError = itemMissing && !itemId
     ? (tree.isPending ? 'ui:itemsLoading' : tree.isError ? 'ui:loadItemsError' : 'ui:itemRequired')
     : undefined
-  const { data: assets } = useItemAssets(projectId, itemId, { enabled: open && Boolean(itemId) })
+  const assetQuery = useItemAssets(projectId, itemId, { enabled: open && Boolean(itemId) })
+  const assets = assetQuery.data
   const createDamageScenario = useCreateDamageScenario(projectId)
   // Created, but `onCreated` failed; trying again must not create a second one with the same name.
   const [unfinished, setUnfinished] = useState<DamageScenario>()
@@ -94,7 +94,7 @@ export function CreateDamageScenarioDialog({ projectId, projectName, open, onOpe
     }
     // The chosen links only count once the assets are there; creating before would leave it unassigned by accident.
     if (links.length > 0 && !assets) {
-      setLinkError({ key: 'ui:assetsLoading' })
+      setLinkError({ key: assetQuery.isError ? 'ui:loadAssetsError' : 'ui:assetsLoading' })
       return undefined
     }
     const empty = linked.find((link) => link.properties.length === 0)
@@ -112,8 +112,8 @@ export function CreateDamageScenarioDialog({ projectId, projectName, open, onOpe
 
   return (
     <CreateElementDialog
+      type="damage-scenarios"
       title={t('ui:newDamageScenario')}
-      description={t('ui:damageContext', { name: projectName })}
       open={open}
       onOpenChange={onOpenChange}
       returnFocusTo={returnFocusTo}
@@ -143,7 +143,7 @@ export function CreateDamageScenarioDialog({ projectId, projectName, open, onOpe
       }}
     >
       <ItemSelectField
-        items={items}
+        projectId={projectId}
         value={itemId}
         locked={Boolean(lockedItemId)}
         error={itemError && t(itemError)}
@@ -166,6 +166,9 @@ export function CreateDamageScenarioDialog({ projectId, projectName, open, onOpe
           ),
         }))}
         candidates={assets?.filter((asset) => !links.some((link) => link.assetId === asset.id)) ?? []}
+        disabled={!itemId}
+        loading={itemId && assetQuery.isPending ? t('ui:assetsLoading') : undefined}
+        loadError={assetQuery.isError && !assets ? t('ui:loadAssetsError') : undefined}
         onAdd={(asset) => changeLinks([...links, { assetId: asset.id }])}
         onRemove={(asset) => changeLinks(links.filter((link) => link.assetId !== asset.id))}
         error={linkError && t(linkError.key, { code: linkError.code })}
