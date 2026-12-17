@@ -13,7 +13,7 @@ export function ProjectHeader({ project, settings }: { project?: Project; settin
   const name = project?.name ?? t('ui:loading')
   const projectLabel = (
     <>
-      {project && <ProjectImage projectId={project.id} image={project.image} className="size-4 rounded-md @[22rem]:size-5" />}
+      {project && <ProjectImage project={project} className="size-4 rounded-md @[22rem]:size-5" />}
       <span className="truncate">{name}</span>
     </>
   )

@@ -537,6 +537,7 @@
   "saving": "Wird gespeichert…",
   "theProjectCouldNotBeLoaded": "Das Projekt konnte nicht geladen werden.",
   "theProjectCouldNotBeSavedPleaseTryAgain": "Das Projekt konnte nicht gespeichert werden. Bitte versuchen Sie es erneut.",
+  "theProjectImageCouldNotBeSaved": "Name und Beschreibung wurden gespeichert, das Bild aber nicht. Bitte versuchen Sie es erneut.",
   "onlyOwnersCanChangeTheProject": "Nur Eigentümer können das Projekt ändern.",
   "assetPage": {
     "propertiesLoadError": "Die Eigenschaften konnten nicht geladen werden.",

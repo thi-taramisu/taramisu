@@ -38,14 +38,71 @@ describe('GeneralSettings', () => {
   })
 
   it('keeps the project image in the breadcrumb when returning to the workspace', async () => {
-    const image = 'blob:http://localhost/headlamp'
-    const projects = createMockProjectApi(mockProjects.map(p => p.id === 'headlamp' ? { ...p, image } : p))
+    const projects = createMockProjectApi()
+    await projects.setImage('headlamp', new File(['a'], 'headlamp.png', { type: 'image/png' }))
     const { user } = await renderGeneral(projects)
     const projectLink = within(screen.getByRole('banner')).getByRole('link', { name: 'Headlamp System' })
+    await waitFor(() => expect(within(projectLink).getByAltText('')).toHaveAttribute('src', 'data:image/png;base64,YQ=='))
 
     await user.click(within(projectLink).getByAltText(''))
     await screen.findByRole('navigation', { name: 'Project elements' })
-    expect(within(screen.getByRole('banner')).getByAltText('')).toHaveAttribute('src', image)
+    expect(within(screen.getByRole('banner')).getByAltText('')).toHaveAttribute('src', 'data:image/png;base64,YQ==')
+  })
+
+  it('uploads a new image with Save and shows it in the header', async () => {
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:image')
+    const projects = createMockProjectApi()
+    const setImage = vi.spyOn(projects, 'setImage')
+    const update = vi.spyOn(projects, 'update')
+    const { user } = await renderGeneral(projects, 'battery-security')
+
+    await user.upload(screen.getByLabelText('Image'), new File(['a'], 'battery.png', { type: 'image/png' }))
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+
+    await waitFor(() => expect(within(screen.getByRole('banner')).getByAltText('')).toHaveAttribute('src', 'data:image/png;base64,YQ=='))
+    expect(setImage).toHaveBeenCalledOnce()
+    expect(screen.getByAltText('Preview')).toHaveAttribute('src', 'data:image/png;base64,YQ==')
+    expect(screen.getByLabelText('Image')).toHaveValue('')
+
+    // The image input was reset, so a second Save does not upload the file again.
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(update).toHaveBeenCalledTimes(2))
+    expect(setImage).toHaveBeenCalledOnce()
+  })
+
+  it('removes the saved image with Save', async () => {
+    const projects = createMockProjectApi()
+    await projects.setImage('battery-security', new File(['a'], 'battery.png', { type: 'image/png' }))
+    const removeImage = vi.spyOn(projects, 'removeImage')
+    const { user } = await renderGeneral(projects, 'battery-security')
+
+    expect(await screen.findByAltText('Preview')).toHaveAttribute('src', 'data:image/png;base64,YQ==')
+    await user.click(screen.getByRole('button', { name: 'Remove' }))
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+
+    await waitFor(() => expect(removeImage).toHaveBeenCalledWith('battery-security'))
+    await waitFor(() => expect(within(screen.getByRole('banner')).getByAltText('')).toHaveAttribute('src', expect.stringMatching(/^data:image\/svg\+xml/)))
+    expect(await projects.get('battery-security')).toMatchObject({ hasImage: false })
+  })
+
+  it('keeps the saved name when only the image fails and can save the image again', async () => {
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:image')
+    const projects = createMockProjectApi()
+    const setImage = vi.spyOn(projects, 'setImage').mockRejectedValueOnce(new ApiError(413, 'too large'))
+    const { user } = await renderGeneral(projects, 'battery-security')
+
+    await user.clear(screen.getByLabelText('Name'))
+    await user.type(screen.getByLabelText('Name'), 'Battery Pack')
+    await user.upload(screen.getByLabelText('Image'), new File(['a'], 'battery.png', { type: 'image/png' }))
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('The name and description were saved, but the image was not.')
+    expect(within(screen.getByRole('banner')).getByRole('link', { name: 'Battery Pack' })).toBeInTheDocument()
+    expect(screen.getByAltText('Preview')).toHaveAttribute('src', 'blob:image')
+
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(setImage).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(within(screen.getByRole('banner')).getByAltText('')).toHaveAttribute('src', 'data:image/png;base64,YQ=='))
   })
 
   it('saves a new name and description and shows them in the header', async () => {

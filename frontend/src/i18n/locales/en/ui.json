@@ -537,6 +537,7 @@
   "saving": "Saving…",
   "theProjectCouldNotBeLoaded": "The project could not be loaded.",
   "theProjectCouldNotBeSavedPleaseTryAgain": "The project could not be saved. Please try again.",
+  "theProjectImageCouldNotBeSaved": "The name and description were saved, but the image was not. Please try again.",
   "onlyOwnersCanChangeTheProject": "Only owners can change the project.",
   "assetPage": {
     "propertiesLoadError": "The properties could not be loaded.",
