@@ -25,7 +25,7 @@ test('defaults to light even with a dark system preference; persists across page
   await openAppearance(page)
   await expect(toggle).toHaveAttribute('aria-pressed', 'true')
   await page.keyboard.press('Escape')
-  await page.getByRole('link', { name: 'Headlamp System' }).click()
+  await page.getByRole('main').getByRole('link', { name: 'Headlamp System' }).click()
   await openAppearance(page)
   await expect(toggle).toHaveAttribute('aria-pressed', 'true')
   await page.keyboard.press('Escape')
