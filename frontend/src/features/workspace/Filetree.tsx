@@ -1,4 +1,4 @@
-import { useId, useMemo, useRef, useState, type KeyboardEvent } from 'react'
+import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { flushSync } from 'react-dom'
 import { ChevronRight, GripVertical, Inbox } from 'lucide-react'
 import { matchPath, useLocation } from 'react-router-dom'
@@ -201,6 +201,10 @@ export function Filetree({ nodes, projectId, onLink, onDelete, canLinkTo }: { no
   const active = selectedHierarchyPath(paths, search)
   const activeKey = active ? hierarchyPathKey(active) : ''
   const root = useRef<HTMLUListElement>(null)
+
+  useEffect(() => {
+    if (activeKey) root.current?.querySelector('[aria-current="page"]')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
+  }, [activeKey])
 
   function handleKeyDown(event: KeyboardEvent<HTMLElement>) {
     if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
