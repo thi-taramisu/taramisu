@@ -1,5 +1,5 @@
 import { useSearchParams } from 'react-router-dom'
-import { useQueries, useQuery, useQueryClient, type QueryKey } from '@tanstack/react-query'
+import { queryOptions, useQueries, useQuery, useQueryClient, type QueryKey } from '@tanstack/react-query'
 import { projectKeys } from './projects'
 import { useApi } from '../ApiProvider'
 import { linkOnce } from './linkOnce'
@@ -35,14 +35,27 @@ const keys = {
   threatScenarioRisks: (projectId: string, id: string) => ['projects', projectId, 'threat-scenarios', id, 'risks'] as const,
 }
 
+function projectItemsOptions(api: ReturnType<typeof useApi>, projectId: string) {
+  return queryOptions({
+    queryKey: ['projects', projectId, 'items'] as const,
+    queryFn: () => api.items.list(projectId),
+  })
+}
+
+/** The owning-item picker only needs the item directory, independent of the tree's relations. */
+export function useProjectItems(projectId: string) {
+  return useQuery(projectItemsOptions(useApi(), projectId))
+}
+
 /** Sidebar tree: the items of the project with the elements below them and their unassigned elements. */
 export function useProjectTree(projectId: string, { enabled = true } = {}) {
   const api = useApi()
+  const queryClient = useQueryClient()
   return useQuery({
     enabled,
     queryKey: keys.tree(projectId),
     queryFn: async (): Promise<TreeNode[]> => {
-      const items = await api.items.list(projectId)
+      const items = await queryClient.fetchQuery(projectItemsOptions(api, projectId))
       return Promise.all(
         items.map(async (item) => {
           // One item failing (e.g. deleted meanwhile) must not hide the whole tree.
