@@ -141,7 +141,7 @@ function FiletreeUnassigned({ item, nodes, projectId, selectedPath, search, ance
             <button
               type="button"
               onKeyDown={onKeyDown}
-              className="flex min-w-0 flex-1 items-center gap-0.5 rounded-md border border-dashed border-sidebar-border text-[13px] leading-[18px] text-muted-foreground outline-none hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring"
+              className="flex min-w-0 flex-1 items-center gap-0.5 rounded-md border border-dashed border-input text-[13px] leading-[18px] text-muted-foreground outline-none hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring"
             >
               <span className="flex size-6 shrink-0 items-center justify-center">
                 <BranchChevron expanded={expanded} />
