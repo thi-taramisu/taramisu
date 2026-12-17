@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import { useEffect, useRef, type ComponentType, type KeyboardEventHandler } from 'react'
-import { NavLink } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 import type { TreeNode } from '../../api/models/tree'
 import { entityPath, formatEntityId } from './entities'
 
@@ -59,9 +59,9 @@ export function FiletreeLink({ node, projectId, search, selected, icon: Icon, on
   useEffect(() => () => animation.current?.cancel(), [])
 
   return (
-    <NavLink
+    <Link
       to={{ pathname: entityPath(projectId, node.type, node.id), search: params.toString() }}
-      aria-current={selected ? 'page' : false}
+      aria-current={selected ? 'page' : undefined}
       title={`${t(`entities.${node.type}`)}: ${node.name}`}
       draggable={draggable}
       onKeyDown={onKeyDown}
@@ -69,9 +69,7 @@ export function FiletreeLink({ node, projectId, search, selected, icon: Icon, on
       onMouseLeave={() => updateScrolling('hovered', false)}
       onFocus={() => updateScrolling('focused', true)}
       onBlur={() => updateScrolling('focused', false)}
-      className={({ isActive }) =>
-        `group/filetree-link flex min-w-0 flex-1 items-center gap-1.5 rounded-md px-1.5 py-[5px] text-[13px] leading-[18px] outline-none hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring ${isActive && selected ? 'bg-sidebar-accent font-medium text-sidebar-accent-foreground' : ''}`
-      }
+      className={`group/filetree-link flex min-w-0 flex-1 items-center gap-1.5 rounded-md px-1.5 py-[5px] text-[13px] leading-[18px] outline-none hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring ${selected ? 'bg-sidebar-accent font-semibold text-sidebar-accent-foreground' : ''}`}
     >
       <Icon aria-hidden={true} className="size-3.5 shrink-0 text-muted-foreground" />
       {/* The space sits outside the span so the accessible name reads "AS-1 Firmware"; flex layout does not render it. */}
@@ -81,6 +79,6 @@ export function FiletreeLink({ node, projectId, search, selected, icon: Icon, on
           {node.name}
         </span>
       </span>
-    </NavLink>
+    </Link>
   )
 }
