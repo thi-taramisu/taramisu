@@ -199,21 +199,23 @@ describe('GeneralSettings', () => {
     expect(revokeObjectURL).toHaveBeenCalledWith('blob:image')
   })
 
-  it('only accepts PNG, JPEG and WebP images', async () => {
+  it('only accepts PNG and JPEG images', async () => {
     vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:image')
     // Without applyAccept, user-event uploads files the picker would hide, like choosing "All files".
     const user = userEvent.setup({ applyAccept: false })
     await renderGeneral()
 
     const image = screen.getByLabelText('Image')
-    expect(image).toHaveAttribute('accept', 'image/png,image/jpeg,image/webp')
+    expect(image).toHaveAttribute('accept', 'image/png,image/jpeg')
 
-    await user.upload(image, new File(['notes'], 'notes.txt', { type: 'text/plain' }))
-    expect(screen.getByRole('alert')).toHaveTextContent('Only PNG, JPEG and WebP images are supported.')
-    expect(screen.queryByAltText('Preview')).not.toBeInTheDocument()
-    expect(image).toHaveValue('')
+    for (const file of [new File(['notes'], 'notes.txt', { type: 'text/plain' }), new File(['image'], 'headlamp.webp', { type: 'image/webp' })]) {
+      await user.upload(image, file)
+      expect(screen.getByRole('alert')).toHaveTextContent('Only PNG and JPEG images are supported.')
+      expect(screen.queryByAltText('Preview')).not.toBeInTheDocument()
+      expect(image).toHaveValue('')
+    }
 
-    await user.upload(image, new File(['image'], 'headlamp.webp', { type: 'image/webp' }))
+    await user.upload(image, new File(['image'], 'headlamp.jpg', { type: 'image/jpeg' }))
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
     expect(screen.getByAltText('Preview')).toBeInTheDocument()
   })

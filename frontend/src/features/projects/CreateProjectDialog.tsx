@@ -99,7 +99,7 @@ export function CreateProjectDialog({
           </div>
 
           <fieldset disabled={pending}><ProjectImageInput defaultValue={null} /></fieldset>
-          <p className="text-xs text-muted-foreground">{t('ui:optionalUploadAPNGJPEGOrWebPUpTo5MBOrUseAnAutomaticallyGeneratedImage')}</p>
+          <p className="text-xs text-muted-foreground">{t('ui:optionalUploadAPNGOrJPEGUpTo5MBOrUseAnAutomaticallyGeneratedImage')}</p>
 
           {failed && <p role="alert" className="text-sm text-destructive">{t('feedback.projectCreateFailed')}</p>}
           <DialogFooter>
