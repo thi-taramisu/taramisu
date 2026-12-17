@@ -9,7 +9,7 @@ import { ENTITY_TYPES, entityPath, entityTitle, nodesBelow, findNodePaths, selec
 import { FiletreeLink } from './FiletreeLink'
 import { FiletreeDeleteZone } from './FiletreeDeleteZone'
 import { FiletreeDragPreview } from './FiletreeDragPreview'
-import { ENTITY_ICONS } from './entityIcons'
+import { ENTITY_ICONS } from '@/lib/entityIcons'
 import { combineHandlers, DragContext, rowStates, useOpenOnDragHover, useRowDrag, type FiletreeDragProps } from './useFiletreeDrag'
 import type { TreeDrag } from './treeDragDrop'
 import { useTranslation } from 'react-i18next'
