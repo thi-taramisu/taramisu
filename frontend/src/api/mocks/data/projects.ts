@@ -11,6 +11,7 @@ export const mockProjects: Project[] = [
     archived: false,
     role: 'OWNER',
     owner: 'Demo User',
+    hasImage: false,
     updatedAt: '2026-10-19',
   },
   {
@@ -21,6 +22,7 @@ export const mockProjects: Project[] = [
     archived: false,
     role: 'OWNER',
     owner: 'Demo User',
+    hasImage: false,
     updatedAt: '2026-10-18',
   },
   {
@@ -31,6 +33,7 @@ export const mockProjects: Project[] = [
     archived: false,
     role: 'OWNER',
     owner: 'Demo User',
+    hasImage: false,
     updatedAt: '2026-10-16',
   },
 ]

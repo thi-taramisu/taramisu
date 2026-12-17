@@ -1,5 +1,6 @@
 import { ApiError } from '../errors'
 import type { Project } from '../models/project'
+import { readImage } from '../readImage'
 import type { ProjectService } from '../services/projects'
 import { exampleProject } from './data/headlamp'
 import { mockProjects } from './data/projects'
@@ -20,6 +21,7 @@ function validateName(name: string) {
  */
 export function createMockProjectApi(seed: Project[] = mockProjects): ProjectService {
   const db = new Map(structuredClone(seed).map((project) => [project.id, project]))
+  const images = new Map<string, Blob>()
 
   function find(projectId: string) {
     const project = db.get(projectId)
@@ -36,15 +38,14 @@ export function createMockProjectApi(seed: Project[] = mockProjects): ProjectSer
   return {
     list: () => run(() => [...db.values()]),
     get: (projectId) => run(() => find(projectId)),
-    create: ({ name, description = '', image }) =>
+    create: ({ name, description = '' }) =>
       run(() => {
         const project: Project = {
           id: crypto.randomUUID(),
           name: validateName(name),
           description,
           role: 'OWNER',
-          // The mock owns the object URL and releases it when the project is deleted.
-          image: image ? URL.createObjectURL(image) : undefined,
+          hasImage: false,
           favorite: false,
           archived: false,
           owner: 'Demo User',
@@ -79,9 +80,28 @@ export function createMockProjectApi(seed: Project[] = mockProjects): ProjectSer
       }),
     delete: (projectId) =>
       run(() => {
-        const project = findOwned(projectId)
-        if (project.image?.startsWith('blob:')) URL.revokeObjectURL(project.image)
+        findOwned(projectId)
+        images.delete(projectId)
         db.delete(projectId)
+      }),
+    image: async (projectId) => {
+      await run(() => find(projectId))
+      // Outside `run`: a structured clone would lose the file's bytes.
+      const stored = images.get(projectId)
+      if (!stored) throw new ApiError(404, 'The project has no title image.')
+      return readImage(stored)
+    },
+    setImage: (projectId, file) =>
+      run(() => {
+        const project = findOwned(projectId)
+        if (file.type !== 'image/png' && file.type !== 'image/jpeg') throw new ApiError(415, 'Only PNG and JPEG images are supported.')
+        images.set(projectId, file)
+        project.hasImage = true
+      }),
+    removeImage: (projectId) =>
+      run(() => {
+        findOwned(projectId).hasImage = false
+        images.delete(projectId)
       }),
   }
 }

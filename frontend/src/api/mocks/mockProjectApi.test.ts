@@ -10,6 +10,7 @@ const owned: Project = {
   role: 'OWNER',
   favorite: true,
   archived: false,
+  hasImage: false,
   owner: 'Demo User',
   updatedAt: '2026-11-01',
 }
@@ -79,16 +80,26 @@ describe('createMockProjectApi', () => {
     expect(await rejection(api.update('missing', { name: 'Missing', description: '' }))).toBe(404)
   })
 
-  it('releases the image URL of a deleted project', async () => {
-    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:image')
-    const revoke = vi.spyOn(URL, 'revokeObjectURL')
-    const api = createMockProjectApi([])
+  it('stores, replaces and removes the title image of an owned project', async () => {
+    const api = createMockProjectApi([owned])
 
-    const project = await api.create({ name: 'With image', image: new File(['x'], 'a.png', { type: 'image/png' }) })
-    expect(project.image).toBe('blob:image')
+    await api.setImage('owned', new File(['a'], 'a.png', { type: 'image/png' }))
+    expect(await api.get('owned')).toMatchObject({ hasImage: true })
+    expect(await api.image('owned')).toBe('data:image/png;base64,YQ==')
 
-    await api.delete(project.id)
-    expect(revoke).toHaveBeenCalledWith('blob:image')
+    await api.setImage('owned', new File(['b'], 'b.jpg', { type: 'image/jpeg' }))
+    expect(await api.image('owned')).toBe('data:image/jpeg;base64,Yg==')
+
+    await api.removeImage('owned')
+    expect(await api.get('owned')).toMatchObject({ hasImage: false })
+    expect((await api.image('owned').catch((error: unknown) => error))).toMatchObject({ status: 404 })
+  })
+
+  it('rejects title images of other types and of projects the user does not own', async () => {
+    const api = createMockProjectApi([owned, { ...owned, id: 'shared', role: 'EDITOR' }])
+
+    await expect(api.setImage('owned', new File(['a'], 'a.webp', { type: 'image/webp' }))).rejects.toMatchObject({ status: 415 })
+    await expect(api.setImage('shared', new File(['a'], 'a.png', { type: 'image/png' }))).rejects.toMatchObject({ status: 403 })
   })
 
   it('returns copies, so callers cannot change the stored projects', async () => {

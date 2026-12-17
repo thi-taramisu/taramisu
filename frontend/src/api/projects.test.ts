@@ -73,6 +73,7 @@ describe('createProjectApi', () => {
         updatedAt: '2026-11-10T09:30:00Z',
         favorite: false,
         archived: false,
+        hasImage: false,
         owner: 'Demo User',
       },
       expect.objectContaining({ id: 'headlamp' }),
@@ -104,8 +105,7 @@ describe('createProjectApi', () => {
     expect((await rejection(createApi().list())).message).toBe('Service Unavailable')
   })
 
-  it('creates a project with a trimmed name and keeps its image in the extras', async () => {
-    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:image')
+  it('creates a project with a trimmed name', async () => {
     let sent: unknown
     server.use(
       http.post(projects, async ({ request }) => {
@@ -117,11 +117,10 @@ describe('createProjectApi', () => {
     const project = await createApi().create({
       name: ' Battery Security ',
       description: 'Battery system TARA',
-      image: new File(['image'], 'battery.png', { type: 'image/png' }),
     })
 
     expect(sent).toEqual({ name: 'Battery Security', description: 'Battery system TARA' })
-    expect(project).toMatchObject({ id: battery.id, image: 'blob:image' })
+    expect(project).toMatchObject({ id: battery.id, hasImage: false })
   })
 
   it('renames a project with PATCH', async () => {
@@ -191,38 +190,84 @@ describe('createProjectApi', () => {
     expect(await api.get(shared.id)).toMatchObject({ archived: false })
   })
 
-  it('deletes a project and forgets its extras and image', async () => {
-    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:image')
-    const revokeObjectURL = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {})
-    serveProjects(battery)
-    server.use(
-      http.post(projects, () => HttpResponse.json(battery, { status: 201 })),
-      http.delete(`${projects}/:id`, () => new HttpResponse(null, { status: 204 })),
-    )
-    const api = createApi()
-    await api.create({ name: 'Battery Security', image: new File(['image'], 'battery.png', { type: 'image/png' }) })
+  it('deletes a project with its version', async () => {
+    let ifMatch: string | null = null
+    server.use(http.delete(`${projects}/:id`, ({ request }) => {
+      ifMatch = request.headers.get('If-Match')
+      return new HttpResponse(null, { status: 204 })
+    }))
 
-    await api.delete(battery.id)
+    await createApi().delete(battery.id, 3)
 
-    expect(revokeObjectURL).toHaveBeenCalledWith('blob:image')
-    // A project with the same ID would start without the old extras.
-    const project = await api.get(battery.id)
-    expect(project.image).toBeUndefined()
+    expect(ifMatch).toBe('"3"')
   })
 
-  it('rejects a failed delete and keeps the extras', async () => {
-    serveProjects(battery)
+  it('rejects a failed delete', async () => {
     server.use(
       http.delete(`${projects}/:id`, () =>
         HttpResponse.json({ detail: 'only owners can delete' }, { status: 403 })),
     )
-    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:image')
-    server.use(http.post(projects, () => HttpResponse.json(battery, { status: 201 })))
-    const api = createApi()
-    await api.create({ name: 'Battery Security', image: new File(['image'], 'battery.png', { type: 'image/png' }) })
 
-    expect((await rejection(api.delete(battery.id))).status).toBe(403)
-    expect(await api.get(battery.id)).toMatchObject({ image: 'blob:image' })
+    expect((await rejection(createApi().delete(battery.id))).status).toBe(403)
+  })
+
+  it('reads whether a project has a title image from its URL', async () => {
+    serveProjects({ ...battery, title_image_url: `/api/v1/projects/${battery.id}/title-image` }, shared)
+
+    expect((await createApi().list()).map((project) => project.hasImage)).toEqual([true, false, false])
+  })
+
+  it('loads the title image as a data URL', async () => {
+    const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47])
+    server.use(http.get(`${projects}/:id/title-image`, () =>
+      new HttpResponse(png, { headers: { 'Content-Type': 'image/png' } })))
+
+    expect(await createApi().image(battery.id)).toBe('data:image/png;base64,iVBORw==')
+  })
+
+  it('does not load a title image of another type', async () => {
+    server.use(http.get(`${projects}/:id/title-image`, () =>
+      new HttpResponse('<svg/>', { headers: { 'Content-Type': 'image/svg+xml' } })))
+
+    expect((await rejection(createApi().image(battery.id))).status).toBe(415)
+  })
+
+  it('uploads the title image as the multipart field file', async () => {
+    // At the client: jsdom replaces FormData and File, which Node's fetch cannot send; a browser has only the one kind.
+    const client = createApiClient({ baseUrl })
+    const put = vi.spyOn(client, 'PUT').mockResolvedValue({ data: { url: '' }, response: new Response(null, { status: 200 }) } as never)
+    const file = new File(['image'], 'battery.png', { type: 'image/png' })
+
+    await createProjectApi(client).setImage(battery.id, file)
+
+    const [path, init] = put.mock.calls[0] as unknown as [string, { params: unknown; body: unknown; bodySerializer: (body: unknown) => FormData }]
+    expect(path).toBe('/api/v1/projects/{project_id}/title-image')
+    expect(init.params).toEqual({ path: { project_id: battery.id } })
+    const form = init.bodySerializer(init.body)
+    expect(form).toBeInstanceOf(FormData)
+    expect([...form.keys()]).toEqual(['file'])
+    expect(form.get('file')).toBe(file)
+  })
+
+  it('rejects a title image the backend refuses', async () => {
+    server.use(http.put(`${projects}/:id/title-image`, () =>
+      HttpResponse.json({ detail: 'image is too large' }, { status: 413 })))
+
+    const error = await rejection(createApi().setImage(battery.id, new File(['image'], 'battery.png', { type: 'image/png' })))
+
+    expect(error).toMatchObject({ status: 413, message: 'image is too large' })
+  })
+
+  it('removes the title image', async () => {
+    let removed = false
+    server.use(http.delete(`${projects}/:id/title-image`, () => {
+      removed = true
+      return new HttpResponse(null, { status: 204 })
+    }))
+
+    await createApi().removeImage(battery.id)
+
+    expect(removed).toBe(true)
   })
 
   it('marks and unmarks a favorite in the backend and reads it from the project', async () => {
