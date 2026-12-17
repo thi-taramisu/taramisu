@@ -33,6 +33,7 @@
   "create": "Create",
   "remove": "Remove",
   "retry": "Retry",
+  "graphNavigationHint": "Drag nodes to arrange · Click IDs to open · Click nodes for details · Double-click nodes to focus",
   "name": "Name",
   "requiredName": "Name *",
   "nameRequired": "Name is required.",

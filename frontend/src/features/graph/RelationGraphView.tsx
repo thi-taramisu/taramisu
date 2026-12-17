@@ -7,13 +7,13 @@ import { ArrowRight, RotateCcw, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
-import { entityPath } from '../workspace/entities'
+import { ENTITY_ICONS } from '@/lib/entityIcons'
 import { elementKey, graphNeighborhood, type GraphElement } from './graphModel'
 import type { RelationNode } from './GraphNode'
 import { GraphCanvas } from './GraphCanvas'
 import { riskClasses, riskStroke, riskText } from './riskStyles'
 import { useRelationGraph } from './useRelationGraph'
-import { formatEntityId } from '../workspace/entities'
+import { entityPath, formatEntityId } from '../workspace/entities'
 import '@xyflow/react/dist/style.css'
 
 /** Local graph prototype: the query string carries focus and display mode through tree navigation. */
@@ -86,6 +86,7 @@ export function RelationGraphView({ type }: { type: GraphElement['type'] }) {
     }
   })
   const inspected = selected?.focus === focus ? visible.elements.find((element) => element.key === selected.key) : undefined
+  const InspectedIcon = ENTITY_ICONS[inspected?.type ?? type]
   const related = inspected ? graph.data.elements.filter((element) => graph.data.relations.some((relation) =>
     (relation.source === inspected.key && relation.target === element.key) || (relation.target === inspected.key && relation.source === element.key),
   )) : []
@@ -133,9 +134,12 @@ export function RelationGraphView({ type }: { type: GraphElement['type'] }) {
         {inspected && (
           <aside aria-label={t('ui:selectedGraphElement')} className="absolute top-3 right-3 z-10 w-72 max-w-[calc(100%-1.5rem)] rounded-xl border bg-popover p-4 text-popover-foreground shadow-xl">
             <div className="flex items-start justify-between gap-2">
-              <div>
-                <p className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">{t(`entities.${inspected.type}`)} · {formatEntityId(inspected.code)}</p>
-                <h2 className="mt-1 text-sm font-semibold">{inspected.name}</h2>
+              <div className="flex min-w-0 items-start gap-2">
+                <InspectedIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+                <div className="min-w-0 wrap-anywhere">
+                  <p className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">{t(`entities.${inspected.type}`)} · {formatEntityId(inspected.code)}</p>
+                  <h2 className="mt-1 text-sm font-semibold">{inspected.name}</h2>
+                </div>
               </div>
               <Button variant="ghost" size="icon-xs" aria-label={t('ui:closeElementDetails')} onClick={() => setSelected(null)}><X aria-hidden="true" /></Button>
             </div>
@@ -146,18 +150,22 @@ export function RelationGraphView({ type }: { type: GraphElement['type'] }) {
             </div>
             <p className="mt-4 text-[10px] font-medium uppercase tracking-wider text-muted-foreground">{t('ui:relatedTo')}</p>
             <div className="mt-2 flex flex-wrap gap-1.5">
-              {related.map((element) => (
-                <Link key={element.key} to={destination(element)} className="rounded-full border bg-muted px-2 py-1 text-xs hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring" title={element.name}>
-                  {formatEntityId(element.code) ?? element.name}
-                </Link>
-              ))}
+              {related.map((element) => {
+                const Icon = ENTITY_ICONS[element.type]
+                return (
+                  <Link key={element.key} to={destination(element)} className="inline-flex max-w-full items-center gap-1.5 rounded-full border bg-muted px-2 py-1 text-xs hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring" title={element.name}>
+                    <Icon aria-hidden="true" className="size-3 shrink-0" />
+                    <span className="min-w-0 truncate">{formatEntityId(element.code) ?? element.name}</span>
+                  </Link>
+                )
+              })}
               {related.length === 0 && <span className="text-xs text-muted-foreground">{t('ui:noLinkedElementsText')}</span>}
             </div>
           </aside>
         )}
       </div>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t px-4 py-3 text-[11px] text-muted-foreground">
-        <span>{t('ui:mockDataDragNodesToArrangeClickForDetails')}</span>
+        <span>{t('ui:graphNavigationHint')}</span>
         {[1, 2, 3, 4, 5].map((risk) => <span key={risk} className="flex items-center gap-1"><span className={`size-2.5 rounded-full border ${riskClasses[risk]}`} />{t('ui:risk')} {risk}</span>)}
         <span>{t('ui:dashedNotRated')}</span>
       </div>
