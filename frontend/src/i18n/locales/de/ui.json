@@ -40,6 +40,7 @@
   "noMatchingElements": "Keine Elemente passen zur Suche.",
   "noAvailableElements": "Für dieses Item sind keine weiteren Elemente zum Verknüpfen verfügbar.",
   "showMoreElements": "Mehr anzeigen",
+  "inProject": "im Projekt {{name}}",
   "name": "Name",
   "requiredName": "Name *",
   "nameRequired": "Bitte einen Namen eingeben.",

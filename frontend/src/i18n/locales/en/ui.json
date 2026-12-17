@@ -40,6 +40,7 @@
   "noMatchingElements": "No elements match your search.",
   "noAvailableElements": "No more elements to link for this item.",
   "showMoreElements": "Show more",
+  "inProject": "in project {{name}}",
   "name": "Name",
   "requiredName": "Name *",
   "nameRequired": "Name is required.",

@@ -1,5 +1,19 @@
 {
   "language": "Sprache",
+  "entityMeanings": {
+    "items": "Komponenten, die eine Funktion auf Fahrzeugebene umsetzen.",
+    "assets": "Objekt von Wert mit schützenswerten Eigenschaften.",
+    "damage-scenarios": "Mögliche nachteilige Folge für Verkehrsteilnehmer.",
+    "threat-scenarios": "Mögliche Ursache der Kompromittierung eines Assets.",
+    "attack-paths": "Gezielte Handlungen, die ein Bedrohungsszenario umsetzen."
+  },
+  "entityDescriptions": {
+    "items": "Komponente oder Gruppe von Komponenten, die eine Funktion auf Fahrzeugebene umsetzt. Sie ist Gegenstand der TARA.",
+    "assets": "Objekt, das einen Wert hat oder zu einem Wert beiträgt. Die Kompromittierung seiner Cybersecurity-Eigenschaften kann zu einem Schadensszenario führen.",
+    "damage-scenarios": "Nachteilige Folge im Zusammenhang mit einem Fahrzeug oder einer Fahrzeugfunktion, die Verkehrsteilnehmer betrifft. Beschrieben wird der Schaden, nicht der Angriff.",
+    "threat-scenarios": "Mögliche Ursache für die Kompromittierung der Cybersecurity-Eigenschaften eines Assets, die zu einem Schadensszenario führen kann. Die einzelnen Schritte beschreiben Angriffspfade.",
+    "attack-paths": "Gezielte Handlungen, die ein Bedrohungsszenario umsetzen. Die Schritte sind die Grundlage für die Bewertung der Angriffsdurchführbarkeit."
+  },
   "navigation": {
     "projects": "Projekte",
     "archive": "Archiv",
