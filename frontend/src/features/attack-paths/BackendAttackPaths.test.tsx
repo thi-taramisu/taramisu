@@ -195,11 +195,12 @@ describe('backend attack path workspace', () => {
     expect(await screen.findByRole('link', { name: /^Relations\s*1/ })).toBeInTheDocument()
   })
 
-  it('shows viewers disabled forms without save, delete or create actions', async () => {
+  it('shows viewers disabled forms without delete or create actions', async () => {
     const { renderPage, page } = await setup({ readOnly: true })
     renderPage(page)
     expect(await screen.findByLabelText(/Name/)).toBeDisabled()
-    expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument()
+    expect(screen.getAllByRole('button', { name: 'Read-only' })).toHaveLength(2)
+    expect(screen.getAllByRole('button', { name: 'Read-only' })[0]).toHaveAccessibleDescription('You need edit access to save changes.')
     expect(screen.queryByRole('button', { name: 'Delete attack path' })).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: /New/ })).toBeDisabled()
   })
