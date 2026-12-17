@@ -154,8 +154,10 @@ class EnrollmentTest(unittest.TestCase):
                 self.assertEqual(challenge["flow_info"]["title"],
                                  "Für Taramisu registrieren" if german else "Register for Taramisu")
                 self.assertEqual([field["label"] for field in challenge["fields"]],
-                                 ["Benutzername", "Name", "E-Mail-Adresse", "Passwort", "Passwort bestätigen"]
-                                 if german else ["Username", "Name", "Email", "Password", "Confirm password"])
+                                 ["Benutzername", "Name", "E-Mail-Adresse", "Passwort (mindestens 12 Zeichen)",
+                                  "Passwort bestätigen"]
+                                 if german else ["Username", "Name", "Email", "Password (at least 12 characters)",
+                                                 "Confirm password"])
                 username = self.prefix + "-" + language
                 data = dict(component="ak-stage-prompt", username=" " + username + " ",
                             email=username + "@example.com", name="Language test",
