@@ -1,5 +1,5 @@
 import { useSearchParams } from 'react-router-dom'
-import { queryOptions, useQueries, useQuery, useQueryClient, type QueryKey } from '@tanstack/react-query'
+import { queryOptions, useQueries, useQuery, useQueryClient, type QueryClient, type QueryKey } from '@tanstack/react-query'
 import { projectKeys } from './projects'
 import { useApi } from '../ApiProvider'
 import { linkOnce } from './linkOnce'
@@ -16,6 +16,7 @@ import { unlinkInTree, type TreeUnlink } from '../treeUnlink'
 // views together.
 const keys = {
   project: (projectId: string) => ['projects', projectId] as const,
+  itemList: (projectId: string) => ['projects', projectId, 'items'] as const,
   tree: (projectId: string) => ['projects', projectId, 'tree'] as const,
   item: (projectId: string, itemId: string) => ['projects', projectId, 'items', itemId] as const,
   children: (projectId: string, itemId: string) => ['projects', projectId, 'items', itemId, 'children'] as const,
@@ -37,7 +38,7 @@ const keys = {
 
 function projectItemsOptions(api: ReturnType<typeof useApi>, projectId: string) {
   return queryOptions({
-    queryKey: ['projects', projectId, 'items'] as const,
+    queryKey: keys.itemList(projectId),
     queryFn: () => api.items.list(projectId),
   })
 }
@@ -145,15 +146,30 @@ function useInvalidateProject(projectId: string) {
   ])
 }
 
+function cancelProjectItemReads(queryClient: QueryClient, projectId: string) {
+  // The tree awaits the shared item list. Restart both so a new tree load cannot reuse a pre-write response.
+  void queryClient.cancelQueries({ queryKey: keys.tree(projectId), exact: true })
+  void queryClient.cancelQueries({ queryKey: keys.itemList(projectId), exact: true })
+}
+
+function useInvalidateAfterItemWrite(projectId: string) {
+  const queryClient = useQueryClient()
+  const invalidate = useInvalidateProject(projectId)
+  return () => {
+    cancelProjectItemReads(queryClient, projectId)
+    return invalidate()
+  }
+}
+
 export function useCreateItem(projectId: string) {
   const api = useApi()
-  const invalidate = useInvalidateProject(projectId)
+  const invalidate = useInvalidateAfterItemWrite(projectId)
   return useSessionMutation({ mutationFn: (body: ItemDefinitionBody) => api.items.create(projectId, body), onSuccess: invalidate })
 }
 
 export function useUpdateItem(projectId: string, itemId: string) {
   const api = useApi()
-  const invalidate = useInvalidateProject(projectId)
+  const invalidate = useInvalidateAfterItemWrite(projectId)
   return useSessionMutation({
     mutationFn: ({ body, version }: { body: PatchItemDefinitionBody; version?: number }) =>
       api.items.update(projectId, itemId, body, version),
@@ -167,13 +183,17 @@ export function useDeleteItem(projectId: string, itemId: string) {
   return useSessionMutation({
     mutationFn: (version?: number) => api.items.delete(projectId, itemId, version),
     onSuccess: () => {
-      // Only the tree is refreshed: refetching the item's own queries would end in a 404 while
+      cancelProjectItemReads(queryClient, projectId)
+      // Refresh the tree and owning-item list. The deleted item's queries would return a 404 while
       // its page is still mounted. If the item page is opened again (browser back), its refetch
       // gets the 404 without retries and shows the not-found state.
       queryClient.setQueryData<TreeNode[]>(keys.tree(projectId), (tree) => tree?.filter((node) => node.id !== itemId))
       void queryClient.invalidateQueries({ queryKey: projectKeys.list })
       void queryClient.invalidateQueries({ queryKey: ['search'] })
-      return queryClient.invalidateQueries({ queryKey: keys.tree(projectId) })
+      return Promise.all([
+        queryClient.invalidateQueries({ queryKey: keys.tree(projectId) }),
+        queryClient.invalidateQueries({ queryKey: keys.itemList(projectId), exact: true }),
+      ])
     },
   })
 }
