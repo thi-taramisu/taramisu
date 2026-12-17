@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { TreeNode } from '../../api/models/tree'
 import { hierarchyPathKey } from '../workspace/entities'
-import { graphDestination } from './graphDestination'
+import { graphDestination, graphSourcePath } from './graphDestination'
 
 const damage = { type: 'damage-scenarios', id: 'damage', name: 'Damage' } satisfies TreeNode
 const item = {
@@ -26,6 +26,13 @@ describe('graph navigation', () => {
       hierarchy: hierarchyPathKey([...source, damage]),
       itemId: item.id,
     })
+  })
+
+  it('follows a shared damage scenario from the inspected asset instead of the focused item', () => {
+    const inspectedPath = graphSourcePath(source[1], tree, [item])
+    const target = new URL(graphDestination('project', damage, current, tree, inspectedPath, false), 'http://localhost')
+
+    expect(target.searchParams.get('hierarchy')).toBe(hierarchyPathKey([...source, damage]))
   })
 
   it('drops the source hierarchy and owner when editing an unassigned attack path', () => {

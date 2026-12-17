@@ -11,6 +11,25 @@ function sharedAncestors(path: readonly TreeNode[], current: readonly TreeNode[]
   return count
 }
 
+function closestOccurrence(element: Pick<GraphElement, 'type' | 'id'>, tree: readonly TreeNode[], currentPath: readonly TreeNode[]) {
+  const paths = findNodePaths(element.type, element.id, tree)
+  let occurrence = paths[0]
+  for (const path of paths.slice(1)) {
+    if (sharedAncestors(path, currentPath) > sharedAncestors(occurrence, currentPath)) occurrence = path
+  }
+
+  return { occurrence, shared: paths.length > 1 }
+}
+
+/** Resolve the inspected element's occurrence before following one of its relations. */
+export function graphSourcePath(
+  element: Pick<GraphElement, 'type' | 'id'>,
+  tree: readonly TreeNode[],
+  currentPath: readonly TreeNode[],
+): readonly TreeNode[] {
+  return closestOccurrence(element, tree, currentPath).occurrence ?? currentPath
+}
+
 /** When the target occurs in several branches, stay as close as possible to the selected source occurrence. */
 export function graphDestination(
   projectId: string,
@@ -20,11 +39,7 @@ export function graphDestination(
   currentPath: readonly TreeNode[],
   editing: boolean,
 ) {
-  const paths = findNodePaths(element.type, element.id, tree)
-  let occurrence = paths[0]
-  for (const path of paths.slice(1)) {
-    if (sharedAncestors(path, currentPath) > sharedAncestors(occurrence, currentPath)) occurrence = path
-  }
+  const { occurrence, shared } = closestOccurrence(element, tree, currentPath)
 
   const next = new URLSearchParams(params)
   if (editing) {
@@ -32,7 +47,7 @@ export function graphDestination(
     next.delete('graphMode')
   } else next.set('view', 'graph')
   next.delete('hierarchy')
-  if (paths.length > 1) next.set('hierarchy', hierarchyPathKey(occurrence))
+  if (shared && occurrence) next.set('hierarchy', hierarchyPathKey(occurrence))
   next.delete('itemId')
   const item = occurrence?.[0]
   if (element.type === 'damage-scenarios' && item?.type === 'items') next.set('itemId', item.id)

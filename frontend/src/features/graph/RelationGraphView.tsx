@@ -15,7 +15,7 @@ import type { RelationNode } from './GraphNode'
 import { GraphCanvas } from './GraphCanvas'
 import { riskClasses, riskStroke, riskText } from './riskStyles'
 import { useRelationGraph } from './useRelationGraph'
-import { graphDestination } from './graphDestination'
+import { graphDestination, graphSourcePath } from './graphDestination'
 import '@xyflow/react/dist/style.css'
 
 /** Relation graph: the query string carries focus and display mode through tree navigation. */
@@ -93,8 +93,10 @@ export function RelationGraphView({ type, tree = [] }: { type: GraphElement['typ
   const related = inspected ? graph.data.elements.filter((element) => graph.data.relations.some((relation) =>
     (relation.source === inspected.key && relation.target === element.key) || (relation.target === inspected.key && relation.source === element.key),
   )) : []
-  function destination(element: GraphElement, editing = false) {
-    return graphDestination(projectId, element, params, tree, currentPath, editing)
+  const inspectedPath = inspected ? graphSourcePath(inspected, tree, currentPath) : currentPath
+
+  function destination(element: GraphElement, editing = false, source: readonly TreeNode[] = currentPath) {
+    return graphDestination(projectId, element, params, tree, source, editing)
   }
 
   return (
@@ -153,7 +155,7 @@ export function RelationGraphView({ type, tree = [] }: { type: GraphElement['typ
               {related.map((element) => {
                 const Icon = ENTITY_ICONS[element.type]
                 return (
-                  <Link key={element.key} to={destination(element)} className="inline-flex max-w-full items-center gap-1.5 rounded-full border bg-muted px-2 py-1 text-xs hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring" title={element.name}>
+                  <Link key={element.key} to={destination(element, false, inspectedPath)} className="inline-flex max-w-full items-center gap-1.5 rounded-full border bg-muted px-2 py-1 text-xs hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring" title={element.name}>
                     <Icon aria-hidden="true" className="size-3 shrink-0" />
                     <span className="min-w-0 truncate">{formatEntityId(element.code) ?? element.name}</span>
                   </Link>
