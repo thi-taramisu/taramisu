@@ -9,7 +9,7 @@ const TS01 = 'TS-1 Spoofed headlamp command on the CAN bus'
 const tree = () => screen.getByRole('navigation', { name: 'Project elements' })
 const location = () => screen.getByTestId('location')
 
-/** "Add threat scenario" once the threat scenarios are loaded; before, it is disabled and a click does nothing. */
+/** "Add threat scenario" once the owning item is known. */
 async function addButton(dialog: HTMLElement) {
   const button = within(dialog).getByRole('button', { name: 'Add threat scenario' })
   await waitFor(() => expect(button).toBeEnabled())
@@ -27,7 +27,7 @@ describe('create attack path', () => {
     const { user, api } = renderApp(`${project}/threat-scenarios/ts-01`)
     const dialog = await openDialog(user)
 
-    expect(within(dialog).getByLabelText('Item')).toHaveDisplayValue('Headlamp system')
+    expect(within(dialog).getByLabelText('Item')).toHaveTextContent('Headlamp system')
     expect(await within(dialog).findByRole('button', { name: `Remove ${TS01}` })).toBeInTheDocument()
     await user.type(within(dialog).getByLabelText(/Name/), 'Replay via the OBD port')
     await user.click(within(dialog).getByRole('button', { name: 'Create & open' }))
@@ -43,7 +43,7 @@ describe('create attack path', () => {
     const dialog = await openDialog(user)
 
     await user.click(await addButton(dialog))
-    await user.click(await screen.findByRole('menuitem', { name: TS01 }))
+    await user.click(await screen.findByRole('option', { name: TS01 }))
     await user.type(within(dialog).getByLabelText(/Name/), 'Replay via the OBD port')
     await user.click(within(dialog).getByRole('button', { name: 'Create & open' }))
 
@@ -56,9 +56,41 @@ describe('create attack path', () => {
 
     await user.click(await addButton(dialog))
 
-    expect(await screen.findByRole('menuitem', { name: TS01 })).toBeInTheDocument()
+    expect(await screen.findByRole('option', { name: TS01 })).toBeInTheDocument()
     // TS-2 and TS-3 lead to no damage scenario, so they are in "Unassigned".
-    expect(screen.getAllByRole('menuitem', { name: /TS-2|TS-3/ })).toHaveLength(2)
+    expect(screen.getAllByRole('option', { name: /TS-2|TS-3/ })).toHaveLength(2)
+  })
+
+  it('finds long duplicate names and later codes without losing existing associations', async () => {
+    const api = createMockItemApi()
+    const list = api.content.threatScenarios
+    const name = 'Repeated gateway threat scenario with a long diagnostic description'
+    api.content.threatScenarios = async (projectId, itemId) => [
+      ...await list(projectId, itemId),
+      ...Array.from({ length: 1_000 }, (_, i) => ({ id: `synthetic-${i}`, code: `TS-${i + 4}`, name })),
+    ]
+    const { user } = renderApp(`${project}/threat-scenarios/ts-01`, api)
+    const dialog = await openDialog(user)
+    const trigger = await addButton(dialog)
+    expect(await within(dialog).findByRole('button', { name: `Remove ${TS01}` })).toBeVisible()
+
+    await user.click(trigger)
+    let search = screen.getByRole('combobox', { name: 'Search by name or ID' })
+    expect(search).toHaveFocus()
+    expect(screen.getAllByRole('option')).toHaveLength(50)
+    await user.type(search, 'no such threat{Enter}')
+    expect(screen.getByText('No elements match your search.')).toBeVisible()
+    await user.keyboard('{Escape}')
+    await waitFor(() => expect(trigger).toHaveFocus())
+
+    await user.click(trigger)
+    search = screen.getByRole('combobox', { name: 'Search by name or ID' })
+    await user.type(search, 'TS-100 GATEWAY')
+    expect(screen.getByRole('option', { name: `TS-1002 ${name}` })).toBeVisible()
+    await user.keyboard('{ArrowDown}{ArrowDown}{ArrowDown}{Enter}')
+    expect(await within(dialog).findByRole('button', { name: `Remove TS-1002 ${name}` })).toBeVisible()
+    expect(within(dialog).getByRole('button', { name: `Remove ${TS01}` })).toBeVisible()
+    await waitFor(() => expect(trigger).toHaveFocus())
   })
 
   it('starts linked to an unassigned threat scenario of the page', async () => {
