@@ -1,4 +1,4 @@
-import { isExampleProject } from './mocks/data/headlamp'
+import { isExampleProject } from '../test/mocks/data/headlamp'
 import type { EntityType } from './models/tree'
 
 /**

@@ -14,7 +14,7 @@ import type { Project } from '../../api/models/project'
 import { resetFailed, useProject, useProjectAccess, useUpdateProject } from '../../api/queries/projects'
 import { ProjectImageInput } from './ProjectImageInput'
 import { ExportProjectFile } from '../projects/ExportProjectFile'
-import { isExampleProject } from '@/api/mocks/data/headlamp'
+import { isExampleProject } from '@/test/mocks/data/headlamp'
 import { ProjectLifecycleSettings } from './ProjectLifecycleSettings'
 
 /** Translation key of the message for a failed save. */

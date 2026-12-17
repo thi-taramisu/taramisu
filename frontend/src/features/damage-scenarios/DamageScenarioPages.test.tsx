@@ -3,7 +3,7 @@ import { act, screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { holdRequest } from '../../test/holdRequest'
 import { renderApp } from '../../test/renderApp'
-import { createMockItemApi } from '../../api/mocks/mockItemApi'
+import { createMockItemApi } from '@/test/mocks/mockItemApi'
 
 const project = '/projects/headlamp'
 const page = `${project}/damage-scenarios/ds-01`

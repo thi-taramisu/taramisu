@@ -4,8 +4,8 @@ import type { ReactNode } from 'react'
 import { describe, expect, it } from 'vitest'
 import { AuthContext, type AuthContextValue } from '@/auth/useAuth'
 import { ApiProvider, useApi } from './ApiProvider'
-import { createMockProjectApi } from './mocks/mockProjectApi'
-import { mockProjects } from './mocks/data/projects'
+import { createMockProjectApi } from '@/test/mocks/mockProjectApi'
+import { mockProjects } from '@/test/mocks/data/projects'
 
 describe('ApiProvider', () => {
   it('scopes the default search to an injected project directory', async () => {

@@ -1,5 +1,5 @@
-import type { AttackFeasibilityRating, AttackPath } from '../../models/attackPath'
-import type { ThreatAttackPathLink, ThreatDamageLink, ThreatScenario, ThreatScenarioAssetProperty } from '../../models/threatScenario'
+import type { AttackFeasibilityRating, AttackPath } from '../../../api/models/attackPath'
+import type { ThreatAttackPathLink, ThreatDamageLink, ThreatScenario, ThreatScenarioAssetProperty } from '../../../api/models/threatScenario'
 
 // Example threat scenarios and attack paths of the headlamp system, seed data of the mock item API
 // until the backend has their endpoints.

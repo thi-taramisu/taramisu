@@ -1,9 +1,9 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { ApiError } from '@/api/errors'
-import { mockProjects } from '@/api/mocks/data/projects'
-import { createMockItemApi } from '@/api/mocks/mockItemApi'
-import { createMockProjectApi } from '@/api/mocks/mockProjectApi'
+import { mockProjects } from '@/test/mocks/data/projects'
+import { createMockItemApi } from '@/test/mocks/mockItemApi'
+import { createMockProjectApi } from '@/test/mocks/mockProjectApi'
 import { renderApp } from '@/test/renderApp'
 
 const project = '/projects/headlamp'

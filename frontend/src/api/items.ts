@@ -1,7 +1,7 @@
 import { QueryClient } from '@tanstack/react-query'
 import { createAssetApi } from './assets'
 import type { ApiClient } from './client'
-import { isExampleProject } from './mocks/data/headlamp'
+import { isExampleProject } from '../test/mocks/data/headlamp'
 import { ApiError } from './errors'
 import type { Asset, AssetRelations, ItemAsset } from './models/asset'
 import { readAllPages, type PageRequest } from './pagination'

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { ApiError } from '../errors'
-import type { Project } from '../models/project'
+import { ApiError } from '../../api/errors'
+import type { Project } from '../../api/models/project'
 import { createMockProjectApi } from './mockProjectApi'
 
 const owned: Project = {

@@ -1,4 +1,4 @@
-import type { ProjectSummary } from '../models/project'
+import type { ProjectSummary } from '../../api/models/project'
 import type { StoredItem } from './mockStore'
 import { threatRisks } from './mockThreatScenarios'
 

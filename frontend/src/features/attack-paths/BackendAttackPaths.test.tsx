@@ -6,7 +6,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { QueryClient } from '@tanstack/react-query'
 import { createApiClient } from '../../api/client'
 import { createItemApi } from '../../api/items'
-import { createMockItemApi } from '../../api/mocks/mockItemApi'
+import { createMockItemApi } from '@/test/mocks/mockItemApi'
 import type { components } from '../../api/schema'
 import { renderApp } from '../../test/renderApp'
 

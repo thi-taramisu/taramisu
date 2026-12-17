@@ -1,6 +1,6 @@
 import type { ApiClient } from './client'
 import { ApiError, isNotFound } from './errors'
-import { isExampleProject } from './mocks/data/headlamp'
+import { isExampleProject } from '../test/mocks/data/headlamp'
 import type { AttackFeasibilityRating, AttackPath, AttackStep } from './models/attackPath'
 import { readAllPages } from './pagination'
 import type { components } from './schema'

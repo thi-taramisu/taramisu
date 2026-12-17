@@ -1,7 +1,7 @@
-import { ApiError } from '../errors'
-import type { Asset, AssetProperty, AssetRelations, CiaProperty } from '../models/asset'
-import type { TreeNode } from '../models/tree'
-import type { AssetService } from '../services/assets'
+import { ApiError } from '../../api/errors'
+import type { Asset, AssetProperty, AssetRelations, CiaProperty } from '../../api/models/asset'
+import type { TreeNode } from '../../api/models/tree'
+import type { AssetService } from '../../api/services/assets'
 import { renameNodes, run, syncLinks, titleRef, type StoredAsset, type StoredItem } from './mockStore'
 
 const CIA_ORDER: CiaProperty[] = ['C', 'I', 'A']

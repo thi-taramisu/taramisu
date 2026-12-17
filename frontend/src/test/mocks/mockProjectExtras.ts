@@ -1,4 +1,4 @@
-import type { Project } from '../models/project'
+import type { Project } from '../../api/models/project'
 
 // MOCK: project fields that `/api/v1/projects` does not have yet. The real project service
 // (`../projects.ts`) merges them into the backend's projects; they are kept in memory and reset on reload.

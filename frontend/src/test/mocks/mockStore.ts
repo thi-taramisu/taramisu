@@ -1,11 +1,11 @@
-import { ApiError } from '../errors'
-import type { CiaProperty, IdentificationSource, ItemAsset } from '../models/asset'
-import type { AttackFeasibilityRating, AttackPath } from '../models/attackPath'
-import type { DamageScenario, DamageScenarioAssetProperty, ImpactRating } from '../models/damageScenario'
-import type { ItemDefinition } from '../models/item'
-import type { RiskGroup } from '../models/risk'
-import type { RiskValue, ThreatAttackPathLink, ThreatDamageLink, ThreatScenario, ThreatScenarioAssetProperty } from '../models/threatScenario'
-import type { EntityRef, TreeNode } from '../models/tree'
+import { ApiError } from '../../api/errors'
+import type { CiaProperty, IdentificationSource, ItemAsset } from '../../api/models/asset'
+import type { AttackFeasibilityRating, AttackPath } from '../../api/models/attackPath'
+import type { DamageScenario, DamageScenarioAssetProperty, ImpactRating } from '../../api/models/damageScenario'
+import type { ItemDefinition } from '../../api/models/item'
+import type { RiskGroup } from '../../api/models/risk'
+import type { RiskValue, ThreatAttackPathLink, ThreatDamageLink, ThreatScenario, ThreatScenarioAssetProperty } from '../../api/models/threatScenario'
+import type { EntityRef, TreeNode } from '../../api/models/tree'
 
 // MOCK: stored data of the in-memory item API and the helpers its services share.
 

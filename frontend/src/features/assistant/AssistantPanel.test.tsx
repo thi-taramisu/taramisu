@@ -8,7 +8,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { ApiProvider } from '../../api/ApiProvider'
 import { createApiClient } from '../../api/client'
-import { createMockItemApi } from '../../api/mocks/mockItemApi'
+import { createMockItemApi } from '@/test/mocks/mockItemApi'
 import { AuthContext, defaultAuthContext, type AuthContextValue } from '../../auth/useAuth'
 import { ProjectListPage } from '../../pages/ProjectListPage'
 import { WorkspaceLayout } from '../workspace/WorkspaceLayout'

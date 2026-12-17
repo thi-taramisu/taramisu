@@ -2,7 +2,7 @@ import { notifications } from '@/test/notifications'
 import { screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { renderApp } from '../../test/renderApp'
-import { createMockItemApi } from '../../api/mocks/mockItemApi'
+import { createMockItemApi } from '@/test/mocks/mockItemApi'
 import { i18n } from '../../i18n'
 import { ApiError } from '../../api/errors'
 

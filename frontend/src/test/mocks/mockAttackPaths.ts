@@ -1,6 +1,6 @@
-import { ApiError } from '../errors'
-import type { AttackFeasibilityRatingBody, AttackPath, AttackPathRelations } from '../models/attackPath'
-import type { AttackPathService } from '../services/attackPaths'
+import { ApiError } from '../../api/errors'
+import type { AttackFeasibilityRatingBody, AttackPath, AttackPathRelations } from '../../api/models/attackPath'
+import type { AttackPathService } from '../../api/services/attackPaths'
 import {
   addThreatAttackPathLink,
   findItem,

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { SearchRequest } from '../models/search'
+import type { SearchRequest } from '../../api/models/search'
 import { createMockItemApi } from './mockItemApi'
 import { createMockProjectApi } from './mockProjectApi'
 import { mockProjects } from './data/projects'

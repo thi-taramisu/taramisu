@@ -3,7 +3,7 @@ import { setupServer } from 'msw/node'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { createApiClient } from './client'
 import { createItemApi } from './items'
-import { createMockItemApi } from './mocks/mockItemApi'
+import { createMockItemApi } from '@/test/mocks/mockItemApi'
 import type { ImpactRatingBody } from './models/damageScenario'
 
 const origin = 'http://api.test'

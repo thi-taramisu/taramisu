@@ -1,4 +1,4 @@
-import type { Project } from '../../models/project'
+import type { Project } from '../../../api/models/project'
 
 // MOCK DATA: the project list of the mock project API (`../mockProjectApi.ts`). The current user owns every project.
 

@@ -4,7 +4,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { createApiClient } from './client'
 import { ApiError } from './errors'
 import { createItemApi } from './items'
-import { createMockItemApi } from './mocks/mockItemApi'
+import { createMockItemApi } from '@/test/mocks/mockItemApi'
 import type { ItemDefinition } from './models/item'
 
 const baseUrl = 'http://api.test'

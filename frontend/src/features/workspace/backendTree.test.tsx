@@ -6,7 +6,7 @@ import { toast as sonner } from 'sonner'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { createApiClient } from '../../api/client'
 import { createItemApi } from '../../api/items'
-import { createMockItemApi } from '../../api/mocks/mockItemApi'
+import { createMockItemApi } from '@/test/mocks/mockItemApi'
 import { renderApp } from '../../test/renderApp'
 
 // The tree of a project from the backend, with the links stored behind the routes. `useTreeLinkToast.test.tsx` covers the
