@@ -311,13 +311,14 @@ Creating a threat scenario or an attack path with links deletes the new element 
 
 The asset relations, the scenario counts of the asset table and the asset Risks tab are derived from the links. The asset table
 leaves the highest risk empty and has no Component / interface column, since backend assets have no such field. The risk table of
-an item is not part of #254 and stays a placeholder for backend projects (`hasItemRiskTable`).
+an item is not part of #254 and stays a placeholder until a service provides
+`content.risks`.
 
 ## Attack path API integration (#253)
 
 The attack path adapter builds on the project and item services from #314/#345. Real projects use
 `src/api/attackPaths.ts` for paginated attack path lists, creation, definition edits, deletion and
-attack-potential feasibility ratings (load, replace and delete). The example project stays in memory.
+attack-potential feasibility ratings (load, replace and delete).
 The adapter uses the OpenAPI spec and generated TypeScript types, maps `display_id` to the view's
 `code`, and normalizes omitted optional fields to null without losing zero scores.
 Item and attack-path collections share `src/api/pagination.ts` (`readAllPages`, merged with #381).

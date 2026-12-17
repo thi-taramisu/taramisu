@@ -8,7 +8,7 @@ sidebar_position: 3
 Open **Settings → General** in a project you can read and choose **Export project**.
 The browser downloads a JSON file named after the project. It contains the project
 and its server-side items and related records. Members, uploaded files and edits
-held only in the workspace are excluded. The local example project has no server export.
+held only in the workspace are excluded.
 
 ## Import a project
 
