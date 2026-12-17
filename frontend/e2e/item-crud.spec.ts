@@ -39,7 +39,7 @@ test('creates, edits and deletes an item of a project from the backend', async (
   await expect(page.getByLabel(/Functions/)).toHaveValue('Braking on driver request')
   await expect(page.getByLabel('Scope type')).toHaveValue('COMPONENT')
   await expect(page.getByLabel('Architectural design')).toHaveValue('Brake ECU on the chassis CAN')
-  await page.getByRole('link', { name: 'Assets (0)' }).click()
+  await page.getByRole('link', { name: 'Assets 0' }).click()
   await expect(page.getByText('No assets yet.')).toBeVisible()
 
   await page.getByRole('button', { name: 'Delete item' }).click()

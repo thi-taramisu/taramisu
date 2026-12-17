@@ -76,7 +76,7 @@ test('item diagram, settings and risk views remain usable in dark mode', async (
   await page.goto('/projects/headlamp/items/i-01')
   await expect(page.locator('.react-flow.dark')).toBeVisible()
   await expect(page.getByText('Body control ECU', { exact: true })).toBeVisible()
-  await page.getByRole('link', { name: 'Assets (4)', exact: true }).click()
+  await page.getByRole('link', { name: 'Assets 4', exact: true }).click()
   await expect(page.getByRole('region', { name: 'Assets', exact: true }).getByRole('list')).toBeVisible()
   await page.getByRole('button', { name: 'Add asset', exact: true }).click()
   await expect(page.getByRole('dialog')).toBeVisible()
