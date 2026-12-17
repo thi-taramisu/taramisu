@@ -53,8 +53,15 @@ describe('create item', () => {
     await user.click(await within(tree()).findByRole('button', { name: 'New' }))
 
     for (const name of ['Item', 'Asset', 'Damage scenario', 'Threat scenario', 'Attack path']) {
-      expect(screen.getByRole('menuitem', { name })).not.toHaveAttribute('aria-disabled')
+      const entry = screen.getByRole('menuitem', { name })
+      expect(entry).not.toHaveAttribute('aria-disabled')
+      expect(entry).toHaveAccessibleDescription(/.+\.$/)
     }
+    expect(screen.getByRole('menuitem', { name: 'Asset' })).toHaveAccessibleDescription('Object of value with cybersecurity properties to protect.')
+
+    // The dialog explains the chosen type in more detail.
+    await user.keyboard('a{Enter}')
+    expect(await screen.findByRole('dialog', { name: 'New asset' })).toHaveAccessibleDescription(/^Object that has value or contributes to value\..*damage scenario\.$/)
   })
 
   it('requires a name', async () => {
@@ -484,7 +491,10 @@ describe('project from the backend', () => {
 
     expect(await within(tree()).findByRole('link', { name: 'Battery ECU' })).toHaveAttribute('href', `${battery}/items/${item.id}`)
     await user.click(within(tree()).getByRole('button', { name: 'New' }))
-    expect(screen.getAllByRole('menuitem').map((entry) => entry.textContent)).toEqual(['Item', 'Asset', 'Damage scenario', 'Threat scenario', 'Attack path'])
+    const names = ['Item', 'Asset', 'Damage scenario', 'Threat scenario', 'Attack path']
+    const entries = screen.getAllByRole('menuitem')
+    expect(entries).toHaveLength(names.length)
+    entries.forEach((entry, index) => expect(entry).toHaveAccessibleName(names[index]))
   })
 
   it('names what is deleted with the item, since the frontend loads every element type of the project', async () => {

@@ -127,6 +127,8 @@ describe('Main Page project management', () => {
     const path = project.getAttribute('href')
     const row = within(project.closest<HTMLElement>('[data-slot=card]')!)
     await user.click(row.getByRole('button', { name: 'Define the first item' }))
+    // The list does not name one project, so the dialog does.
+    expect(await screen.findByRole('dialog', { name: 'New item' })).toHaveAccessibleDescription(/in project .+/)
     const dialog = within(screen.getByRole('dialog'))
     await user.type(dialog.getByLabelText(/Name/), 'Gateway controller')
     await user.click(dialog.getByRole('button', { name: 'Create & open' }))

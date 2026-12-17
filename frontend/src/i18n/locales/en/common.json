@@ -86,6 +86,20 @@
     "threat-scenarios": "Threat scenario",
     "attack-paths": "Attack path"
   },
+  "entityMeanings": {
+    "items": "Components that implement a function at vehicle level.",
+    "assets": "Object of value with cybersecurity properties to protect.",
+    "damage-scenarios": "Potential adverse consequence for road users.",
+    "threat-scenarios": "Potential cause of an asset being compromised.",
+    "attack-paths": "Deliberate actions that realize a threat scenario."
+  },
+  "entityDescriptions": {
+    "items": "Component or set of components that implements a function at vehicle level. It is the subject of the TARA.",
+    "assets": "Object that has value or contributes to value. Compromising its cybersecurity properties can lead to a damage scenario.",
+    "damage-scenarios": "Adverse consequence involving a vehicle or vehicle function that affects road users. It describes the harm, not the attack.",
+    "threat-scenarios": "Potential cause of the compromise of an asset's cybersecurity properties that can lead to a damage scenario. Attack paths describe the individual steps.",
+    "attack-paths": "Set of deliberate actions that realizes a threat scenario. Its steps are the basis for rating the attack feasibility."
+  },
   "search": {
     "title": "Search projects and elements",
     "description": "Search by name or ID. Combine project and element type filters to narrow the results.",
