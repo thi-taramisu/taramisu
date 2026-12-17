@@ -81,14 +81,14 @@ describe('language selector', () => {
 
   it('translates navigation without changing routes or entity names', async () => {
     const { user } = renderApp('/projects/headlamp/items/i-01/assets')
-    expect(await screen.findByRole('link', { name: 'Assets (4)' })).toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: 'Assets 4' })).toBeInTheDocument()
 
     await user.click(await screen.findByRole('button', { name: 'Authenticated User' }))
     await user.selectOptions(screen.getByRole('combobox', { name: 'Language' }), 'de')
     await user.keyboard('{Escape}')
     expect(screen.getByRole('navigation', { name: 'Projektelemente' })).toBeInTheDocument()
     expect(screen.getByRole('separator', { name: 'Breite der Seitenleiste ändern' })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Assets (4)' })).toHaveAttribute('aria-current', 'page')
+    expect(screen.getByRole('link', { name: 'Assets 4' })).toHaveAttribute('aria-current', 'page')
     expect(screen.getByRole('heading', { name: 'Headlamp system' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Headlamp system einklappen' })).toBeInTheDocument()
 

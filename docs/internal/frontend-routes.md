@@ -102,7 +102,9 @@ attack paths (`threat-damage-links`, `threat-attack-path-links`) and the Risks t
 (`/api/v1/threat-scenarios/{threat_scenario_id}/risks`, #413). The Treatment tab follows with #356. The threat scenario page has
 "Delete threat scenario", which returns to the item.
 
-Item pages (#94) include the "+ New → Item" dialog, delete confirmation and Definition and Assets tabs.
+The "+ New" menu briefly explains each element type. The create dialogs give more detail (#571).
+
+Item pages (#94) include the "+ New → Item" dialog, delete confirmation and Definition, Assets and Risks tabs.
 The local graph prototype (#184) adds a relation view for every element via `?view=graph`, with
 `&graphMode=minimal` for compact node labels. Other unimplemented views render placeholders.
 The tab list per element type is in `frontend/src/features/workspace/entities.ts`.

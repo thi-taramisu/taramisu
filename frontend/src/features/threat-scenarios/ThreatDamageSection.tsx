@@ -2,7 +2,6 @@ import { useRelationFeedback } from '../relations/useRelationFeedback'
 import { useTranslation } from 'react-i18next'
 import type { ThreatScenario, ThreatScenarioRelations } from '../../api/models/threatScenario'
 import { useItemDamageScenarios, useSetThreatDamageLink } from '../../api/queries/items'
-import { useProject } from '../../api/queries/projects'
 import { CreateDamageScenarioDialog } from '../damage-scenarios/CreateDamageScenarioDialog'
 import { RelationSection } from '../relations/RelationSection'
 import { formatEntityId } from '../workspace/entities'
@@ -20,7 +19,6 @@ export function ThreatDamageSection({ projectId, scenario, linked }: ThreatDamag
   // Links stay within the item that owns the threat scenario.
   const itemScenarios = useItemDamageScenarios(projectId, scenario.item_definition_id)
   const link = useSetThreatDamageLink(projectId, scenario.id)
-  const projectName = useProject(projectId).data?.name ?? ''
 
   return (
     <RelationSection
@@ -42,7 +40,6 @@ export function ThreatDamageSection({ projectId, scenario, linked }: ThreatDamag
         <CreateDamageScenarioDialog
           {...dialog}
           projectId={projectId}
-          projectName={projectName}
           lockedItemId={scenario.item_definition_id}
           onCreated={(created) => link.mutateAsync({ id: created.id, linked: true })}
           onCreatedError={(created) => t('ui:createdLinkError', { code: formatEntityId(created.code) })}

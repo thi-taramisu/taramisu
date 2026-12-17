@@ -3,7 +3,6 @@ import { useTranslation } from 'react-i18next'
 import { useParams } from 'react-router-dom'
 import type { Asset, AssetRelations } from '../../api/models/asset'
 import { useAsset, useAssetRelations, useItemDamageScenarios, useSetAssetDamageLink } from '../../api/queries/items'
-import { useProject } from '../../api/queries/projects'
 import { CreateDamageScenarioDialog } from '../damage-scenarios/CreateDamageScenarioDialog'
 import { CiaProperties } from '../items/RiskBadge'
 import { ReadOnlyRelationSection } from '../relations/ReadOnlyRelationSection'
@@ -25,7 +24,6 @@ function Relations({ projectId, asset }: { projectId: string; asset: Asset }) {
   const { t } = useTranslation()
   const feedback = useRelationFeedback()
   const relations = useAssetRelations(projectId, asset.id)
-  const projectName = useProject(projectId).data?.name ?? ''
   // Links stay within the item that owns the asset.
   const itemDamageScenarios = useItemDamageScenarios(projectId, asset.item_definition_id)
   const damageLink = useSetAssetDamageLink(projectId, asset.id)
@@ -64,7 +62,7 @@ function Relations({ projectId, asset }: { projectId: string; asset: Asset }) {
         onAdd={(damageScenarioId) => damageLink.mutate({ damageScenarioId, properties }, feedback('linked', candidates.find((entry) => entry.id === damageScenarioId)))}
         onRemove={(damageScenarioId) => damageLink.mutate({ damageScenarioId, properties: [] }, feedback('unlinked', damageScenarios.find((entry) => entry.id === damageScenarioId)))}
         renderCreateDialog={properties.length > 0 ? (dialog) => (
-          <CreateDamageScenarioDialog {...dialog} projectId={projectId} projectName={projectName} sourceAsset={asset} />
+          <CreateDamageScenarioDialog {...dialog} projectId={projectId} sourceAsset={asset} />
         ) : undefined}
         rows={damageScenarios.map((ds) => ({
           id: ds.id,

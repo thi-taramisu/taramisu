@@ -77,7 +77,7 @@ test('item graph, settings and risk views remain usable in dark mode', async ({ 
   await expect(page.locator('html')).toHaveClass(/dark/)
   await expect(page.getByRole('region', { name: 'Relation graph' })).toBeVisible()
   await page.goto('/projects/headlamp/items/i-01')
-  await page.getByRole('link', { name: 'Assets (4)', exact: true }).click()
+  await page.getByRole('link', { name: 'Assets 4', exact: true }).click()
   await expect(page.getByRole('region', { name: 'Assets', exact: true }).getByRole('list')).toBeVisible()
   await page.getByRole('button', { name: 'Add asset', exact: true }).click()
   await expect(page.getByRole('dialog')).toBeVisible()
