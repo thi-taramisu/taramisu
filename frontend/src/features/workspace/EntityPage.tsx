@@ -1,6 +1,6 @@
 import { GraphSkeleton } from '@/components/loading/GraphSkeleton'
 import { useTranslation } from 'react-i18next'
-import { lazy, Suspense, type ReactNode } from 'react'
+import { lazy, Suspense, useState, type ReactNode } from 'react'
 import { NavLink, Outlet, useParams, useSearchParams } from 'react-router-dom'
 import { useProjectTree } from '../../api/queries/items'
 import type { EntityType } from '../../api/models/tree'
@@ -32,6 +32,7 @@ export function EntityPage({ type, name, code, actions, tabCounts = {} }: Entity
   const [searchParams] = useSearchParams()
   const { data: tree, isPending } = useProjectTree(projectId)
   const { tabs } = ENTITY_TYPES[type]
+  const [saveControls, setSaveControls] = useState<HTMLDivElement | null>(null)
   const label = t(`entities.${type}`)
   const paths = tree ? findNodePaths(type, entityId, tree) : []
   const path = selectedHierarchyPath(paths, `?${searchParams}`)
@@ -57,6 +58,7 @@ export function EntityPage({ type, name, code, actions, tabCounts = {} }: Entity
         <div className="flex flex-wrap items-center gap-2">
           <ViewSwitch />
           {actions}
+          <div ref={setSaveControls} className="empty:hidden" />
         </div>
       </div>
       {searchParams.get('view') === 'graph' ? (
@@ -70,7 +72,7 @@ export function EntityPage({ type, name, code, actions, tabCounts = {} }: Entity
                 to={{ pathname: tab.path, search: searchParams.toString() }}
                 end
                 className={({ isActive }) =>
-                  `-mb-px inline-flex items-center gap-1.5 border-b-2 pb-2 text-sm ${isActive ? 'border-primary font-medium' : 'border-transparent text-muted-foreground'}`
+                  `-mb-px inline-flex items-center gap-1.5 border-b-2 pb-2 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${isActive ? 'border-primary font-semibold text-primary' : 'border-transparent text-muted-foreground hover:text-foreground'}`
                 }
               >
                 {t(`navigation.tabs.${tab.path || 'definition'}`)}{' '}
@@ -83,7 +85,7 @@ export function EntityPage({ type, name, code, actions, tabCounts = {} }: Entity
             ))}
           </nav>
           <div className="min-h-0 flex-1">
-            <Outlet />
+            <Outlet context={saveControls} />
           </div>
         </>
       )}
