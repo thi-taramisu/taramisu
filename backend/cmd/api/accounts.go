@@ -64,7 +64,7 @@ func syncAccounts(directory accountDirectory, store accountSyncer, confirmAfter 
 			slog.InfoContext(ctx, "deleted groups removed", "count", len(result.DeletedGroups), "groups", ids(result.DeletedGroups))
 		}
 		if result.MarkedGroups > 0 {
-			slog.InfoContext(ctx, "groups missing in Authentik, removed at a later run if still missing", "count", result.MarkedGroups)
+			slog.WarnContext(ctx, "groups missing in Authentik, removed at a later run if still missing", "count", result.MarkedGroups)
 		}
 		if groupsErr != nil {
 			slog.WarnContext(ctx, "authentik groups could not be read; groups were left unchanged", "error", groupsErr)

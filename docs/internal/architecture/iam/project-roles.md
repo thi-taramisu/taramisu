@@ -239,7 +239,8 @@ Groups deleted in Authentik are removed the same way, with their role assignment
   assignments.
 - If the group list cannot be read, for example because the API token may no longer read groups, or if it is empty,
   groups are left unchanged and the API logs a warning. Deleted accounts are still removed. A list that holds none of
-  the groups Taramisu knows is accepted, because every assigned group may have been deleted.
+  the groups Taramisu knows is accepted, because every assigned group may have been deleted. As with users, noting
+  groups as missing logs a warning with their number.
 
 ## Deleting a project
 
