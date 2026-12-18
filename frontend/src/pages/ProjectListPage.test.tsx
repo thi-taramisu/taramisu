@@ -190,10 +190,15 @@ describe('Main Page project management', () => {
     expect(await dialog.findByRole('alert')).toHaveTextContent('Could not create the project')
     expect(dialog.getByLabelText('Project name')).toHaveValue('Retry project')
 
+    expect(screen.queryByText('Open project')).not.toBeInTheDocument()
+
     projects.create = create
     await user.click(dialog.getByRole('button', { name: 'Create' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     expect(await notifications().findByText('Project “Retry project” created')).toBeVisible()
+    const created = (await projects.list()).find(project => project.name === 'Retry project')!
+    await user.click(notifications().getByRole('button', { name: 'Open project' }))
+    expect(screen.getByTestId('location')).toHaveTextContent(`/projects/${created.id}`)
   })
 
   it('adds and removes a project from favorites', async () => {

@@ -169,6 +169,7 @@
     "noItem": "Noch kein Item",
     "coverageStages": "Abdeckungsstufen",
     "notStarted": "Nicht begonnen",
+    "openProject": "Projekt öffnen",
     "firstItem": "Erstes Item definieren",
     "updated": "Aktualisiert",
     "gaps": "Lücken: {{stages}}",

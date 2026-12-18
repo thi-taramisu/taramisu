@@ -68,6 +68,8 @@ Sign-in preserves the requested path and query, including after failed refresh o
 Callback failures remain on the public callback page until the user retries. Repeated API rejections within one minute require
 a manual retry to prevent a redirect loop. Restoring a different login discards the previous login's cache and open pages.
 
+After project creation, **Open project** in the success toast takes the user to `/projects/:projectId` using the returned ID.
+
 Project files (#415): import a JSON export from the project list to open the newly created project.
 General settings offers a JSON download for server-backed projects.
 
