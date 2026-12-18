@@ -1,6 +1,6 @@
 # Removing a person
 
-Status: proposal for [#474](https://github.com/thi-taramisu/taramisu/issues/474), under team review.
+Status: agreed for [#474](https://github.com/thi-taramisu/taramisu/issues/474); Taramisu's part is implemented in [#475](https://github.com/thi-taramisu/taramisu/issues/475).
 
 ## TL;DR
 
