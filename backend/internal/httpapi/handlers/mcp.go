@@ -27,7 +27,7 @@ the record as last read; if someone changed it since, read it again.`
 type mcpTool struct{ name, operationID string }
 
 // mcpReadTools are the GET operations offered as tools. Not offered: the caller's identity, the assistant status,
-// IAM groups, attachment downloads (binary), and the project export (the whole project at once).
+// IAM groups, attachment downloads and the project title image (binary), and the project export (the whole project at once).
 var mcpReadTools = []mcpTool{
 	{"search", "search"},
 	{"list_projects", "list-tara-projects"},
@@ -64,7 +64,7 @@ var mcpReadTools = []mcpTool{
 }
 
 // mcpWriteTools create and change analysis content (ADR 0007). Not offered: other PUT operations, which clear omitted
-// fields, deleting, members, project operations, attachments, and the assistant.
+// fields, deleting, members, project operations, attachments, the project title image, and the assistant.
 var mcpWriteTools = []mcpTool{
 	{"create_item_definition", "create-item-definition"},
 	{"update_item_definition", "update-item-definition"},

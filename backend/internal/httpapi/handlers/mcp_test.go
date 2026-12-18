@@ -86,6 +86,7 @@ func toolText(t *testing.T, result *mcp.CallToolResult) string {
 // mcpNotOffered are the GET operations without a tool (see mcpReadTools).
 var mcpNotOffered = []string{
 	"current-user", "assistant-status", "list-assignable-groups", "download-attachment", "download-item-attachment",
+	"get-project-title-image",
 	"export-tara-project",
 }
 
@@ -124,7 +125,8 @@ var mcpWriteNotOffered = []string{
 	"replace-damage-scenario-asset-property", "replace-impact-rating", "replace-threat-scenario",
 	"replace-threat-scenario-asset-property", "replace-attack-path", "replace-risk-treatment-decision",
 	"create-tara-project", "import-tara-project", "replace-tara-project", "update-tara-project", "archive-tara-project",
-	"unarchive-tara-project", "add-tara-project-favorite", "add-project-member", "update-project-member", "upload-attachment", "upload-item-attachment",
+	"unarchive-tara-project", "add-tara-project-favorite", "add-project-member", "update-project-member", "upload-attachment",
+	"upload-item-attachment", "replace-project-title-image",
 	"ask-assistant",
 }
 

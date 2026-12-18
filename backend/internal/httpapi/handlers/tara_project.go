@@ -91,6 +91,7 @@ type ProjectSummary struct {
 }
 
 type TaraProjectBody struct {
+	TitleImageURL       *string         `json:"title_image_url,omitempty" doc:"Authenticated download endpoint for the project title image"`
 	UpdatedAt           *time.Time      `json:"updated_at,omitempty" doc:"Latest recorded project activity, returned by the project list."`
 	Summary             *ProjectSummary `json:"summary,omitempty" doc:"Coverage and risk totals returned by the project list."`
 	ArchivedAt          *time.Time      `json:"archived_at" doc:"Archive timestamp; null for an active project"`
@@ -211,7 +212,7 @@ func (h *TaraProject) List(ctx context.Context, in *ListTaraProjectsInput) (*Tar
 	out := &TaraProjectListOutput{Body: make([]TaraProjectBody, 0, len(projects))}
 	for _, p := range projects {
 		body := toTaraProjectBody(db.TaraProject{
-			ID: p.ID, Name: p.Name, Description: p.Description, CreatedAt: p.CreatedAt, DefaultRatingMethod: p.DefaultRatingMethod, ArchivedAt: p.ArchivedAt, Version: p.Version,
+			ID: p.ID, Name: p.Name, Description: p.Description, CreatedAt: p.CreatedAt, DefaultRatingMethod: p.DefaultRatingMethod, ArchivedAt: p.ArchivedAt, TitleImageID: p.TitleImageID, Version: p.Version,
 		}, p.Role, p.IsFavorite)
 		body.UpdatedAt = &p.UpdatedAt.Time
 		body.Summary = &ProjectSummary{
@@ -351,7 +352,13 @@ func toTaraProjectBody(p db.TaraProject, role db.ProjectRole, favorite bool) Tar
 	if p.ArchivedAt.Valid {
 		archivedAt = &p.ArchivedAt.Time
 	}
+	var imageURL *string
+	if p.TitleImageID.Valid {
+		url := "/api/v1/projects/" + p.ID.String() + "/title-image"
+		imageURL = &url
+	}
 	return TaraProjectBody{
+		TitleImageURL:       imageURL,
 		ArchivedAt:          archivedAt,
 		DefaultRatingMethod: p.DefaultRatingMethod,
 		ID:                  p.ID.String(),
