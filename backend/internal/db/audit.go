@@ -147,6 +147,14 @@ type RestoredProjectState struct {
 	Operator string `json:"operator"`
 }
 
+// OperatorMemberState is a role assignment that an operator changed outside the application
+// (Store.AssignProjectOwner). Like RestoredProjectState, it names the operator, because the actor is
+// the user who got the role.
+type OperatorMemberState struct {
+	MemberState
+	Operator string `json:"operator"`
+}
+
 func insertEvent(ctx context.Context, q *Queries, actor Actor, c Change) error {
 	before, err := encodeState(c.Before)
 	if err != nil {
@@ -197,7 +205,11 @@ func logEvent(ctx context.Context, actor Actor, c Change) {
 	if before, ok := c.Before.(MemberState); ok {
 		attrs = append(attrs, "before_role", before.Role)
 	}
-	if after, ok := c.After.(MemberState); ok {
+	switch after := c.After.(type) {
+	case MemberState:
+		attrs = append(attrs, "after_role", after.Role)
+	case OperatorMemberState:
+		// The operator's name is stored with the event only, like for a restore.
 		attrs = append(attrs, "after_role", after.Role)
 	}
 	slog.InfoContext(ctx, "audit", attrs...)

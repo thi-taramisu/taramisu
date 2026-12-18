@@ -149,6 +149,30 @@ func (q *Queries) GetProjectMemberVersionForUpdate(ctx context.Context, arg GetP
 	return version, err
 }
 
+const getUserMember = `-- name: GetUserMember :one
+SELECT id, project_role FROM project_role_assignment
+WHERE tara_project_id = $1 AND user_id = $2
+`
+
+type GetUserMemberParams struct {
+	ProjectID pgtype.UUID
+	UserID    pgtype.UUID
+}
+
+type GetUserMemberRow struct {
+	ID          pgtype.UUID
+	ProjectRole ProjectRole
+}
+
+// A user's own role assignment in a project, without roles through groups; for operators who make
+// a user Owner (Store.AssignProjectOwner).
+func (q *Queries) GetUserMember(ctx context.Context, arg GetUserMemberParams) (GetUserMemberRow, error) {
+	row := q.db.QueryRow(ctx, getUserMember, arg.ProjectID, arg.UserID)
+	var i GetUserMemberRow
+	err := row.Scan(&i.ID, &i.ProjectRole)
+	return i, err
+}
+
 const listProjectMembers = `-- name: ListProjectMembers :many
 
 SELECT a.id, a.project_role, a.assigned_at, a.user_id, u.external_iam_sub, g.external_iam_group_id, a.version

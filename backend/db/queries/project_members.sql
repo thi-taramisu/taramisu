@@ -84,3 +84,9 @@ SELECT version FROM project_role_assignment WHERE tara_project_id = sqlc.arg(pro
 SELECT id, project_role, user_id, group_id FROM project_role_assignment
 WHERE tara_project_id = $1
 ORDER BY assigned_at, id;
+
+-- A user's own role assignment in a project, without roles through groups; for operators who make
+-- a user Owner (Store.AssignProjectOwner).
+-- name: GetUserMember :one
+SELECT id, project_role FROM project_role_assignment
+WHERE tara_project_id = sqlc.arg(project_id) AND user_id = sqlc.arg(user_id);
