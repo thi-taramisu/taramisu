@@ -108,6 +108,7 @@ The tab list per element type is in `frontend/src/features/workspace/entities.ts
 The damage scenario Relations tab (#185) links assets (with C / I / A) and threat scenarios of the owning item through the mock API. It is
 built from `frontend/src/features/relations/`, which the threat scenario and attack path Relations tabs can reuse. Elements without a
 link upwards are listed in the "Unassigned" section of their item (#258) until they are linked.
+On scenario and attack path pages, `relations#parent` focuses the Add button for the parent type. Viewers land on the parent section.
 Links can also be made by dragging an element in the tree onto a parent of the same item (#349), and elements can be moved that way
 through **Move** in the toast; the Relations tabs stay the way to link without dragging. Undoing a move also
 restores the targets of the threat scenarios that were removed with the old link. Dropping an element of any type on the delete zone
