@@ -79,13 +79,17 @@ export function useCreateProject() {
 
 /**
  * Loads a project after a write that went through. Retried like every query, so a failed read does not report the write as
- * failed and does not make the user repeat it.
+ * failed and does not make the user repeat it. A read that started before the write is cancelled first: `fetchQuery` would
+ * reuse it and return the version from before the write.
  */
 function useRefreshProject() {
   const api = useApi()
   const queryClient = useQueryClient()
-  return (projectId: string) =>
-    queryClient.fetchQuery({ queryKey: projectKeys.project(projectId), queryFn: () => api.projects.get(projectId) })
+  return async (projectId: string) => {
+    const queryKey = projectKeys.project(projectId)
+    await queryClient.cancelQueries({ queryKey })
+    return queryClient.fetchQuery({ queryKey, queryFn: () => api.projects.get(projectId) })
+  }
 }
 
 /** The name and description were saved, but the image was not; `project` is the saved project. */
