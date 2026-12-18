@@ -3,10 +3,12 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { QueryClient } from '@tanstack/react-query'
 import { ApiError, retryTransient } from '@/api/errors'
+import { projectKeys } from '@/api/queries/projects'
 import { mockProjects } from '@/api/mocks/data/projects'
 import { createMockItemApi } from '@/api/mocks/mockItemApi'
 import { createMockProjectApi } from '@/api/mocks/mockProjectApi'
 import type { ProjectRole } from '@/api/models/project'
+import { deferred } from '@/test/deferred'
 import { notifications } from '@/test/notifications'
 import { renderApp } from '@/test/renderApp'
 import { MAX_IMAGE_SIZE } from '@/lib/imageUpload'
@@ -123,6 +125,38 @@ describe('GeneralSettings', () => {
     expect(get).toHaveBeenCalledTimes(2)
     expect(setImage).toHaveBeenCalledOnce()
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('loads the project again after the image was saved, not a load that started before', async () => {
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:image')
+    const projects = createMockProjectApi()
+    const before = await projects.get('battery-security')
+    const { user, queryClient } = await renderGeneral(projects, 'battery-security')
+    const update = vi.spyOn(projects, 'update')
+    // The mock keeps no versions; like the backend, the saved image raises the version.
+    const get = projects.get
+    // A background refresh of the project that answers only after the save.
+    const running = deferred()
+    vi.spyOn(projects, 'get')
+      .mockImplementation(async (projectId) => ({ ...await get(projectId), version: (before.version ?? 0) + 1 }))
+      .mockImplementationOnce(async () => {
+        await running.promise
+        return before
+      })
+    void queryClient.refetchQueries({ queryKey: projectKeys.project('battery-security') })
+
+    await user.upload(screen.getByLabelText('Image'), new File(['a'], 'battery.png', { type: 'image/png' }))
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+
+    await waitFor(() => expect(within(screen.getByRole('banner')).getByAltText('')).toHaveAttribute('src', 'data:image/png;base64,YQ=='))
+    running.release()
+    await act(async () => { await running.promise })
+    expect(within(screen.getByRole('banner')).getByAltText('')).toHaveAttribute('src', 'data:image/png;base64,YQ==')
+
+    // The next Save sends the version from after the image was saved.
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(update).toHaveBeenCalledTimes(2))
+    expect(update).toHaveBeenLastCalledWith('battery-security', expect.anything(), (before.version ?? 0) + 1)
   })
 
   it('saves a new name and description and shows them in the header', async () => {
