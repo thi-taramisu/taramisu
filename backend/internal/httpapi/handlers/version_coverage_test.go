@@ -34,7 +34,7 @@ var versionedOperations = []string{
 // ends, an attachment cannot be edited, and deleting one that is already gone returns 404. A
 // favourite is a personal flag without fields; setting and removing it is idempotent.
 var unversioned = []string{
-	"delete-threat-damage-link", "delete-threat-attack-path-link", "delete-attachment",
+	"delete-threat-damage-link", "delete-threat-attack-path-link", "delete-attachment", "delete-item-attachment",
 	"add-tara-project-favorite", "remove-tara-project-favorite",
 }
 
