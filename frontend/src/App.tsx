@@ -28,6 +28,7 @@ import { ThreatScenarioDefinitionTab } from './features/threat-scenarios/ThreatS
 import { ThreatScenarioPage } from './features/threat-scenarios/ThreatScenarioPage'
 import { ThreatScenarioRelationsTab } from './features/threat-scenarios/ThreatScenarioRelationsTab'
 import { ThreatScenarioRisksTab } from './features/threat-scenarios/ThreatScenarioRisksTab'
+import { ThreatScenarioTreatmentTab } from './features/threat-scenarios/ThreatScenarioTreatmentTab'
 import type { EntityType } from './api/models/tree'
 import { ENTITY_TYPES } from './features/workspace/entities'
 import { EntityPage } from './features/workspace/EntityPage'
@@ -67,6 +68,7 @@ const TAB_CONTENT: Partial<Record<`${EntityType}/${string}`, ReactNode>> = {
   'damage-scenarios/relations': <DamageScenarioRelationsTab />,
   'threat-scenarios/': <ThreatScenarioDefinitionTab />,
   'threat-scenarios/risks': <AvailableElementsOnly tab="risks" types={['damage-scenarios']}><ThreatScenarioRisksTab /></AvailableElementsOnly>,
+  'threat-scenarios/treatment': <AvailableElementsOnly tab="treatment" types={['damage-scenarios']}><ThreatScenarioTreatmentTab /></AvailableElementsOnly>,
   'threat-scenarios/relations': (
     <AvailableElementsOnly tab="relations" types={['damage-scenarios', 'attack-paths']}><ThreatScenarioRelationsTab /></AvailableElementsOnly>
   ),

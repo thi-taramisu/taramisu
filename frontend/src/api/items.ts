@@ -169,6 +169,10 @@ export function createItemApi(client: ApiClient, example: ItemApi, queryClient =
     unlinkAttackPath: (projectId, id, pathId) => threatsOf(projectId).unlinkAttackPath(projectId, id, pathId),
     risks: (projectId, id) => threatsOf(projectId).risks(projectId, id),
     setTargets: (projectId, id, targets) => threatsOf(projectId).setTargets(projectId, id, targets),
+    treatmentDecisions: (projectId, id) => threatsOf(projectId).treatmentDecisions(projectId, id),
+    createTreatmentDecision: (projectId, id, body) => threatsOf(projectId).createTreatmentDecision(projectId, id, body),
+    updateTreatmentDecision: (projectId, decision, body) => threatsOf(projectId).updateTreatmentDecision(projectId, decision, body),
+    deleteTreatmentDecision: (projectId, decision) => threatsOf(projectId).deleteTreatmentDecision(projectId, decision),
   }
 
   return {

@@ -59,7 +59,7 @@ describe('routing', () => {
 
     await user.click(await screen.findByRole('link', { name: 'Treatment' }))
 
-    expect(screen.getByText('Treatment: not implemented yet')).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Risk treatment' })).toBeInTheDocument()
   })
 
   it('shows the graph view with ?view=graph and keeps it in the tree links', async () => {
