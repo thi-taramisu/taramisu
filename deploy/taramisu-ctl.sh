@@ -183,6 +183,7 @@ backup_databases() {
     BACKUP_UID=$(id -u)
     BACKUP_GID=$(id -g)
     export BACKUP_UID BACKUP_GID
+    compose build --pull --quiet db-backup authentik-db-backup
     compose up -d --no-build --wait --wait-timeout 120 authentik-db db
     compose run --rm --no-deps -T authentik-db-backup \
         || die 'Authentik database backup failed; nothing was changed'
