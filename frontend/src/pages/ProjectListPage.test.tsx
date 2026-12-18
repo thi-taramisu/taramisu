@@ -150,9 +150,9 @@ describe('Main Page project management', () => {
     const user = userEvent.setup()
     await renderAt('/projects')
 
-    await user.click(screen.getByRole('button', { name: 'Create Project' }))
+    await user.click(screen.getByRole('button', { name: 'Create project' }))
 
-    const dialog = screen.getByRole('dialog', { name: 'Create Project' })
+    const dialog = screen.getByRole('dialog', { name: 'Create project' })
 
     expect(dialog).toBeInTheDocument()
 
@@ -167,10 +167,10 @@ describe('Main Page project management', () => {
 
     await user.click(createButton)
 
-    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Create Project' })).not.toBeInTheDocument())
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Create project' })).not.toBeInTheDocument())
     expect(await notifications().findByText('Project “My New TARA Project” created')).toBeVisible()
 
-    const allProjects = screen.getByRole('heading', { name: 'All Projects' }).closest('section')
+    const allProjects = screen.getByRole('heading', { name: 'All projects' }).closest('section')
 
     expect(allProjects).not.toBeNull()
     const row = (await within(allProjects!).findByText('My New TARA Project')).closest<HTMLElement>('[data-slot=card]')
@@ -182,13 +182,13 @@ describe('Main Page project management', () => {
     const { user } = renderApp('/projects')
     await screen.findByRole('button', { name: 'Actions for Battery Security' })
 
-    await user.click(screen.getByRole('button', { name: 'Create Project' }))
-    const dialog = within(screen.getByRole('dialog', { name: 'Create Project' }))
+    await user.click(screen.getByRole('button', { name: 'Create project' }))
+    const dialog = within(screen.getByRole('dialog', { name: 'Create project' }))
     await user.type(dialog.getByLabelText('Project name'), 'Image project')
     await user.upload(dialog.getByLabelText('Image'), new File(['a'], 'project.png', { type: 'image/png' }))
     await user.click(dialog.getByRole('button', { name: 'Create' }))
 
-    const allProjects = within(screen.getByRole('heading', { name: 'All Projects' }).closest('section')!)
+    const allProjects = within(screen.getByRole('heading', { name: 'All projects' }).closest('section')!)
     const card = (await allProjects.findByText('Image project')).closest<HTMLElement>('[data-slot=card]')!
     await waitFor(() => expect(within(card).getByAltText('')).toHaveAttribute('src', 'data:image/png;base64,YQ=='))
     vi.restoreAllMocks()
@@ -205,13 +205,13 @@ describe('Main Page project management', () => {
     const { user } = renderApp('/projects', createMockItemApi(), projects, {}, queryClient)
     await screen.findByRole('button', { name: 'Actions for Battery Security' })
 
-    await user.click(screen.getByRole('button', { name: 'Create Project' }))
-    const dialog = within(screen.getByRole('dialog', { name: 'Create Project' }))
+    await user.click(screen.getByRole('button', { name: 'Create project' }))
+    const dialog = within(screen.getByRole('dialog', { name: 'Create project' }))
     await user.type(dialog.getByLabelText('Project name'), 'Image project')
     await user.upload(dialog.getByLabelText('Image'), new File(['a'], 'project.png', { type: 'image/png' }))
     await user.click(dialog.getByRole('button', { name: 'Create' }))
 
-    const allProjects = within(screen.getByRole('heading', { name: 'All Projects' }).closest('section')!)
+    const allProjects = within(screen.getByRole('heading', { name: 'All projects' }).closest('section')!)
     const card = (await allProjects.findByText('Image project')).closest<HTMLElement>('[data-slot=card]')!
     await waitFor(() => expect(within(card).getByAltText('')).toHaveAttribute('src', 'data:image/png;base64,YQ=='))
     expect(setImage).toHaveBeenCalledOnce()
@@ -226,14 +226,14 @@ describe('Main Page project management', () => {
     const { user } = renderApp('/projects', createMockItemApi(), projects)
     await screen.findByRole('button', { name: 'Actions for Battery Security' })
 
-    await user.click(screen.getByRole('button', { name: 'Create Project' }))
-    const dialog = within(screen.getByRole('dialog', { name: 'Create Project' }))
+    await user.click(screen.getByRole('button', { name: 'Create project' }))
+    const dialog = within(screen.getByRole('dialog', { name: 'Create project' }))
     await user.type(dialog.getByLabelText('Project name'), 'Image project')
     await user.upload(dialog.getByLabelText('Image'), new File(['a'], 'project.png', { type: 'image/png' }))
     await user.click(dialog.getByRole('button', { name: 'Create' }))
 
     expect(await notifications().findByText('“Image project” was created, but its image could not be uploaded. You can add it in the project settings.')).toBeVisible()
-    expect(screen.queryByRole('dialog', { name: 'Create Project' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('dialog', { name: 'Create project' })).not.toBeInTheDocument()
     expect((await projects.list()).filter((project) => project.name === 'Image project')).toHaveLength(1)
     vi.restoreAllMocks()
   })
@@ -243,8 +243,8 @@ describe('Main Page project management', () => {
     const create = projects.create
     projects.create = async () => { throw new ApiError(500, 'Offline') }
     const { user } = renderApp('/projects', createMockItemApi(), projects)
-    await user.click(screen.getByRole('button', { name: 'Create Project' }))
-    const dialog = within(screen.getByRole('dialog', { name: 'Create Project' }))
+    await user.click(screen.getByRole('button', { name: 'Create project' }))
+    const dialog = within(screen.getByRole('dialog', { name: 'Create project' }))
     await user.type(dialog.getByLabelText('Project name'), 'Retry project')
     await user.click(dialog.getByRole('button', { name: 'Create' }))
     expect(await dialog.findByRole('alert')).toHaveTextContent('Could not create the project')
@@ -265,7 +265,7 @@ describe('Main Page project management', () => {
       .closest('section')
 
     const allProjects = screen
-      .getByRole('heading', { name: 'All Projects' })
+      .getByRole('heading', { name: 'All projects' })
       .closest('section')
 
     expect(favorites).not.toBeNull()
@@ -317,7 +317,7 @@ describe('Main Page project management', () => {
       .closest('section')!
 
     const allProjects = screen
-      .getByRole('heading', { name: 'All Projects' })
+      .getByRole('heading', { name: 'All projects' })
       .closest('section')!
 
     // Battery Security initially exists in both sections.
@@ -447,7 +447,7 @@ describe('Main Page project management', () => {
       .closest('section')!
 
     const allProjects = screen
-      .getByRole('heading', { name: 'All Projects' })
+      .getByRole('heading', { name: 'All projects' })
       .closest('section')!
 
     // Battery Security is initially active and a favorite.
@@ -512,7 +512,7 @@ describe('Main Page project management', () => {
     )
 
     const unarchivedProjects = screen
-      .getByRole('heading', { name: 'All Projects' })
+      .getByRole('heading', { name: 'All projects' })
       .closest('section')!
 
     const unarchivedFavorites = screen
@@ -583,7 +583,7 @@ describe('Main Page project management', () => {
     renderApp('/projects', createMockItemApi(), projects)
 
     await screen.findByRole('button', { name: 'Add Vehicle Gateway to favorites' })
-    const allProjects = screen.getByRole('heading', { name: 'All Projects' }).closest('section')!
+    const allProjects = screen.getByRole('heading', { name: 'All projects' }).closest('section')!
     const favorites = screen.getByRole('heading', { name: 'Favorites' }).closest('section')!
     const star = within(allProjects).getByRole('button', { name: 'Add Vehicle Gateway to favorites' })
     await user.click(star)
