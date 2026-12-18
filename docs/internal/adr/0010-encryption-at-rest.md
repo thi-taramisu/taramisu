@@ -1,4 +1,4 @@
-# ADR 0009: Encryption at rest
+# ADR 0010: Encryption at rest
 
 - Status: Proposed
 - Issue: #419
@@ -66,26 +66,31 @@ VM locks it:
   but whoever can boot this VM or copy it together with its TPM state, such as the hoster, can. TPM mode trades that for an
   unattended boot; if the hoster is part of the threat model, use the passphrase.
 - **Without a TPM**, an admin opens the volume over SSH with the passphrase; Docker and the update timer wait until then, and
-  the stack starts again by itself. The dev VM has no virtual TPM (KVM with BIOS boot) and uses this mode until the hoster
-  offers one.
-- A key file on the same disk is not used: a snapshot of the VM would contain both the key and the data.
+  the stack starts again by itself.
+- Other automatic methods, such as a Tang server or a key that the hypervisor passes in at boot, are equivalent to the TPM if
+  the key stays off the VM's disk. A key file on the same disk is not used: a snapshot of the VM would contain both the key
+  and the data.
+
+The dev VM uses a virtual TPM, which the hoster added for this (KVM with BIOS boot), and keeps the passphrase for recovery.
+Other hosts choose by what their hoster offers; the [deployment guide](../../../deploy/README.md#other-ways-to-unlock) lists
+what changes for another method.
 
 ### Key handling
 
 | Key | Where | Who | Rotation | If it is lost |
 | --- | --- | --- | --- | --- |
 | Volume passphrase | Team password manager, never on the host | At least two admins | Add a new one (`cryptsetup luksAddKey`), then remove the old slot. This does not change the volume key: if a passphrase or header backup leaks, or an admin with root access leaves, also change the volume key (`cryptsetup reencrypt`, works online) | Add a new one with another passphrase or the TPM slot; otherwise restore from backups |
-| Volume TPM slot (only with a virtual TPM) | The VM's TPM | Nobody directly | `systemd-cryptenroll --wipe-slot=tpm2 --tpm2-device=auto` | Use the passphrase |
+| Volume TPM slot (only with a virtual TPM) | The VM's TPM | Nobody directly | `systemd-cryptenroll --wipe-slot=tpm2 --tpm2-device=auto --tpm2-pcrs=` | Use the passphrase |
 | Volume header backup | Off the host, next to the passphrase | Admins | Make a new one after every key slot change and delete the old one, which still opens with the old key slots | Only needed if the header on the disk is damaged; it does not replace a lost passphrase |
 | Backup private keys (age) | With each admin, plus one offline key in the password manager | The key's owner | Add the new public key, remove the old one; older backups expire with the retention | Any other recipient can decrypt |
 | Master key for stored secrets (#491) | Only the LLM service, as a secret file on the data volume; a separate copy in the password manager | Nobody in daily work | New version, re-encrypt, remove the old version | All stored AI keys have to be entered again |
 
 ## Consequences
 
-- New hosts (production, #309) create the volume before the first deployment; the dev VM is migrated once. Both follow the
+- New hosts (production, #309) create the volume before the first deployment; the dev VM was migrated once. Both follow the
   [deployment guide](../../../deploy/README.md#encrypted-data-volume-once-as-root).
-- Without a TPM, the stack stays down after a reboot until an admin opens the volume.
-- Losing all passphrases and the TPM slot, or a damaged header without a header backup, loses the data on the host; only
+- Without automatic unlocking, the stack stays down after a reboot until an admin opens the volume.
+- Losing all passphrases and every automatic unlock slot, or a damaged header without a header backup, loses the data on the host; only
   backups help then.
 - Some data stays on the root disk, which is accepted:
   - The system journal with the logs of all containers. The API's logs carry no project data

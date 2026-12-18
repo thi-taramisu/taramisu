@@ -191,20 +191,25 @@ on every push to `main` and for every release tag.
 
 Docker Engine 25+ with the Compose plugin 2.40+ ([install docs](https://docs.docker.com/engine/install/)), `git`, `curl`, `openssl`
 and `flock` (util-linux). The script checks them and does not install anything.
-The [encrypted data volume](#encrypted-data-volume-once-as-root) also needs `cryptsetup`, `systemd-cryptsetup` and `rsync`.
+The [encrypted data volume](#encrypted-data-volume-once-as-root) also needs `cryptsetup`, `systemd-cryptsetup` and `rsync`,
+and for unlocking with a TPM `libtss2-rc0t64` (without it, `systemd-cryptenroll` reports "TPM2 support is not installed";
+`systemd-analyze has-tpm2` shows `+libraries` once all TPM libraries are there).
 
 ### Encrypted data volume (once, as root)
 
 Everything the stack stores lies on one LUKS2 volume: `/var/lib/docker` (volumes of PostgreSQL, SeaweedFS and Authentik),
 `/var/lib/containerd` (container layers) and `/opt/taramisu` (checkout with `iam/.env` and `storage/.env`). Bind mounts keep
-these paths, so nothing else changes. Why and which keys exist: [ADR 0009](../docs/internal/adr/0009-encryption-at-rest.md).
+these paths, so nothing else changes. Why and which keys exist: [ADR 0010](../docs/internal/adr/0010-encryption-at-rest.md).
 Set it up before the host setup below. A host on which the stack already runs is [migrated](#migrating-a-running-host).
+The dev VM was migrated this way and opens the volume at boot with its virtual TPM; a host without one needs the changes in
+[other ways to unlock](#other-ways-to-unlock).
 
-1. Create the volume. The example takes 60 GiB from the free space of Ubuntu's default volume group; use a free partition
-   or a second disk otherwise. Generate a long random passphrase and store it in the team password manager first.
+1. Create the volume. The example takes 80 GiB (as on the dev VM) from the free space of Ubuntu's default volume group. With
+   a free partition or a second disk instead, use its path in place of `/dev/ubuntu-vg/taramisu-data` in all commands below.
+   Generate a long random passphrase and store it in the team password manager first.
 
    ```sh
-   lvcreate -L 60G -n taramisu-data ubuntu-vg
+   lvcreate -L 80G -n taramisu-data ubuntu-vg
    cryptsetup luksFormat --type luks2 /dev/ubuntu-vg/taramisu-data
    cryptsetup luksHeaderBackup /dev/ubuntu-vg/taramisu-data --header-backup-file /run/taramisu-data.header
    cryptsetup open /dev/ubuntu-vg/taramisu-data taramisu-data
@@ -221,7 +226,7 @@ Set it up before the host setup below. A host on which the stack already runs is
 2. Turn off swap and crash dumps on the root disk, as they could hold memory in plain text: `swapoff -a`, remove the swap
    line from `/etc/fstab` (on Ubuntu `/swap.img`, which can then be deleted), `systemctl disable --now apport`, and
    `apt purge kdump-tools` (Ubuntu installs it; a kernel crash would write all memory, including the volume key, to
-   `/var/crash`). The stack needs no swap with enough memory.
+   `/var/crash`), then `update-grub`; the memory reserved for it is released at the next reboot. The stack needs no swap with enough memory.
 
 3. Describe the volume and the bind mounts. `noauto` and `nofail` let the host boot and accept SSH while the volume is locked:
 
@@ -263,8 +268,8 @@ Set it up before the host setup below. A host on which the stack already runs is
    fi
    ```
 
-6. Optional, with a virtual TPM (`systemd-cryptenroll --tpm2-device=list` shows one): let the volume open at boot. Whoever
-   can boot the VM, such as the hoster, can then open it too (see the ADR).
+6. With a virtual TPM (`systemd-cryptenroll --tpm2-device=list` shows one), as on the dev VM: let the volume open at boot.
+   Whoever can boot the VM, such as the hoster, can then open it too (see the ADR).
 
    ```sh
    systemd-cryptenroll --tpm2-device=auto --tpm2-pcrs= /dev/ubuntu-vg/taramisu-data
@@ -273,11 +278,30 @@ Set it up before the host setup below. A host on which the stack already runs is
    Then replace `luks,noauto` in `/etc/crypttab` with `luks,nofail,headless=true,tpm2-device=auto`, remove `noauto` (keep
    `nofail`) from the four lines in `/etc/fstab`, and make a new header backup. `--tpm2-pcrs=` binds the key to this TPM but
    not to the kernel, so kernel updates do not block the boot. `headless=true` stops at once instead of waiting for a
-   passphrase if the TPM fails; the volume then stays locked and is opened as after a reboot.
+   passphrase if the TPM fails; the volume then stays locked and is opened as after a reboot. Test the new slot before
+   rebooting: `cryptsetup open --test-passphrase --token-only --token-type systemd-tpm2 /dev/ubuntu-vg/taramisu-data`.
+
+#### Other ways to unlock
+
+Steps 1 to 5, the migration and the backups are the same for every host. Another way to open the volume at boot changes only:
+
+- **Step 6:** that method's enrollment and test instead of the TPM commands, and its options in `/etc/crypttab` instead of
+  `headless=true,tpm2-device=auto`. A network-bound method such as a Tang server also needs `_netdev` there and on the four
+  lines in `/etc/fstab`, so the volume waits for the network. Clevis, the client for Tang, answers systemd's passphrase
+  prompt (`clevis-luks-askpass.path`), so it needs that prompt: leave out `headless=true` and set a `timeout=` instead, so a
+  failed unlock ends like a failed TPM.
+- **[Prerequisites](#prerequisites):** that method's packages instead of `libtss2-rc0t64`.
+- **Volume key rotation** (end of [After a reboot](#after-a-reboot)): remove that method's slot before `cryptsetup reencrypt`
+  and enroll it again afterwards, instead of the TPM slot.
+- **[ADR 0010](../docs/internal/adr/0010-encryption-at-rest.md#key-handling):** the row of the TPM slot in the key table.
+
+Whichever method is used, the key must not lie on the VM's own disk; a key file there would be in every snapshot next to
+the data. A host without automatic unlocking skips step 6 and keeps `noauto`: an admin opens the volume after every
+reboot.
 
 #### After a reboot
 
-Without a TPM, or if the TPM failed, the volume stays locked after a reboot, and with it Docker, the stack and the update
+Without automatic unlocking, or if it failed, the volume stays locked after a reboot, and with it Docker, the stack and the update
 timer. Open it over SSH:
 
 ```sh
@@ -294,25 +318,33 @@ The containers come back by themselves (`restart: unless-stopped`).
 Change the passphrase with `cryptsetup luksAddKey` and `cryptsetup luksKillSlot` on `/dev/ubuntu-vg/taramisu-data`, then make
 a new header backup. This keeps the volume key: if a passphrase or header backup leaked, or an admin with root access left,
 also change the volume key with `cryptsetup reencrypt /dev/ubuntu-vg/taramisu-data` (works while the volume is in use).
-With a TPM slot, wipe and enroll it again afterwards (`systemd-cryptenroll --wipe-slot=tpm2 --tpm2-device=auto --tpm2-pcrs=`),
-and make a new header backup: older ones hold the old volume key.
+It asks for the passphrase of every key slot, so with a TPM slot, remove that first
+(`systemd-cryptenroll --wipe-slot=tpm2 /dev/ubuntu-vg/taramisu-data`), re-encrypt, and enroll it again as in step 6. Then
+make a new header backup: older ones hold the old volume key.
 
 #### Migrating a running host
 
 The stack is down while the data is copied (a few minutes for the dev VM). Follow steps 1 to 4 above, then wait for a
-running update to finish, and copy the data; the block stops at the first error, and the old directories stay as `*.plain`:
+running update to finish, and copy the data. The block compares each copy with its original before switching, stops at the
+first error, and keeps the old directories as `*.plain`. If it stops before the renames (a mount, copy or compare error),
+nothing has been renamed yet: run `umount /srv/taramisu`, fix the cause, and run the block again.
 
 ```sh
 systemctl daemon-reload
 systemctl stop taramisu-update.timer
-while systemctl is-active -q taramisu-update.service; do sleep 10; done
+while [ "$(systemctl show -P ActiveState taramisu-update.service)" = activating ]; do sleep 10; done
 systemctl stop docker.socket docker containerd
 grep -E ' /(var/lib/(docker|containerd)|opt/taramisu)/' /proc/self/mounts   # must list nothing
 sh -ec '
+  copy() {
+    rsync -aHAXS --numeric-ids "$1/" "$2/"
+    diff=$(rsync -aHAXS --numeric-ids --dry-run --checksum --itemize-changes --delete "$1/" "$2/")
+    [ -z "$diff" ] || { printf "%s\n" "$diff"; exit 1; }   # must be identical, also in content
+  }
   mount /dev/mapper/taramisu-data /srv/taramisu
-  rsync -aHAXS --numeric-ids /var/lib/docker/ /srv/taramisu/docker/
-  rsync -aHAXS --numeric-ids /var/lib/containerd/ /srv/taramisu/containerd/
-  rsync -aHAXS --numeric-ids /opt/taramisu/ /srv/taramisu/opt/
+  copy /var/lib/docker /srv/taramisu/docker
+  copy /var/lib/containerd /srv/taramisu/containerd
+  copy /opt/taramisu /srv/taramisu/opt
   umount /srv/taramisu
   for dir in /var/lib/docker /var/lib/containerd /opt/taramisu; do mv "$dir" "$dir.plain"; mkdir "$dir"; done
   systemctl start var-lib-docker.mount var-lib-containerd.mount opt-taramisu.mount
@@ -320,8 +352,9 @@ sh -ec '
 '
 ```
 
-Check that the stack is healthy and its data complete, also after a reboot and [opening the volume](#after-a-reboot). Only then
-delete the `*.plain` copies. Their content may remain in free blocks of the root disk and in copies made before (hoster
+With a TPM or another automatic method, continue with step 6. Check that the stack is healthy and its data complete, also
+after a reboot (without automatic unlocking, after [opening the volume](#after-a-reboot)). Only then delete the `*.plain`
+copies. Their content may remain in free blocks of the root disk and in copies made before (hoster
 snapshots, backups). Overwriting the free space is only best effort on a virtual disk and fills the root disk for a moment
 (`dd if=/dev/zero of=/zero bs=1M oflag=direct status=progress; sync; rm /zero`); for real data, also change the secrets in
 `iam/.env` and `storage/.env` afterwards.
