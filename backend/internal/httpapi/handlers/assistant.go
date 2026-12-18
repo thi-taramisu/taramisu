@@ -35,7 +35,7 @@ import (
 // maxToolRounds bounds the model calls per question, so a model that keeps asking for tools stops. The longest path,
 // from the project list to the cybersecurity properties a damage scenario compromises, is not fixed: a link names
 // the property's ID and its asset, but not its type, so the model reads list_projects, list_item_definitions,
-// list_damage_scenarios and list_damage_scenario_property_links, then list_cybersecurity_properties for each linked
+// list_damage_scenarios and list_damage_scenario_asset_properties, then list_asset_cybersecurity_properties for each linked
 // asset, then answers. Reading one asset per round, that fits five assets; reading all assets in one round, it fits
 // as many as maxToolCalls leaves (16). Every further page of a list takes one call more.
 // TestAssistantReachesLinkedPropertyWithinLimits runs both cases.
@@ -501,8 +501,8 @@ func (h *Assistant) tools(authorization string) map[string]assistantTool {
 		},
 		"list_assets": h.itemTool(authorization, checked, nil, "/assets", "assets",
 			"Lists the assets of one item definition: ID, display ID (AS-...), name, description and "+
-				"identification source. list_cybersecurity_properties needs an asset ID from this list."),
-		"list_cybersecurity_properties": h.itemTool(authorization, checked, belowAsset, "/cybersecurity-properties", "cybersecurity properties",
+				"identification source. list_asset_cybersecurity_properties needs an asset ID from this list."),
+		"list_asset_cybersecurity_properties": h.itemTool(authorization, checked, belowAsset, "/cybersecurity-properties", "cybersecurity properties",
 			"Lists the cybersecurity properties of one asset: ID, property type (CONFIDENTIALITY, INTEGRITY or "+
 				"AVAILABILITY) and description."),
 		"list_damage_scenarios": h.itemTool(authorization, checked, nil, "/damage-scenarios", "damage scenarios",
@@ -513,10 +513,10 @@ func (h *Assistant) tools(authorization string) map[string]assistantTool {
 			"Lists the impact ratings of one damage scenario: impact category (SAFETY, FINANCIAL, OPERATIONAL "+
 				"or PRIVACY), rating value (SEVERE, MAJOR, MODERATE, NEGLIGIBLE or OMITTED), the rationale and "+
 				"whether the rating is reused from functional safety."),
-		"list_damage_scenario_property_links": h.itemTool(authorization, checked, nil, "/damage-scenario-asset-properties", "damage scenario links",
+		"list_damage_scenario_asset_properties": h.itemTool(authorization, checked, nil, "/damage-scenario-asset-properties", "damage scenario links",
 			"Lists which damage scenario compromises which cybersecurity property in one item definition: "+
 				"damage_scenario_id (from list_damage_scenarios), asset_cybersecurity_property_id (from "+
-				"list_cybersecurity_properties), asset_id and asset_name of the property's asset, and a note on "+
+				"list_asset_cybersecurity_properties), asset_id and asset_name of the property's asset, and a note on "+
 				"how the property is compromised."),
 	}
 }
