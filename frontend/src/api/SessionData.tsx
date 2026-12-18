@@ -10,7 +10,7 @@ export interface SessionDataOptions {
   retry?: typeof retryTransient | false
 }
 
-/** Each login owns its query cache, mock services, and mounted pages. */
+/** Each login owns its query cache and mounted pages. */
 export function SessionData({ api, retry = retryTransient, createQueryClient, children }: SessionDataOptions & { children: ReactNode }) {
   const [client] = useState(createQueryClient ?? (() => new QueryClient({ defaultOptions: { queries: { retry } } })))
   useEffect(() => () => endQuerySession(client), [client])

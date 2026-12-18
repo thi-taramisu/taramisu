@@ -4,7 +4,7 @@ import { riskView } from './riskView'
 
 type Ratings = ThreatScenarioRisks['damageScenarios'][number]['impactRatings']
 const cause = { asset: { id: 'a-01', code: 'AS-1', name: 'Asset' }, property: 'I' as const }
-const ds = (id: string, impactRatings: Ratings, targeted = true) => ({ id, code: id.toUpperCase().replace(/-0+(?=\d)/, '-'), name: 'Damage', targetedCauses: targeted ? [cause] : [], impactRatings })
+const ds = (id: string, impactRatings: Ratings, targeted = true) => ({ id, code: id.toUpperCase().replace(/-0+(?=\d)/, '-'), name: 'Damage scenarios', targetedCauses: targeted ? [cause] : [], impactRatings })
 const rating = (id: string, impact_category: Ratings[number]['impact_category'], rating_value: Ratings[number]['rating_value']) => ({ id, impact_category, rating_value })
 const ap = (id: string, feasibility: ThreatScenarioRisks['attackPaths'][number]['feasibility'], isPartial = false) => ({
   id,

@@ -157,7 +157,10 @@ export function createThreatScenarioApi(
     }
   }
 
-  /** Replaces the targets link by link: removes those no longer wanted with their version, then adds the new ones. */
+  /**
+   * Replaces the targets link by link: removes those no longer wanted with their version, then adds the new ones.
+   * The versions are read here, not when the form was opened, so two users editing the targets at the same time get no 412.
+   */
   async function setTargets(projectId: string, id: string, wanted: ThreatTarget[]) {
     const itemId = await owners.itemOf(projectId, id)
     // Same rule as the UNIQUE constraint of `threat_scenario_asset_property`.

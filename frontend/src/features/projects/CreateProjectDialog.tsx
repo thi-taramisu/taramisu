@@ -11,13 +11,12 @@ import {
 } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { ProjectImageInput } from '@/features/project-settings/ProjectImageInput'
+import { Label, RequiredFieldsHint } from '@/components/ui/label'
 
 type CreateProjectDialogProps = {
   open: boolean
   onOpenChange: (open: boolean) => void
-  onCreateProject: (name: string, image?: File) => void | Promise<void>
+  onCreateProject: (name: string) => void | Promise<void>
   returnFocusTo?: HTMLButtonElement | null
 }
 
@@ -49,13 +48,10 @@ export function CreateProjectDialog({
 
     if (!trimmedName || pending) return
 
-    const imageInput = event.currentTarget.elements.namedItem('image') as HTMLInputElement | null
-    const image = imageInput?.files?.[0]
     setPending(true)
     setFailed(false)
     try {
-      if (image) await onCreateProject(trimmedName, image)
-      else await onCreateProject(trimmedName)
+      await onCreateProject(trimmedName)
       setName('')
       onOpenChange(false)
     } catch {
@@ -84,10 +80,11 @@ export function CreateProjectDialog({
           </DialogHeader>
 
           <div className="space-y-2">
-            <Label htmlFor="project-name">{t('ui:projectName')}</Label>
+            <Label htmlFor="project-name" required>{t('ui:projectName')}</Label>
             <Input
               id="project-name"
               value={name}
+              required
               readOnly={pending}
               onChange={(event) => {
                 setName(event.target.value)
@@ -98,8 +95,7 @@ export function CreateProjectDialog({
             />
           </div>
 
-          <fieldset disabled={pending}><ProjectImageInput defaultValue={null} /></fieldset>
-          <p className="text-xs text-muted-foreground">{t('ui:optionalUploadAPNGJPEGOrWebPUpTo5MBOrUseAnAutomaticallyGeneratedImage')}</p>
+          <RequiredFieldsHint />
 
           {failed && <p role="alert" className="text-sm text-destructive">{t('feedback.projectCreateFailed')}</p>}
           <DialogFooter>
