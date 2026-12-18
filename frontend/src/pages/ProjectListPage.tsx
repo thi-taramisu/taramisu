@@ -309,6 +309,7 @@ export function ProjectListPage() {
                         key={project.id}
                         project={project}
                         grid={grid}
+                        justCreated={project.id === createProject.data?.id}
                         now={now}
                         favoritePending={setFavorite.isPending}
                         onFavorite={() => handleToggleFavorite(project)}

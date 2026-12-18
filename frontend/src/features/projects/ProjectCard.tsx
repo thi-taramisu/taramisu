@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom'
 import { useRef } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Archive, ArchiveRestore, Ellipsis, Star, Trash2, Plus, CalendarDays, UserRound } from 'lucide-react'
+import { Archive, ArchiveRestore, ArrowRight, Ellipsis, Star, Trash2, Plus, CalendarDays, UserRound } from 'lucide-react'
 import { Card, CardTitle, CardDescription } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { isExampleProject } from '@/api/mocks/data/headlamp'
@@ -46,25 +46,32 @@ type ProjectCardProps = {
   now: Date
   favoritePending: boolean
   grid: boolean
+  justCreated: boolean
   onFavorite: () => void
   onAction: (action: ProjectAction, opener: HTMLButtonElement | null) => void
 }
 
-export function ProjectCard({ project, grid, now, favoritePending, onFavorite, onAction }: ProjectCardProps) {
+export function ProjectCard({ project, grid, justCreated, now, favoritePending, onFavorite, onAction }: ProjectCardProps) {
   const { t, i18n } = useTranslation()
   const opener = useRef<HTMLButtonElement>(null)
+  const projectName = isExampleProject(project.id) ? t('ui:exampleProjectName', { name: project.name }) : project.name
   const identity = (
     <>
       <ProjectImage projectId={project.id} image={project.image} className="size-9 rounded-lg" />
       <Link
         to={`/projects/${project.id}`}
         className="min-w-0 flex-1 after:absolute after:inset-0 after:z-1 focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-ring"
-        aria-label={isExampleProject(project.id) ? t('ui:exampleProjectName', { name: project.name }) : project.name}
+        aria-label={justCreated ? `${t('workspace.openProject')} – ${projectName}` : projectName}
       >
         <CardTitle className={grid ? 'line-clamp-2 text-base font-semibold tracking-tight wrap-anywhere' : 'truncate text-sm font-semibold'} title={project.name}>
           {project.name}
         </CardTitle>
-        {!grid && <CardDescription className="truncate text-[13px]" title={project.description}>{project.description}</CardDescription>}
+        {justCreated && (
+          <span className="inline-flex items-center gap-1 text-[13px] font-medium text-primary group-hover/card:underline">
+            {t('workspace.openProject')} <ArrowRight aria-hidden className="size-3.5" />
+          </span>
+        )}
+        {!grid && !justCreated && <CardDescription className="truncate text-[13px]" title={project.description}>{project.description}</CardDescription>}
       </Link>
     </>
   )

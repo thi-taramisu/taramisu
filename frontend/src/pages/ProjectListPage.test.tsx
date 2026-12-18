@@ -1,5 +1,6 @@
 import { cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { toast } from 'sonner'
 import { afterEach, describe, expect, it } from 'vitest'
 import { ApiError } from '@/api/errors'
 import { createMockItemApi } from '@/api/mocks/mockItemApi'
@@ -176,6 +177,33 @@ describe('Main Page project management', () => {
     expect(allProjects).not.toBeNull()
     const row = (await within(allProjects!).findByText('My New TARA Project')).closest<HTMLElement>('[data-slot=card]')
     expect(within(row!).getByAltText('')).toHaveAttribute('src', expect.stringMatching(/^data:image\/svg\+xml[;,]/))
+  })
+
+  it('keeps the new project link in both views and separates it from the management menu', async () => {
+    const { user, projects } = renderApp('/projects')
+    await user.click(await screen.findByRole('button', { name: 'Create project' }))
+    const dialog = within(screen.getByRole('dialog'))
+    await user.type(dialog.getByLabelText('Project name'), 'Battery Security II')
+    await user.click(dialog.getByRole('button', { name: 'Create' }))
+    await notifications().findByRole('button', { name: 'Open project' })
+    toast.dismiss()
+    await waitFor(() => expect(notifications().queryByRole('button', { name: 'Open project' })).toBeNull())
+
+    const created = (await projects.list()).find(project => project.name === 'Battery Security II')!
+    const main = within(screen.getByRole('main'))
+    const link = () => main.getByRole('link', { name: 'Open project – Battery Security II' })
+    expect(link()).toHaveAttribute('href', `/projects/${created.id}`)
+    expect(screen.getAllByText('Open project')).toHaveLength(1)
+    await user.click(screen.getByRole('button', { name: 'Grid view' }))
+    const card = within(link().closest<HTMLElement>('[data-slot=card]')!)
+    expect(card.getByRole('button', { name: 'Define the first item' })).toBeVisible()
+    await user.click(card.getByRole('button', { name: 'Actions for Battery Security II' }))
+    expect(await screen.findByRole('menuitem', { name: 'Archive project' })).toBeVisible()
+    await user.keyboard('{Escape}')
+    expect(screen.getByTestId('location').textContent).toBe('/projects')
+    link().focus()
+    await user.keyboard('{Enter}')
+    expect(screen.getByTestId('location').textContent).toBe(`/projects/${created.id}`)
   })
 
   it('keeps the form open after a failed create so the user can retry', async () => {

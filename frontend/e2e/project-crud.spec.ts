@@ -12,7 +12,7 @@ test('creates, renames and deletes a project', async ({ page }) => {
   await dialog.getByRole('button', { name: 'Create', exact: true }).click()
 
   // Every project opens its workspace; the settings are linked in its sidebar.
-  await page.getByRole('link', { name: 'Brake system', exact: true }).click()
+  await page.getByRole('link', { name: 'Open project – Brake system', exact: true }).press('Enter')
   await page.locator('#main-sidebar').getByRole('link', { name: 'Settings' }).click()
   await expect(page.getByRole('banner')).toContainText('Brake system')
   await page.getByLabel('Name').fill('Brake controller')

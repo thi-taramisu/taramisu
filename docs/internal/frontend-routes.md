@@ -69,6 +69,7 @@ Callback failures remain on the public callback page until the user retries. Rep
 a manual retry to prevent a redirect loop. Restoring a different login discards the previous login's cache and open pages.
 
 After project creation, **Open project** in the success toast takes the user to `/projects/:projectId` using the returned ID.
+The same action stays on the newly created project in list and grid views after the toast closes.
 
 Project files (#415): import a JSON export from the project list to open the newly created project.
 General settings offers a JSON download for server-backed projects.
