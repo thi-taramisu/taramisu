@@ -63,9 +63,9 @@ services:
       POSTGRES_USER: authentik
       POSTGRES_PASSWORD: ${PG_PASS:?Set PG_PASS in iam/.env; see iam/.env.example}
       DB_HOST: authentik-db
-      BACKUP_RETENTION_DAYS: ${BACKUP_RETENTION_DAYS}
-      VERIFY_RESTORE: ${VERIFY_RESTORE}
-      BACKUP_PUBLIC_KEYS: ${BACKUP_PUBLIC_KEYS:?Set all (at least one) BACKUP_PUBLIC_KEYS in iam/.env;}
+      BACKUP_RETENTION_DAYS: ${BACKUP_RETENTION_DAYS:-}
+      VERIFY_RESTORE: ${VERIFY_RESTORE:-}
+      BACKUP_PUBLIC_KEYS: ${BACKUP_PUBLIC_KEYS:-}
     volumes:
       - ../deploy/backup_restore.sh:/backup_restore.sh:ro
       - ../backups:/backups
