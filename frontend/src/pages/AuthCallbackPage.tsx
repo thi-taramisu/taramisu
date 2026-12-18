@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
+import { AuthLoading } from '@/auth/AuthLoading'
 import { getPendingReturnTo } from '@/auth/oidc'
 import { useAuth } from '@/auth/useAuth'
 import { Button } from '@/components/ui/button'
@@ -41,12 +42,5 @@ export function AuthCallbackPage() {
     )
   }
 
-  return (
-    <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center gap-2 p-6">
-      <h1 className="text-xl font-semibold">{t('ui:completingSignIn')}</h1>
-      <p className="text-sm text-muted-foreground">
-        {t('ui:authExchange')}
-      </p>
-    </main>
-  )
+  return <AuthLoading label={t('ui:completingSignIn')} />
 }

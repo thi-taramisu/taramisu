@@ -26,7 +26,7 @@ describe('ArchiveProjectDialog', () => {
     const user = userEvent.setup()
     const { dialog, onConfirm, onOpenChange } = renderDialog()
 
-    await user.click(within(dialog).getByRole('button', { name: 'Archive Project' }))
+    await user.click(within(dialog).getByRole('button', { name: 'Archive project' }))
 
     expect(onConfirm).toHaveBeenCalledOnce()
     expect(onOpenChange).toHaveBeenCalledWith(false)

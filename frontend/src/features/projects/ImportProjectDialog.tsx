@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { FileUp, LoaderCircle } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
+import { Label } from '@/components/ui/label'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
 import { importError, useImportProject } from './useImportProject'
 
@@ -36,7 +37,7 @@ export function ImportProjectDialog() {
           if (file && !upload.isPending) upload.mutate(file)
         }}>
           <div className="grid min-w-0 gap-2">
-            <label className="text-sm font-medium" htmlFor="project-file">{t('ui:projectFile')}</label>
+            <Label htmlFor="project-file" required>{t('ui:projectFile')}</Label>
             <input aria-label={t('ui:projectFile')} className="peer sr-only" id="project-file" type="file" accept=".json,application/json" required
               aria-invalid={invalidFile || undefined}
               aria-describedby={upload.isError ? 'project-file-hint project-file-error' : 'project-file-hint'} disabled={upload.isPending}

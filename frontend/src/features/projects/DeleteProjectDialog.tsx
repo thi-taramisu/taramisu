@@ -101,7 +101,7 @@ function DeleteProjectForm({
 
       {step === 'confirm' && (
         <div className="space-y-2">
-          <Label htmlFor={inputId}>
+          <Label htmlFor={inputId} required>
             <span className="whitespace-pre-wrap wrap-anywhere">
               {t('ui:confirmProjectName', { name: projectName })}
             </span>
@@ -110,6 +110,7 @@ function DeleteProjectForm({
             id={inputId}
             ref={inputRef}
             value={confirmation}
+            required
             onChange={(event) => setConfirmation(event.target.value)}
             autoComplete="off"
             spellCheck={false}

@@ -1,6 +1,6 @@
 import { act, screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
-import { createMockItemApi } from '../../api/mocks/mockItemApi'
+import { createMockItemApi } from '@/test/mocks/mockItemApi'
 import type { SearchPage } from '../../api/models/search'
 import { renderApp } from '../../test/renderApp'
 
@@ -21,8 +21,8 @@ async function openSearch(path = '/projects', api = createMockItemApi()) {
 describe('Spotlight search', () => {
   it('finds a newly created project and keeps it when returning from its workspace', async () => {
     const { user } = renderApp('/projects')
-    await user.click(screen.getByRole('button', { name: 'Create Project' }))
-    const create = screen.getByRole('dialog', { name: 'Create Project' })
+    await user.click(screen.getByRole('button', { name: 'Create project' }))
+    const create = screen.getByRole('dialog', { name: 'Create project' })
     await user.type(within(create).getByRole('textbox', { name: 'Project name' }), 'Spotlight project')
     await user.click(within(create).getByRole('button', { name: 'Create' }))
     await user.click(screen.getByRole('button', { name: dialogName }))
@@ -321,9 +321,9 @@ describe('Spotlight search', () => {
 
   it('does not override another open modal with the global shortcut', async () => {
     const { user } = renderApp('/projects')
-    await user.click(screen.getByRole('button', { name: 'Create Project' }))
+    await user.click(screen.getByRole('button', { name: 'Create project' }))
     await user.keyboard('{Control>}k{/Control}')
-    expect(screen.getByRole('dialog', { name: 'Create Project' })).toBeInTheDocument()
+    expect(screen.getByRole('dialog', { name: 'Create project' })).toBeInTheDocument()
     expect(screen.queryByRole('dialog', { name: dialogName })).not.toBeInTheDocument()
   })
 

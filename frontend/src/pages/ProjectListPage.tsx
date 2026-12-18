@@ -1,4 +1,4 @@
-import { Archive, FolderOpen, Info, List, LayoutGrid, Plus, Search, Star, Users, CircleDashed } from 'lucide-react'
+import { Archive, Info, List, LayoutGrid, Plus, Search, Star, Users, CircleDashed } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
@@ -33,9 +33,10 @@ import { ArchivedProjectRow, FavoriteButton, ProjectCard, type ProjectAction } f
 import { SortHeading } from '@/features/projects/SortHeading'
 import { sortBy, sortProjects, type SortKey } from '@/features/projects/sortProjects'
 import { ViewOptions } from '@/features/workspace/ViewSwitch'
+import { ENTITY_ICONS } from '@/lib/entityIcons'
 
 const views = [
-  { key: 'projects', empty: 'workspace.noProjects', label: 'navigation.allProjects', icon: FolderOpen },
+  { key: 'projects', empty: 'workspace.noProjects', label: 'navigation.allProjects', icon: ENTITY_ICONS.projects },
   { key: 'shared', empty: 'workspace.noShared', label: 'workspace.shared', icon: Users },
   { key: 'empty', empty: 'workspace.noUnstarted', label: 'workspace.notStarted', icon: CircleDashed },
   { key: 'archive', empty: 'ui:noArchivedProjects', label: 'navigation.archive', icon: Archive },
@@ -93,8 +94,8 @@ export function ProjectListPage() {
     },
   }
 
-  async function handleCreateProject(name: string, image?: File) {
-    const project = await createProject.mutateAsync({ name, description: t('ui:newProjectDescription'), image })
+  async function handleCreateProject(name: string) {
+    const project = await createProject.mutateAsync({ name, description: t('ui:newProjectDescription') })
     notify({ tone: 'success', title: t('feedback.projectCreated', { name: project.name }) })
     selectView('projects')
   }
@@ -188,7 +189,7 @@ export function ProjectListPage() {
                 onClick={() => selectView(key)}
                 aria-label={t(key === 'projects' ? 'navigation.projects' : label)}
                 aria-pressed={activeView === key}>
-                <Icon className="size-4" />
+                <Icon aria-hidden="true" className="size-4" />
                 <span className="truncate">{t(label)}</span>
                 {projectsQuery.data && <span className="ml-auto text-xs tabular-nums">{collections[key].length}</span>}
               </Button>
@@ -211,7 +212,7 @@ export function ProjectListPage() {
                   to={`/projects/${project.id}`}
                   className="flex min-w-0 flex-1 items-center gap-2 rounded-md p-2 text-left text-sm hover:bg-accent"
                 >
-                  <ProjectImage projectId={project.id} image={project.image} className="size-5 rounded-md" />
+                  <ProjectImage projectId={project.id} className="size-5 rounded-md" />
                   <span className="truncate">{project.name}</span>
                 </Link>
                 <FavoriteButton compact project={project} pending={setFavorite.isPending} onClick={() => handleToggleFavorite(project)} />
@@ -299,17 +300,19 @@ export function ProjectListPage() {
                         <SortHeading field="date" label={t('workspace.updated')} sort={sort} onSort={setSort} className="justify-self-end" />
                       </div>
                     )}
-                    {visible.map(project => (
-                      <ProjectCard
-                        key={project.id}
-                        project={project}
-                        grid={grid}
-                        now={now}
-                        favoritePending={setFavorite.isPending}
-                        onFavorite={() => handleToggleFavorite(project)}
-                        onAction={(action, trigger) => openDialog({ action, project }, trigger)}
-                      />
-                    ))}
+                    <div className={grid ? 'contents' : 'striped-rows divide-y'}>
+                      {visible.map(project => (
+                        <ProjectCard
+                          key={project.id}
+                          project={project}
+                          grid={grid}
+                          now={now}
+                          favoritePending={setFavorite.isPending}
+                          onFavorite={() => handleToggleFavorite(project)}
+                          onAction={(action, trigger) => openDialog({ action, project }, trigger)}
+                        />
+                      ))}
+                    </div>
                   </div>
                 )}
               </section>

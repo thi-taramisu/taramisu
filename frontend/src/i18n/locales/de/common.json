@@ -32,8 +32,8 @@
     "entityTabs": "Registerkarten: {{type}}",
     "expandElement": "{{name}} ausklappen",
     "collapseElement": "{{name}} einklappen",
-    "dropToDelete": "Hier ablegen, um {{name}} zu löschen",
-    "assetsWithCount": "Assets ({{count, number}})",
+    "dragElement": "{{name}} ziehen",
+    "dropToDelete": "Löschen",
     "tabs": {
       "definition": "Definition",
       "assets": "Assets",
@@ -50,12 +50,56 @@
     "unassignedElements_other": "Elemente",
     "inItem": "in {{name}}"
   },
+  "assistant": {
+    "newConversation": "Neues Gespräch",
+    "close": "Assistenten schließen",
+    "signInPrompt": "Melde dich an, um dem Assistenten Fragen zu deinen Projekten zu stellen.",
+    "welcome": "Frag mich nach deinen Projekten. Ich habe nur Lesezugriff.",
+    "projects": "Welche Projekte habe ich?",
+    "roles": "Welche Rolle habe ich in den einzelnen Projekten?",
+    "overview": "Worum geht es in diesem Projekt?",
+    "items": "Welche Item-Definitionen enthält dieses Projekt?",
+    "thinking": "Ich denke nach…",
+    "message": "Nachricht an den Assistenten",
+    "placeholder": "Nachricht… (Enter zum Senden, Umschalt+Enter für eine neue Zeile)",
+    "signInFirst": "Bitte zuerst anmelden",
+    "send": "Senden",
+    "read": "Gelesen: {{sources}}",
+    "projectList": "Projektliste",
+    "project": "Projekt",
+    "itemDefinitions": "Item-Definitionen",
+    "assets": "Assets",
+    "cybersecurityProperties": "Cybersecurity-Eigenschaften",
+    "damageScenarios": "Schadensszenarien",
+    "impactRatings": "Auswirkungsbewertungen",
+    "damageScenarioLinks": "Schadensszenario-Verknüpfungen",
+    "projectData": "Projektdaten",
+    "usage": "{{input, number}} Eingabe-Token / {{output, number}} Ausgabe-Token",
+    "busy": "Der Assistent ist ausgelastet. Versuche es in ein paar Sekunden erneut.",
+    "unavailable": "Der Assistent ist gerade nicht verfügbar.",
+    "invalidQuestion": "Überprüfe deine Frage und versuche es erneut.",
+    "failed": "Der Assistent hat nicht geantwortet. Bitte versuche es erneut."
+  },
   "entities": {
     "items": "Item",
     "assets": "Asset",
     "damage-scenarios": "Schadensszenario",
     "threat-scenarios": "Bedrohungsszenario",
     "attack-paths": "Angriffspfad"
+  },
+  "entityMeanings": {
+    "items": "Komponenten, die eine Funktion auf Fahrzeugebene umsetzen.",
+    "assets": "Objekt von Wert mit schützenswerten Eigenschaften.",
+    "damage-scenarios": "Mögliche nachteilige Folge für Verkehrsteilnehmer.",
+    "threat-scenarios": "Mögliche Ursache der Kompromittierung eines Assets.",
+    "attack-paths": "Gezielte Handlungen, die ein Bedrohungsszenario umsetzen."
+  },
+  "entityDescriptions": {
+    "items": "Komponente oder Gruppe von Komponenten, die eine Funktion auf Fahrzeugebene umsetzt. Sie ist Gegenstand der TARA.",
+    "assets": "Objekt, das einen Wert hat oder zu einem Wert beiträgt. Die Kompromittierung seiner Cybersecurity-Eigenschaften kann zu einem Schadensszenario führen.",
+    "damage-scenarios": "Nachteilige Folge im Zusammenhang mit einem Fahrzeug oder einer Fahrzeugfunktion, die Verkehrsteilnehmer betrifft. Beschrieben wird der Schaden, nicht der Angriff.",
+    "threat-scenarios": "Mögliche Ursache für die Kompromittierung der Cybersecurity-Eigenschaften eines Assets, die zu einem Schadensszenario führen kann. Die einzelnen Schritte beschreiben Angriffspfade.",
+    "attack-paths": "Gezielte Handlungen, die ein Bedrohungsszenario umsetzen. Die Schritte sind die Grundlage für die Bewertung der Angriffsdurchführbarkeit."
   },
   "search": {
     "title": "Projekte und Elemente suchen",
@@ -187,5 +231,12 @@
     "memberRoleChanged": "Rolle für „{{name}}“ aktualisiert",
     "elementDeleted": "„{{name}}“ gelöscht",
     "ratingDeleted": "Machbarkeitsbewertung gelöscht"
+  },
+  "entitiesInline": {
+    "items": "Item",
+    "assets": "Asset",
+    "damage-scenarios": "Schadensszenario",
+    "threat-scenarios": "Bedrohungsszenario",
+    "attack-paths": "Angriffspfad"
   }
 }

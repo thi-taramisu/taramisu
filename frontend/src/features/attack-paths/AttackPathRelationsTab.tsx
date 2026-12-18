@@ -2,7 +2,6 @@ import { useRelationFeedback } from '../relations/useRelationFeedback'
 import { useTranslation } from 'react-i18next'
 import { useParams } from 'react-router-dom'
 import type { AttackPath } from '../../api/models/attackPath'
-import { useProject } from '../../api/queries/projects'
 import { useAttackPath, useAttackPathRelations, useItemThreatScenarios, useSetAttackPathThreatLink } from '../../api/queries/items'
 import { RelationSection } from '../relations/RelationSection'
 import { RelationsQueryStatus } from '../relations/RelationsQueryStatus'
@@ -22,7 +21,6 @@ function Relations({ projectId, path }: { projectId: string; path: AttackPath })
   const { t } = useTranslation()
   const feedback = useRelationFeedback()
   const relations = useAttackPathRelations(projectId, path.id)
-  const projectName = useProject(projectId).data?.name ?? ''
   // Links stay within the item that owns the attack path.
   const itemThreats = useItemThreatScenarios(projectId, path.item_definition_id)
   const link = useSetAttackPathThreatLink(projectId, path.id)
@@ -40,7 +38,7 @@ function Relations({ projectId, path }: { projectId: string; path: AttackPath })
         direction="up"
         title={t('ui:relationThreatsTitle')}
         pluralLabel={t('ui:relationThreatsPlural')}
-        elementLabel={t('entities.threat-scenarios')}
+        elementLabel={t('entitiesInline.threat-scenarios')}
         candidates={candidates}
         candidatesLoading={itemThreats.isPending}
         candidatesError={itemThreats.isLoadingError ? t('ui:loadItemThreatsError') : undefined}
@@ -52,7 +50,6 @@ function Relations({ projectId, path }: { projectId: string; path: AttackPath })
           <CreateThreatScenarioDialog
             {...dialog}
             projectId={projectId}
-            projectName={projectName}
             lockedItemId={path.item_definition_id}
             onCreated={(created) => link.mutateAsync({ id: created.id, linked: true })}
             onCreatedError={(created) => t('ui:createdLinkError', { code: formatEntityId(created.code) })}

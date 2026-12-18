@@ -8,30 +8,9 @@ function tint(src: string) {
   return svg.querySelector('rect[opacity]')?.getAttribute('fill')
 }
 
-const project = { projectId: 'headlamp' }
-
-describe('ProjectImage', () => {
-  it('displays a local object URL as a decorative image', () => {
-    render(<ProjectImage {...project} image="blob:http://localhost/1234-5678" />)
-    expect(screen.getByAltText('')).toHaveAttribute('src', 'blob:http://localhost/1234-5678')
-  })
-
-  it.each([
-    undefined,
-    '',
-    'javascript:alert(1)',
-    'data:text/html,<script>alert(1)</script>',
-    'https://example.com/tracker.png',
-    '//example.com/tracker.png',
-  ])('uses the generated image for a non-object URL: %s', (image) => {
-    render(<ProjectImage {...project} image={image} />)
-    expect(screen.getByAltText('')).toHaveAttribute('src', generatedProjectImage(project.projectId))
-  })
-
-  it('encodes HTML meta-characters in an object URL', () => {
-    render(<ProjectImage {...project} image={'blob:http://localhost/<image>"'} />)
-    expect(screen.getByAltText('')).toHaveAttribute('src', 'blob:http://localhost/%3Cimage%3E%22')
-  })
+it('uses the generated cover as a decorative image', () => {
+  render(<ProjectImage projectId="project-1" />)
+  expect(screen.getByAltText('')).toHaveAttribute('src', generatedProjectImage('project-1'))
 })
 
 describe('generatedProjectImage', () => {

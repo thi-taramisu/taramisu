@@ -1,6 +1,6 @@
 import { http, HttpResponse } from 'msw'
 import { setupServer } from 'msw/node'
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { createApiClient } from './client'
 import { ApiError } from './errors'
 import { createProjectApi } from './projects'
@@ -28,7 +28,6 @@ const shared: ProjectBody = { ...battery, id: '7a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
 afterEach(() => {
   server.resetHandlers()
-  vi.restoreAllMocks()
 })
 afterAll(() => server.close())
 
@@ -58,7 +57,7 @@ async function rejection(promise: Promise<unknown>) {
 }
 
 describe('createProjectApi', () => {
-  it('lists the backend projects with default extras and appends the example project', async () => {
+  it('lists only the projects returned by the backend', async () => {
     serveProjects(battery)
 
     const list = await createApi().list()
@@ -73,15 +72,13 @@ describe('createProjectApi', () => {
         updatedAt: '2026-11-10T09:30:00Z',
         favorite: false,
         archived: false,
-        owner: 'Demo User',
       },
-      expect.objectContaining({ id: 'headlamp' }),
     ])
   })
 
   it('treats a null list and a missing description as empty', async () => {
     server.use(http.get(projects, () => HttpResponse.json(null)))
-    expect((await createApi().list()).map((project) => project.id)).toEqual(['headlamp'])
+    expect((await createApi().list()).map((project) => project.id)).toEqual([])
 
     serveProjects({ ...battery, description: undefined })
     expect(await createApi().get(battery.id)).toMatchObject({ description: '' })
@@ -104,8 +101,7 @@ describe('createProjectApi', () => {
     expect((await rejection(createApi().list())).message).toBe('Service Unavailable')
   })
 
-  it('creates a project with a trimmed name and keeps its image in the extras', async () => {
-    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:image')
+  it('creates a project with a trimmed name', async () => {
     let sent: unknown
     server.use(
       http.post(projects, async ({ request }) => {
@@ -117,11 +113,10 @@ describe('createProjectApi', () => {
     const project = await createApi().create({
       name: ' Battery Security ',
       description: 'Battery system TARA',
-      image: new File(['image'], 'battery.png', { type: 'image/png' }),
     })
 
     expect(sent).toEqual({ name: 'Battery Security', description: 'Battery system TARA' })
-    expect(project).toMatchObject({ id: battery.id, image: 'blob:image' })
+    expect(project.id).toBe(battery.id)
   })
 
   it('renames a project with PATCH', async () => {
@@ -191,38 +186,16 @@ describe('createProjectApi', () => {
     expect(await api.get(shared.id)).toMatchObject({ archived: false })
   })
 
-  it('deletes a project and forgets its extras and image', async () => {
-    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:image')
-    const revokeObjectURL = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {})
-    serveProjects(battery)
-    server.use(
-      http.post(projects, () => HttpResponse.json(battery, { status: 201 })),
-      http.delete(`${projects}/:id`, () => new HttpResponse(null, { status: 204 })),
-    )
-    const api = createApi()
-    await api.create({ name: 'Battery Security', image: new File(['image'], 'battery.png', { type: 'image/png' }) })
-
-    await api.delete(battery.id)
-
-    expect(revokeObjectURL).toHaveBeenCalledWith('blob:image')
-    // A project with the same ID would start without the old extras.
-    const project = await api.get(battery.id)
-    expect(project.image).toBeUndefined()
-  })
-
-  it('rejects a failed delete and keeps the extras', async () => {
+  it('rejects a failed delete', async () => {
     serveProjects(battery)
     server.use(
       http.delete(`${projects}/:id`, () =>
         HttpResponse.json({ detail: 'only owners can delete' }, { status: 403 })),
     )
-    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:image')
-    server.use(http.post(projects, () => HttpResponse.json(battery, { status: 201 })))
     const api = createApi()
-    await api.create({ name: 'Battery Security', image: new File(['image'], 'battery.png', { type: 'image/png' }) })
 
     expect((await rejection(api.delete(battery.id))).status).toBe(403)
-    expect(await api.get(battery.id)).toMatchObject({ image: 'blob:image' })
+    expect(await api.get(battery.id)).toMatchObject({ id: battery.id })
   })
 
   it('marks and unmarks a favorite in the backend and reads it from the project', async () => {
@@ -259,16 +232,4 @@ describe('createProjectApi', () => {
     expect((await rejection(createApi().setFavorite(battery.id, true))).status).toBe(409)
   })
 
-  it('serves the example project from memory without calling the backend', async () => {
-    const api = createApi()
-
-    expect(await api.get('headlamp')).toMatchObject({ name: 'Headlamp System' })
-    expect(await api.update('headlamp', { name: 'Headlamp', description: '' })).toMatchObject({ name: 'Headlamp' })
-    await api.setFavorite('headlamp', false)
-    expect(await api.get('headlamp')).toMatchObject({ favorite: false })
-    expect(await api.archive('headlamp')).toMatchObject({ archived: true })
-    expect(await api.restore('headlamp')).toMatchObject({ archived: false })
-    await api.delete('headlamp')
-    expect((await rejection(api.get('headlamp'))).status).toBe(404)
-  })
 })

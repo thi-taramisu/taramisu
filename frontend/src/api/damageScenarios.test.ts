@@ -3,7 +3,6 @@ import { setupServer } from 'msw/node'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { createApiClient } from './client'
 import { createItemApi } from './items'
-import { createMockItemApi } from './mocks/mockItemApi'
 import type { ImpactRatingBody } from './models/damageScenario'
 
 const origin = 'http://api.test'
@@ -66,7 +65,10 @@ function api() {
     http.get(`${base}/assets/asset-real/cybersecurity-properties`, () =>
       HttpResponse.json([{ id: 'property-real', asset_id: 'asset-real', property_type: 'INTEGRITY' }]),
     ),
-    http.get(`${base}/damage-scenario-asset-properties`, () => HttpResponse.json(propertyLinks)),
+    // As the backend: only the list names the asset of the linked property.
+    http.get(`${base}/damage-scenario-asset-properties`, () =>
+      HttpResponse.json(propertyLinks.map((link) => ({ ...link, asset_id: 'asset-real', asset_name: 'Firmware' }))),
+    ),
     http.post(`${base}/damage-scenario-asset-properties`, async ({ request }) => {
       const body = (await request.json()) as Omit<(typeof propertyLinks)[number], 'id'>
       const row = { ...body, version: 1, id: 'link-real' }
@@ -84,7 +86,7 @@ function api() {
     http.get(`${base}/threat-scenarios`, () => HttpResponse.json([])),
     http.get(`${base}/threat-scenario-asset-properties`, () => HttpResponse.json([])),
   )
-  return createItemApi(createApiClient({ baseUrl: origin }), createMockItemApi())
+  return createItemApi(createApiClient({ baseUrl: origin }))
 }
 const safety: ImpactRatingBody = {
   impact_category: 'SAFETY',
@@ -115,7 +117,7 @@ describe('damage scenario backend integration', () => {
       { type: 'damage-scenarios', id: scenario.id, name: scenario.title, code: 'DS-1' },
     ])
   })
-  it('shows assets and linked scenarios below the item, an attack path without threat scenario as unassigned, sharing the tree load', async () => {
+  it('shows linked scenarios below their asset, an attack path without threat scenario as unassigned, sharing the tree load', async () => {
     const service = api()
     scenarios = [scenario]
     propertyLinks = [{ id: 'link-real', damage_scenario_id: scenario.id, asset_cybersecurity_property_id: 'property-real', version: 1 }]
@@ -131,11 +133,25 @@ describe('damage scenario backend integration', () => {
       service.content.children(projectId, itemId), service.content.unassigned(projectId, itemId),
     ])
     expect(children).toEqual([
-      { type: 'assets', id: 'asset-real', name: 'Firmware', code: 'AS-1' },
-      { type: 'damage-scenarios', id: scenario.id, name: scenario.title, code: 'DS-1', linkedTo: ['asset-real'] },
+      {
+        type: 'assets', id: 'asset-real', name: 'Firmware', code: 'AS-1',
+        children: [{ type: 'damage-scenarios', id: scenario.id, name: scenario.title, code: 'DS-1' }],
+      },
     ])
     expect(unassigned).toEqual([{ type: 'attack-paths', id: 'path-real', name: 'Firmware alteration', code: 'AP-1' }])
     expect(loads).toBe(1)
+  })
+  it('nests a linked scenario without reading the properties of the assets', async () => {
+    const service = api()
+    scenarios = [scenario]
+    propertyLinks = [{ id: 'link-real', damage_scenario_id: scenario.id, asset_cybersecurity_property_id: 'property-real', version: 1 }]
+    let reads = 0
+    server.use(http.get(`${base}/assets/asset-real/cybersecurity-properties`, () => { reads++; return HttpResponse.json([]) }))
+
+    const [asset] = await service.content.children(projectId, itemId)
+    expect(asset.children?.map((node) => node.id)).toEqual([scenario.id])
+    expect(await service.content.unassigned(projectId, itemId)).toEqual([])
+    expect(reads).toBe(0)
   })
   it('creates ratings, updates them without duplicates, and clears a rating', async () => {
     const service = api().damageScenarios
@@ -220,18 +236,6 @@ describe('damage scenario backend integration', () => {
     await expect(service.updateImpactRatings(projectId, scenario.id, values)).rejects.toMatchObject({ status: 500 })
     expect(await service.updateImpactRatings(projectId, scenario.id, values.map((value) => ({ ...value, expectedVersion: storedRatings.find((row) => row.impact_category === value.impact_category)?.version })))).toHaveLength(2)
     expect(storedRatings.filter((row) => row.impact_category === 'SAFETY')).toHaveLength(1)
-  })
-  it('keeps Headlamp creations and ratings in the mock store', async () => {
-    const service = api().damageScenarios
-    const created = await service.create('headlamp', {
-      title: 'Example only',
-      item_definition_id: 'i-01',
-      asset_properties: [],
-    })
-    expect(await service.get('headlamp', created.id)).toMatchObject({ title: 'Example only' })
-    expect(scenarios).toEqual([])
-    await service.delete('headlamp', created.id)
-    await expect(service.get('headlamp', created.id)).rejects.toMatchObject({ status: 404 })
   })
 })
 
