@@ -3,7 +3,7 @@ import { buildRelationGraph, elementKey, graphNeighborhood } from './graphModel'
 import type { TreeNode } from '../../api/models/tree'
 import type { RiskGroup } from '../../api/models/risk'
 
-const damage: TreeNode = { type: 'damage-scenarios', id: 'ds', code: 'DS-1', name: 'Damage', children: [
+const damage: TreeNode = { type: 'damage-scenarios', id: 'ds', code: 'DS-1', name: 'Damage scenarios', children: [
   { type: 'threat-scenarios', id: 'ts', code: 'TS-1', name: 'Threat', children: [
     { type: 'attack-paths', id: 'ap1', code: 'AP-1', name: 'Unrated path' },
     { type: 'attack-paths', id: 'ap2', code: 'AP-2', name: 'Rated path' },
@@ -14,7 +14,7 @@ const tree: TreeNode = { type: 'items', id: 'item', name: 'Item', children: [
   { type: 'assets', id: 'other', name: 'Other asset', children: [damage] },
 ] }
 const risks: RiskGroup[] = [{ asset: { id: 'asset', code: 'AS-1', name: 'Asset', properties: ['I'] }, rows: [{
-  property: 'I', damageScenario: { id: 'ds', code: 'DS-1', name: 'Damage', impact: 'Severe' },
+  property: 'I', damageScenario: { id: 'ds', code: 'DS-1', name: 'Damage scenarios', impact: 'Severe' },
   threatScenario: { id: 'ts', code: 'TS-1', name: 'Threat' }, relation: 'targeted',
   feasibility: { rating: 'Medium', attackPath: 'AP-2' }, risk: 4, treatment: null,
 }] }]
@@ -51,21 +51,6 @@ describe('relation graph', () => {
     const graph = buildRelationGraph([{ tree, risks: [] }, { tree: otherTree, risks: [otherGroup] }])
     expect(graph.elements.find((el) => el.id === 'ap2')?.risk).toBeNull()
     expect(graph.relations.some((edge) => edge.source === 'attack-paths:ap2' && edge.target === 'threat-scenarios:second-threat')).toBe(false)
-  })
-  it('links the elements of a project from the backend to the parents they name instead of the item', () => {
-    const flat: TreeNode = { type: 'items', id: 'item', name: 'Item', children: [
-      { type: 'assets', id: 'asset', name: 'Asset' },
-      { type: 'damage-scenarios', id: 'ds', name: 'Damage', linkedTo: ['asset'] },
-      { type: 'threat-scenarios', id: 'ts', name: 'Threat', linkedTo: ['ds', 'ds2', 'deleted'] },
-      { type: 'attack-paths', id: 'ap', name: 'Path', linkedTo: ['ts'] },
-    ], unassigned: [{ type: 'damage-scenarios', id: 'ds2', name: 'Unassigned damage' }] }
-    expect(buildRelationGraph([{ tree: flat, risks: [] }]).relations.map((edge) => edge.id)).toEqual([
-      'items:item->assets:asset',
-      'assets:asset->damage-scenarios:ds',
-      'threat-scenarios:ts->damage-scenarios:ds',
-      'threat-scenarios:ts->damage-scenarios:ds2',
-      'attack-paths:ap->threat-scenarios:ts',
-    ])
   })
   it('includes unassigned elements with the elements below them but without a relation to the item', () => {
     const item: TreeNode = { type: 'items', id: 'item', name: 'Item', children: [], unassigned: [damage] }

@@ -114,7 +114,7 @@ export function DeleteItemDialog({ projectId, item, open: controlledOpen, onOpen
     >
       {controlledOpen === undefined && (
         <AlertDialogTrigger asChild>
-          <Button variant="outline" size="sm">
+          <Button variant="destructive" size="sm">
             <Trash2 aria-hidden="true" />
             {t('ui:deleteItem')}
           </Button>

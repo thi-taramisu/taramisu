@@ -3,7 +3,7 @@ import type { EntityRef } from './tree'
 
 type Schemas = components['schemas']
 
-// Views normalize omitted API fields to null. The example project has no backend record versions.
+// Views normalize omitted API fields to null.
 
 export type AnalysisApproach = NonNullable<Schemas['AttackPathBody']['analysis_approach']>
 

@@ -51,8 +51,8 @@ The tests mock the API with MSW, so no backend is needed to run them.
 
 The types are generated from the backend's spec `backend/openapi.json` (#56, switched over in #118) with `npm run generate:api`. Its paths
 are complete (`/api/v1/me`, `/health/live`, `/auth/login`), because the backend mounts them that way and the proxy forwards the full URI, so
-the client's base URL is only the origin. Views that need routes the spec doesn't have yet use service interfaces with mock implementations
-in `src/api/mocks/`; `src/main.tsx` decides between real and mock (see `frontend/README.md`).
+the client's base URL is only the origin. Views that need routes the spec doesn't have yet use service interfaces. Their in-memory
+implementations in `src/test/mocks/` are only used by tests (see `frontend/README.md`).
 
 ## Consequences
 

@@ -4,7 +4,7 @@ import react from '@vitejs/plugin-react'
 import { configDefaults, defineConfig } from 'vitest/config'
 
 // https://vite.dev/config/
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   plugins: [react(), tailwindcss()],
   build: {
     rolldownOptions: {
@@ -17,9 +17,10 @@ export default defineConfig({
     },
   },
   resolve: {
-    alias: {
-      '@': path.resolve(import.meta.dirname, './src'),
-    },
+    alias: [
+      ...(mode === 'e2e' ? [{ find: './App.tsx', replacement: path.resolve(import.meta.dirname, 'src/test/E2EApp.tsx') }] : []),
+      { find: '@', replacement: path.resolve(import.meta.dirname, './src') },
+    ],
   },
   // Same routing as proxy/nginx.conf for `npm run dev` without Compose: the backend serves these paths
   // itself, so they are forwarded without a rewrite. /health is only proxied here, for local checks.
@@ -68,4 +69,4 @@ export default defineConfig({
       },
     },
   },
-})
+}))

@@ -1,6 +1,5 @@
 import type { RiskGroup } from '../../api/models/risk'
 import type { EntityType, TreeNode } from '../../api/models/tree'
-import { isLinkable, PARENT_TYPES } from '../workspace/treeDragDrop'
 
 export interface GraphElement {
   key: string
@@ -40,12 +39,8 @@ export function buildRelationGraph(items: { tree: TreeNode; risks: RiskGroup[] }
     const key = add(node)
     // Only paths below a threat can carry its rating; an unassigned path is not linked to the threat a risk row names.
     if (node.type === 'attack-paths' && parent) paths.add(key)
-    // Elements of projects from the backend are all directly below their item and name the parents they are linked to.
-    const parentType = isLinkable(node.type) ? PARENT_TYPES[node.type] : undefined
-    const parentKeys = parentType && node.linkedTo
-      ? node.linkedTo.map((id) => elementKey(parentType, id))
-      : parent ? [elementKey(parent.type, parent.id)] : []
-    for (const parentKey of parentKeys) {
+    if (parent) {
+      const parentKey = elementKey(parent.type, parent.id)
       // Attack paths lead to threats; threats lead to damage. The tree is ordered the other way.
       if (node.type === 'attack-paths' || node.type === 'threat-scenarios') link(key, parentKey)
       else link(parentKey, key)
@@ -79,9 +74,7 @@ export function buildRelationGraph(items: { tree: TreeNode; risks: RiskGroup[] }
       element.risk = Math.max(element.risk ?? 0, relation.risk)
     }
   }
-  // The parents are read with other requests than the elements, so one that was deleted meanwhile may be missing.
-  const shown = [...relations.values()].filter((relation) => elements.has(relation.source) && elements.has(relation.target))
-  return { elements: [...elements.values()], relations: shown }
+  return { elements: [...elements.values()], relations: [...relations.values()] }
 }
 
 /** One-hop relations around the active element, plus the owning asset as context for threats. */

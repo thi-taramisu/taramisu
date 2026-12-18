@@ -29,6 +29,7 @@ const components: Components = {
       <table {...props} className="border-collapse text-xs" />
     </div>
   ),
+  tbody: ({ node: _node, ...props }) => <tbody {...props} className="striped-rows" />,
 }
 
 /**

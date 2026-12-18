@@ -205,12 +205,12 @@ describe('Filetree', () => {
 
       expect(unassignedSection('IT-1 Headlamp')).toHaveAccessibleName('Unassigned in IT-1 Headlamp, 3 elements')
       expect(unassignedSection('IT-1 Headlamp')).toHaveAttribute('aria-expanded', 'true')
-      const damage = within(screen.getByRole('list', { name: 'Damage Scenarios in IT-1 Headlamp' }))
+      const damage = within(screen.getByRole('list', { name: 'Damage scenarios in IT-1 Headlamp' }))
       expect(damage.getByRole('link', { name: 'DS-2 Unsafe cell operation' })).toHaveAttribute('href', `${project}/damage-scenarios/ds-02?itemId=i-01`)
       // Linked to the unassigned damage scenario, so it is shown below it and not on its own.
       expect(damage.getByRole('link', { name: 'TS-1 Firmware tampering' })).toBeInTheDocument()
-      expect(within(screen.getByRole('list', { name: 'Threat Scenarios in IT-1 Headlamp' })).getAllByRole('link').map((link) => link.textContent)).toEqual(['TS-2 Replayed command'])
-      expect(within(screen.getByRole('list', { name: 'Attack Paths in IT-1 Headlamp' })).getByRole('link', { name: 'AP-1 Manipulated firmware' })).toBeInTheDocument()
+      expect(within(screen.getByRole('list', { name: 'Threat scenarios in IT-1 Headlamp' })).getAllByRole('link').map((link) => link.textContent)).toEqual(['TS-2 Replayed command'])
+      expect(within(screen.getByRole('list', { name: 'Attack paths in IT-1 Headlamp' })).getByRole('link', { name: 'AP-1 Manipulated firmware' })).toBeInTheDocument()
     })
 
     it('shows no section for items whose elements are all linked', () => {
@@ -354,7 +354,7 @@ describe('Filetree', () => {
 
       const [preview] = setDragImage.mock.calls[0]
       const [type, name] = preview.querySelectorAll('span')
-      expect(type).toHaveTextContent('Damage Scenario DS-2')
+      expect(type).toHaveTextContent('Damage scenario DS-2')
       expect(name).toHaveTextContent('Unsafe cell operation')
       expect(name).toHaveClass('font-semibold')
       expect(preview.querySelector('svg')).toBeInTheDocument()
@@ -374,34 +374,38 @@ describe('Filetree', () => {
       expect(targets()).toEqual([])
     })
 
-    it('shows the delete zone only while an item is dragged and passes the dropped item', () => {
+    it('shows the delete zone only while something is dragged and passes the dropped position', () => {
       const onDelete = vi.fn<NonNullable<FiletreeDragProps['onDelete']>>()
       renderDraggable({ onLink: vi.fn<NonNullable<FiletreeDragProps['onLink']>>(), onDelete })
 
       fireEvent.dragStart(row('DS-2 Unsafe cell operation'))
-      expect(screen.queryByText(/^Drop here to delete/)).not.toBeInTheDocument()
-      fireEvent.dragEnd(row('DS-2 Unsafe cell operation'))
+      fireEvent.drop(screen.getByText('Delete'))
+      expect(onDelete).toHaveBeenCalledWith(expect.objectContaining({ node: expect.objectContaining({ code: 'DS-2' }), item: expect.objectContaining({ id: 'i-01' }) }))
 
       fireEvent.dragStart(row('Rear lights'))
       expect(targets()).toEqual([])
       fireEvent.dragEnd(row('Rear lights'))
-      expect(screen.queryByText(/^Drop here to delete/)).not.toBeInTheDocument()
+      expect(screen.queryByText('Delete')).not.toBeInTheDocument()
 
       fireEvent.dragStart(row('IT-1 Headlamp'))
-      const zone = screen.getByText('Drop here to delete IT-1 Headlamp')
+      const zone = screen.getByText('Delete')
       fireEvent.dragOver(zone)
       fireEvent.drop(zone)
-      expect(onDelete).toHaveBeenCalledWith(expect.objectContaining({ id: 'i-01' }))
-      expect(screen.queryByText(/^Drop here to delete/)).not.toBeInTheDocument()
+      expect(onDelete).toHaveBeenLastCalledWith(expect.objectContaining({ node: expect.objectContaining({ id: 'i-01' }) }))
+      expect(screen.queryByText('Delete')).not.toBeInTheDocument()
     })
 
-    it('drags nothing without the callbacks and items only to delete them', () => {
+    it('drags nothing without the callbacks and every element to delete it', () => {
       const { unmount } = renderDraggable({})
       expect(document.querySelectorAll('[draggable]')).toHaveLength(0)
+      expect(screen.queryByTitle('Drag TS-2 Replayed command')).not.toBeInTheDocument()
       unmount()
 
       renderDraggable({ onDelete: vi.fn<NonNullable<FiletreeDragProps['onDelete']>>() })
-      expect(Array.from(document.querySelectorAll('[draggable] > a'), (link) => link.textContent)).toEqual(['IT-1 Headlamp', 'Rear lights'])
+      expect(document.querySelectorAll('[draggable="true"]')).toHaveLength(document.querySelectorAll('[data-filetree-row] > a').length)
+      expect(screen.getByTitle('Drag TS-2 Replayed command').closest('[data-filetree-row]')).toHaveAttribute('draggable', 'true')
+      expect(screen.queryByTitle('Drag TS-1 Firmware tampering')).not.toBeInTheDocument()
+      expect(screen.queryByTitle('Drag Rear lights')).not.toBeInTheDocument()
     })
 
     it('drags the row, not its link, so Safari shows the drag card instead of its link preview', () => {

@@ -22,7 +22,7 @@ export function DeleteAttackPathDialog({ projectId, path }: { projectId: string;
       setVersion(path.version)
       setOpen(next)
     }}>
-      <AlertDialogTrigger asChild><Button variant="outline" size="sm"><Trash2 aria-hidden="true" />{t('ui:attackPathApi.delete')}</Button></AlertDialogTrigger>
+      <AlertDialogTrigger asChild><Button variant="destructive" size="sm"><Trash2 aria-hidden="true" />{t('ui:attackPathApi.delete')}</Button></AlertDialogTrigger>
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>{t('ui:attackPathApi.deleteTitle', { name: path.title })}</AlertDialogTitle>

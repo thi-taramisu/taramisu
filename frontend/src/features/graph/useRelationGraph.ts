@@ -13,7 +13,7 @@ export function useRelationGraph(projectId: string) {
         const [children, unassigned, risks] = await Promise.all([
           api.content.children(projectId, item.id),
           api.content.unassigned(projectId, item.id),
-          api.content.risks(projectId, item.id),
+          api.content.risks?.(projectId, item.id) ?? [],
         ])
         return { tree: { type: 'items' as const, id: item.id, name: item.name, children, unassigned }, risks }
       }))

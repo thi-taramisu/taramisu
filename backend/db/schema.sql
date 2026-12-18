@@ -45,12 +45,24 @@ CREATE TABLE iam_group (
     missing_since timestamptz
 );
 
+CREATE TABLE project_title_image (
+    id uuid PRIMARY KEY,
+    content_type text NOT NULL CHECK (content_type IN ('image/png', 'image/jpeg')),
+    size_bytes bigint NOT NULL CHECK (size_bytes > 0 AND size_bytes <= 5242880),
+    sha256 text NOT NULL CHECK (sha256 ~ '^[0-9a-f]{64}$'),
+    -- An upload records its image before writing the object and clears pending when the project
+    -- refers to it. Cleanup deletes unreferenced images, pending ones only after a grace period.
+    pending boolean NOT NULL DEFAULT true,
+    created_at timestamptz NOT NULL DEFAULT now()
+);
+
 CREATE TABLE tara_project (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     name text NOT NULL,
     description text,
     archived_at timestamptz,
     default_rating_method text CHECK (default_rating_method IN ('ATTACK_POTENTIAL', 'CVSS', 'ATTACK_VECTOR')),
+    title_image_id uuid UNIQUE REFERENCES project_title_image(id) ON DELETE SET NULL,
     created_at timestamptz NOT NULL DEFAULT now(),
     -- Set when an Owner deletes the project. The project is then hidden from everyone and deleted for
     -- good after the grace period, unless an operator restores it (docs/internal/architecture/audit.md).
@@ -368,6 +380,7 @@ CREATE INDEX risk_treatment_decision_risk_value_id_idx
 CREATE TABLE attachment (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     project_id uuid REFERENCES tara_project (id) ON DELETE SET NULL,
+    item_definition_id uuid,
     file_name text NOT NULL CHECK (length(file_name) BETWEEN 1 AND 255),
     content_type text NOT NULL,
     size_bytes bigint NOT NULL CHECK (size_bytes > 0 AND size_bytes <= 10485760),
@@ -376,7 +389,12 @@ CREATE TABLE attachment (
     -- NULL once the account sync has deleted the uploader; the file stays with its project.
     uploaded_by uuid REFERENCES iam_user (id) ON DELETE SET NULL,
     delete_pending boolean NOT NULL DEFAULT false,
-    created_at timestamptz NOT NULL DEFAULT now()
+    created_at timestamptz NOT NULL DEFAULT now(),
+    -- Keep the object key after item deletion so the cleanup worker can retry.
+    CONSTRAINT attachment_item_definition_fkey FOREIGN KEY (item_definition_id, project_id)
+        REFERENCES item_definition (id, tara_project_id) ON DELETE SET NULL
 );
 CREATE INDEX attachment_project_id_created_at_id_idx ON attachment (project_id, created_at, id);
+CREATE INDEX attachment_item_definition_id_idx ON attachment (project_id, item_definition_id, created_at, id)
+    WHERE item_definition_id IS NOT NULL;
 CREATE INDEX attachment_pending_deletion_idx ON attachment (id) WHERE delete_pending OR project_id IS NULL;

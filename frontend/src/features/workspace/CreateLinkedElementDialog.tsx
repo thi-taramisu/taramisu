@@ -18,7 +18,6 @@ interface CreatedEntity {
 /** Props the "+ New" menu and the Relations tabs pass, the same as for the damage scenario dialog. */
 export interface CreateLinkedElementDialogProps<T extends CreatedEntity> {
   projectId: string
-  projectName: string
   open: boolean
   onOpenChange: (open: boolean) => void
   returnFocusTo?: HTMLButtonElement | null
@@ -34,7 +33,6 @@ export interface CreateLinkedElementDialogProps<T extends CreatedEntity> {
 /** Translated texts of the dialog; each type has its own, as the wording depends on the language. */
 interface DialogTexts {
   title: string
-  description: string
   namePlaceholder: string
   hint: string
   linksLoading: string
@@ -130,8 +128,8 @@ export function CreateLinkedElementDialog<T extends CreatedEntity>({
 
   return (
     <CreateElementDialog
+      type={type}
       title={texts.title}
-      description={texts.description}
       open={open}
       onOpenChange={onOpenChange}
       returnFocusTo={returnFocusTo}
@@ -153,7 +151,7 @@ export function CreateLinkedElementDialog<T extends CreatedEntity>({
       }}
     >
       <ItemSelectField
-        items={items}
+        projectId={projectId}
         value={itemId}
         locked={Boolean(lockedItemId)}
         onChange={(next) => {
@@ -166,6 +164,9 @@ export function CreateLinkedElementDialog<T extends CreatedEntity>({
         elementLabel={link.label}
         linked={linked.map((element) => ({ element }))}
         candidates={candidates?.filter((candidate) => !linkIds.includes(candidate.id)) ?? []}
+        disabled={!itemId}
+        loading={itemId && itemScenarios.isPending ? texts.linksLoading : undefined}
+        loadError={itemScenarios.isError ? texts.linksLoadError : undefined}
         onAdd={(element) => changeLinks([...linkIds, element.id])}
         onRemove={(element) => changeLinks(linkIds.filter((id) => id !== element.id))}
         error={linkError ?? loadError}

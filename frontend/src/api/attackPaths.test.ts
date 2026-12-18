@@ -3,7 +3,6 @@ import { setupServer } from 'msw/node'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { createApiClient } from './client'
 import { createItemApi } from './items'
-import { createMockItemApi } from './mocks/mockItemApi'
 import type { AttackFeasibilityRatingBody } from './models/attackPath'
 import type { components } from './schema'
 
@@ -19,7 +18,7 @@ const ratingBody: AttackFeasibilityRatingBody = {
   ap_equipment: 0, ap_total_score: 4, feasibility_rating: 'HIGH', rationale: null,
 }
 const server = setupServer()
-const createApi = () => createItemApi(createApiClient({ baseUrl, getToken: () => 'test-token' }), createMockItemApi())
+const createApi = () => createItemApi(createApiClient({ baseUrl, getToken: () => 'test-token' }))
 
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
 beforeEach(() => server.use(
@@ -209,16 +208,6 @@ describe('real attack paths', () => {
     expect(patches).toEqual([{ title: 'Renamed' }])
   })
 
-  it('keeps example mutations in memory, including cascade deletion', async () => {
-    const api = createApi()
-    expect(await api.attackPaths.list('headlamp', 'i-01')).not.toHaveLength(0)
-    await api.attackPaths.updateRating('headlamp', 'ap-01', ratingBody)
-    await api.attackPaths.deleteRating('headlamp', 'ap-01')
-    expect(await api.attackPaths.rating('headlamp', 'ap-01')).toBeNull()
-    await api.attackPaths.delete('headlamp', 'ap-01')
-    await expect(api.attackPaths.get('headlamp', 'ap-01')).rejects.toMatchObject({ status: 404 })
-    expect((await api.content.children('headlamp', 'i-01')).flatMap((node) => JSON.stringify(node)).join()).not.toContain('ap-01')
-  })
 })
 
 describe('real feasibility ratings', () => {
@@ -320,13 +309,15 @@ describe('threat scenario links of real attack paths', () => {
     return { stored, deleteHeaders }
   }
 
-  it('names the linked threat scenarios and lists the path below the item once one is linked', async () => {
+  it('names the linked threat scenarios and lists the path below them in the tree once one is linked', async () => {
     linkStore([{ id: 'link-1', threat_scenario_id: spoofing.id, attack_path_id: path.id }])
     const api = createApi()
 
     expect(await api.attackPaths.relations(projectId, path.id)).toEqual({ threatScenarios: [{ id: spoofing.id, code: 'TS-1', name: spoofing.title }] })
-    expect(await api.content.children(projectId, item.id)).toContainEqual({ type: 'attack-paths', id: path.id, code: 'AP-100', name: path.title, linkedTo: [spoofing.id] })
-    expect(await api.content.unassigned(projectId, item.id)).not.toContainEqual(expect.objectContaining({ id: path.id }))
+    // The threat scenario has no damage scenario, so it is unassigned itself and the path goes with it.
+    const unassigned = await api.content.unassigned(projectId, item.id)
+    expect(unassigned.find((node) => node.id === spoofing.id)?.children).toEqual([{ type: 'attack-paths', id: path.id, code: 'AP-100', name: path.title }])
+    expect(unassigned).not.toContainEqual(expect.objectContaining({ id: path.id }))
   })
 
   it('links and unlinks a threat scenario, removing the link without If-Match', async () => {

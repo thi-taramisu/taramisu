@@ -58,7 +58,7 @@ func syncAccounts(directory accountDirectory, store accountSyncer, confirmAfter 
 			slog.WarnContext(ctx, "projects without an Owner after removing deleted accounts", "projects", ids(result.Ownerless))
 		}
 		if result.Marked > 0 {
-			slog.InfoContext(ctx, "accounts missing in Authentik, removed at a later run if still missing", "count", result.Marked)
+			slog.WarnContext(ctx, "accounts missing in Authentik, removed at a later run if still missing", "count", result.Marked)
 		}
 		if len(result.DeletedGroups) > 0 {
 			slog.InfoContext(ctx, "deleted groups removed", "count", len(result.DeletedGroups), "groups", ids(result.DeletedGroups))
