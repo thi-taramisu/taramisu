@@ -22,16 +22,24 @@ type AccountSync struct {
 	Ownerless []pgtype.UUID
 	// Marked and Cleared count the users newly found missing, and found again.
 	Marked, Cleared int64
+	// DeletedGroups are the groups deleted because they were deleted in Authentik.
+	DeletedGroups []pgtype.UUID
+	// GroupsSkipped is true if there was no group list; groups were left unchanged.
+	GroupsSkipped bool
+	// MarkedGroups and ClearedGroups count the groups newly found missing, and found again.
+	MarkedGroups, ClearedGroups int64
 }
 
-// SyncAccounts removes the users whose Authentik account was deleted
+// SyncAccounts removes the users and groups that were deleted in Authentik
 // (docs/internal/architecture/iam/project-roles.md#deleted-accounts). present holds the token
-// subjects of every Authentik account, active or not. A user missing from it is marked first and
-// deleted only if it was marked before cutoff and is still missing, so a gap in a single list
-// deletes nobody. Deleting a user also deletes their role assignments and favourites; their files
-// stay with the project. This records no audit event, like the other changes the system makes on
-// its own. If another replica is syncing, it returns without waiting.
-func (s *Store) SyncAccounts(ctx context.Context, present []string, cutoff pgtype.Timestamptz) (AccountSync, error) {
+// subjects of every Authentik account, active or not, and presentGroups the IDs of every Authentik
+// group; nil if no group list could be read. A user or group missing from its list is marked first
+// and deleted only if it was marked before cutoff and is still missing, so a gap in a single list
+// deletes nothing. Deleting a user also deletes their role assignments and favourites; their files
+// stay with the project. Deleting a group also deletes its role assignments. This records no audit
+// event, like the other changes the system makes on its own. If another replica is syncing, it
+// returns without waiting.
+func (s *Store) SyncAccounts(ctx context.Context, present, presentGroups []string, cutoff pgtype.Timestamptz) (AccountSync, error) {
 	var result AccountSync
 	tx, err := s.conn.Begin(ctx)
 	if err != nil {
@@ -70,5 +78,34 @@ func (s *Store) SyncAccounts(ctx context.Context, present []string, cutoff pgtyp
 	if result.Cleared, err = q.ClearPresentIAMUsers(ctx, present); err != nil {
 		return result, err
 	}
+	if err := syncGroups(ctx, q, presentGroups, cutoff, &result); err != nil {
+		return result, err
+	}
 	return result, tx.Commit(ctx)
+}
+
+// syncGroups does for groups what SyncAccounts does for users. The check of the user list already
+// ruled out a wrong Authentik instance. Without a group list (none could be read, or it is empty,
+// which a working Authentik never returns, as it always has its own groups) groups are left
+// unchanged; the users are synced anyway. A list that holds none of the groups Taramisu knows is
+// accepted: all groups ever assigned may have been deleted.
+func syncGroups(ctx context.Context, q *Queries, present []string, cutoff pgtype.Timestamptz, result *AccountSync) error {
+	if len(present) == 0 {
+		result.GroupsSkipped = true
+		return nil
+	}
+	var err error
+	if result.DeletedGroups, err = q.ListDeletedIAMGroups(ctx, ListDeletedIAMGroupsParams{Cutoff: cutoff, Present: present}); err != nil {
+		return err
+	}
+	if len(result.DeletedGroups) > 0 {
+		if _, err := q.DeleteIAMGroups(ctx, result.DeletedGroups); err != nil {
+			return err
+		}
+	}
+	if result.MarkedGroups, err = q.MarkMissingIAMGroups(ctx, present); err != nil {
+		return err
+	}
+	result.ClearedGroups, err = q.ClearPresentIAMGroups(ctx, present)
+	return err
 }

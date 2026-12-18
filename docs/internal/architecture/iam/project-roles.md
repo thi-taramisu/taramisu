@@ -185,6 +185,7 @@ permission instead of a place in the order (see [Open questions](#open-questions
 | --- | --- |
 | Role added, changed, or removed in Taramisu | With the next request; roles are not cached |
 | User added to or removed from an Authentik group | With the next access token, at the latest after 10 minutes |
+| Group deleted in Authentik | Access: with the next access token, at the latest after 10 minutes. Its assignments removed from Taramisu: within about two hours ([deleted accounts](#deleted-accounts)) |
 | Account deactivated or deleted in Authentik | With the next access token, at the latest after 10 minutes; token refresh fails |
 | Account deleted in Authentik: its roles and favourites removed from Taramisu | Within about two hours ([deleted accounts](#deleted-accounts)) |
 
@@ -227,6 +228,19 @@ Accounts are deleted in Authentik only; Taramisu follows on its own ([#475](http
   history are open in [#274](https://github.com/thi-taramisu/taramisu/issues/274).
 - Authentik never issues the subject of a deleted account again (subject mode `hashed_user_id` in the blueprint). A new
   account with the same username or email address is a new user without the previous roles.
+
+Groups deleted in Authentik are removed the same way, with their role assignments
+([#551](https://github.com/thi-taramisu/taramisu/issues/551)):
+
+- The API reads the list of all Authentik groups in the same run and deletes a group that is still missing at a later
+  run. Group Owners do not count as Owners, so no project loses its Owner this way.
+- A group that only lost the attribute `taramisu_assignable` still exists and is kept. Its members no longer get access
+  through it, but its assignments stay until an Owner removes them, so that an attribute removed by mistake costs no
+  assignments.
+- If the group list cannot be read, for example because the API token may no longer read groups, or if it is empty,
+  groups are left unchanged and the API logs a warning. Deleted accounts are still removed. A list that holds none of
+  the groups Taramisu knows is accepted, because every assigned group may have been deleted. As with users, noting
+  groups as missing logs a warning with their number.
 
 ## Deleting a project
 

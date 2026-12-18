@@ -429,3 +429,49 @@ func TestDirectoryResolverAssignableGroups(t *testing.T) {
 		t.Fatalf("ResolveGroup(admins) = %+v, %v; want not assignable", g, err)
 	}
 }
+
+func TestDirectoryResolverListsEveryGroupID(t *testing.T) {
+	fail := false
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Query().Has("attributes") || r.URL.Query().Get("include_users") != "false" {
+			t.Errorf("want every group without its members: %s", r.URL)
+		}
+		page := r.URL.Query().Get("page")
+		if fail && page == "2" {
+			w.WriteHeader(http.StatusInternalServerError)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		if page == "1" {
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"pagination": map[string]int{"next": 2},
+				"results": []map[string]any{
+					{"pk": "team", "name": "Team", "attributes": map[string]any{AssignableGroupAttribute: true}},
+					{"pk": ""},
+				},
+			})
+			return
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"pagination": map[string]int{"next": 0},
+			"results":    []map[string]any{{"pk": "admins", "name": "Admins", "attributes": map[string]any{}}},
+		})
+	}))
+	t.Cleanup(server.Close)
+	resolver, err := NewDirectoryResolver(DirectoryConfig{BaseURL: server.URL, Token: "tok"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ids, err := resolver.ListGroupIDs(context.Background())
+	if err != nil || !reflect.DeepEqual(ids, []string{"team", "admins"}) {
+		t.Fatalf("ListGroupIDs() = %v, %v; want assignable and other groups from both pages", ids, err)
+	}
+	if cached, ok := resolver.groups.get("team"); !ok || cached.Name != "Team" || !cached.Assignable {
+		t.Fatalf("cached metadata = %+v, %v", cached, ok)
+	}
+	// A page that cannot be read fails the whole list, so the sync never sees a partial one.
+	fail = true
+	if ids, err := resolver.ListGroupIDs(context.Background()); err == nil {
+		t.Fatalf("ListGroupIDs() with a failing page = %v, want an error", ids)
+	}
+}
