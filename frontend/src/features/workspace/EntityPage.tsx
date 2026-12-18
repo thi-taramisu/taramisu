@@ -6,6 +6,7 @@ import { useProjectTree } from '../../api/queries/items'
 import type { EntityType } from '../../api/models/tree'
 import { ENTITY_TYPES, isUnassignedIn, findNodePaths, selectedHierarchyPath, formatEntityId } from './entities'
 import { EntityBreadcrumbs } from './EntityBreadcrumbs'
+import { isLinkable, PARENT_TYPES } from './treeDragDrop'
 import { UnassignedNotice } from './UnassignedNotice'
 import { ViewSwitch } from './ViewSwitch'
 
@@ -61,8 +62,8 @@ export function EntityPage({ type, name, code, actions, tabCounts = {} }: Entity
           {actions}
         </div>
       </div>
-      {item && type === 'attack-paths' && isUnassignedIn(item, type, entityId) && (
-        <UnassignedNotice projectId={projectId} itemId={item.id} />
+      {item && isLinkable(type) && isUnassignedIn(item, type, entityId) && (
+        <UnassignedNotice parent={PARENT_TYPES[type]} projectId={projectId} itemId={item.id} />
       )}
       {searchParams.get('view') === 'graph' ? (
         <Suspense fallback={<GraphSkeleton label={t('ui:loadingGraph')} />}><RelationGraphView type={type} /></Suspense>
