@@ -32,6 +32,7 @@
     "entityTabs": "Registerkarten: {{type}}",
     "expandElement": "{{name}} ausklappen",
     "collapseElement": "{{name}} einklappen",
+    "dragElement": "{{name}} ziehen",
     "dropToDelete": "Löschen",
     "tabs": {
       "definition": "Definition",

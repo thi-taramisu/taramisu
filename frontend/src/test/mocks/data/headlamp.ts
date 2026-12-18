@@ -1,11 +1,10 @@
-import type { ItemAsset } from '../../models/asset'
+import type { ItemAsset } from '../../../api/models/asset'
 import type { StoredAsset } from '../mockStore'
-import type { ItemDefinition } from '../../models/item'
-import type { RiskGroup } from '../../models/risk'
-import type { TreeNode } from '../../models/tree'
+import type { ItemDefinition } from '../../../api/models/item'
+import type { RiskGroup } from '../../../api/models/risk'
+import type { TreeNode } from '../../../api/models/tree'
 
-// MOCK DATA: the headlamp system, the example project of the course. Seeds the mock item API and
-// stands in for the project until the backend has project, asset and risk endpoints.
+// The course example used by the workspace test fixtures.
 
 export const exampleProject = {
   id: 'headlamp',
@@ -51,7 +50,7 @@ export const exampleProject = {
   ] satisfies TreeNode[] as TreeNode[],
 }
 
-/** The example project is served by the mocks, with everything below its items (#250). */
+/** Technical ID of the fixture project. */
 export function isExampleProject(projectId: string) {
   return projectId === exampleProject.id
 }

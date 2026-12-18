@@ -27,6 +27,15 @@ export function entityTitle({ code, name }: Pick<TreeNode, 'code' | 'name'>) {
   return code ? `${formatEntityId(code)} ${name}` : name
 }
 
+export function filterEntities<T extends Pick<TreeNode, 'code' | 'name'>>(options: T[], query: string): T[] {
+  const terms = query.toLowerCase().trim().split(/\s+/).filter(Boolean)
+  if (!terms.length) return options
+  return options.filter((option) => {
+    const title = entityTitle(option).toLowerCase()
+    return terms.every((term) => title.includes(term))
+  })
+}
+
 /** Display IDs retain their agreed type prefix and have no padding. */
 export function formatEntityId(code: string): string
 export function formatEntityId(code: string | undefined): string | undefined

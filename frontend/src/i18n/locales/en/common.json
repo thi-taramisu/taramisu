@@ -32,6 +32,7 @@
     "entityTabs": "{{type}} tabs",
     "expandElement": "Expand {{name}}",
     "collapseElement": "Collapse {{name}}",
+    "dragElement": "Drag {{name}}",
     "dropToDelete": "Delete",
     "tabs": {
       "definition": "Definition",

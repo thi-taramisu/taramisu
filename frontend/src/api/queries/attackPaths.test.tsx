@@ -5,7 +5,7 @@ import { expect, it } from 'vitest'
 import { AuthContext, defaultAuthContext, type AuthContextValue } from '@/auth/useAuth'
 import { deferred } from '@/test/deferred'
 import { SessionData } from '../SessionData'
-import { createMockItemApi } from '../mocks/mockItemApi'
+import { createMockItemApi } from '@/test/mocks/mockItemApi'
 import { useUpdateAttackPath } from './attackPaths'
 
 const signedIn: AuthContextValue = {

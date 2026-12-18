@@ -1,8 +1,8 @@
-import { ApiError } from '../errors'
-import type { AttackFeasibility } from '../models/attackPath'
-import type { RiskValue, ThreatScenario, ThreatScenarioRelations, ThreatScenarioRisks } from '../models/threatScenario'
-import { FEASIBILITY_ORDER, RISK_MATRIX } from '../riskMatrix'
-import type { ThreatScenarioService } from '../services/threatScenarios'
+import { ApiError } from '../../api/errors'
+import type { AttackFeasibility } from '../../api/models/attackPath'
+import type { RiskValue, ThreatScenario, ThreatScenarioRelations, ThreatScenarioRisks } from '../../api/models/threatScenario'
+import { FEASIBILITY_ORDER, RISK_MATRIX } from '../../api/riskMatrix'
+import type { ThreatScenarioService } from '../../api/services/threatScenarios'
 import {
   addThreatAttackPathLink,
   addThreatDamageLink,

@@ -4,9 +4,6 @@ sidebar_position: 1
 ---
 
 :::info Current implementation status
-The project management interface is currently a frontend preview using
-mock data. Project changes are not persisted across page reloads.
-
 The TARA assessment workflow and underlying data model are still under
 discussion. This guide does not define a normative ISO/SAE 21434 process.
 :::
@@ -16,13 +13,8 @@ discussion. This guide does not define a normative ISO/SAE 21434 process.
 The TARAmisu Main Page provides an initial interface for organizing
 and managing TARA projects.
 
-The page contains three main sections:
-
-- **Favorites:** Projects marked as favorites.
-- **All Projects:** All currently active projects.
-- **Archive:** Projects that have been archived.
-
-The sidebar can be expanded or collapsed.
+The project overview lists active projects you can access. Use **Favorites** for starred projects, **Shared with me** for projects
+you can access without being an owner, **Not started** for projects without items, or **Archive** for archived projects.
 
 ## Search projects and elements
 
@@ -44,38 +36,21 @@ checkbox marks; use **Show more projects** to browse additional matches. Escape 
 Opening search from a project starts with that project selected. Remove its filter to search across projects;
 the project overview starts without a project filter.
 
-Search currently uses the same temporary mock data as the other frontend previews, including elements without a tree link.
-Project changes survive navigation but reset on reload. Production search and membership authorization require the backend integration.
+Search includes elements that have yet to be linked in the tree. Results are limited to projects you can access.
 
 ## Display mode
 
-Use the sun or moon button in the header to switch between light and dark mode. Open **Colour schemes**
-to apply **Neutral**, **Ocean** or **Iris** throughout the app. The browser saves both choices independently.
-The default is light mode with Neutral. The mode button also works with Tab followed by Space or Enter.
+Open your account menu in the header and choose **Light** or **Dark** under **Appearance**.
+The browser remembers your choice.
 
 ## Creating a project
 
 1. Open the Projects page.
-2. Select **Create Project** in the sidebar.
-3. Enter a project name.
-4. Optionally select **Upload image** and choose a PNG, JPEG or WebP file
-   up to 5 MB. If you skip the upload or select **Remove**, TARAmisu generates a cover image locally.
-5. Select **Create** or press Enter.
+2. Select **Create project**.
+3. Enter a project name. A name containing only spaces is rejected.
+4. Select **Create** or press Enter.
 
-A project name is required. Empty names and names containing only
-whitespace are rejected.
-
-The new project appears in the active project overview with a small image
-thumbnail. When added to Favorites, its image is shown as a larger cover.
-Images are cropped to fill the available space. Projects without an image
-show a folder icon. The image is also preserved when archiving and restoring
-the project.
-
-:::note Temporary data
-New projects are currently stored only in frontend state.
-They disappear, together with their selected images, when the page is reloaded.
-Images are local previews and are not uploaded to a server yet.
-:::
+The project appears in the active overview with a generated cover. Open it to start your first item.
 
 ## Managing favorites
 
@@ -93,8 +68,8 @@ Archived projects are not shown in the Favorites section.
 
 1. Locate the project in the active project overview.
 2. Open its action menu.
-3. Select **Archive Project**.
-4. Confirm with **Archive Project** in the dialog.
+3. Select **Archive project**.
+4. Confirm with **Archive project** in the dialog.
 
 The project is removed from the active overview and appears in
 the Archive view.
@@ -104,60 +79,39 @@ and general settings can be viewed but not changed, and a notice
 below the project header says so. Members can still be managed.
 
 Project owners can also archive a project from its settings:
-open **Settings**, select **Archive Project** under
-**Danger Zone**, and confirm in the dialog.
+open **Settings**, select **Archive project** under
+**Danger zone**, and confirm in the dialog.
 
 ### Unarchiving a project
 
 1. Open **Archive** from the sidebar.
 2. Locate the archived project.
-3. Select **Unarchive Project**.
+3. Select **Unarchive project**.
 
 The project returns to the active overview and can be edited
 again.
 
 Its previous favorite status is preserved.
 
-In the project settings, owners can select **Restore Project**
-instead.
+Owners can also unarchive a project from its settings.
 
 ## Deleting a project
 
-1. Locate the project in the active project overview.
-2. Open its action menu.
-3. Select **Delete Project**.
-4. Read the warning and select **Delete Project** in the dialog.
-5. Type the project name and select **Delete Project** again.
+Only a project owner can delete a project.
 
-Select **Cancel** to keep the project.
+1. Find the project in the overview and open its action menu.
+2. Select **Delete project** and confirm the warning.
+3. Type the project name exactly as displayed and select **Delete project** again.
 
-Project owners can also delete a project from its settings:
-open **Settings** and select **Delete Project** under
-**Danger Zone**. After the deletion, the project list opens.
+Owners can also open **Settings** and select **Delete project** under **Danger zone**.
 
-Deletion currently affects only temporary frontend state.
+Deletion removes the project from every member's view immediately. An operator can restore it during the recovery period.
+The default period is 30 days. After that, the project and its contents are deleted permanently.
 
 ## Opening a project workspace
 
-Open a project from the overview or search results to enter its workspace. The Headlamp example contains
-assessment data; other mock projects start with an empty workspace. Project settings are currently available
-only for the Headlamp example, so other projects do not show a Settings link.
-
-The Headlamp example can be archived and deleted like any other
-project. Reload the page to restore it.
-
-## Known limitations
-
-The current frontend preview has the following limitations:
-
-- Project data is not persisted.
-- Backend project management APIs are not yet connected.
-- Search uses temporary mock data.
-- Only the Headlamp example has seeded assessment data and project settings.
-- The Archive view does not have a dedicated URL.
-- Project management actions use temporary in-memory data.
-
-These limitations do not represent the final intended application behavior.
+Open a project from the overview or search. The filetree shows its items and linked elements. If the project is empty, select
+**Define the first item**. Use **Settings** to view the project's details and manage it according to your role.
 
 ## Further documentation
 

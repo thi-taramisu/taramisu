@@ -1,4 +1,4 @@
-import type { DamageScenario, DamageScenarioAssetProperty, ImpactRating } from '../../models/damageScenario'
+import type { DamageScenario, DamageScenarioAssetProperty, ImpactRating } from '../../../api/models/damageScenario'
 
 // Example damage scenario of the headlamp system, seed data of the mock item API until the backend
 // has damage scenario endpoints.

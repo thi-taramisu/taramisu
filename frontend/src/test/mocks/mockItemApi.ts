@@ -1,10 +1,10 @@
-import { ApiError } from '../errors'
-import type { CiaProperty, ItemAsset } from '../models/asset'
-import type { DamageScenario, DamageScenarioRelations, ImpactRatingBody } from '../models/damageScenario'
-import { ITEM_NAME_MAX_LENGTH, type ItemDefinition } from '../models/item'
-import type { ItemApi } from '../services/items'
-import type { ProjectService } from '../services/projects'
-import type { SearchService } from '../services/search'
+import { ApiError } from '../../api/errors'
+import type { CiaProperty, ItemAsset } from '../../api/models/asset'
+import type { DamageScenario, DamageScenarioRelations, ImpactRatingBody } from '../../api/models/damageScenario'
+import { ITEM_NAME_MAX_LENGTH, type ItemDefinition } from '../../api/models/item'
+import type { ItemApi, ItemContentService } from '../../api/services/items'
+import type { ProjectService } from '../../api/services/projects'
+import type { SearchService } from '../../api/services/search'
 import { createMockProjectApi } from './mockProjectApi'
 import { createMockSearchService, type SearchDocument } from './mockSearch'
 import { exampleProject, headlampAssetDetails, headlampAssets, headlampItem, headlampRisks } from './data/headlamp'
@@ -34,8 +34,7 @@ import { createMockAttackPathService } from './mockAttackPaths'
 import { summarizeMockProject } from './mockProjectSummary'
 import { createMockThreatScenarioService } from './mockThreatScenarios'
 
-// MOCK: in-memory item API for tests and the example project, which the real item service (`../items.ts`)
-// serves from it.
+// In-memory item API for UI tests.
 
 function seed(): Map<string, StoredItem> {
   const [headlamp] = exampleProject.tree
@@ -105,6 +104,7 @@ function relationsOf(entry: StoredItem, damageScenarioId: string): DamageScenari
  * copies, so callers cannot change the stored state by accident.
  */
 export function createMockItemApi(projects: ProjectService = createMockProjectApi()): ItemApi & {
+  content: Required<ItemContentService>
   projects: ProjectService
   search: SearchService
   /** Search over the stored elements with another project service, e.g. the real one. */

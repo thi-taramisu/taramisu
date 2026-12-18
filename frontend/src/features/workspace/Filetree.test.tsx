@@ -398,10 +398,14 @@ describe('Filetree', () => {
     it('drags nothing without the callbacks and every element to delete it', () => {
       const { unmount } = renderDraggable({})
       expect(document.querySelectorAll('[draggable]')).toHaveLength(0)
+      expect(screen.queryByTitle('Drag TS-2 Replayed command')).not.toBeInTheDocument()
       unmount()
 
       renderDraggable({ onDelete: vi.fn<NonNullable<FiletreeDragProps['onDelete']>>() })
       expect(document.querySelectorAll('[draggable="true"]')).toHaveLength(document.querySelectorAll('[data-filetree-row] > a').length)
+      expect(screen.getByTitle('Drag TS-2 Replayed command').closest('[data-filetree-row]')).toHaveAttribute('draggable', 'true')
+      expect(screen.queryByTitle('Drag TS-1 Firmware tampering')).not.toBeInTheDocument()
+      expect(screen.queryByTitle('Drag Rear lights')).not.toBeInTheDocument()
     })
 
     it('drags the row, not its link, so Safari shows the drag card instead of its link preview', () => {

@@ -1,4 +1,4 @@
-import type { Project } from '../../models/project'
+import type { Project } from '../../../api/models/project'
 
 // MOCK DATA: the project list of the mock project API (`../mockProjectApi.ts`). The current user owns every project.
 
@@ -10,7 +10,6 @@ export const mockProjects: Project[] = [
     favorite: true,
     archived: false,
     role: 'OWNER',
-    owner: 'Demo User',
     updatedAt: '2026-10-19',
   },
   {
@@ -20,7 +19,6 @@ export const mockProjects: Project[] = [
     favorite: true,
     archived: false,
     role: 'OWNER',
-    owner: 'Demo User',
     updatedAt: '2026-10-18',
   },
   {
@@ -30,7 +28,6 @@ export const mockProjects: Project[] = [
     favorite: false,
     archived: false,
     role: 'OWNER',
-    owner: 'Demo User',
     updatedAt: '2026-10-16',
   },
 ]

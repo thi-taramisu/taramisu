@@ -1,8 +1,9 @@
+import { deferred } from '@/test/deferred'
 import { notifications } from '@/test/notifications'
-import { screen, waitFor, within } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { act, screen, waitFor, within } from '@testing-library/react'
+import { describe, expect, it, vi } from 'vitest'
 import { renderApp } from '../../test/renderApp'
-import { createMockItemApi } from '../../api/mocks/mockItemApi'
+import { createMockItemApi } from '@/test/mocks/mockItemApi'
 import { i18n } from '../../i18n'
 import { ApiError } from '../../api/errors'
 
@@ -197,6 +198,52 @@ describe('delete item', () => {
 })
 
 describe('item page', () => {
+  it('saves the same form from the header and keeps both controls in sync', async () => {
+    const api = createMockItemApi()
+    const originalUpdate = api.items.update
+    const response = deferred()
+    const update = vi.spyOn(api.items, 'update').mockImplementation(async (...args) => {
+      await response.promise
+      return originalUpdate(...args)
+    })
+    const { user } = renderApp(`${project}/items/i-01`, api)
+
+    const header = await screen.findByRole('button', { name: 'Changes saved' })
+    expect(header).toBeDisabled()
+    expect(header).toHaveAccessibleDescription('There are no unsaved changes.')
+    expect(screen.getByRole('button', { name: 'Saved' })).toBeDisabled()
+
+    const name = screen.getByRole('textbox', { name: 'Name' })
+    await user.type(name, ' v2')
+    const footer = screen.getByRole('button', { name: 'Save' })
+    expect(footer).toBeEnabled()
+    await user.click(screen.getByRole('button', { name: 'Save changes' }))
+    expect(update).toHaveBeenCalledOnce()
+    expect(screen.getByRole('button', { name: 'Saving changes…' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Saving…' })).toBeDisabled()
+
+    await act(() => response.release())
+    expect(await screen.findByRole('button', { name: 'Changes saved' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Saved' })).toBeDisabled()
+    expect((await api.items.get('headlamp', 'i-01')).name).toBe('Headlamp system v2')
+  })
+
+  it('focuses a save conflict after submitting from the header and preserves the draft', async () => {
+    const api = createMockItemApi()
+    api.items.update = async () => { throw new ApiError(412, 'Conflict') }
+    const { user } = renderApp(`${project}/items/i-01`, api)
+
+    const name = await screen.findByRole('textbox', { name: 'Name' })
+    await user.type(name, ' draft')
+    await user.click(screen.getByRole('button', { name: 'Save changes' }))
+
+    const error = await screen.findByRole('alert')
+    expect(error).toHaveTextContent(/record has changed/i)
+    await waitFor(() => expect(error).toHaveFocus())
+    expect(name).toHaveValue('Headlamp system draft')
+    expect(screen.getByRole('button', { name: 'Next: Assets' })).toBeDisabled()
+  })
+
   it('shows the type label and name in the header', async () => {
     renderApp(`${project}/items/i-01`)
 
@@ -219,7 +266,7 @@ describe('item page', () => {
     expect(screen.getByLabelText(/Name/)).toHaveValue('Headlamp system')
     expect(screen.getByLabelText(/Functions/)).toHaveDisplayValue(/high beam/)
     expect(screen.getByLabelText(/Operational environment/)).toHaveDisplayValue(/OBD-II/)
-    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Saved' })).toBeDisabled()
 
     await user.clear(boundary)
     await user.type(boundary, 'Lamps only')
@@ -255,7 +302,7 @@ describe('item page', () => {
     const specs = await screen.findByLabelText('Cybersecurity specifications (WP-10-01)')
     const unstructured = screen.getByLabelText('Item definition (unstructured, WP-09-01)')
     expect(screen.getByLabelText('Architectural design')).toHaveValue('')
-    expect(screen.getByLabelText('Boundary *')).toBeInTheDocument()
+    expect(screen.getByLabelText('Boundary')).toBeInTheDocument()
 
     await user.type(unstructured, 'Imported definition')
     await user.type(specs, 'Lamp ECU specification v2')
@@ -299,22 +346,17 @@ describe('item page', () => {
     expect((await api.items.get('headlamp', 'i-01')).name).toBe('Headlamp system')
   })
 
-  it('saves a definition with fields marked * left empty and explains the *', async () => {
+  it('saves a draft without completeness fields and explains their purpose', async () => {
     const { user, api } = renderApp(`${project}/items/i-01`)
 
-    await user.clear(await screen.findByLabelText('Boundary *'))
+    await user.clear(await screen.findByLabelText('Boundary'))
     await user.click(screen.getByRole('button', { name: 'Save' }))
 
-    expect(screen.getByText('* Required for a complete item definition.')).toBeInTheDocument()
+    expect(screen.getByLabelText('Boundary')).not.toBeRequired()
+    expect(screen.getByLabelText('Boundary')).toHaveAccessibleDescription('For a complete definition')
+    expect(screen.getByLabelText('Name')).toBeRequired()
     expect((await notifications().findAllByText(/^Item .+ saved$/)).at(-1)).toBeInTheDocument()
     expect((await api.items.get('headlamp', 'i-01')).boundary).toBeNull()
-  })
-
-  it('shows supporting files as a placeholder', async () => {
-    renderApp(`${project}/items/i-01`)
-
-    const files = await screen.findByRole('region', { name: /Supporting files/ })
-    expect(within(files).getByText(/upload follows/i)).toBeInTheDocument()
   })
 
   it('shows the asset count in the tab label and the assets of the item', async () => {
@@ -426,7 +468,7 @@ describe('review findings', () => {
     await user.click(screen.getByRole('button', { name: 'Save' }))
 
     expect((await notifications().findAllByText(/^Item .+ saved$/)).at(-1)).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Saved' })).toBeDisabled()
     expect((await api.items.get('headlamp', 'i-01')).name).toBe('Front lighting')
   })
 
@@ -515,7 +557,7 @@ describe('project from the backend', () => {
     const api = createMockItemApi()
     const item = await api.items.create('battery-security', { name: 'Battery ECU', scope_type: 'ITEM' })
     await api.content.addAsset('battery-security', item.id, { name: 'Cell voltages', properties: ['I'] })
-    const { user } = renderApp(`${battery}/items/${item.id}/assets`, api)
+    const { user } = renderApp(`${battery}/items/${item.id}/assets`, { ...api, content: { ...api.content, risks: undefined } })
 
     const section = within(await screen.findByRole('region', { name: 'Assets' }))
     const row = (await section.findByRole('link', { name: 'Cell voltages' })).closest('li')!

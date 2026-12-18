@@ -1,6 +1,6 @@
-import type { SearchResult } from '../models/search'
-import type { ProjectService } from '../services/projects'
-import type { SearchService } from '../services/search'
+import type { SearchResult } from '../../api/models/search'
+import type { ProjectService } from '../../api/services/projects'
+import type { SearchService } from '../../api/services/search'
 
 export type SearchDocument = Omit<SearchResult, 'project'> & { projectId: string }
 const PAGE_SIZE = 20

@@ -8,7 +8,6 @@ import type { CiaProperty, ItemAsset } from './models/asset'
 import type { DamageScenario, DamageScenarioRelations, ImpactRating } from './models/damageScenario'
 import type { DamageScenarioService } from './services/damageScenarios'
 import type { ItemService } from './services/items'
-import { isExampleProject } from './mocks/data/headlamp'
 import { unwrap } from './unwrap'
 import { readAllPages, type PageRequest } from './pagination'
 import type { EntityRef } from './models/tree'
@@ -60,11 +59,10 @@ export interface DamageScenarioThreats {
   pruneTargets(itemId: string): Promise<void>
 }
 
-/** Real API scoped through the project's items; the Headlamp example stays in its own mock store. */
+/** Real API scoped through the project’s items. */
 export function createDamageScenarioApi(
   client: ApiClient,
   items: ItemService,
-  example: DamageScenarioService,
   threatScenarios: DamageScenarioThreats,
   queryClient = new QueryClient(),
 ) {
@@ -262,20 +260,6 @@ export function createDamageScenarioApi(
       return relations(projectId, id, itemId)
     },
   }
-  const target = (projectId: string) => (isExampleProject(projectId) ? example : real)
-  const service: DamageScenarioService = {
-    create: (p, body) => target(p).create(p, body),
-    get: (p, id, hint) => target(p).get(p, id, hint),
-    update: (p, id, body, hint) => target(p).update(p, id, body, hint),
-    delete: (p, id, version, hint) => target(p).delete(p, id, version, hint),
-    impactRatings: (p, id, hint) => target(p).impactRatings(p, id, hint),
-    updateImpactRatings: (p, id, body, hint) => target(p).updateImpactRatings(p, id, body, hint),
-    relations: (p, id, hint) => target(p).relations(p, id, hint),
-    linkAsset: (p, id, assetId, properties, hint) => target(p).linkAsset(p, id, assetId, properties, hint),
-    unlinkAsset: (p, id, assetId, hint) => target(p).unlinkAsset(p, id, assetId, hint),
-    linkThreatScenario: (p, id, threatId, hint) => target(p).linkThreatScenario(p, id, threatId, hint),
-    unlinkThreatScenario: (p, id, threatId, hint) => target(p).unlinkThreatScenario(p, id, threatId, hint),
-  }
   /** The damage scenarios of an item with the assets whose properties they are linked to, e.g. for the tree. */
   async function listWithAssets(projectId: string, itemId: string) {
     const [rows, propertyLinks] = await Promise.all([
@@ -289,5 +273,5 @@ export function createDamageScenarioApi(
       assetIds: propertyLinks.filter((link) => link.damage_scenario_id === row.id).map((link) => link.asset_id),
     }))
   }
-  return { service, list, listWithAssets, assets: assetViews }
+  return { service: real, list, listWithAssets, assets: assetViews }
 }

@@ -15,7 +15,7 @@ export interface ItemElements {
 }
 
 /**
- * The tree of an item as in the example project: asset, damage scenario, threat scenario, attack path. An element with
+ * The tree of an item: asset, damage scenario, threat scenario, attack path. An element with
  * several parents is listed below each of them. Elements without a parent are unassigned, with the elements below them;
  * so are those whose parent is not among the elements, e.g. deleted while they were read, as they would be missing else.
  */
