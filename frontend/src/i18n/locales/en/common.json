@@ -6,7 +6,7 @@
     "documentation": "Documentation",
     "feedback": "Give feedback",
     "favorites": "Favorites",
-    "allProjects": "All Projects",
+    "allProjects": "All projects",
     "settings": "Settings",
     "general": "General",
     "members": "Members",
@@ -19,7 +19,7 @@
     "resizeSidebar": "Resize sidebar",
     "expandSidebar": "Expand sidebar",
     "collapseSidebar": "Collapse sidebar",
-    "createProject": "Create Project",
+    "createProject": "Create project",
     "signIn": "Sign in",
     "signOut": "Sign out",
     "backToProjects": "Back to projects",
@@ -32,8 +32,7 @@
     "entityTabs": "{{type}} tabs",
     "expandElement": "Expand {{name}}",
     "collapseElement": "Collapse {{name}}",
-    "dropToDelete": "Drop here to delete {{name}}",
-    "assetsWithCount": "Assets ({{count, number}})",
+    "dropToDelete": "Delete",
     "tabs": {
       "definition": "Definition",
       "assets": "Assets",
@@ -68,6 +67,11 @@
     "projectList": "project list",
     "project": "project",
     "itemDefinitions": "item definitions",
+    "assets": "assets",
+    "cybersecurityProperties": "cybersecurity properties",
+    "damageScenarios": "damage scenarios",
+    "impactRatings": "impact ratings",
+    "damageScenarioLinks": "damage scenario links",
     "projectData": "project data",
     "usage": "{{input, number}} tokens in / {{output, number}} out",
     "busy": "The assistant is busy. Try again in a few seconds.",
@@ -78,9 +82,23 @@
   "entities": {
     "items": "Item",
     "assets": "Asset",
-    "damage-scenarios": "Damage Scenario",
-    "threat-scenarios": "Threat Scenario",
-    "attack-paths": "Attack Path"
+    "damage-scenarios": "Damage scenario",
+    "threat-scenarios": "Threat scenario",
+    "attack-paths": "Attack path"
+  },
+  "entityMeanings": {
+    "items": "Components that implement a function at vehicle level.",
+    "assets": "Object of value with cybersecurity properties to protect.",
+    "damage-scenarios": "Potential adverse consequence for road users.",
+    "threat-scenarios": "Potential cause of an asset being compromised.",
+    "attack-paths": "Deliberate actions that realize a threat scenario."
+  },
+  "entityDescriptions": {
+    "items": "Component or set of components that implements a function at vehicle level. It is the subject of the TARA.",
+    "assets": "Object that has value or contributes to value. Compromising its cybersecurity properties can lead to a damage scenario.",
+    "damage-scenarios": "Adverse consequence involving a vehicle or vehicle function that affects road users. It describes the harm, not the attack.",
+    "threat-scenarios": "Potential cause of the compromise of an asset's cybersecurity properties that can lead to a damage scenario. Attack paths describe the individual steps.",
+    "attack-paths": "Set of deliberate actions that realizes a threat scenario. Its steps are the basis for rating the attack feasibility."
   },
   "search": {
     "title": "Search projects and elements",
@@ -134,9 +152,9 @@
   "entityGroups": {
     "items": "Items",
     "assets": "Assets",
-    "damage-scenarios": "Damage Scenarios",
-    "threat-scenarios": "Threat Scenarios",
-    "attack-paths": "Attack Paths"
+    "damage-scenarios": "Damage scenarios",
+    "threat-scenarios": "Threat scenarios",
+    "attack-paths": "Attack paths"
   },
   "workspace": {
     "noProjects": "No active projects",
@@ -213,5 +231,12 @@
     "memberRoleChanged": "Role for “{{name}}” updated",
     "elementDeleted": "“{{name}}” deleted",
     "ratingDeleted": "Feasibility rating deleted"
+  },
+  "entitiesInline": {
+    "items": "item",
+    "assets": "asset",
+    "damage-scenarios": "damage scenario",
+    "threat-scenarios": "threat scenario",
+    "attack-paths": "attack path"
   }
 }

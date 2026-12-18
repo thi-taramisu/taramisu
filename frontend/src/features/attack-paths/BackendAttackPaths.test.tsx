@@ -89,13 +89,13 @@ describe('backend attack path workspace', () => {
   it('creates and opens a standalone path in the selected item', async () => {
     const { renderPage, page } = await setup()
     const { user } = renderPage(page)
-    await screen.findByRole('heading', { name: 'Diagnostic exploit, Attack Path AP-100' })
+    await screen.findByRole('heading', { name: 'Diagnostic exploit, Attack path AP-100' })
     await user.click(screen.getByRole('button', { name: /New/ }))
-    await user.click(screen.getByRole('menuitem', { name: 'Attack Path' }))
+    await user.click(screen.getByRole('menuitem', { name: 'Attack path' }))
     const dialog = await screen.findByRole('dialog')
     await user.type(within(dialog).getByLabelText(/Name/), 'New exploit')
     await user.click(within(dialog).getByRole('button', { name: 'Create & open' }))
-    expect(await screen.findByRole('heading', { name: 'New exploit, Attack Path AP-101' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'New exploit, Attack path AP-101' })).toBeInTheDocument()
     expect(screen.getByTestId('location')).toHaveTextContent('/attack-paths/created-path')
     expect(await screen.findByRole('link', { name: /AP-101 New exploit/ })).toBeInTheDocument()
   })
@@ -141,14 +141,14 @@ describe('backend attack path workspace', () => {
   it('creates, replaces, clears and deletes a rating without losing zero-valued factors', async () => {
     const { renderPage, page, getRating } = await setup()
     const { user } = renderPage(`${page}/rating`)
-    for (const name of ['Elapsed Time', 'Specialist Expertise', 'Knowledge of the Item', 'Window of Opportunity', 'Equipment']) {
+    for (const name of ['Elapsed time', 'Specialist expertise', 'Knowledge of the item', 'Window of opportunity', 'Equipment']) {
       const group = within(await screen.findByRole('radiogroup', { name }))
       await user.click(group.getAllByRole('radio')[0]!)
     }
     await user.click(screen.getByRole('button', { name: 'Save' }))
     await notifications().findByText('Feasibility rating saved')
     expect(getRating()).toMatchObject({ version: 1, ap_total_score: 0, feasibility_rating: 'HIGH' })
-    await user.click(screen.getByRole('button', { name: 'Clear Elapsed Time' }))
+    await user.click(screen.getByRole('button', { name: 'Clear Elapsed time' }))
     await user.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(getRating()).toMatchObject({ version: 2 }))
     expect(getRating()).not.toHaveProperty('ap_total_score')
