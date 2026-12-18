@@ -1,7 +1,8 @@
 import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { ApiError } from '@/api/errors'
+import { QueryClient } from '@tanstack/react-query'
+import { ApiError, retryTransient } from '@/api/errors'
 import { mockProjects } from '@/api/mocks/data/projects'
 import { createMockItemApi } from '@/api/mocks/mockItemApi'
 import { createMockProjectApi } from '@/api/mocks/mockProjectApi'
@@ -103,6 +104,25 @@ describe('GeneralSettings', () => {
     await user.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(setImage).toHaveBeenCalledTimes(2))
     await waitFor(() => expect(within(screen.getByRole('banner')).getByAltText('')).toHaveAttribute('src', 'data:image/png;base64,YQ=='))
+  })
+
+  it('retries loading the project after the image was saved, without uploading it again', async () => {
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:image')
+    const projects = createMockProjectApi()
+    const setImage = vi.spyOn(projects, 'setImage')
+    // Like the app, which retries failed queries.
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: retryTransient, retryDelay: 0 } } })
+    const { user } = renderApp('/projects/battery-security/settings', createMockItemApi(), projects, {}, queryClient)
+    await screen.findByRole('button', { name: 'Save' })
+
+    await user.upload(screen.getByLabelText('Image'), new File(['a'], 'battery.png', { type: 'image/png' }))
+    const get = vi.spyOn(projects, 'get').mockRejectedValueOnce(new ApiError(503, 'Unavailable'))
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+
+    await waitFor(() => expect(within(screen.getByRole('banner')).getByAltText('')).toHaveAttribute('src', 'data:image/png;base64,YQ=='))
+    expect(get).toHaveBeenCalledTimes(2)
+    expect(setImage).toHaveBeenCalledOnce()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
   it('saves a new name and description and shows them in the header', async () => {

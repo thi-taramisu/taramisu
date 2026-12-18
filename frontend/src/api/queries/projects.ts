@@ -77,6 +77,17 @@ export function useCreateProject() {
   return useSessionMutation({ mutationFn: (body: NewProject) => api.projects.create(body), onSuccess: store })
 }
 
+/**
+ * Loads a project after a write that went through. Retried like every query, so a failed read does not report the write as
+ * failed and does not make the user repeat it.
+ */
+function useRefreshProject() {
+  const api = useApi()
+  const queryClient = useQueryClient()
+  return (projectId: string) =>
+    queryClient.fetchQuery({ queryKey: projectKeys.project(projectId), queryFn: () => api.projects.get(projectId) })
+}
+
 /** The name and description were saved, but the image was not; `project` is the saved project. */
 export class ProjectImageError extends Error {
   readonly project: Project
@@ -98,6 +109,7 @@ type ImageChange = File | null | undefined
 export function useUpdateProject() {
   const api = useApi()
   const store = useStoreProject()
+  const refresh = useRefreshProject()
   return useSessionMutation({
     mutationFn: async ({ projectId, version, image, ...body }: ProjectUpdate & { projectId: string; version?: number; image?: ImageChange }) => {
       const saved = await api.projects.update(projectId, body, version)
@@ -107,7 +119,7 @@ export function useUpdateProject() {
       } catch (cause) {
         throw new ProjectImageError(saved, { cause })
       }
-      return api.projects.get(projectId)
+      return refresh(projectId)
     },
     onSuccess: store,
     // The rename was saved, so the views show it and its version.
@@ -121,10 +133,11 @@ export function useUpdateProject() {
 export function useSetProjectImage() {
   const api = useApi()
   const store = useStoreProject()
+  const refresh = useRefreshProject()
   return useSessionMutation({
     mutationFn: async ({ projectId, image }: { projectId: string; image: File }) => {
       await api.projects.setImage(projectId, image)
-      return api.projects.get(projectId)
+      return refresh(projectId)
     },
     onSuccess: store,
   })
