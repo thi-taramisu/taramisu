@@ -31,10 +31,13 @@ x-authentik: &authentik
 
 x-postgres-image: &postgres-image postgres:16-alpine
 
+x-postgres-image: &postgres-image postgres:16-alpine
+
 services:
   authentik-db:
     restart: unless-stopped
     networks: [iam-db]
+    image: *postgres-image
     image: *postgres-image
     environment:
       POSTGRES_DB: authentik

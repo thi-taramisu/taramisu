@@ -3,8 +3,14 @@ x-postgres-env: &postgres-env
   POSTGRES_PASSWORD: taramisu
   POSTGRES_DB: taramisu
 
+x-postgres-env: &postgres-env
+  POSTGRES_USER: taramisu
+  POSTGRES_PASSWORD: taramisu
+  POSTGRES_DB: taramisu
+
 x-postgres: &postgres
   image: postgres:17-alpine
+  environment: *postgres-env
   environment: *postgres-env
   healthcheck:
     test: ["CMD-SHELL", "pg_isready -U taramisu"]
@@ -89,7 +95,8 @@ services:
     command: ["migrate", "apply", "--env", "local"]
     depends_on:
       db:
-        condition: service_healthy
+        condition:
+          service_healthy
 
   sentry-ingest:
     restart: unless-stopped

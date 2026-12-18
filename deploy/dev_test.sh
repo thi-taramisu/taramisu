@@ -122,13 +122,16 @@ unset DOCKER_UNAVAILABLE
 
 # Initialization works independently of the application and keeps secrets private.
 run_ok --init
+run_ok --init
 ! grep -q ' up ' "$COMMAND_LOG"
+! grep -q ' run ' "$COMMAND_LOG"
 ! grep -q ' run ' "$COMMAND_LOG"
 test -n "$(find "$scratch/iam/.env" -perm 600)"
 # taramisu-ctl.sh refuses empty variables on the server, so optional settings must stay commented out.
 empty=$(grep -E '^[A-Z_]+=$' "$scratch/iam/.env" || true)
 test -z "$empty" || { echo "empty variables in iam/.env: $empty" >&2; exit 1; }
 original=$(cksum "$scratch/iam/.env")
+run_ok
 run_ok
 awk '
     /up .* authentik-db$/ { db = NR }
@@ -145,10 +148,14 @@ awk '
 # dev.sh is for development: it never backs up. Backups run manually (make -C deploy backup).
 ! grep -q 'backup' "$COMMAND_LOG"
 ! grep -q ' run ' "$COMMAND_LOG"
+# dev.sh is for development: it never backs up. Backups run manually (make -C deploy backup).
+! grep -q 'backup' "$COMMAND_LOG"
+! grep -q ' run ' "$COMMAND_LOG"
 grep -q '/blueprints/custom/enrollment.yaml' "$COMMAND_LOG"
 grep -q '/blueprints/default/flow-default-user-settings-flow.yaml' "$COMMAND_LOG"
 grep -q '^Login:' "$scratch/output"
 test ! -e "$scratch/iam/.blueprint.log"
+run_ok
 run_ok
 test "$(cksum "$scratch/iam/.env")" = "$original"
 cp "$scratch/iam/.env" "$scratch/valid.env"
@@ -194,6 +201,7 @@ OIDC_ISSUER=http://localhost:9000/application/o/host-only/
 OIDC_CLIENT_ID=host-only
 COMPOSE_PROJECT_NAME=host-only
 ENV
+make_ok -C "$scratch/backend" up
 make_ok -C "$scratch/backend" up
 grep -q '^Login:' "$scratch/output"
 for directory in backend deploy; do
@@ -251,6 +259,43 @@ mv "$scratch/iam/.env.hold" "$scratch/iam/.env"
 grep -q 'iam/.env' "$scratch/output"
 test ! -s "$COMMAND_LOG"
 
+# "make backup" runs both one-shot backup services, one after the other, and starts nothing else.
+# It passes the owner of the checkout (the stub checks that) and creates the folder with owner-only permissions.
+: > "$COMMAND_LOG"
+make_ok -C "$scratch/deploy" backup
+test "$(grep -c ' run ' "$COMMAND_LOG")" = 2
+grep -Eq ' run .*[ ]db-backup$' "$COMMAND_LOG"
+grep -Eq ' run .*authentik-db-backup$' "$COMMAND_LOG"
+! grep -q ' up ' "$COMMAND_LOG"
+test -d "$scratch/backups"
+test -n "$(find "$scratch/backups" -maxdepth 0 -perm 700)"
+test "$(cksum "$scratch/iam/.env")" = "$original"
+# A failed backup fails make. If the first one fails, the second does not run.
+export DB_BACKUP_FAIL=1
+: > "$COMMAND_LOG"
+if make -C "$scratch/deploy" backup > "$scratch/output" 2>&1; then
+    echo 'Expected make backup to fail' >&2
+    exit 1
+fi
+unset DB_BACKUP_FAIL
+! grep -q 'authentik-db-backup' "$COMMAND_LOG"
+export AUTHENTIK_BACKUP_FAIL=1
+if make -C "$scratch/deploy" backup > "$scratch/output" 2>&1; then
+    echo 'Expected make backup to fail' >&2
+    exit 1
+fi
+unset AUTHENTIK_BACKUP_FAIL
+# Without iam/.env nothing runs, and the message says what to do.
+mv "$scratch/iam/.env" "$scratch/iam/.env.hold"
+: > "$COMMAND_LOG"
+if make -C "$scratch/deploy" backup > "$scratch/output" 2>&1; then
+    echo 'Expected make backup to fail without iam/.env' >&2
+    exit 1
+fi
+mv "$scratch/iam/.env.hold" "$scratch/iam/.env"
+grep -q 'iam/.env' "$scratch/output"
+test ! -s "$COMMAND_LOG"
+
 # Reject incomplete .env files without replacing them or starting containers.
 sed 's/^PG_PASS=$/PG_PASS=keep-existing/' ../iam/.env.example > "$scratch/iam/.env"
 partial=$(cksum "$scratch/iam/.env")
@@ -264,9 +309,11 @@ cp "$scratch/valid.env" "$scratch/iam/.env"
 grep -v -e '^AUTHENTIK_API_TOKEN=' -e '^# Token of the taramisu-api' "$scratch/valid.env" > "$scratch/iam/.env"
 cp "$scratch/iam/.env" "$scratch/old.env"
 run_ok --init
+run_ok --init
 grep -q 'Added AUTHENTIK_API_TOKEN' "$scratch/output"
 grep -Eq '^AUTHENTIK_API_TOKEN=[0-9a-f]{64}$' "$scratch/iam/.env"
 test "$(grep -v -e '^AUTHENTIK_API_TOKEN=' -e '^# Token of the taramisu-api' "$scratch/iam/.env" | sed '/^$/d')" = "$(sed '/^$/d' "$scratch/old.env")"
+run_ok --init
 run_ok --init
 ! grep -q 'Added AUTHENTIK_API_TOKEN' "$scratch/output"
 cp "$scratch/valid.env" "$scratch/iam/.env"

@@ -18,6 +18,12 @@ backup:
 	@export BACKUP_UID=$$(id -u) BACKUP_GID=$$(id -g); \
 	compose="docker compose --env-file ../iam/.env -f compose.yaml -f compose.dev.yaml"; \
 	$$compose run --rm -T db-backup && $$compose run --rm -T authentik-db-backup
+backup:
+	@test -f ../iam/.env || { echo 'iam/.env is missing; run make -C deploy up first' >&2; exit 1; }
+	@mkdir -p -m 700 ../backups
+	@export BACKUP_UID=$$(id -u) BACKUP_GID=$$(id -g); \
+	compose="docker compose --env-file ../iam/.env -f compose.yaml -f compose.dev.yaml"; \
+	$$compose run --rm -T db-backup && $$compose run --rm -T authentik-db-backup
 pgadmin: init
 	$(COMPOSE) up -d pgadmin
 migrate: init
