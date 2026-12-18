@@ -47,8 +47,8 @@ The `taramisu.yaml` blueprint provides two things for them:
   the group, and set `taramisu_assignable: true` under **Attributes**. Only direct memberships count. Membership changes apply
   with the next access token (at most 10 minutes).
 - **Directory access for the API:** the service account `taramisu-api` with the role `taramisu-directory-reader` (view users
-  and groups only) and the API token `AUTHENTIK_API_TOKEN` from `iam/.env`. The API uses it to find members by email and to
-  show member and group names.
+  and groups only) and the API token `AUTHENTIK_API_TOKEN` from `iam/.env`. The API uses it to find members by email, to
+  show member and group names, and to remove accounts deleted in Authentik.
 
 ## Registration and approval
 

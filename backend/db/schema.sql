@@ -29,7 +29,11 @@ CREATE TYPE display_id_type AS ENUM (
 
 CREATE TABLE iam_user (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-    external_iam_sub text NOT NULL UNIQUE
+    external_iam_sub text NOT NULL UNIQUE,
+    -- When the account sync first found the account missing in Authentik. The sync deletes the user,
+    -- with their roles and favourites, once it is still missing in a later run
+    -- (docs/internal/architecture/iam/project-roles.md#deleted-accounts).
+    missing_since timestamptz
 );
 
 CREATE TABLE iam_group (
@@ -378,7 +382,8 @@ CREATE TABLE attachment (
     size_bytes bigint NOT NULL CHECK (size_bytes > 0 AND size_bytes <= 10485760),
     sha256 text NOT NULL CHECK (sha256 ~ '^[0-9a-f]{64}$'),
     s3_object_key uuid NOT NULL UNIQUE,
-    uploaded_by uuid NOT NULL REFERENCES iam_user (id),
+    -- NULL once the account sync has deleted the uploader; the file stays with its project.
+    uploaded_by uuid REFERENCES iam_user (id) ON DELETE SET NULL,
     delete_pending boolean NOT NULL DEFAULT false,
     created_at timestamptz NOT NULL DEFAULT now(),
     -- Keep the object key after item deletion so the cleanup worker can retry.

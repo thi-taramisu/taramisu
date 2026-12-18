@@ -1053,7 +1053,7 @@ export interface components {
             /** Format: int64 */
             size_bytes: number;
             /** Format: uuid */
-            uploaded_by: string;
+            uploaded_by?: string;
         };
         AttackFeasibilityRatingBody: {
             /** Format: int32 */

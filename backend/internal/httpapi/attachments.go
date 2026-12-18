@@ -48,21 +48,26 @@ func NewAttachments(queries *db.Queries, objects ObjectStore) *Attachments {
 }
 
 type attachmentMetadata struct {
-	ID          string    `json:"id" format:"uuid"`
-	ProjectID   string    `json:"project_id" format:"uuid"`
-	ItemID      string    `json:"item_definition_id,omitempty" format:"uuid"`
-	FileName    string    `json:"file_name"`
-	ContentType string    `json:"content_type"`
-	SizeBytes   int64     `json:"size_bytes"`
-	SHA256      string    `json:"sha256"`
-	UploadedBy  string    `json:"uploaded_by" format:"uuid"`
-	CreatedAt   time.Time `json:"created_at"`
+	ID          string `json:"id" format:"uuid"`
+	ProjectID   string `json:"project_id" format:"uuid"`
+	ItemID      string `json:"item_definition_id,omitempty" format:"uuid"`
+	FileName    string `json:"file_name"`
+	ContentType string `json:"content_type"`
+	SizeBytes   int64  `json:"size_bytes"`
+	SHA256      string `json:"sha256"`
+	// UploadedBy is omitted once the uploader's account was deleted (account sync).
+	UploadedBy *string   `json:"uploaded_by,omitempty" format:"uuid"`
+	CreatedAt  time.Time `json:"created_at"`
 }
 
 func metadata(a db.Attachment) attachmentMetadata {
 	out := attachmentMetadata{
 		ID: a.ID.String(), ProjectID: a.ProjectID.String(), FileName: a.FileName, ContentType: a.ContentType,
-		SizeBytes: a.SizeBytes, SHA256: a.Sha256, UploadedBy: a.UploadedBy.String(), CreatedAt: a.CreatedAt.Time,
+		SizeBytes: a.SizeBytes, SHA256: a.Sha256, CreatedAt: a.CreatedAt.Time,
+	}
+	if a.UploadedBy.Valid {
+		id := a.UploadedBy.String()
+		out.UploadedBy = &id
 	}
 	if a.ItemDefinitionID.Valid {
 		out.ItemID = a.ItemDefinitionID.String()

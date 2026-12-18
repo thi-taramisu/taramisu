@@ -649,6 +649,7 @@ type IamGroup struct {
 type IamUser struct {
 	ID             pgtype.UUID
 	ExternalIamSub string
+	MissingSince   pgtype.Timestamptz
 }
 
 type ImpactRating struct {

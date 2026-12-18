@@ -172,6 +172,26 @@ func (d *DirectoryResolver) ResolveUser(ctx context.Context, subject string) (Us
 	return *found, nil
 }
 
+// ListUserSubjects returns the token subjects of every Authentik account, active or deactivated, for
+// the account sync (docs/internal/architecture/iam/project-roles.md#deleted-accounts). It always reads
+// the full list and refreshes the cached display metadata with it. A list that cannot be read
+// completely returns an error, never a partial list.
+func (d *DirectoryResolver) ListUserSubjects(ctx context.Context) ([]string, error) {
+	users, err := listAll[authentikUser](ctx, d, "/api/v3/core/users/", url.Values{})
+	if err != nil {
+		return nil, err
+	}
+	subjects := make([]string, 0, len(users))
+	for _, user := range users {
+		if user.UID == "" {
+			continue
+		}
+		d.users.set(user.UID, user.metadata())
+		subjects = append(subjects, user.UID)
+	}
+	return subjects, nil
+}
+
 // FindActiveUserByEmail returns the active Authentik user with this email address, ignoring case.
 // Its Subject is the value the user's tokens carry in the sub claim. Authentik's email filter is
 // case-sensitive, so this uses the search parameter (substring match on email, name, and

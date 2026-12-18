@@ -185,6 +185,7 @@ permission instead of a place in the order (see [Open questions](#open-questions
 | Role added, changed, or removed in Taramisu | With the next request; roles are not cached |
 | User added to or removed from an Authentik group | With the next access token, at the latest after 10 minutes |
 | Account deactivated in Authentik | With the next access token, at the latest after 10 minutes; token refresh fails |
+| Account deleted in Authentik: its roles and favourites removed from Taramisu | Within about two hours ([deleted accounts](#deleted-accounts)) |
 
 This delay is accepted: an access token stays valid until it expires (`access_token_validity: minutes=10` in the Authentik
 blueprint). Revoking access faster would need a check against Authentik on every request.
@@ -192,7 +193,7 @@ blueprint). Revoking access faster would need a check against Authentik on every
 ## Ownership
 
 - The creator of a project becomes its Owner. The project and the Owner assignment are created in one database statement, so a
-  project never exists without an Owner.
+  new project always has an Owner.
 - To transfer ownership, an Owner makes another member Owner and then lowers their own role or leaves the project.
 - At least one **user** with the Owner role must remain. Group Owners do not count, because group membership can change in
   Authentik without Taramisu noticing. Removing or downgrading the last user Owner returns `409 Conflict`. Changes to the
@@ -202,6 +203,28 @@ blueprint). Revoking access faster would need a check against Authentik on every
   user Owner at the members' request with a command outside the application
   ([deployment guide](../../../../deploy/README.md#giving-a-project-a-new-owner)). If the account was only deactivated,
   reactivating it is enough.
+
+## Deleted accounts
+
+Accounts are deleted in Authentik only; Taramisu follows on its own ([#475](https://github.com/thi-taramisu/taramisu/issues/475)).
+
+- At start and then every hour, the API reads the list of all Authentik accounts, active and deactivated. A user missing
+  from it is first only noted as missing. If the user is still missing at a later run, at least 30 minutes later, the API deletes
+  the user. So a deleted account disappears from Taramisu within about two hours.
+- Deleting the user also deletes their role assignments and favourites. Their uploaded files stay in their project,
+  without an uploader. No other table refers to the user; the audit history keeps only the ID (below).
+- If the user was the only user Owner of a project, the project has no Owner left. The API logs a warning with the
+  project ID, and an operator [gives it a new Owner](../../../../deploy/README.md#giving-a-project-a-new-owner).
+- A deactivated account is still listed, so it keeps its roles until it is deleted.
+- The sync changes nothing if Authentik is unavailable, if its list cannot be read completely, or if the list contains
+  none of the users Taramisu knows, which points to a wrong Authentik instance. A user missing from a single list is
+  kept as long as a later list includes them again. Noting users as missing logs a warning with their number, so an
+  operator can notice an incomplete list (for example after the API account's permission was narrowed) before the next run.
+- These deletions are changes of the system, so they record no audit event. The audit history keeps the user's
+  internal ID; once the user is deleted, Taramisu can no longer link it to an account. Erasure requests for the audit
+  history are open in [#274](https://github.com/thi-taramisu/taramisu/issues/274).
+- Authentik never issues the subject of a deleted account again (subject mode `hashed_user_id` in the blueprint). A new
+  account with the same username or email address is a new user without the previous roles.
 
 ## Deleting a project
 
