@@ -125,6 +125,8 @@ guidance.
 
 Related topics:
 
+- [Define an item](define-item.md)
+- [Identify assets](identify-assets.md)
 - [Sharing](sharing.md)
 - [Import and export](import-export.md)
 - [TARA context](../concepts/tara.md)
