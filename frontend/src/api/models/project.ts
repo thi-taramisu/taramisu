@@ -6,7 +6,7 @@ export type ProjectSummary = components['schemas']['ProjectSummary']
 /**
  * A project as the views use it. `id`, `name`, `description` and `role` come from `TaraProjectBody` of
  * `/api/v1/projects`, `updatedAt` from `updated_at` (falling back to `created_at`), `archived` from `archived_at`, `favorite` from
- * `is_favorite` and `hasImage` from `title_image_url`. `owner` is stored by `../mocks/mockProjectExtras.ts`.
+ * `is_favorite` and `hasImage` from `title_image_url`.
  */
 export type Project = Versioned & {
   id: string
@@ -18,7 +18,6 @@ export type Project = Versioned & {
   hasImage: boolean
   favorite: boolean
   archived: boolean
-  owner: string
   updatedAt: string
   summary?: ProjectSummary
 }

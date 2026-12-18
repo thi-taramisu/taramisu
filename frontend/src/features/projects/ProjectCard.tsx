@@ -4,7 +4,6 @@ import { useTranslation } from 'react-i18next'
 import { Archive, ArchiveRestore, Ellipsis, Star, Trash2, Plus, CalendarDays, UserRound } from 'lucide-react'
 import { Card, CardTitle, CardDescription } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
-import { isExampleProject } from '@/api/mocks/data/headlamp'
 import type { Project } from '@/api/models/project'
 import { formatProjectDate } from './formatProjectDate'
 import { ProjectMetrics } from './ProjectMetrics'
@@ -59,7 +58,7 @@ export function ProjectCard({ project, grid, now, favoritePending, onFavorite, o
       <Link
         to={`/projects/${project.id}`}
         className="min-w-0 flex-1 after:absolute after:inset-0 after:z-1 focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-ring"
-        aria-label={isExampleProject(project.id) ? t('ui:exampleProjectName', { name: project.name }) : project.name}
+        aria-label={project.name}
       >
         <CardTitle className={grid ? 'line-clamp-2 text-base font-semibold tracking-tight wrap-anywhere' : 'truncate text-sm font-semibold'} title={project.name}>
           {project.name}
@@ -172,7 +171,7 @@ export function ArchivedProjectRow({ project, onRestore }: { project: Project; o
       <div className="min-w-0 flex-[1_1_10rem] wrap-anywhere">
         <CardTitle className="text-sm font-semibold">{project.name}</CardTitle>
         <CardDescription className="text-[13px]">
-          {[project.description, project.owner].filter(Boolean).join(' · ')}
+          {project.description}
         </CardDescription>
       </div>
       <Button type="button" variant="outline" onClick={onRestore}

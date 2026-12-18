@@ -1,6 +1,6 @@
 import { act, screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
-import { createMockItemApi } from '../../api/mocks/mockItemApi'
+import { createMockItemApi } from '@/test/mocks/mockItemApi'
 import { deferred } from '../../test/deferred'
 import { renderApp } from '../../test/renderApp'
 

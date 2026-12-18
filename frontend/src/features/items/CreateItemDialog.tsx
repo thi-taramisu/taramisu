@@ -49,8 +49,8 @@ export function CreateItemDialog({ projectId, projectName, open, onOpenChange, r
     >
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="grid gap-2">
-          <Label htmlFor={`${id}-scope`}>{t('ui:scopeType')}</Label>
-          <NativeSelect id={`${id}-scope`} name="scope_type" defaultValue="ITEM" className="w-full">
+          <Label htmlFor={`${id}-scope`} required>{t('ui:scopeType')}</Label>
+          <NativeSelect id={`${id}-scope`} name="scope_type" defaultValue="ITEM" required className="w-full">
             {SCOPE_TYPES.map((scope) => (
               <NativeSelectOption key={scope.value} value={scope.value}>
                 {t(scope.label)}

@@ -1,6 +1,6 @@
-import { useId, useMemo, useRef, useState, type KeyboardEvent } from 'react'
+import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { flushSync } from 'react-dom'
-import { ChevronRight, Inbox } from 'lucide-react'
+import { ChevronRight, GripVertical, Inbox } from 'lucide-react'
 import { matchPath, useLocation } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
@@ -9,7 +9,7 @@ import { ENTITY_TYPES, entityPath, entityTitle, nodesBelow, findNodePaths, selec
 import { FiletreeLink } from './FiletreeLink'
 import { FiletreeDeleteZone } from './FiletreeDeleteZone'
 import { FiletreeDragPreview } from './FiletreeDragPreview'
-import { ENTITY_ICONS } from './entityIcons'
+import { ENTITY_ICONS } from '@/lib/entityIcons'
 import { combineHandlers, DragContext, rowStates, useOpenOnDragHover, useRowDrag, type FiletreeDragProps } from './useFiletreeDrag'
 import type { TreeDrag } from './treeDragDrop'
 import { useTranslation } from 'react-i18next'
@@ -51,10 +51,11 @@ interface BranchProps {
   ancestors: readonly TreeNode[]
   shared: ReadonlySet<string>
   activeKey: string
+  showDragHandle?: boolean
   onKeyDown: (event: KeyboardEvent<HTMLElement>) => void
 }
 
-function FiletreeBranch({ node, item = node, parent, projectId, selectedPath, search, ancestors, shared, activeKey, onKeyDown }: BranchProps) {
+function FiletreeBranch({ node, item = node, parent, projectId, selectedPath, search, ancestors, shared, activeKey, showDragHandle, onKeyDown }: BranchProps) {
   const { t } = useTranslation()
   const itemId = node.type === 'items' ? node.id : ancestors.find((ancestor) => ancestor.type === 'items')?.id
   const path = [...ancestors, node]
@@ -93,6 +94,11 @@ function FiletreeBranch({ node, item = node, parent, projectId, selectedPath, se
             </CollapsibleTrigger>
           ) : <span aria-hidden="true" className="w-6 shrink-0" />}
           <FiletreeLink itemId={itemId} node={node} projectId={projectId} search={linkSearch} selected={selected} icon={Icon} onKeyDown={onKeyDown} draggable={rowDrag.props.draggable && false} />
+          {showDragHandle && rowDrag.props.draggable && (
+            <span aria-hidden="true" title={t('navigation.dragElement', { name: entityTitle(node) })} className="flex size-5 shrink-0 cursor-grab items-center justify-center text-muted-foreground active:cursor-grabbing">
+              <GripVertical className="size-3.5" />
+            </span>
+          )}
         </div>
         {hasChildren && (
           <CollapsibleContent asChild forceMount hidden={!expanded}>
@@ -135,7 +141,7 @@ function FiletreeUnassigned({ item, nodes, projectId, selectedPath, search, ance
             <button
               type="button"
               onKeyDown={onKeyDown}
-              className="flex min-w-0 flex-1 items-center gap-0.5 rounded-md border border-dashed border-sidebar-border text-[13px] leading-[18px] text-muted-foreground outline-none hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring"
+              className="flex min-w-0 flex-1 items-center gap-0.5 rounded-md border border-dashed border-input text-[13px] leading-[18px] text-muted-foreground outline-none hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring"
             >
               <span className="flex size-6 shrink-0 items-center justify-center">
                 <BranchChevron expanded={expanded} />
@@ -164,7 +170,7 @@ function FiletreeUnassigned({ item, nodes, projectId, selectedPath, search, ance
                 </div>
                 <ul aria-labelledby={`${id}-${group.type}`} className="space-y-[3px]">
                   {group.nodes.map((node) => (
-                    <FiletreeBranch key={`${node.type}/${node.id}`} node={node} item={item} ancestors={ancestors} shared={shared} activeKey={activeKey} projectId={projectId} selectedPath={selectedPath} search={search} onKeyDown={onKeyDown} />
+                    <FiletreeBranch key={`${node.type}/${node.id}`} node={node} item={item} ancestors={ancestors} shared={shared} activeKey={activeKey} projectId={projectId} selectedPath={selectedPath} search={search} onKeyDown={onKeyDown} showDragHandle />
                   ))}
                 </ul>
               </li>
@@ -195,6 +201,10 @@ export function Filetree({ nodes, projectId, onLink, onDelete, canLinkTo }: { no
   const active = selectedHierarchyPath(paths, search)
   const activeKey = active ? hierarchyPathKey(active) : ''
   const root = useRef<HTMLUListElement>(null)
+
+  useEffect(() => {
+    if (activeKey) root.current?.querySelector('[aria-current="page"]')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
+  }, [activeKey])
 
   function handleKeyDown(event: KeyboardEvent<HTMLElement>) {
     if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return

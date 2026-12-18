@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import { ApiError } from '../../api/errors'
 import { describe, expect, it } from 'vitest'
-import { createMockItemApi } from '../../api/mocks/mockItemApi'
+import { createMockItemApi } from '@/test/mocks/mockItemApi'
 import { renderApp } from '../../test/renderApp'
 
 const project = '/projects/headlamp'
@@ -30,7 +30,7 @@ describe('create threat scenario', () => {
     const { user } = renderApp(`/projects/battery-security/items/${item.id}`, api)
     const dialog = await openDialog(user)
 
-    expect(within(dialog).getByLabelText('Item')).toHaveDisplayValue('Battery ECU')
+    expect(within(dialog).getByLabelText('Item')).toHaveTextContent('Battery ECU')
     await user.type(within(dialog).getByLabelText(/Name/), 'Forged cell voltages')
     await user.click(within(dialog).getByRole('button', { name: 'Create & open' }))
 
@@ -61,7 +61,7 @@ describe('create threat scenario', () => {
     const { user, api } = renderApp(`${project}/damage-scenarios/ds-01`)
     const dialog = await openDialog(user)
 
-    expect(within(dialog).getByLabelText('Item')).toHaveDisplayValue('Headlamp system')
+    expect(within(dialog).getByLabelText('Item')).toHaveTextContent('Headlamp system')
     expect(await within(dialog).findByRole('button', { name: `Remove ${DS01}` })).toBeInTheDocument()
     await user.type(within(dialog).getByLabelText(/Name/), 'Forged dimming command')
     await user.click(within(dialog).getByRole('button', { name: 'Create & open' }))
@@ -79,7 +79,7 @@ describe('create threat scenario', () => {
     expect(within(dialog).queryByRole('button', { name: `Remove ${DS01}` })).not.toBeInTheDocument()
 
     await user.click(await addButton(dialog))
-    await user.click(await screen.findByRole('menuitem', { name: DS01 }))
+    await user.click(await screen.findByRole('option', { name: DS01 }))
     await user.type(within(dialog).getByLabelText(/Name/), 'Forged dimming command')
     await user.click(within(dialog).getByRole('button', { name: 'Create & open' }))
 
@@ -111,10 +111,13 @@ describe('create threat scenario', () => {
     const dialog = await openDialog(user)
     await within(dialog).findByRole('button', { name: `Remove ${DS01}` })
 
-    await user.selectOptions(within(dialog).getByLabelText('Item'), 'Rear lights')
+    await user.click(within(dialog).getByLabelText('Item'))
+    await user.click(await screen.findByRole('option', { name: /Rear lights/ }))
 
     expect(within(dialog).queryByRole('button', { name: `Remove ${DS01}` })).not.toBeInTheDocument()
-    expect(within(dialog).getByRole('button', { name: 'Add damage scenario' })).toBeDisabled()
+    await user.click(within(dialog).getByRole('button', { name: 'Add damage scenario' }))
+    expect(await screen.findByText('No more elements to link for this item.')).toBeVisible()
+    await user.keyboard('{Escape}')
   })
 
   it('keeps the dialog open with the link after "Create & add another"', async () => {
@@ -198,7 +201,7 @@ describe('create threat scenario from a Relations tab', () => {
     const { user } = renderApp(`${project}/attack-paths/ap-01/relations`, api)
     const dialog = await createFromRelations(user, 'Forged dimming command')
     await user.click(await addButton(screen.getByRole('dialog', { name: 'New threat scenario' })))
-    await user.click(await screen.findByRole('menuitem', { name: DS01 }))
+    await user.click(await screen.findByRole('option', { name: DS01 }))
 
     await user.click(dialog.getByRole('button', { name: 'Create & open' }))
     expect(await dialog.findByRole('alert')).toHaveTextContent('TS-4 was created, but it could not be linked.')

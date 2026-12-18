@@ -14,7 +14,6 @@ import type { Project } from '../../api/models/project'
 import { ProjectImageError, resetFailed, useProject, useProjectAccess, useProjectImage, useUpdateProject } from '../../api/queries/projects'
 import { ProjectImageInput } from './ProjectImageInput'
 import { ExportProjectFile } from '../projects/ExportProjectFile'
-import { isExampleProject } from '@/api/mocks/data/headlamp'
 import { ProjectLifecycleSettings } from './ProjectLifecycleSettings'
 
 /** Translation key of the message for a failed save. */
@@ -79,7 +78,7 @@ function DetailsForm({ project }: { project: Project }) {
       {/* Archived projects and members other than owners see the details disabled and no Save. */}
       <fieldset disabled={!canEdit} className="contents">
         <div className="grid gap-2">
-          <Label htmlFor="project-name">{t('ui:name')}</Label>
+          <Label htmlFor="project-name" required>{t('ui:name')}</Label>
           {/* The pattern also rejects names that only contain spaces. */}
           <Input id="project-name" name="name" defaultValue={project.name} required pattern=".*\S.*" />
         </div>
@@ -128,7 +127,7 @@ export function GeneralSettings() {
           archived state: archiving and unarchiving raise the version, and the read-only form has no draft to keep. */}
       {project.data && <DetailsForm key={`${project.data.id}:${project.data.archived}`} project={project.data} />}
       {/* Outside the form, so its buttons do not submit it. */}
-      {project.data && !isExampleProject(projectId) && <ExportProjectFile key={`backup-${projectId}`} project={project.data} />}
+      {project.data && <ExportProjectFile key={`backup-${projectId}`} project={project.data} />}
       <ProjectLifecycleSettings projectId={projectId} />
     </div>
   )

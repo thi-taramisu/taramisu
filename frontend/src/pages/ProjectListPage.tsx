@@ -1,4 +1,4 @@
-import { Archive, FolderOpen, Info, List, LayoutGrid, Plus, Search, Star, Users, CircleDashed } from 'lucide-react'
+import { Archive, Info, List, LayoutGrid, Plus, Search, Star, Users, CircleDashed } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
@@ -34,9 +34,10 @@ import { ArchivedProjectRow, FavoriteButton, ProjectCard, type ProjectAction } f
 import { SortHeading } from '@/features/projects/SortHeading'
 import { sortBy, sortProjects, type SortKey } from '@/features/projects/sortProjects'
 import { ViewOptions } from '@/features/workspace/ViewSwitch'
+import { ENTITY_ICONS } from '@/lib/entityIcons'
 
 const views = [
-  { key: 'projects', empty: 'workspace.noProjects', label: 'navigation.allProjects', icon: FolderOpen },
+  { key: 'projects', empty: 'workspace.noProjects', label: 'navigation.allProjects', icon: ENTITY_ICONS.projects },
   { key: 'shared', empty: 'workspace.noShared', label: 'workspace.shared', icon: Users },
   { key: 'empty', empty: 'workspace.noUnstarted', label: 'workspace.notStarted', icon: CircleDashed },
   { key: 'archive', empty: 'ui:noArchivedProjects', label: 'navigation.archive', icon: Archive },
@@ -196,7 +197,7 @@ export function ProjectListPage() {
                 onClick={() => selectView(key)}
                 aria-label={t(key === 'projects' ? 'navigation.projects' : label)}
                 aria-pressed={activeView === key}>
-                <Icon className="size-4" />
+                <Icon aria-hidden="true" className="size-4" />
                 <span className="truncate">{t(label)}</span>
                 {projectsQuery.data && <span className="ml-auto text-xs tabular-nums">{collections[key].length}</span>}
               </Button>
@@ -307,17 +308,19 @@ export function ProjectListPage() {
                         <SortHeading field="date" label={t('workspace.updated')} sort={sort} onSort={setSort} className="justify-self-end" />
                       </div>
                     )}
-                    {visible.map(project => (
-                      <ProjectCard
-                        key={project.id}
-                        project={project}
-                        grid={grid}
-                        now={now}
-                        favoritePending={setFavorite.isPending}
-                        onFavorite={() => handleToggleFavorite(project)}
-                        onAction={(action, trigger) => openDialog({ action, project }, trigger)}
-                      />
-                    ))}
+                    <div className={grid ? 'contents' : 'striped-rows divide-y'}>
+                      {visible.map(project => (
+                        <ProjectCard
+                          key={project.id}
+                          project={project}
+                          grid={grid}
+                          now={now}
+                          favoritePending={setFavorite.isPending}
+                          onFavorite={() => handleToggleFavorite(project)}
+                          onAction={(action, trigger) => openDialog({ action, project }, trigger)}
+                        />
+                      ))}
+                    </div>
                   </div>
                 )}
               </section>

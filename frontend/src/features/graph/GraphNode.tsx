@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { Handle, Position, type Node, type NodeProps } from '@xyflow/react'
-import { AlertTriangle, Box, GitBranch, Layers, Zap } from 'lucide-react'
+import { ENTITY_ICONS } from '@/lib/entityIcons'
 import { cn } from '@/lib/utils'
 import type { GraphElement } from './graphModel'
 
@@ -17,7 +17,6 @@ export type RelationNode = Node<{
   active: boolean
   inspect: (key: string) => void
 }, 'relation'>
-const ICONS = { items: Layers, assets: Box, 'damage-scenarios': AlertTriangle, 'threat-scenarios': Zap, 'attack-paths': GitBranch }
 
 export function GraphNode({ data }: NodeProps<RelationNode>) {
   const { t } = useTranslation()
@@ -26,7 +25,7 @@ export function GraphNode({ data }: NodeProps<RelationNode>) {
   const inspectTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   useEffect(() => () => clearTimeout(inspectTimer.current), [])
   const pointer = useRef({ x: 0, y: 0, moved: false })
-  const Icon = ICONS[element.type]
+  const Icon = ENTITY_ICONS[element.type]
   return (
     <div>
       {[Position.Left, Position.Right, Position.Top, Position.Bottom].map((position) => (

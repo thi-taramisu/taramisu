@@ -6,7 +6,7 @@ import { toast as sonner } from 'sonner'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { createApiClient } from '../../api/client'
 import { createItemApi } from '../../api/items'
-import { createMockItemApi } from '../../api/mocks/mockItemApi'
+import { createMockItemApi } from '@/test/mocks/mockItemApi'
 import { renderApp } from '../../test/renderApp'
 
 // The tree of a project from the backend, with the links stored behind the routes. `useTreeLinkToast.test.tsx` covers the
@@ -72,7 +72,7 @@ async function setup(page = '') {
     ]),
   )
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  const api = { ...mock, ...createItemApi(createApiClient({ baseUrl }), mock, queryClient) }
+  const api = { ...mock, ...createItemApi(createApiClient({ baseUrl }), queryClient) }
   renderApp(`/projects/${project.id}${page}`, api, mock.projects, undefined, queryClient)
   await within(tree()).findByRole('link', { name: /^TS-1 / })
   /** The stored links of a route as the IDs of their other ends. */

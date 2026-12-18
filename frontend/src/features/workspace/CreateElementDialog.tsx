@@ -6,7 +6,7 @@ import { useNavigate } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
+import { Label, RequiredFieldsHint } from '@/components/ui/label'
 import type { EntityType } from '../../api/models/tree'
 import { EntityIconTile } from './EntityIconTile'
 
@@ -154,7 +154,7 @@ export function CreateElementDialog({
             </div>
           </DialogHeader>
           <div className="grid gap-2">
-            <Label htmlFor={`${id}-name`}>{t('ui:requiredName')}</Label>
+            <Label htmlFor={`${id}-name`} required>{t('ui:name')}</Label>
             <Input
               id={`${id}-name`}
               value={name}
@@ -180,6 +180,7 @@ export function CreateElementDialog({
           <fieldset disabled={locked} className="contents">
             {children}
           </fieldset>
+          <RequiredFieldsHint />
           <p className="flex items-center gap-2 rounded-lg border border-dashed px-3 py-2 text-xs text-muted-foreground">
             <ListTree aria-hidden="true" className="size-3.5" />
             {hint}

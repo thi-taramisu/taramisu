@@ -1,7 +1,7 @@
 import type { NewProject, Project, ProjectUpdate } from '../models/project'
 
 // Service of the project list and the project settings. `../projects.ts` implements it on the openapi-fetch
-// client, `../mocks/mockProjectApi.ts` in memory (tests and the example project).
+// client.
 
 /**
  * Projects of the current user. `list`, `get`, `create`, `update` and `delete` follow `/api/v1/projects`;

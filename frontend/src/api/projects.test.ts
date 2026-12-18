@@ -28,7 +28,6 @@ const shared: ProjectBody = { ...battery, id: '7a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
 afterEach(() => {
   server.resetHandlers()
-  vi.restoreAllMocks()
 })
 afterAll(() => server.close())
 
@@ -58,7 +57,7 @@ async function rejection(promise: Promise<unknown>) {
 }
 
 describe('createProjectApi', () => {
-  it('lists the backend projects with default extras and appends the example project', async () => {
+  it('lists only the projects returned by the backend', async () => {
     serveProjects(battery)
 
     const list = await createApi().list()
@@ -74,15 +73,13 @@ describe('createProjectApi', () => {
         favorite: false,
         archived: false,
         hasImage: false,
-        owner: 'Demo User',
       },
-      expect.objectContaining({ id: 'headlamp' }),
     ])
   })
 
   it('treats a null list and a missing description as empty', async () => {
     server.use(http.get(projects, () => HttpResponse.json(null)))
-    expect((await createApi().list()).map((project) => project.id)).toEqual(['headlamp'])
+    expect((await createApi().list()).map((project) => project.id)).toEqual([])
 
     serveProjects({ ...battery, description: undefined })
     expect(await createApi().get(battery.id)).toMatchObject({ description: '' })
@@ -203,18 +200,21 @@ describe('createProjectApi', () => {
   })
 
   it('rejects a failed delete', async () => {
+    serveProjects(battery)
     server.use(
       http.delete(`${projects}/:id`, () =>
         HttpResponse.json({ detail: 'only owners can delete' }, { status: 403 })),
     )
+    const api = createApi()
 
-    expect((await rejection(createApi().delete(battery.id))).status).toBe(403)
+    expect((await rejection(api.delete(battery.id))).status).toBe(403)
+    expect(await api.get(battery.id)).toMatchObject({ id: battery.id })
   })
 
   it('reads whether a project has a title image from its URL', async () => {
     serveProjects({ ...battery, title_image_url: `/api/v1/projects/${battery.id}/title-image` }, shared)
 
-    expect((await createApi().list()).map((project) => project.hasImage)).toEqual([true, false, false])
+    expect((await createApi().list()).map((project) => project.hasImage)).toEqual([true, false])
   })
 
   it('loads the title image as a data URL', async () => {
@@ -304,16 +304,4 @@ describe('createProjectApi', () => {
     expect((await rejection(createApi().setFavorite(battery.id, true))).status).toBe(409)
   })
 
-  it('serves the example project from memory without calling the backend', async () => {
-    const api = createApi()
-
-    expect(await api.get('headlamp')).toMatchObject({ name: 'Headlamp System' })
-    expect(await api.update('headlamp', { name: 'Headlamp', description: '' })).toMatchObject({ name: 'Headlamp' })
-    await api.setFavorite('headlamp', false)
-    expect(await api.get('headlamp')).toMatchObject({ favorite: false })
-    expect(await api.archive('headlamp')).toMatchObject({ archived: true })
-    expect(await api.restore('headlamp')).toMatchObject({ archived: false })
-    await api.delete('headlamp')
-    expect((await rejection(api.get('headlamp'))).status).toBe(404)
-  })
 })

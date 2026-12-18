@@ -1,5 +1,5 @@
 import { useSearchParams } from 'react-router-dom'
-import { useQueries, useQuery, useQueryClient, type QueryKey } from '@tanstack/react-query'
+import { queryOptions, useQueries, useQuery, useQueryClient, type QueryClient, type QueryKey } from '@tanstack/react-query'
 import { projectKeys } from './projects'
 import { useApi } from '../ApiProvider'
 import { linkOnce } from './linkOnce'
@@ -16,6 +16,7 @@ import { unlinkInTree, type TreeUnlink } from '../treeUnlink'
 // views together.
 const keys = {
   project: (projectId: string) => ['projects', projectId] as const,
+  itemList: (projectId: string) => ['projects', projectId, 'items'] as const,
   tree: (projectId: string) => ['projects', projectId, 'tree'] as const,
   item: (projectId: string, itemId: string) => ['projects', projectId, 'items', itemId] as const,
   children: (projectId: string, itemId: string) => ['projects', projectId, 'items', itemId, 'children'] as const,
@@ -35,14 +36,28 @@ const keys = {
   threatScenarioRisks: (projectId: string, id: string) => ['projects', projectId, 'threat-scenarios', id, 'risks'] as const,
 }
 
+function projectItemsOptions(api: ReturnType<typeof useApi>, projectId: string) {
+  return queryOptions({
+    queryKey: keys.itemList(projectId),
+    queryFn: () => api.items.list(projectId),
+  })
+}
+
+/** The owning-item picker only needs the item directory, independent of the tree's relations. */
+export function useProjectItems(projectId: string) {
+  return useQuery(projectItemsOptions(useApi(), projectId))
+}
+
 /** Sidebar tree: the items of the project with the elements below them and their unassigned elements. */
 export function useProjectTree(projectId: string, { enabled = true } = {}) {
   const api = useApi()
+  const queryClient = useQueryClient()
   return useQuery({
     enabled,
     queryKey: keys.tree(projectId),
     queryFn: async (): Promise<TreeNode[]> => {
-      const items = await api.items.list(projectId)
+      // The tree query retries already; retrying here too would multiply the requests.
+      const items = await queryClient.fetchQuery({ ...projectItemsOptions(api, projectId), retry: false })
       return Promise.all(
         items.map(async (item) => {
           // One item failing (e.g. deleted meanwhile) must not hide the whole tree.
@@ -102,7 +117,7 @@ export function useAssetsWithoutProperties(projectId: string, itemIds: readonly 
 
 export function useItemRisks(projectId: string, itemId: string) {
   const api = useApi()
-  return useQuery({ queryKey: keys.risks(projectId, itemId), queryFn: () => api.content.risks(projectId, itemId) })
+  return useQuery({ queryKey: keys.risks(projectId, itemId), queryFn: () => api.content.risks?.(projectId, itemId) ?? [] })
 }
 
 /** Damage or threat scenarios of an item, e.g. the elements a new one can be linked to; shares the cache with the hooks per type. */
@@ -131,15 +146,30 @@ function useInvalidateProject(projectId: string) {
   ])
 }
 
+function cancelProjectItemReads(queryClient: QueryClient, projectId: string) {
+  // The tree awaits the shared item list. Restart both so a new tree load cannot reuse a pre-write response.
+  void queryClient.cancelQueries({ queryKey: keys.tree(projectId), exact: true })
+  void queryClient.cancelQueries({ queryKey: keys.itemList(projectId), exact: true })
+}
+
+function useInvalidateAfterItemWrite(projectId: string) {
+  const queryClient = useQueryClient()
+  const invalidate = useInvalidateProject(projectId)
+  return () => {
+    cancelProjectItemReads(queryClient, projectId)
+    return invalidate()
+  }
+}
+
 export function useCreateItem(projectId: string) {
   const api = useApi()
-  const invalidate = useInvalidateProject(projectId)
+  const invalidate = useInvalidateAfterItemWrite(projectId)
   return useSessionMutation({ mutationFn: (body: ItemDefinitionBody) => api.items.create(projectId, body), onSuccess: invalidate })
 }
 
 export function useUpdateItem(projectId: string, itemId: string) {
   const api = useApi()
-  const invalidate = useInvalidateProject(projectId)
+  const invalidate = useInvalidateAfterItemWrite(projectId)
   return useSessionMutation({
     mutationFn: ({ body, version }: { body: PatchItemDefinitionBody; version?: number }) =>
       api.items.update(projectId, itemId, body, version),
@@ -153,13 +183,17 @@ export function useDeleteItem(projectId: string, itemId: string) {
   return useSessionMutation({
     mutationFn: (version?: number) => api.items.delete(projectId, itemId, version),
     onSuccess: () => {
-      // Only the tree is refreshed: refetching the item's own queries would end in a 404 while
+      cancelProjectItemReads(queryClient, projectId)
+      // Refresh the tree and owning-item list. The deleted item's queries would return a 404 while
       // its page is still mounted. If the item page is opened again (browser back), its refetch
       // gets the 404 without retries and shows the not-found state.
       queryClient.setQueryData<TreeNode[]>(keys.tree(projectId), (tree) => tree?.filter((node) => node.id !== itemId))
       void queryClient.invalidateQueries({ queryKey: projectKeys.list })
       void queryClient.invalidateQueries({ queryKey: ['search'] })
-      return queryClient.invalidateQueries({ queryKey: keys.tree(projectId) })
+      return Promise.all([
+        queryClient.invalidateQueries({ queryKey: keys.tree(projectId) }),
+        queryClient.invalidateQueries({ queryKey: keys.itemList(projectId), exact: true }),
+      ])
     },
   })
 }

@@ -2,7 +2,7 @@ import { notifications } from '@/test/notifications'
 import { act, screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { ApiError } from '../../api/errors'
-import { createMockItemApi } from '../../api/mocks/mockItemApi'
+import { createMockItemApi } from '@/test/mocks/mockItemApi'
 import { holdRequest } from '../../test/holdRequest'
 import { renderApp } from '../../test/renderApp'
 import { formatEntityId } from '../workspace/entities'
@@ -177,7 +177,7 @@ describe('threat scenario definition', () => {
   it('edits and saves the definition and renames the threat scenario in the tree', async () => {
     const { user, api } = renderApp(page)
     const name = await screen.findByLabelText(/Name/)
-    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Saved' })).toBeDisabled()
 
     await user.clear(name)
     await user.type(name, ' Forged low beam command ')
@@ -240,7 +240,7 @@ describe('threat scenario definition', () => {
     await user.click(screen.getByRole('button', { name: 'Save' }))
 
     await user.type(cause, ' twice')
-    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Saving…' })).toBeDisabled()
     await act(() => update.release())
 
     expect(cause).toHaveDisplayValue('Spoofing of CAN messages via gateway twice')
@@ -287,10 +287,10 @@ describe('threat scenario definition', () => {
     expect((await findTargets()).getByText('No asset leads to this damage scenario yet.')).toBeInTheDocument()
   })
 
-  it('saves a changed target only with the Save button below the targets', async () => {
+  it('saves a changed target with the footer Save button', async () => {
     const { user, api } = renderApp(page)
     const field = await findTargets()
-    const save = screen.getByRole('button', { name: 'Save' })
+    const save = screen.getByRole('button', { name: 'Saved' })
     expect(field.getByRole('checkbox', { name: /· Integrity/ }).compareDocumentPosition(save) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
 
     await user.click(field.getByRole('checkbox', { name: /· Availability/ }))
@@ -310,7 +310,7 @@ describe('threat scenario definition', () => {
   it('counts going back to the saved target as no change', async () => {
     const { user } = renderApp(page)
     const field = await findTargets()
-    const save = screen.getByRole('button', { name: 'Save' })
+    const save = screen.getByRole('button', { name: 'Saved' })
 
     await user.click(field.getByRole('checkbox', { name: /· Availability/ }))
     expect(save).toBeEnabled()
@@ -401,7 +401,7 @@ describe('threat scenario definition', () => {
     await user.click(screen.getByRole('button', { name: 'Save' }))
 
     await user.click(field.getByRole('checkbox', { name: /· Integrity/ }))
-    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Saving…' })).toBeDisabled()
     await act(() => setTargets.release())
 
     expect(field.getByRole('checkbox', { name: /· Integrity/ })).not.toBeChecked()
@@ -468,7 +468,7 @@ describe('threat scenario definition', () => {
 
     const field = await findTargets()
     await waitFor(() => expect(field.getByRole('checkbox', { name: /· Integrity/ })).not.toBeChecked())
-    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Saved' })).toBeDisabled()
   })
 
   it('shows an error when the targets cannot be loaded', async () => {
@@ -537,7 +537,7 @@ describe('threat scenario relations', () => {
     // The link only works within the item of the threat scenario.
     expect(dialog.getByLabelText('Item')).toBeDisabled()
     await user.click(dialog.getByRole('button', { name: 'Add asset' }))
-    await user.click(await screen.findByRole('menuitem', { name: /AS-3 Camera image data/ }))
+    await user.click(await screen.findByRole('option', { name: /AS-3 Camera image data/ }))
     await user.click(dialog.getByRole('button', { name: 'Create & open' }))
 
     expect(await screen.findByRole('heading', { name: 'Headlamp flickers, Damage scenario DS-2' })).toBeInTheDocument()
@@ -555,7 +555,7 @@ describe('threat scenario relations', () => {
     await user.click(picker.getByRole('button', { name: 'Create "Headlamp flickers" as new damage scenario…' }))
     const dialog = within(await screen.findByRole('dialog', { name: 'New damage scenario' }))
     await user.click(dialog.getByRole('button', { name: 'Add asset' }))
-    await user.click(await screen.findByRole('menuitem', { name: /AS-3 Camera image data/ }))
+    await user.click(await screen.findByRole('option', { name: /AS-3 Camera image data/ }))
 
     await user.click(dialog.getByRole('button', { name: 'Create & open' }))
 
