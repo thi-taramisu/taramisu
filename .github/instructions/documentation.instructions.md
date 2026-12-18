@@ -41,6 +41,8 @@ Never write:
 
 ## Edit existing docs
 
+- ADRs and meeting records are records. Keep their status lines, proposed work and recorded content; the rules on
+  banners, future work and deleting stale content do not apply to them.
 - Leave every doc you touch shorter than you found it, unless you add a genuinely new fact.
 - Delete stale content without hesitation. If nobody would notice it missing, remove it.
 - Verify commands, option names and output keys against the code before keeping them. Fix wrong facts on sight.
@@ -49,4 +51,5 @@ Never write:
 ## Before you finish
 
 - Reread and cut every sentence a hurried reader would skip.
-- Run `markdownlint` on the file. Fix all issues.
+- Run `npx markdownlint-cli2 <file>` as described in the
+  [linting guide](../../docs/internal/dev-workflow/linting.md). Fix all issues.
