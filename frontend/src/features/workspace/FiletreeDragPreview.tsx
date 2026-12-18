@@ -1,7 +1,7 @@
 import type { Ref } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
-import { ENTITY_ICONS } from './entityIcons'
+import { ENTITY_ICONS } from '@/lib/entityIcons'
 import { formatEntityId } from './entities'
 import type { TreeDrag } from './treeDragDrop'
 

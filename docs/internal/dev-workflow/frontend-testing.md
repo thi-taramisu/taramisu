@@ -20,7 +20,7 @@ npm run test:watch
 # Run tests and enforce V8 code coverage thresholds (70% minimum)
 npm run test:coverage
 
-# Run Playwright E2E tests against the Vite production preview server
+# Run Playwright E2E tests against the isolated Vite test build
 npm run test:e2e
 
 # Open Playwright UI mode for interactive debugging and trace inspection
@@ -87,8 +87,8 @@ We enforce a **global minimum threshold of 70%** across all four metrics:
 
 * **In Vitest (`jsdom`):** Test graph data transformations, node/edge builders, selection handlers, and surrounding toolbar state. Do not
   attempt to test pixel coordinates, viewport panning, or SVG edge paths in `jsdom`.
-* **In Playwright (`e2e/`):** Verify that the React Flow canvas renders nodes, boundary groups, SVG edges, and interactive controls in
-  headless Chromium against the production build (`vite preview`).
+* **In Playwright (`e2e/`):** Verify that the React Flow canvas renders nodes, SVG edges, and interactive controls in
+  headless Chromium against the isolated test build (`vite preview`).
 
 ### Rule 4: Mock at the Network Boundary, Not Internal Hooks
 

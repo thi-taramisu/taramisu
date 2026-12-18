@@ -2,7 +2,7 @@ import { notifications } from '@/test/notifications'
 import { act, screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { ApiError } from '../../api/errors'
-import { createMockItemApi } from '../../api/mocks/mockItemApi'
+import { createMockItemApi } from '@/test/mocks/mockItemApi'
 import { holdRequest } from '../../test/holdRequest'
 import { renderApp } from '../../test/renderApp'
 
@@ -34,6 +34,41 @@ async function apiWithSecondScenario() {
 }
 
 describe('asset page', () => {
+  it('links a new damage scenario to the opened asset even when the item asset list is stale', async () => {
+    const api = createMockItemApi()
+    const asset = await api.content.addAsset('headlamp', 'i-01', { name: 'Light sensor', properties: [] })
+    const listAssets = api.content.assets
+    api.content.assets = async (...args) => (await listAssets(...args)).filter(({ id }) => id !== asset.id)
+    const { user } = renderApp(`${project}/assets/${asset.id}`, api)
+
+    const next = await screen.findByRole('button', { name: 'Next: Relations' })
+    expect(next).toBeDisabled()
+    expect(next).toHaveAccessibleDescription('Select and save a cybersecurity property to add a damage scenario.')
+    await user.click(screen.getByRole('checkbox', { name: /Integrity/ }))
+    expect(screen.queryByRole('link', { name: 'Next: Relations' })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    await user.click(await screen.findByRole('link', { name: 'Next: Relations' }))
+
+    const damage = await findSection('Damage scenarios')
+    await user.click(damage.getByRole('button', { name: 'Add damage scenario' }))
+    const picker = within(await screen.findByRole('dialog', { name: 'Add damage scenario' }))
+    await user.type(picker.getByRole('textbox'), 'Light sensor stops responding')
+    await user.click(picker.getByRole('button', { name: /Create "Light sensor stops responding"/ }))
+
+    const create = within(await screen.findByRole('dialog', { name: 'New damage scenario' }))
+    expect(create.getByLabelText('Item')).toBeDisabled()
+    expect(await create.findByRole('button', { name: `${asset.code} Integrity` })).toHaveAttribute('aria-pressed', 'true')
+    await user.click(create.getByRole('button', { name: 'Create & open' }))
+
+    expect(await screen.findByRole('heading', { name: /Light sensor stops responding, Damage scenario/ })).toBeVisible()
+    expect(await screen.findByRole('link', { name: 'Next: Impact' })).toHaveAttribute('href', expect.stringContaining('?itemId=i-01'))
+    await user.click(within(tree()).getByRole('link', { name: `${asset.code} Light sensor` }))
+    expect(await screen.findByRole('link', { name: 'Next: Risks' })).toBeVisible()
+    expect((await api.assets.relations('headlamp', asset.id)).damageScenarios).toEqual([
+      expect.objectContaining({ name: 'Light sensor stops responding', linkedProperties: ['I'] }),
+    ])
+  })
+
   it('shows the tabs of the wireframe with Definition as default and the number of relations', async () => {
     renderApp(page)
 
@@ -146,7 +181,7 @@ describe('asset definition', () => {
     renderApp(page)
 
     expect(await screen.findByLabelText(/Name/)).toHaveDisplayValue('Headlamp on/off command')
-    expect(screen.getByLabelText('Identification Source')).toHaveDisplayValue('Item Definition')
+    expect(screen.getByLabelText('Identification source')).toHaveDisplayValue('Item definition')
     expect(screen.getByLabelText('Description')).toHaveDisplayValue('CAN message from the body control ECU that switches the low beam on and off.')
 
     const properties = within(screen.getByRole('group', { name: 'Cybersecurity properties' }))
@@ -161,17 +196,17 @@ describe('asset definition', () => {
   it('edits and saves the fields and properties and renames the asset in the tree', async () => {
     const { user, api } = renderApp(page)
     const name = await screen.findByLabelText(/Name/)
-    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Saved' })).toBeDisabled()
 
     await user.clear(name)
     await user.type(name, 'Low beam command')
-    await user.selectOptions(screen.getByLabelText('Identification Source'), 'Catalogue')
+    await user.selectOptions(screen.getByLabelText('Identification source'), 'Catalogue')
     await user.click(screen.getByRole('checkbox', { name: /Confidentiality/ }))
     await user.type(screen.getByLabelText('Confidentiality description'), 'Reveals when the driver is on the road.')
     await user.click(screen.getByRole('button', { name: 'Save' }))
 
     expect((await notifications().findAllByText(/^Asset .+ saved$/)).at(-1)).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Saved' })).toBeDisabled()
     expect(await within(tree()).findByRole('link', { name: /AS-1 Low beam command/ })).toBeInTheDocument()
     expect(await api.assets.get('headlamp', 'a-01')).toMatchObject({
       name: 'Low beam command',
@@ -188,8 +223,8 @@ describe('asset definition', () => {
 
   it('empties the identification source again with the empty choice', async () => {
     const { user, api } = renderApp(page)
-    const source = await screen.findByLabelText('Identification Source')
-    expect(source).toHaveDisplayValue('Item Definition')
+    const source = await screen.findByLabelText('Identification source')
+    expect(source).toHaveDisplayValue('Item definition')
 
     // The source is optional in the data model, so a wrong pick can be undone.
     await user.selectOptions(source, 'Select…')
@@ -228,7 +263,7 @@ describe('asset definition', () => {
 
     expect(integrity).toBeChecked()
     expect(integrity).toHaveAttribute('aria-disabled', 'true')
-    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Saved' })).toBeDisabled()
     expect(screen.getAllByRole('link', { name: 'Remove its links on the Relations tab to remove the property.' })[0]).toHaveAttribute('href', `${page}/relations`)
   })
 
@@ -293,7 +328,7 @@ describe('asset risks', () => {
     expect(await within(row).findByText('Medium')).toBeInTheDocument()
     expect(within(row).getByText('via AP-2')).toBeInTheDocument()
     expect(within(row).getByText('Risk 4')).toBeInTheDocument()
-    expect(screen.getByText('max Risk 4')).toBeInTheDocument()
+    expect(screen.getByText('Highest risk 4')).toBeInTheDocument()
   })
 
   it('shows the risk as loading, not as not rated, while the risks of the threat scenario are pending', async () => {
@@ -341,16 +376,16 @@ describe('asset relations', () => {
   it('lists the damage scenarios with their properties and the threat scenarios that reach the asset', async () => {
     renderApp(`${page}/relations`)
 
-    const damage = await findSection('Damage Scenarios')
+    const damage = await findSection('Damage scenarios')
     expect(damage.getByRole('link', { name: 'Headlamp turns off while driving at night' })).toHaveAttribute('href', `${project}/damage-scenarios/ds-01`)
     const properties = damage.getByRole('group', { name: 'DS-1 properties' })
     expect(within(properties).getAllByRole('button', { pressed: true }).map((button) => button.textContent)).toEqual(['I', 'A'])
-    const targeting = section('Threat Scenarios Targeting It')
+    const targeting = section('Threat scenarios targeting it')
     expect(targeting.getByRole('link', { name: 'Spoofed headlamp command on the CAN bus' })).toHaveAttribute('href', `${project}/threat-scenarios/ts-01`)
     expect(targeting.getByLabelText('Properties I')).toBeInTheDocument()
     // Targets are chosen on the threat scenario, so these sections cannot change links.
     expect(targeting.queryByRole('button')).not.toBeInTheDocument()
-    expect(section('Threat Scenarios Affecting It via Damage').getByText('No other threat scenario leads to a damage scenario of this asset.')).toBeInTheDocument()
+    expect(section('Threat scenarios affecting it via damage').getByText('No other threat scenario leads to a damage scenario of this asset.')).toBeInTheDocument()
   })
 
   it('lists threat scenarios that lead to its damage without targeting it as derived', async () => {
@@ -358,7 +393,7 @@ describe('asset relations', () => {
     await api.threatScenarios.linkDamageScenario('headlamp', 'ts-02', 'ds-01')
     renderApp(`${page}/relations`, api)
 
-    const viaDamage = await findSection('Threat Scenarios Affecting It via Damage')
+    const viaDamage = await findSection('Threat scenarios affecting it via damage')
     expect(viaDamage.getByRole('link', { name: 'Replayed headlamp command on the CAN bus' })).toBeInTheDocument()
     expect(viaDamage.getByText('via DS-1')).toBeInTheDocument()
   })
@@ -367,10 +402,10 @@ describe('asset relations', () => {
     const { api, second } = await apiWithSecondScenario()
     const { user } = renderApp(`${page}/relations`, api)
 
-    await user.click((await findSection('Damage Scenarios')).getByRole('button', { name: 'Add Damage Scenario' }))
-    await user.click(within(await screen.findByRole('dialog', { name: 'Add Damage Scenario' })).getByRole('button', { name: /Glare for oncoming traffic/ }))
+    await user.click((await findSection('Damage scenarios')).getByRole('button', { name: 'Add damage scenario' }))
+    await user.click(within(await screen.findByRole('dialog', { name: 'Add damage scenario' })).getByRole('button', { name: /Glare for oncoming traffic/ }))
 
-    const properties = await section('Damage Scenarios').findByRole('group', { name: `${second.code} properties` })
+    const properties = await section('Damage scenarios').findByRole('group', { name: `${second.code} properties` })
     expect(within(properties).getAllByRole('button', { pressed: true }).map((button) => button.textContent)).toEqual(['I', 'A'])
     await user.click(within(properties).getByRole('button', { name: `${second.code} Availability` }))
 
@@ -381,11 +416,11 @@ describe('asset relations', () => {
   it('removes a damage scenario link and the threat scenarios that reached the asset through it', async () => {
     const { user, api } = renderApp(`${page}/relations`)
 
-    await user.click((await findSection('Damage Scenarios')).getByRole('button', { name: 'Remove link to DS-1 Headlamp turns off while driving at night' }))
+    await user.click((await findSection('Damage scenarios')).getByRole('button', { name: 'Remove link to DS-1 Headlamp turns off while driving at night' }))
     await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Remove link' }))
 
-    expect(await section('Damage Scenarios').findByText('No damage scenarios linked yet.')).toBeInTheDocument()
-    expect(section('Threat Scenarios Targeting It').getByText('No threat scenario targets this asset yet.')).toBeInTheDocument()
+    expect(await section('Damage scenarios').findByText('No damage scenarios linked yet.')).toBeInTheDocument()
+    expect(section('Threat scenarios targeting it').getByText('No threat scenario targets this asset yet.')).toBeInTheDocument()
     expect(await api.assets.relations('headlamp', 'a-01')).toEqual({ damageScenarios: [], threatScenarios: [] })
   })
 
@@ -394,7 +429,7 @@ describe('asset relations', () => {
     await api.assets.update('headlamp', 'a-02', { properties: [] })
     const { user } = renderApp(`${project}/assets/a-02/relations`, api)
 
-    await user.click((await findSection('Damage Scenarios')).getByRole('button', { name: 'Add Damage Scenario' }))
+    await user.click((await findSection('Damage scenarios')).getByRole('button', { name: 'Add damage scenario' }))
 
     expect(within(await screen.findByRole('dialog')).getByRole('alert')).toHaveTextContent('Declare a cybersecurity property on the Definition tab first.')
   })
@@ -404,7 +439,7 @@ describe('asset relations', () => {
     api.damageScenarios.unlinkAsset = fail
     const { user } = renderApp(`${page}/relations`, api)
 
-    await user.click((await findSection('Damage Scenarios')).getByRole('button', { name: 'Remove link to DS-1 Headlamp turns off while driving at night' }))
+    await user.click((await findSection('Damage scenarios')).getByRole('button', { name: 'Remove link to DS-1 Headlamp turns off while driving at night' }))
     await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Remove link' }))
 
     expect(await notifications().findByText('The link could not be changed. Please try again.')).toBeVisible()

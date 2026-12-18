@@ -39,7 +39,7 @@ export function DeleteThreatScenarioDialog({ projectId, scenario }: { projectId:
       }}
     >
       <AlertDialogTrigger asChild>
-        <Button variant="outline" size="sm">
+        <Button variant="destructive" size="sm">
           <Trash2 aria-hidden="true" />
           {t('ui:deleteThreatScenario')}
         </Button>

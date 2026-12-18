@@ -46,7 +46,7 @@ export function AttackStepsField({ steps, onChange, actions }: AttackStepsFieldP
       {steps.length === 0 ? (
         <p className="px-4 py-3 text-sm text-muted-foreground">{t('ui:noStepsYet')}</p>
       ) : (
-        <ol className="divide-y">
+        <ol className="striped-rows divide-y">
           {steps.map((step, index) => {
             const number = index + 1
             return (

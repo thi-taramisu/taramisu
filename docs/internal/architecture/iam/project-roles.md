@@ -220,7 +220,8 @@ Accounts are deleted in Authentik only; Taramisu follows on its own ([#475](http
 - A deactivated account is still listed, so it keeps its roles until it is deleted.
 - The sync changes nothing if Authentik is unavailable, if its list cannot be read completely, or if the list contains
   none of the users Taramisu knows, which points to a wrong Authentik instance. A user missing from a single list is
-  kept as long as a later list includes them again.
+  kept as long as a later list includes them again. Noting users as missing logs a warning with their number, so an
+  operator can notice an incomplete list (for example after the API account's permission was narrowed) before the next run.
 - These deletions are changes of the system, so they record no audit event. The audit history keeps the user's
   internal ID; once the user is deleted, Taramisu can no longer link it to an account. Erasure requests for the audit
   history are open in [#274](https://github.com/thi-taramisu/taramisu/issues/274).

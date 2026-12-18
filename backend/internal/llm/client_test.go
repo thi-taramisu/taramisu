@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestCompleteSendsRequestAndReturnsMessage(t *testing.T) {
@@ -64,6 +65,43 @@ func TestCompleteWithoutUsage(t *testing.T) {
 	}
 	if completion.Message.Content != "Hi" || completion.Usage != (Usage{}) {
 		t.Errorf("completion = %+v, want the answer and zero usage", completion)
+	}
+}
+
+// A 429 keeps the model API's Retry-After, in seconds or as a date, and still counts as ErrRateLimited.
+func TestCompleteKeepsRetryAfter(t *testing.T) {
+	now := time.Now()
+	tests := []struct {
+		name   string
+		header string
+		min    time.Duration
+		max    time.Duration
+	}{
+		{"seconds", "293", 293 * time.Second, 293 * time.Second},
+		{"date", now.Add(10 * time.Minute).UTC().Format(http.TimeFormat), 9 * time.Minute, 10 * time.Minute},
+		{"missing", "", 0, 0},
+		{"invalid", "soon", 0, 0},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				if tt.header != "" {
+					w.Header().Set("Retry-After", tt.header)
+				}
+				w.WriteHeader(http.StatusTooManyRequests)
+			}))
+			defer server.Close()
+
+			_, err := NewHTTPClient(server.URL).Complete(context.Background(), Request{Model: "m"})
+
+			var limited *RateLimitError
+			if !errors.Is(err, ErrRateLimited) || !errors.As(err, &limited) {
+				t.Fatalf("error = %v, want a RateLimitError", err)
+			}
+			if limited.RetryAfter < tt.min || limited.RetryAfter > tt.max {
+				t.Errorf("RetryAfter = %v, want between %v and %v", limited.RetryAfter, tt.min, tt.max)
+			}
+		})
 	}
 }
 
