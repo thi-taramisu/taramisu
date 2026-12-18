@@ -9,7 +9,23 @@ import { cn } from '@/lib/utils'
 import { useAuth } from '@/auth/useAuth'
 import { useAssistantConversation, type ChatEntry } from './AssistantContext'
 import { AssistantMarkdown } from './AssistantMarkdown'
-import { AssistantError } from '../../api/queries/assistant'
+import { AssistantError, type AssistantOpenElement } from '../../api/queries/assistant'
+import { openElementAt } from './openElement'
+import { AnswerSteps, StepList } from './AssistantSteps'
+
+// Outside a workspace, the suggestions need only the project list. A question that reads every project can run into
+// the limit of model calls per question when the user has many projects. With an element open, the assistant knows it
+// and its item definition (#517).
+function suggestions(t: TFunction, projectId?: string, openElement?: AssistantOpenElement): string[] {
+  switch (openElement?.type) {
+    case 'item_definition': return [t('assistant.itemAssets'), t('assistant.itemDamageScenarios')]
+    case 'asset': return [t('assistant.assetProperties'), t('assistant.assetDamageScenarios')]
+    case 'damage_scenario': return [t('assistant.damageScenarioImpact'), t('assistant.damageScenarioProperties')]
+  }
+  return projectId
+    ? [t('assistant.overview'), t('assistant.items')]
+    : [t('assistant.projects'), t('assistant.roles')]
+}
 
 // Keep backend function names out of the conversation, including tools the panel does not know yet.
 function toolLabel(name: string, t: TFunction) {
@@ -18,10 +34,10 @@ function toolLabel(name: string, t: TFunction) {
     case 'get_project': return t('assistant.project')
     case 'list_item_definitions': return t('assistant.itemDefinitions')
     case 'list_assets': return t('assistant.assets')
-    case 'list_cybersecurity_properties': return t('assistant.cybersecurityProperties')
+    case 'list_asset_cybersecurity_properties': return t('assistant.cybersecurityProperties')
     case 'list_damage_scenarios': return t('assistant.damageScenarios')
     case 'list_impact_ratings': return t('assistant.impactRatings')
-    case 'list_damage_scenario_property_links': return t('assistant.damageScenarioLinks')
+    case 'list_damage_scenario_asset_properties': return t('assistant.damageScenarioLinks')
     default: return t('assistant.projectData')
   }
 }
@@ -49,15 +65,17 @@ function errorText(error: Error, t: TFunction): string {
 /**
  * Collapsible chat with the AI assistant (prototype, #229). The assistant answers about all projects the user can
  * read and finds the project itself (#411), so the panel does not choose one. In a workspace it names the open
- * project with every question (#485); on the project list it names none. The conversation comes from the
- * AssistantProvider, so every page that shows the panel shows the same one.
+ * project (#485) and the element open in the URL (#517) with every question; on the project list it names none. The
+ * conversation comes from the AssistantProvider, so every page that shows the panel shows the same one.
  */
 export function AssistantPanel({ open, onClose, projectId }: { open: boolean; onClose: () => void; projectId?: string }) {
   const { t } = useTranslation()
   const { status, signIn } = useAuth()
   const { pathname } = useLocation()
   const signedIn = status === 'authenticated'
-  const { messages, draft, setDraft, pending, error, ask, startOver } = useAssistantConversation()
+  const { messages, draft, setDraft, pending, steps, error, ask: askIn, startOver } = useAssistantConversation()
+  const openElement = projectId ? openElementAt(pathname) : undefined
+  const ask = (text: string) => askIn(text, projectId, openElement)
   const bottomRef = useRef<HTMLDivElement>(null)
 
   // Keep the newest message in view; scrolling is cheap, so it simply runs after every render.
@@ -70,16 +88,11 @@ export function AssistantPanel({ open, onClose, projectId }: { open: boolean; on
     if (e.nativeEvent.isComposing) return
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault()
-      ask(draft, projectId)
+      ask(draft)
     }
   }
 
   if (!open) return null
-
-  // Outside a workspace, keep suggestions answerable from the project list alone to limit tool calls.
-  const suggestions = projectId
-    ? [t('assistant.overview'), t('assistant.items')]
-    : [t('assistant.projects'), t('assistant.roles')]
 
   return (
     <aside aria-label={t('navigation.assistant')} className="flex w-96 shrink-0 flex-col border-l bg-background">
@@ -106,9 +119,9 @@ export function AssistantPanel({ open, onClose, projectId }: { open: boolean; on
           <div className="space-y-2 text-muted-foreground">
             <p>{t('assistant.welcome')}</p>
             <div className="flex flex-wrap gap-1.5">
-              {suggestions.map(question => (
+              {suggestions(t, projectId, openElement).map(question => (
                 <Button key={question} size="xs" variant="outline" className="h-auto max-w-full whitespace-normal py-1 text-left"
-                  onClick={() => ask(question, projectId)}>
+                  onClick={() => ask(question)}>
                   {question}
                 </Button>
               ))}
@@ -117,13 +130,19 @@ export function AssistantPanel({ open, onClose, projectId }: { open: boolean; on
         )}
         {messages.map((m, i) => <Bubble key={i} entry={m} />)}
         {pending && (
-          <p className="flex items-center gap-2 text-muted-foreground"><Loader2 className="size-4 animate-spin" aria-hidden /> {t('assistant.thinking')}</p>
+          // The steps show live while the assistant works (#518); between them it thinks.
+          <div className="space-y-1">
+            {steps.length > 0 && <StepList steps={steps} />}
+            {!steps.some((step) => step.state === 'reading') && (
+              <p className="flex items-center gap-2 text-muted-foreground"><Loader2 className="size-4 animate-spin" aria-hidden /> {t('assistant.thinking')}</p>
+            )}
+          </div>
         )}
         {error && <p role="alert" className="rounded-lg bg-destructive/10 p-2 text-destructive">{errorText(error, t)}</p>}
         <div ref={bottomRef} />
       </div>
 
-      <form className="flex items-end gap-2 border-t p-3" onSubmit={(e: FormEvent) => { e.preventDefault(); ask(draft, projectId) }}>
+      <form className="flex items-end gap-2 border-t p-3" onSubmit={(e: FormEvent) => { e.preventDefault(); ask(draft) }}>
         <Textarea rows={2} className="min-h-0 flex-1 resize-none" value={draft} onChange={(e) => setDraft(e.target.value)}
           onKeyDown={onKeyDown} maxLength={4000} disabled={!signedIn} aria-label={t('assistant.message')}
           placeholder={t(signedIn ? 'assistant.placeholder' : 'assistant.signInFirst')} />
@@ -148,6 +167,7 @@ function Bubble({ entry }: { entry: ChatEntry }) {
       {details && (
         <p className="mt-0.5 text-xs text-muted-foreground">{details}</p>
       )}
+      {!user && <AnswerSteps steps={entry.steps ?? []} />}
     </div>
   )
 }

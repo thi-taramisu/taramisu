@@ -19,7 +19,9 @@ export interface paths {
         put?: never;
         /**
          * Ask the AI assistant about the caller's projects (prototype)
-         * @description Read-only. The assistant reads the projects the caller can read through tools and answers; nothing is stored. With project_id, "this project" means the open project.
+         * @description Read-only. The assistant reads the projects the caller can read through tools and answers; nothing is stored. With project_id, "this project" means the open project; with open_element, "this asset" and the like mean the open element.
+         *
+         *     With `Accept: text/event-stream` the response is a stream of server-sent events: `step_started` and `step_finished` for each tool call, then `answer` with the fields of the JSON response, or `error` with the status and detail an error response would have. A step names what it reads in plain words, never a function, its arguments or its result. Clients ignore events and fields they do not know, so that other events can follow. Comment lines keep the connection open while the model works.
          */
         post: operations["ask-assistant"];
         delete?: never;
@@ -1012,6 +1014,8 @@ export interface components {
         };
         AssistantInputBody: {
             messages: components["schemas"]["AssistantMessage"][];
+            /** @description The element open in the workspace of project_id, if any. Only with project_id; it is ignored if it is not in that project or the caller cannot read it. */
+            open_element?: components["schemas"]["AssistantOpenElement"];
             /**
              * Format: uuid
              * @description The project open in the workspace, if any. It is ignored if the caller cannot read it.
@@ -1024,6 +1028,12 @@ export interface components {
             /** @enum {string} */
             role: "user" | "assistant";
         };
+        AssistantOpenElement: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            type: "item_definition" | "asset" | "damage_scenario";
+        };
         AssistantOutputBody: {
             answer: string;
             tools_used: string[] | null;
@@ -1031,6 +1041,23 @@ export interface components {
         };
         AssistantStatusOutputBody: {
             enabled: boolean;
+        };
+        AssistantStepFinished: {
+            /** @description True when the step read nothing, for example because a record was not found; the assistant goes on without it. */
+            failed: boolean;
+            /** Format: int64 */
+            step: number;
+        };
+        AssistantStepStarted: {
+            /** @description What the step reads, in plain words, such as "item definitions". */
+            label: string;
+            /** @description Name of the record whose data the step reads, such as the item definition whose assets it lists, if the question or the open project or element named it before. */
+            record?: string;
+            /**
+             * Format: int64
+             * @description Number of the step in the question, from 1; step_finished names it again.
+             */
+            step: number;
         };
         AssistantUsage: {
             /** Format: int64 */
@@ -2278,13 +2305,42 @@ export interface operations {
             };
         };
         responses: {
-            /** @description OK */
+            /** @description The answer, or with Accept: text/event-stream the steps and then the answer or an error. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["AssistantOutputBody"];
+                    "text/event-stream": ({
+                        data: components["schemas"]["AssistantOutputBody"];
+                        /**
+                         * @description The event name.
+                         * @constant
+                         */
+                        event: "answer";
+                    } | {
+                        data: components["schemas"]["ErrorModel"];
+                        /**
+                         * @description The event name.
+                         * @constant
+                         */
+                        event: "error";
+                    } | {
+                        data: components["schemas"]["AssistantStepFinished"];
+                        /**
+                         * @description The event name.
+                         * @constant
+                         */
+                        event: "step_finished";
+                    } | {
+                        data: components["schemas"]["AssistantStepStarted"];
+                        /**
+                         * @description The event name.
+                         * @constant
+                         */
+                        event: "step_started";
+                    })[];
                 };
             };
             /** @description Unauthorized */
@@ -2334,6 +2390,15 @@ export interface operations {
             };
             /** @description Service Unavailable */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Gateway Timeout */
+            504: {
                 headers: {
                     [name: string]: unknown;
                 };
