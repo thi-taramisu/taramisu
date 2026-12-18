@@ -8,6 +8,10 @@ applyTo: "docs/**/*.md,**/README.md"
 A reader opens a doc to get an answer in under a minute. Every sentence that does not serve that answer is a defect.
 These rules are mandatory. Do not trade them for completeness.
 
+ADRs and meeting records are records, and status and future work are part of them by design. The rules on status
+banners, future work, shortening and deleting stale content do not apply to them, whether you write or edit one.
+Keep ADR status lines and proposed decisions, and meeting status updates, plans and tasks as recorded.
+
 ## Decide whether a doc is the right place
 
 Put knowledge where people run into a problem. Write a doc only if none of these fit:
@@ -41,8 +45,6 @@ Never write:
 
 ## Edit existing docs
 
-- ADRs and meeting records are records. Keep their status lines, proposed work and recorded content; the rules on
-  banners, future work and deleting stale content do not apply to them.
 - Leave every doc you touch shorter than you found it, unless you add a genuinely new fact.
 - Delete stale content without hesitation. If nobody would notice it missing, remove it.
 - Verify commands, option names and output keys against the code before keeping them. Fix wrong facts on sight.
