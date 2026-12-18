@@ -101,6 +101,31 @@ describe('AssistantPanel', () => {
     expect(bodies).toEqual([{ messages: [{ role: 'user', content: 'Which items?' }] }])
   })
 
+  it('names the records below an item definition that the assistant read', async () => {
+    server.use(
+      http.post(assistantUrl, () =>
+        HttpResponse.json({
+          answer: 'ok',
+          tools_used: [
+            'list_assets',
+            'list_cybersecurity_properties',
+            'list_damage_scenarios',
+            'list_impact_ratings',
+            'list_damage_scenario_property_links',
+          ],
+          usage: { input_tokens: 0, output_tokens: 0 },
+        }),
+      ),
+    )
+    const user = renderPanel()
+
+    await user.type(screen.getByRole('textbox', { name: 'Message to the assistant' }), 'Hi{Enter}')
+
+    expect(
+      await screen.findByText('Read: assets, cybersecurity properties, damage scenarios, impact ratings, damage scenario links'),
+    ).toBeInTheDocument()
+  })
+
   it('shows a tool without a plain name as project data, not by its function name', async () => {
     server.use(
       http.post(assistantUrl, () =>
@@ -287,7 +312,7 @@ describe('AssistantPanel on the project list', () => {
     await user.click(await screen.findByRole('button', { name: 'Ask the assistant' }))
     expect(screen.getByRole('complementary', { name: 'Assistant' })).toBeInTheDocument()
 
-    const allProjects = (await screen.findByRole('heading', { name: 'All Projects' })).closest('section')
+    const allProjects = (await screen.findByRole('heading', { name: 'All projects' })).closest('section')
     await user.click(await within(allProjects!).findByRole('link', { name: 'Battery Security' }))
 
     expect(await screen.findByRole('navigation', { name: 'Project elements' })).toBeInTheDocument()
@@ -304,7 +329,7 @@ describe('AssistantPanel on the project list', () => {
     await screen.findByText('Answer 1')
     await user.type(input, 'Second{Enter}')
 
-    const allProjects = (await screen.findByRole('heading', { name: 'All Projects' })).closest('section')
+    const allProjects = (await screen.findByRole('heading', { name: 'All projects' })).closest('section')
     await user.click(await within(allProjects!).findByRole('link', { name: 'Battery Security' }))
     await screen.findByRole('navigation', { name: 'Project elements' })
 
@@ -384,7 +409,7 @@ describe('AssistantPanel on the project list', () => {
     )
     renderAt('/projects', pages, signedIn)
 
-    expect(await screen.findByRole('heading', { name: 'All Projects' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'All projects' })).toBeInTheDocument()
     await waitFor(() => expect(statusRead).toBe(true))
     expect(screen.queryByRole('button', { name: 'Ask the assistant' })).not.toBeInTheDocument()
     expect(screen.queryByRole('complementary', { name: 'Assistant' })).not.toBeInTheDocument()

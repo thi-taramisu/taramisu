@@ -3,6 +3,7 @@ import { isVersionConflict } from '../../api/versions'
 import { useTranslation } from 'react-i18next'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
   AlertDialog,
@@ -33,7 +34,8 @@ export function DeleteDamageScenarioDialog({ projectId, scenario }: { projectId:
       }}
     >
       <AlertDialogTrigger asChild>
-        <Button variant="outline" size="sm">
+        <Button variant="destructive" size="sm">
+          <Trash2 aria-hidden="true" />
           {t('ui:deleteDamageScenario')}
         </Button>
       </AlertDialogTrigger>

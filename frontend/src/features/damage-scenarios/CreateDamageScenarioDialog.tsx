@@ -25,7 +25,6 @@ function useContextDefaults(items: TreeNode[]): { itemId: string; links: AssetLi
 
 interface CreateDamageScenarioDialogProps {
   projectId: string
-  projectName: string
   open: boolean
   onOpenChange: (open: boolean) => void
   returnFocusTo?: HTMLButtonElement | null
@@ -42,7 +41,7 @@ interface CreateDamageScenarioDialogProps {
  * "+ New → Damage Scenario" wireframe: name, owning item and the asset properties whose compromise leads to it.
  * Defaults to the item and asset of the current page; without assets it is created in "Unassigned" of the item.
  */
-export function CreateDamageScenarioDialog({ projectId, projectName, open, onOpenChange, returnFocusTo, initialName, lockedItemId, onCreated, onCreatedError }: CreateDamageScenarioDialogProps) {
+export function CreateDamageScenarioDialog({ projectId, open, onOpenChange, returnFocusTo, initialName, lockedItemId, onCreated, onCreatedError }: CreateDamageScenarioDialogProps) {
   const { t } = useTranslation()
   const tree = useProjectTree(projectId)
   const items = (tree.data ?? []).filter((node) => node.type === 'items')
@@ -112,8 +111,8 @@ export function CreateDamageScenarioDialog({ projectId, projectName, open, onOpe
 
   return (
     <CreateElementDialog
+      type="damage-scenarios"
       title={t('ui:newDamageScenario')}
-      description={t('ui:damageContext', { name: projectName })}
       open={open}
       onOpenChange={onOpenChange}
       returnFocusTo={returnFocusTo}
@@ -154,7 +153,7 @@ export function CreateDamageScenarioDialog({ projectId, projectName, open, onOpe
         }}
       />
       <LinkToField
-        elementLabel={t('entities.assets')}
+        elementLabel={t('entitiesInline.assets')}
         linked={linked.map(({ asset, properties }) => ({
           element: asset,
           details: (
