@@ -1,31 +1,31 @@
-// Projects and their settings. Projects go through `ProjectService` (`../services/projects.ts`). The members
-// settings still read the mock data in `../mocks/data/` directly (#249).
+import type { components } from '../schema'
+import type { Versioned } from '../versions'
+
+export type ProjectSummary = components['schemas']['ProjectSummary']
 
 /**
  * A project as the views use it. `id`, `name`, `description` and `role` come from `TaraProjectBody` of
- * `/api/v1/projects`, `updatedAt` from its `created_at` until the backend has an update time. `favorite`,
- * `archived`, `owner` and `image` are mocked until the backend has them (see `../mocks/mockProjectExtras.ts`).
+ * `/api/v1/projects`, `updatedAt` from `updated_at` (falling back to `created_at`), `archived` from `archived_at`, `favorite` from
+ * `is_favorite` and `hasImage` from `title_image_url`.
  */
-export type Project = {
+export type Project = Versioned & {
   id: string
   name: string
   description: string
   /** Role of the current user in this project. */
   role: ProjectRole
-  /** Local object URL of the selected project image. */
-  image?: string
+  /** Whether the project has a title image; `ProjectService.image` loads it. */
+  hasImage: boolean
   favorite: boolean
   archived: boolean
-  owner: string
   updatedAt: string
+  summary?: ProjectSummary
 }
 
 /** Body of a new project; `name` and `description` match `CreateTaraProjectInputBody`. */
 export interface NewProject {
   name: string
   description?: string
-  /** Frontend-only until project images can be uploaded. */
-  image?: File
 }
 
 /** Body of a rename; matches `UpdateTaraProjectInputBody`. */
@@ -35,10 +35,3 @@ export interface ProjectUpdate {
 }
 
 export type ProjectRole = 'OWNER' | 'EDITOR' | 'REVIEWER' | 'VIEWER'
-
-export interface Member {
-  id: string
-  email: string
-  role: ProjectRole
-  added: string
-}

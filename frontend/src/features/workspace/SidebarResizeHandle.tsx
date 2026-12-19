@@ -96,7 +96,7 @@ export function SidebarResizeHandle({ controls, label, width, min, max, defaultW
       data-dragging={dragging || undefined}
       // Zero net width, and the hit area lies over the content's padding so it never covers the sidebar's scrollbar.
       className={cn(
-        'relative z-10 -mr-2 w-2 shrink-0 cursor-col-resize touch-none outline-none',
+        'relative z-10 hidden sm:block -mr-2 w-2 shrink-0 cursor-col-resize touch-none outline-none',
         'after:absolute after:inset-y-0 after:left-0 after:w-0.5 after:-translate-x-1/2 after:transition-colors',
         'hover:after:bg-ring focus-visible:after:bg-ring data-dragging:after:bg-ring',
       )}

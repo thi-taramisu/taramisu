@@ -19,8 +19,8 @@ type DamagePropertyLinkStore interface {
 	CreateDamageScenarioAssetProperty(context.Context, db.CreateDamageScenarioAssetPropertyParams) (db.DamageScenarioAssetProperty, error)
 	// GetDamageScenarioAssetProperty reads one link with both references restricted to the item definition.
 	GetDamageScenarioAssetProperty(context.Context, db.GetDamageScenarioAssetPropertyParams) (db.DamageScenarioAssetProperty, error)
-	// ListDamageScenarioAssetProperties reads a page of links within the item definition.
-	ListDamageScenarioAssetProperties(context.Context, db.ListDamageScenarioAssetPropertiesParams) ([]db.DamageScenarioAssetProperty, error)
+	// ListDamageScenarioAssetProperties reads a page of links within the item definition, each with the asset of its property.
+	ListDamageScenarioAssetProperties(context.Context, db.ListDamageScenarioAssetPropertiesParams) ([]db.ListDamageScenarioAssetPropertiesRow, error)
 	// ReplaceDamageScenarioAssetProperty replaces all editable link values after checking old and new references.
 	ReplaceDamageScenarioAssetProperty(context.Context, db.ReplaceDamageScenarioAssetPropertyParams) (db.DamageScenarioAssetProperty, error)
 	// UpdateDamageScenarioAssetProperty changes selected link values after checking old and resulting references.
@@ -51,7 +51,9 @@ func (h *DamageScenarioAssetProperties) Register(api huma.API) {
 	op := func(id, method, path, summary string) huma.Operation {
 		return propertyOperation(id, method, path, "Damage scenario asset properties", summary)
 	}
-	Register(api, op("list-damage-scenario-asset-properties", http.MethodGet, collection, "List damage scenario asset property links"), read, h.List)
+	list := op("list-damage-scenario-asset-properties", http.MethodGet, collection, "List damage scenario asset property links")
+	list.Description = "Each link names the asset of its property in asset_id and asset_name."
+	Register(api, list, read, h.List)
 	Register(api, op("get-damage-scenario-asset-property", http.MethodGet, member, "Get a damage scenario asset property link"), read, h.Get)
 	Register(api, op("create-damage-scenario-asset-property", http.MethodPost, collection, "Create a damage scenario asset property link"), edit, h.Create)
 	Register(api, op("replace-damage-scenario-asset-property", http.MethodPut, member, "Replace a damage scenario asset property link"), edit, h.Replace)
@@ -107,8 +109,16 @@ type DamagePropertyLinkOutput struct {
 	Body DamagePropertyLink
 }
 
+// ListedDamagePropertyLink is a link in the list, with the asset of its property. Single-link responses,
+// the project export and the change log keep the plain link.
+type ListedDamagePropertyLink struct {
+	DamagePropertyLink
+	AssetID   string `json:"asset_id" format:"uuid" doc:"Asset of the linked property."`
+	AssetName string `json:"asset_name" doc:"Name of the asset of the linked property."`
+}
+
 // ListDamagePropertyLinksOutput returns a JSON array of links.
-type ListDamagePropertyLinksOutput struct{ Body []DamagePropertyLink }
+type ListDamagePropertyLinksOutput struct{ Body []ListedDamagePropertyLink }
 
 // CreateDamagePropertyLinkOutput returns the created link and its URL in the Location header.
 type CreateDamagePropertyLinkOutput struct {
@@ -166,9 +176,10 @@ func (h *DamageScenarioAssetProperties) List(ctx context.Context, in *ListProper
 	if err != nil {
 		return nil, propertyError(err)
 	}
-	out := &ListDamagePropertyLinksOutput{Body: make([]DamagePropertyLink, 0, len(rows))}
+	out := &ListDamagePropertyLinksOutput{Body: make([]ListedDamagePropertyLink, 0, len(rows))}
 	for _, row := range rows {
-		out.Body = append(out.Body, damagePropertyLinkBody(row))
+		out.Body = append(out.Body, ListedDamagePropertyLink{DamagePropertyLink: damagePropertyLinkBody(row.DamageScenarioAssetProperty),
+			AssetID: row.AssetID.String(), AssetName: row.AssetName})
 	}
 	return out, nil
 }

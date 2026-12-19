@@ -259,7 +259,7 @@ func (h *ProjectImport) Import(ctx context.Context, in *ProjectImportInput) (*Ta
 	if err != nil {
 		return nil, err
 	}
-	return toTaraProjectOutput(db.TaraProject{ID: p.ID, Name: p.Name, Description: p.Description, CreatedAt: p.CreatedAt, Version: p.Version}, db.ProjectRoleOWNER), nil
+	return toTaraProjectOutput(db.TaraProject{ID: p.ID, Name: p.Name, Description: p.Description, CreatedAt: p.CreatedAt, Version: p.Version}, db.ProjectRoleOWNER, false), nil
 }
 
 func importDocument(body ProjectImportBody) db.ProjectImport {

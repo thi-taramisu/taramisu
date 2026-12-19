@@ -37,7 +37,7 @@ export function ReadOnlyRelationSection({ projectId, type, direction, title, hin
       {rows.length === 0 ? (
         <p className="px-4 py-3 text-sm text-muted-foreground">{emptyText}</p>
       ) : (
-        <ul className="divide-y">
+        <ul className="striped-rows divide-y">
           {rows.map((row) => (
             <li key={row.id} className="flex min-h-11 items-center gap-3 px-4 py-2">
               <span className="w-14 shrink-0 font-mono text-xs text-muted-foreground">{row.code}</span>

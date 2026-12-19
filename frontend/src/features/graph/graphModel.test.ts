@@ -3,7 +3,7 @@ import { buildRelationGraph, elementKey, graphNeighborhood } from './graphModel'
 import type { TreeNode } from '../../api/models/tree'
 import type { RiskGroup } from '../../api/models/risk'
 
-const damage: TreeNode = { type: 'damage-scenarios', id: 'ds', code: 'DS-1', name: 'Damage', children: [
+const damage: TreeNode = { type: 'damage-scenarios', id: 'ds', code: 'DS-1', name: 'Damage scenarios', children: [
   { type: 'threat-scenarios', id: 'ts', code: 'TS-1', name: 'Threat', children: [
     { type: 'attack-paths', id: 'ap1', code: 'AP-1', name: 'Unrated path' },
     { type: 'attack-paths', id: 'ap2', code: 'AP-2', name: 'Rated path' },
@@ -14,7 +14,7 @@ const tree: TreeNode = { type: 'items', id: 'item', name: 'Item', children: [
   { type: 'assets', id: 'other', name: 'Other asset', children: [damage] },
 ] }
 const risks: RiskGroup[] = [{ asset: { id: 'asset', code: 'AS-1', name: 'Asset', properties: ['I'] }, rows: [{
-  property: 'I', damageScenario: { id: 'ds', code: 'DS-1', name: 'Damage', impact: 'Severe' },
+  property: 'I', damageScenario: { id: 'ds', code: 'DS-1', name: 'Damage scenarios', impact: 'Severe' },
   threatScenario: { id: 'ts', code: 'TS-1', name: 'Threat' }, relation: 'targeted',
   feasibility: { rating: 'Medium', attackPath: 'AP-2' }, risk: 4, treatment: null,
 }] }]

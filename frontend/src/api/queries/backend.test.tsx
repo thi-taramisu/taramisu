@@ -6,13 +6,13 @@ import type { ReactNode } from 'react'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { ApiProvider } from '../ApiProvider'
 import { createApiClient } from '../client'
-import { createMockItemApi } from '../mocks/mockItemApi'
+import { createMockItemApi } from '@/test/mocks/mockItemApi'
 import { useCurrentUser } from './backend'
 
 const baseUrl = 'http://api.test'
 const server = setupServer()
 
-beforeAll(() => server.listen({ onUnhandledRequest: 'error' }))
+beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
 afterEach(() => server.resetHandlers())
 afterAll(() => server.close())
 

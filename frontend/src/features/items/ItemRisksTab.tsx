@@ -1,13 +1,22 @@
+import { TableSkeleton } from '@/components/loading/ContentSkeletons'
 import { useTranslation } from 'react-i18next'
 import { useParams } from 'react-router-dom'
 import { Badge } from '@/components/ui/badge'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { useApi } from '../../api/ApiProvider'
 import { useItemRisks } from '../../api/queries/items'
 import { EntityLink } from '../workspace/EntityLink'
+import { Placeholder } from '../workspace/Placeholder'
 import { RiskBadge } from './RiskBadge'
 
 /** Risks tab of an item ("Item Summary" wireframe): read-only, one row per asset × damage × threat. */
 export function ItemRisksTab() {
+  const { t } = useTranslation()
+  const { content } = useApi()
+  return content.risks ? <RiskTable /> : <Placeholder title={t('navigation.tabs.risks')} />
+}
+
+function RiskTable() {
   const { t } = useTranslation()
   const { projectId = '', entityId = '' } = useParams()
   const { data: groups, isError } = useItemRisks(projectId, entityId)
@@ -18,7 +27,7 @@ export function ItemRisksTab() {
         {t('ui:loadRisksError')}
       </p>
     ) : (
-      <output className="text-sm text-muted-foreground">{t('ui:loadingRisks')}</output>
+      <TableSkeleton label={t('ui:loadingRisks')} />
     )
   }
   if (groups.length === 0) {

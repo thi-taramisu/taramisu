@@ -1,75 +1,57 @@
+import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Archive, FolderOpen, Plus } from 'lucide-react'
+import { Book, MessageSquare, Settings } from 'lucide-react'
+import { NavLink } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
-import { SearchTrigger } from '@/features/search/SearchTrigger'
+import { ResizableSidebar } from '@/features/workspace/ResizableSidebar'
+import { SIDEBAR_ITEM } from './useSidebar'
 
 type AppSidebarProps = {
-  collapsed: boolean
-  activeView: 'projects' | 'archive'
-  onShowProjects: () => void
-  onShowArchive: () => void
-  onCreateProject: (opener: HTMLButtonElement) => void
+  open: boolean
+  label: string
+  resizeLabel?: string
+  /** Adds the link to the settings of this project. */
+  projectId?: string
+  children: ReactNode
 }
 
-export function AppSidebar({
-  collapsed,
-  activeView,
-  onShowProjects,
-  onShowArchive,
-  onCreateProject,
-}: AppSidebarProps) {
+/** The one sidebar of the app: project list, workspace and settings only differ in its content. */
+export function AppSidebar({ open, label, resizeLabel, projectId, children }: AppSidebarProps) {
   const { t } = useTranslation()
   return (
-    <aside
-      id="main-sidebar"
-      aria-label={t('navigation.sidebar')}
-      className={`flex shrink-0 flex-col border-r p-3 transition-[width] duration-200 ${
-        collapsed ? 'w-16' : 'w-64'
-      }`}
-    >
-      <SearchTrigger compact={collapsed} className="mb-4 w-full" />
-
-      <nav aria-label={t('navigation.mainNavigation')} className="space-y-2">
-        <Button
-          type="button"
-          variant={activeView === 'projects' ? 'secondary' : 'ghost'}
-          className="w-full justify-start gap-2"
-          onClick={onShowProjects}
-          aria-label={t('navigation.projects')}
-          aria-pressed={activeView === 'projects'}
-          title={collapsed ? t('navigation.projects') : undefined}
-        >
-          <FolderOpen size={18} className="shrink-0" />
-          {!collapsed && <span>{t('navigation.projects')}</span>}
-        </Button>
-
-        <Button
-          type="button"
-          variant={activeView === 'archive' ? 'secondary' : 'ghost'}
-          className="w-full justify-start gap-2"
-          onClick={onShowArchive}
-          aria-label={t('navigation.archive')}
-          aria-pressed={activeView === 'archive'}
-          title={collapsed ? t('navigation.archive') : undefined}
-        >
-          <Archive size={18} className="shrink-0" />
-          {!collapsed && <span>{t('navigation.archive')}</span>}
-        </Button>
-      </nav>
-
-      <div className="mt-auto pt-4">
-        <Button
-          type="button"
-          variant="outline"
-          className="w-full"
-          onClick={(event) => onCreateProject(event.currentTarget)}
-          aria-label={t('navigation.createProject')}
-          title={collapsed ? t('navigation.createProject') : undefined}
-        >
-          <Plus size={16} />
-          {!collapsed && <span>{t('navigation.createProject')}</span>}
-        </Button>
-      </div>
-    </aside>
+    <div id="main-sidebar" className={open ? 'contents' : 'hidden'}>
+      <ResizableSidebar
+        label={label}
+        resizeLabel={resizeLabel ?? t('navigation.resizeSidebar')}
+        className="flex flex-col bg-sidebar text-sidebar-foreground max-sm:absolute max-sm:inset-0 max-sm:z-20 max-sm:w-full!"
+      >
+        {/* Only the content scrolls, so the scrollbar ends above the footer (#601). relative keeps absolutely positioned
+            content such as sr-only text inside the scroll area; it would extend the page otherwise. */}
+        <div className="relative min-h-0 min-w-0 flex-1 overflow-y-auto px-3 pt-5">{children}</div>
+        <div className="shrink-0 bg-sidebar px-3 py-3">
+          <div className="space-y-0.5 border-t pt-2">
+            {projectId && (
+              <Button asChild variant="ghost" className={SIDEBAR_ITEM}>
+                <NavLink to={`/projects/${projectId}/settings`}>
+                  <Settings className="size-4 text-muted-foreground" />
+                  {t('navigation.settings')}
+                </NavLink>
+              </Button>
+            )}
+            {([
+              ['navigation.documentation', Book, '/docs/'],
+              ['navigation.feedback', MessageSquare, 'https://github.com/thi-taramisu/taramisu/issues/new/choose'],
+            ] as const).map(([key, Icon, href]) => (
+              <Button key={key} asChild variant="ghost" className={SIDEBAR_ITEM}>
+                <a href={href} target="_blank" rel="noopener noreferrer">
+                  <Icon className="size-4 text-muted-foreground" />
+                  {t(key)}
+                </a>
+              </Button>
+            ))}
+          </div>
+        </div>
+      </ResizableSidebar>
+    </div>
   )
 }

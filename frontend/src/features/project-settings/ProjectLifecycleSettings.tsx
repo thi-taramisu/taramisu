@@ -1,3 +1,4 @@
+import { showToast } from '@/components/toast/showToast'
 import { useTranslation } from 'react-i18next'
 import { useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
@@ -6,12 +7,12 @@ import { Button } from '@/components/ui/button'
 import { ArchiveProjectDialog } from '@/features/projects/ArchiveProjectDialog'
 import { DeleteProjectDialog } from '@/features/projects/DeleteProjectDialog'
 import {
-  resetFailed,
   useArchiveProject,
   useDeleteProject,
   useProject,
   useRestoreProject,
 } from '../../api/queries/projects'
+import { isVersionConflict } from '../../api/versions'
 
 function SettingRow({ title, children, action }: { title: string; children: ReactNode; action: ReactNode }) {
   return (
@@ -36,8 +37,10 @@ export function ProjectLifecycleSettings({ projectId }: { projectId: string }) {
   const [openDialog, setOpenDialog] = useState<'archive' | 'delete' | null>(null)
   // Kept after closing, so the dialog can return focus to the button that opened it.
   const [opener, setOpener] = useState<HTMLButtonElement | null>(null)
+  const [deleteVersion, setDeleteVersion] = useState<number>()
 
   function open(dialog: 'archive' | 'delete', button: HTMLButtonElement) {
+    if (dialog === 'delete') setDeleteVersion(project.data?.version)
     setOpener(button)
     setOpenDialog(dialog)
   }
@@ -51,8 +54,6 @@ export function ProjectLifecycleSettings({ projectId }: { projectId: string }) {
 
   const { name, archived } = project.data
   const pending = archiveProject.isPending || restoreProject.isPending || deleteProject.isPending
-  const mutations = [archiveProject, restoreProject, deleteProject]
-  const failed = mutations.find((mutation) => mutation.isError)
 
   return (
     <section aria-labelledby="danger-zone" className="grid gap-3">
@@ -63,8 +64,10 @@ export function ProjectLifecycleSettings({ projectId }: { projectId: string }) {
             title={t('ui:restoreProjectText')}
             action={(
               <Button variant="outline" disabled={pending} onClick={() => {
-                resetFailed(...mutations)
-                restoreProject.mutate(projectId)
+                restoreProject.mutate(projectId, {
+                  onSuccess: () => showToast({ tone: 'success', title: t('feedback.projectRestored', { name }) }, `project-restore-${projectId}`),
+                  onError: () => showToast({ tone: 'error', title: t('feedback.projectRestoreFailed', { name }) }, `project-restore-${projectId}`),
+                })
               }}>
                 <ArchiveRestore aria-hidden="true" />{t('ui:restoreProject')}</Button>
             )}
@@ -90,16 +93,15 @@ export function ProjectLifecycleSettings({ projectId }: { projectId: string }) {
           )}
         >{t('ui:permanentlyDeleteTheProjectWithEverythingInItThisCannotBeUndone')}</SettingRow>
       </div>
-      {failed && (
-        <p role="alert" className="text-sm text-destructive">{t('ui:theChangeCouldNotBeSavedPleaseTryAgain')}</p>
-      )}
-
       <ArchiveProjectDialog
         projectName={openDialog === 'archive' ? name : null}
         onOpenChange={close}
         onConfirm={() => {
-          resetFailed(...mutations)
-          archiveProject.mutate(projectId)
+          if (archiveProject.isPending) return
+          archiveProject.mutate(projectId, {
+            onSuccess: () => showToast({ tone: 'success', title: t('feedback.projectArchived', { name }) }, `project-archive-${projectId}`),
+            onError: () => showToast({ tone: 'error', title: t('feedback.projectArchiveFailed', { name }) }, `project-archive-${projectId}`),
+          })
         }}
         returnFocusTo={opener}
       />
@@ -110,10 +112,15 @@ export function ProjectLifecycleSettings({ projectId }: { projectId: string }) {
         onConfirm={() => {
           // A second confirm while the request runs would delete twice and report the second 404.
           if (deleteProject.isPending) return
-          resetFailed(...mutations)
-          deleteProject.mutate(projectId, {
-            onSuccess: () => navigate('/projects'),
-            onError: () => setOpenDialog(null),
+          deleteProject.mutate({ id: projectId, version: deleteVersion }, {
+            onSuccess: () => {
+              showToast({ tone: 'success', title: t('feedback.projectDeleted', { name }) }, `project-delete-${projectId}`)
+              navigate('/projects')
+            },
+            onError: (error) => {
+              setOpenDialog(null)
+              showToast({ tone: 'error', title: t(isVersionConflict(error) ? 'ui:recordVersionConflict' : 'feedback.projectDeleteFailed', { name }) }, `project-delete-${projectId}`)
+            },
           })
         }}
         returnFocusTo={opener}

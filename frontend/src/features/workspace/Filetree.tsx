@@ -1,20 +1,18 @@
-import { useId, useRef, useState, type KeyboardEvent } from 'react'
-import { Box, ChevronRight, FileWarning, Folder, Inbox, Route, ShieldAlert } from 'lucide-react'
+import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react'
+import { flushSync } from 'react-dom'
+import { ChevronRight, GripVertical, Inbox } from 'lucide-react'
 import { matchPath, useLocation } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import type { EntityType, TreeNode } from '../../api/models/tree'
-import { ENTITY_TYPES, entityPath, entityTitle, nodesBelow } from './entities'
+import { ENTITY_TYPES, entityPath, entityTitle, nodesBelow, findNodePaths, selectedHierarchyPath, hierarchyPathKey, hierarchySearch, sharedNodeKeys } from './entities'
 import { FiletreeLink } from './FiletreeLink'
+import { FiletreeDeleteZone } from './FiletreeDeleteZone'
+import { FiletreeDragPreview } from './FiletreeDragPreview'
+import { ENTITY_ICONS } from '@/lib/entityIcons'
+import { combineHandlers, DragContext, rowStates, useOpenOnDragHover, useRowDrag, type FiletreeDragProps } from './useFiletreeDrag'
+import type { TreeDrag } from './treeDragDrop'
 import { useTranslation } from 'react-i18next'
-
-const icons = {
-  items: Folder,
-  assets: Box,
-  'damage-scenarios': FileWarning,
-  'threat-scenarios': ShieldAlert,
-  'attack-paths': Route,
-} satisfies Record<EntityType, typeof Folder>
 
 function containsRoute(nodes: readonly TreeNode[], projectId: string, selectedPath: string): boolean {
   return nodes.some((node) => {
@@ -24,12 +22,12 @@ function containsRoute(nodes: readonly TreeNode[], projectId: string, selectedPa
 }
 
 /** Branches start expanded and reveal a newly selected descendant; tab switches must preserve manual collapse choices. */
-function useExpanded(nodes: readonly TreeNode[], projectId: string, selectedPath: string) {
-  const [branch, setBranch] = useState({ selectedPath, expanded: true })
-  const reveal = branch.selectedPath !== selectedPath && containsRoute(nodes, projectId, selectedPath)
+function useExpanded(nodes: readonly TreeNode[], projectId: string, selectedPath: string, selection = selectedPath) {
+  const [branch, setBranch] = useState({ selection, expanded: true })
+  const reveal = branch.selection !== selection && containsRoute(nodes, projectId, selectedPath)
   const expanded = branch.expanded || reveal
-  if (branch.selectedPath !== selectedPath) setBranch({ selectedPath, expanded })
-  return [expanded, (open: boolean) => setBranch({ selectedPath, expanded: open })] as const
+  if (branch.selection !== selection) setBranch({ selection, expanded })
+  return [expanded, (open: boolean) => setBranch({ selection, expanded: open })] as const
 }
 
 function BranchChevron({ expanded }: { expanded: boolean }) {
@@ -43,23 +41,44 @@ function rowTarget(row: Element | null | undefined) {
 
 interface BranchProps {
   node: TreeNode
+  /** The item the node belongs to; the item itself for items. */
+  item?: TreeNode
+  /** The element the node is shown below; none for items and the elements in "Unassigned". */
+  parent?: TreeNode
   projectId: string
   selectedPath: string
   search: string
+  ancestors: readonly TreeNode[]
+  shared: ReadonlySet<string>
+  activeKey: string
+  showDragHandle?: boolean
   onKeyDown: (event: KeyboardEvent<HTMLElement>) => void
 }
 
-function FiletreeBranch({ node, projectId, selectedPath, search, onKeyDown }: BranchProps) {
+function FiletreeBranch({ node, item = node, parent, projectId, selectedPath, search, ancestors, shared, activeKey, showDragHandle, onKeyDown }: BranchProps) {
   const { t } = useTranslation()
+  const itemId = node.type === 'items' ? node.id : ancestors.find((ancestor) => ancestor.type === 'items')?.id
+  const path = [...ancestors, node]
+  const selected = hierarchyPathKey(path) === activeKey
+  const linkSearch = hierarchySearch(search, path, shared.has(`${node.type}/${node.id}`))
   const below = nodesBelow(node)
-  const [expanded, setExpanded] = useExpanded(below, projectId, selectedPath)
+  const rowDrag = useRowDrag(node, item, parent)
+  const [expanded, setExpanded] = useExpanded(below, projectId, selectedPath, `${selectedPath}:${activeKey}`)
   const hasChildren = below.length > 0
-  const Icon = icons[node.type]
+  const hoverOpen = useOpenOnDragHover(hasChildren && !expanded, () => setExpanded(true))
+  const Icon = ENTITY_ICONS[node.type]
 
   return (
     <Collapsible asChild open={expanded} onOpenChange={setExpanded}>
       <li>
-        <div data-filetree-row className="flex min-w-0 items-center gap-0.5 rounded-md">
+        <div
+          data-filetree-row
+          data-drop={rowDrag.state}
+          className={`flex min-w-0 items-center gap-0.5 rounded-md ${rowDrag.state ? rowStates[rowDrag.state] : ''}`}
+          {...rowDrag.props}
+          onDragEnter={combineHandlers(rowDrag.props.onDragEnter, hoverOpen.onDragEnter)}
+          onDragLeave={combineHandlers(rowDrag.props.onDragLeave, hoverOpen.onDragLeave)}
+        >
           {hasChildren ? (
             <CollapsibleTrigger asChild>
               <Button
@@ -74,17 +93,22 @@ function FiletreeBranch({ node, projectId, selectedPath, search, onKeyDown }: Br
               </Button>
             </CollapsibleTrigger>
           ) : <span aria-hidden="true" className="w-6 shrink-0" />}
-          <FiletreeLink node={node} projectId={projectId} search={search} icon={Icon} onKeyDown={onKeyDown} />
+          <FiletreeLink itemId={itemId} node={node} projectId={projectId} search={linkSearch} selected={selected} icon={Icon} onKeyDown={onKeyDown} draggable={rowDrag.props.draggable && false} />
+          {showDragHandle && rowDrag.props.draggable && (
+            <span aria-hidden="true" title={t('navigation.dragElement', { name: entityTitle(node) })} className="flex size-5 shrink-0 cursor-grab items-center justify-center text-muted-foreground active:cursor-grabbing">
+              <GripVertical className="size-3.5" />
+            </span>
+          )}
         </div>
         {hasChildren && (
           <CollapsibleContent asChild forceMount hidden={!expanded}>
             <ul className="mt-[3px] ml-3 space-y-[3px] border-l border-sidebar-border pl-1">
               {node.children?.map((child) => (
-                <FiletreeBranch key={`${child.type}/${child.id}`} node={child} projectId={projectId} selectedPath={selectedPath} search={search} onKeyDown={onKeyDown} />
+                <FiletreeBranch key={`${child.type}/${child.id}`} node={child} item={item} parent={node} ancestors={path} shared={shared} activeKey={activeKey} projectId={projectId} selectedPath={selectedPath} search={search} onKeyDown={onKeyDown} />
               ))}
               {/* Only while something is unassigned; otherwise the section would be an empty row below every item. */}
               {node.unassigned?.length ? (
-                <FiletreeUnassigned item={node} nodes={node.unassigned} projectId={projectId} selectedPath={selectedPath} search={search} onKeyDown={onKeyDown} />
+                <FiletreeUnassigned ancestors={path} shared={shared} activeKey={activeKey} item={item} nodes={node.unassigned} projectId={projectId} selectedPath={selectedPath} search={search} onKeyDown={onKeyDown} />
               ) : null}
             </ul>
           </CollapsibleContent>
@@ -94,16 +118,17 @@ function FiletreeBranch({ node, projectId, selectedPath, search, onKeyDown }: Br
   )
 }
 
-interface UnassignedProps extends Omit<BranchProps, 'node'> {
+interface UnassignedProps extends Omit<BranchProps, 'node' | 'parent'> {
   item: TreeNode
   nodes: TreeNode[]
 }
 
 /** "Unassigned" section of an item (Flexible Definition wireframe): its elements without links, grouped by type. */
-function FiletreeUnassigned({ item, nodes, projectId, selectedPath, search, onKeyDown }: UnassignedProps) {
+function FiletreeUnassigned({ item, nodes, projectId, selectedPath, search, ancestors, shared, activeKey, onKeyDown }: UnassignedProps) {
   const { t } = useTranslation()
   const id = useId()
-  const [expanded, setExpanded] = useExpanded(nodes, projectId, selectedPath)
+  const [expanded, setExpanded] = useExpanded(nodes, projectId, selectedPath, `${selectedPath}:${activeKey}`)
+  const hoverOpen = useOpenOnDragHover(!expanded, () => setExpanded(true))
   const groups = (Object.keys(ENTITY_TYPES) as EntityType[])
     .map((type) => ({ type, nodes: nodes.filter((node) => node.type === type) }))
     .filter((group) => group.nodes.length > 0)
@@ -111,12 +136,12 @@ function FiletreeUnassigned({ item, nodes, projectId, selectedPath, search, onKe
   return (
     <Collapsible asChild open={expanded} onOpenChange={setExpanded}>
       <li>
-        <div data-filetree-row className="flex min-w-0 items-center rounded-md">
+        <div data-filetree-row className="flex min-w-0 items-center rounded-md" {...hoverOpen}>
           <CollapsibleTrigger asChild>
             <button
               type="button"
               onKeyDown={onKeyDown}
-              className="flex min-w-0 flex-1 items-center gap-0.5 rounded-md border border-dashed border-sidebar-border text-[13px] leading-[18px] text-muted-foreground outline-none hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring"
+              className="flex min-w-0 flex-1 items-center gap-0.5 rounded-md border border-dashed border-input text-[13px] leading-[18px] text-muted-foreground outline-none hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring"
             >
               <span className="flex size-6 shrink-0 items-center justify-center">
                 <BranchChevron expanded={expanded} />
@@ -145,7 +170,7 @@ function FiletreeUnassigned({ item, nodes, projectId, selectedPath, search, onKe
                 </div>
                 <ul aria-labelledby={`${id}-${group.type}`} className="space-y-[3px]">
                   {group.nodes.map((node) => (
-                    <FiletreeBranch key={`${node.type}/${node.id}`} node={node} projectId={projectId} selectedPath={selectedPath} search={search} onKeyDown={onKeyDown} />
+                    <FiletreeBranch key={`${node.type}/${node.id}`} node={node} item={item} ancestors={ancestors} shared={shared} activeKey={activeKey} projectId={projectId} selectedPath={selectedPath} search={search} onKeyDown={onKeyDown} showDragHandle />
                   ))}
                 </ul>
               </li>
@@ -158,11 +183,28 @@ function FiletreeUnassigned({ item, nodes, projectId, selectedPath, search, onKe
 }
 
 /** Disclosure navigation: native Tab/Enter/Space, with optional arrow-key navigation. */
-export function Filetree({ nodes, projectId }: { nodes: readonly TreeNode[]; projectId: string }) {
+export function Filetree({ nodes, projectId, onLink, onDelete, canLinkTo }: { nodes: readonly TreeNode[]; projectId: string } & FiletreeDragProps) {
   const { t } = useTranslation()
+  const [drag, setDrag] = useState<TreeDrag>()
+  const [preview, setPreview] = useState<TreeDrag>()
+  const previewCard = useRef<HTMLDivElement>(null)
+  // The card has to exist before the drag start returns, so it is rendered synchronously.
+  const renderPreview = (next: TreeDrag) => {
+    flushSync(() => setPreview(next))
+    return previewCard.current
+  }
   const { pathname, search } = useLocation()
   const selectedPath = matchPath('/projects/:projectId/:type/:entityId/*', pathname)?.pathnameBase ?? pathname
+  const match = matchPath('/projects/:projectId/:type/:entityId/*', pathname)
+  const shared = useMemo(() => sharedNodeKeys(nodes), [nodes])
+  const paths = match ? findNodePaths(match.params.type as EntityType, match.params.entityId ?? '', nodes) : []
+  const active = selectedHierarchyPath(paths, search)
+  const activeKey = active ? hierarchyPathKey(active) : ''
   const root = useRef<HTMLUListElement>(null)
+
+  useEffect(() => {
+    if (activeKey) root.current?.querySelector('[aria-current="page"]')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
+  }, [activeKey])
 
   function handleKeyDown(event: KeyboardEvent<HTMLElement>) {
     if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
@@ -207,10 +249,14 @@ export function Filetree({ nodes, projectId }: { nodes: readonly TreeNode[]; pro
   if (nodes.length === 0) return <p className="px-2 py-3 text-sm text-muted-foreground">{t('ui:noElements')}</p>
 
   return (
-    <ul ref={root} className="space-y-[3px]">
-      {nodes.map((node) => (
-        <FiletreeBranch key={`${node.type}/${node.id}`} node={node} projectId={projectId} selectedPath={selectedPath} search={search} onKeyDown={handleKeyDown} />
-      ))}
-    </ul>
+    <DragContext.Provider value={{ drag, setDrag, onLink, onDelete, canLinkTo, renderPreview, clearPreview: () => setPreview(undefined) }}>
+      <ul ref={root} className="space-y-[3px]">
+        {nodes.map((node) => (
+          <FiletreeBranch key={`${node.type}/${node.id}`} node={node} ancestors={[]} shared={shared} activeKey={activeKey} projectId={projectId} selectedPath={selectedPath} search={search} onKeyDown={handleKeyDown} />
+        ))}
+      </ul>
+      <FiletreeDeleteZone />
+      <FiletreeDragPreview drag={preview} ref={previewCard} />
+    </DragContext.Provider>
   )
 }

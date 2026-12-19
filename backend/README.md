@@ -11,8 +11,8 @@ Go HTTP API for Taramisu.
 
 ## Prerequisites
 
-- Docker Compose v2.23.1+, Go 1.25+, make, OpenSSL and curl
-- [Atlas](https://atlasgo.io/getting-started#installation) v1.4.1 — optional locally (Compose runs `arigaio/atlas:1.4.1`)
+- Docker Compose v2.23.1+, Go 1.27.4+, make, OpenSSL and curl
+- [Atlas](https://atlasgo.io/getting-started#installation) v1.4.3 — optional locally (Compose runs `arigaio/atlas:1.4.3`)
 - [sqlc](https://docs.sqlc.dev/en/latest/overview/install.html) v1.31.1 — to regenerate or verify `internal/db/` after
   changing `db/queries/` or `db/schema.sql`
 
@@ -78,6 +78,32 @@ that DSN's Sentry SaaS project envelope endpoint, with TLS verification. Port 80
 public listener has no ingest route. The original DSN stays in SDK envelopes and authentication headers.
 See [deployment configuration](../deploy/README.md#sentry-reporting) for frontend build settings and verification.
 
+## Project title images
+
+Owners can `PUT /api/v1/projects/{project_id}/title-image` with exactly one
+multipart `file` to upload or replace a title image, and `DELETE` the same URL
+to remove it (idempotent, 204). Create the project first, then upload its image;
+the same endpoint is used later from settings. PNG and JPEG files are decoded
+and validated, with limits of 5 MiB and 20 million pixels. Other formats return
+415, excessive size returns 413, and malformed multipart requests return 400.
+
+Project create/read/list/update/replace responses include `title_image_url` when
+an image exists. It is a relative authenticated download endpoint, not a public
+S3 URL: `GET` requires project read permission and returns the image bytes.
+Clients must send their bearer token (for example, fetch a blob for display).
+Viewers and Editors cannot upload or remove images (403); non-members get 404.
+Project metadata updates preserve the image.
+
+Image metadata and the nullable project reference change atomically. Replaced,
+removed, and deleted-project images become unreferenced rows; the existing
+storage cleanup worker retries their S3 deletion at startup and every minute.
+Replacement/removal also attempt cleanup immediately. Cleanup failure never
+removes metadata needed for a later retry. Like attachment uploads, an upload
+records its image before writing the object; if the upload fails or is
+interrupted, cleanup deletes the unreferenced object after a ten-minute grace
+period. Storage configuration and isolated integration test settings are shared
+with the attachments API.
+
 ## Authentication
 
 The React SPA authenticates directly with Authentik under `/auth/` (hosted Authentik login UI using OIDC Authorization Code Flow with PKCE)
@@ -100,6 +126,34 @@ The Compose stack sets both (see [IAM README](../iam/README.md#project-roles-gro
 host, copy the token from `iam/.env` into `backend/.env` (see `.env.example`). Without them the API starts,
 omits member names, and returns 503 for adding members and for `GET /api/v1/groups`.
 
+## MCP endpoint
+
+`/api/v1/mcp` lets MCP clients such as Claude Code read projects as the logged-in user (#448). It is stateless and
+answers with plain JSON. Every `GET` operation with project data is a read-only tool (`mcpReadTools` in
+`internal/httpapi/handlers/mcp.go`); arguments and descriptions come from the OpenAPI spec. The tools read the routes with
+the caller's token, like the assistant's tools, so the same access checks apply. The model runs in the client
+([ADR 0007](../docs/internal/adr/0007-assistant-and-mcp-tools.md)).
+
+Clients log in through Authentik: a request without a valid token gets a 401 whose `WWW-Authenticate` names
+`/.well-known/oauth-protected-resource/api/v1/mcp` (RFC 9728), and that metadata names Authentik as the authorization server.
+Authentik has no dynamic client registration, so the client uses the public client `taramisu` with the local callback
+`http://localhost:33418/callback` from the blueprint:
+
+```sh
+claude mcp add --transport http --client-id taramisu --callback-port 33418 taramisu http://localhost/api/v1/mcp
+```
+
+`--client-id` is the value of `OIDC_CLIENT_ID` (default: `taramisu`).
+
+Then run `/mcp` in Claude Code, select `taramisu` and log in in the browser.
+
+With `MCP_WRITE_ENABLED=true` (in `iam/.env` for the stack), MCP also offers experimental tools that create and change
+analysis content (`mcpWriteTools`). A change of an existing record takes its `version` and sends it as `If-Match`. The client
+asks before each call; the audit history records the user as the actor. Deleting, members, and project operations are not
+offered.
+
+The login metadata builds its URLs from the `Host` and `X-Forwarded-Proto` headers, so reach the API only through the proxy.
+
 ## Archived projects
 
 Owners can `POST /api/v1/projects/{id}/archive` and `POST /api/v1/projects/{id}/unarchive`.
@@ -115,8 +169,9 @@ are checked before archive state. Archive state is checked against the database 
 without caching. Requests already authorized before archiving may still complete.
 
 New project operations inherit archive protection through `InProject`. Only explicit exceptions use
-`.AllowArchived()`: maintenance operations, and the assistant, which is a `POST` but only reads. A read
-permission on a write operation does not bypass protection.
+`.AllowArchived()`: maintenance operations. A read permission on a write operation does not bypass protection.
+The assistant (`POST /api/v1/assistant`) belongs to no project; its tools, and the open project named in
+`project_id`, read projects through `GET` routes.
 Run the backend integration tests with a migrated `TEST_DATABASE_URL` to verify the archive lifecycle,
 filters, maintenance exceptions, and rejection of every registered project-content write.
 
@@ -158,6 +213,18 @@ TEST_DATABASE_URL='postgres://taramisu:taramisu@localhost:5432/taramisu?sslmode=
 
 Database tests need the running stack; they are skipped without `TEST_DATABASE_URL`.
 API logs: `docker compose --env-file ../iam/.env --env-file ../storage/.env -f ../deploy/compose.yaml logs api`.
+
+## Item attachments
+
+Use `/api/v1/projects/{project_id}/item-definitions/{item_id}/attachments` to list or upload
+supporting files for an item. Upload one multipart field named `file` per request. Each file
+may be up to 10 MiB and must be PDF, PNG, JPEG, GIF, WebP, or plain text. Listing supports
+`limit` (1–100, default 100) and `offset` (default 0).
+
+GET and DELETE on the same path with `/{attachment_id}` download or remove that attachment.
+List and download require project read permission. Upload and delete require edit permission.
+Item attachments appear only under their own item. Deleting an item queues its objects for
+removal by the same retry worker that handles project and attachment deletion.
 
 ## Database migrations and sqlc drift detection
 
