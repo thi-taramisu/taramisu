@@ -30,10 +30,10 @@ The response carries the answer, the names of the tools that returned data, and 
 | `get_project` | `project_id` | One project: name, description, the user's role |
 | `list_item_definitions` | `project_id` | Item definitions: boundary, functions, operational environment, lifecycle phase |
 | `list_assets` | `project_id`, `item_definition_id` | Assets of one item definition: ID, display ID, name, description |
-| `list_cybersecurity_properties` | `project_id`, `item_definition_id`, `asset_id` | Properties of one asset: type and description |
+| `list_asset_cybersecurity_properties` | `project_id`, `item_definition_id`, `asset_id` | Properties of one asset: type and description |
 | `list_damage_scenarios` | `project_id`, `item_definition_id` | Damage scenarios of one item definition: ID, display ID, title, effect, harm |
 | `list_impact_ratings` | `project_id`, `item_definition_id`, `damage_scenario_id` | Ratings of one damage scenario: category, value, rationale |
-| `list_damage_scenario_property_links` | `project_id`, `item_definition_id` | Which damage scenario compromises which cybersecurity property |
+| `list_damage_scenario_asset_properties` | `project_id`, `item_definition_id` | Which damage scenario compromises which cybersecurity property |
 
 Every ID comes from the tool one level above:
 
@@ -41,16 +41,16 @@ Every ID comes from the tool one level above:
 list_projects
 └─ list_item_definitions
    ├─ list_assets
-   │  └─ list_cybersecurity_properties
+   │  └─ list_asset_cybersecurity_properties
    ├─ list_damage_scenarios
    │  └─ list_impact_ratings
-   └─ list_damage_scenario_property_links
+   └─ list_damage_scenario_asset_properties
 ```
 
 The longest path does not have a fixed length. A link names the cybersecurity property's ID and its asset, but not the
 property's type, so to name the property that a damage scenario compromises, the model reads `list_projects`,
-`list_item_definitions`, `list_damage_scenarios` and `list_damage_scenario_property_links`, then
-`list_cybersecurity_properties` for each linked asset. Reading one asset per model call, that fits five assets within 10 model
+`list_item_definitions`, `list_damage_scenarios` and `list_damage_scenario_asset_properties`, then
+`list_asset_cybersecurity_properties` for each linked asset. Reading one asset per model call, that fits five assets within 10 model
 calls; reading all assets in one call, it fits 16 within 20 tool calls. Every further page of a list takes one call more.
 
 There is no tool yet for threat scenarios, attack paths, or risk values, and no tool that writes.
