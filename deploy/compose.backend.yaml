@@ -3,14 +3,8 @@ x-postgres-env: &postgres-env
   POSTGRES_PASSWORD: taramisu
   POSTGRES_DB: taramisu
 
-x-postgres-env: &postgres-env
-  POSTGRES_USER: taramisu
-  POSTGRES_PASSWORD: taramisu
-  POSTGRES_DB: taramisu
-
 x-postgres: &postgres
   image: postgres:17-alpine
-  environment: *postgres-env
   environment: *postgres-env
   healthcheck:
     test: ["CMD-SHELL", "pg_isready -U taramisu"]
@@ -55,7 +49,7 @@ services:
       db:
         condition: service_healthy
 
-    db-backup:
+  db-backup:
     image: taramisu-db-backup
     build:
       dockerfile_inline: |
@@ -82,7 +76,6 @@ services:
     depends_on:
       db:
         condition: service_healthy
-    restart: "no"
 
   migrate:
     image: arigaio/atlas:1.4.1
