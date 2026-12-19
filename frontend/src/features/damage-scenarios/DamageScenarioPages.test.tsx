@@ -1,8 +1,9 @@
+import { notifications } from '@/test/notifications'
 import { act, screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { holdRequest } from '../../test/holdRequest'
 import { renderApp } from '../../test/renderApp'
-import { createMockItemApi } from '../../api/mocks/mockItemApi'
+import { createMockItemApi } from '@/test/mocks/mockItemApi'
 
 const project = '/projects/headlamp'
 const page = `${project}/damage-scenarios/ds-01`
@@ -15,8 +16,8 @@ const location = () => screen.getByTestId('location')
 
 async function openNewDamageScenarioDialog(user: ReturnType<typeof renderApp>['user']) {
   await user.click(await within(tree()).findByRole('button', { name: 'New' }))
-  await user.click(screen.getByRole('menuitem', { name: 'Damage Scenario' }))
-  return screen.getByRole('dialog', { name: 'New Damage Scenario' })
+  await user.click(screen.getByRole('menuitem', { name: 'Damage scenario' }))
+  return screen.getByRole('dialog', { name: 'New damage scenario' })
 }
 
 describe('create damage scenario', () => {
@@ -24,13 +25,13 @@ describe('create damage scenario', () => {
     const { user, api } = renderApp(`${project}/assets/a-04`)
     const dialog = await openNewDamageScenarioDialog(user)
 
-    expect(within(dialog).getByLabelText('Item')).toHaveDisplayValue('Headlamp system')
+    expect(within(dialog).getByLabelText('Item')).toHaveTextContent('Headlamp system')
     expect(within(dialog).getByRole('button', { name: 'AS-4 Confidentiality' })).toHaveAttribute('aria-pressed', 'true')
     await user.click(within(dialog).getByRole('button', { name: 'AS-4 Integrity' }))
     await user.type(within(dialog).getByLabelText(/Name/), 'Diagnostic key leaked')
     await user.click(within(dialog).getByRole('button', { name: 'Create & open' }))
 
-    expect(await screen.findByRole('heading', { name: 'Diagnostic key leaked, Damage Scenario DS-2' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Diagnostic key leaked, Damage scenario DS-2' })).toBeInTheDocument()
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     const created = (await api.content.children('headlamp', 'i-01')).find((node) => node.id === 'a-04')!.children![0]
     expect(location()).toHaveTextContent(`${project}/damage-scenarios/${created.id}`)
@@ -55,18 +56,18 @@ describe('create damage scenario', () => {
     act(() => loadTree())
 
     expect(await within(dialog).findByRole('button', { name: 'AS-4 Confidentiality' })).toHaveAttribute('aria-pressed', 'true')
-    expect(within(dialog).getByLabelText('Item')).toHaveDisplayValue('Headlamp system')
+    expect(within(dialog).getByLabelText('Item')).toHaveTextContent('Headlamp system')
     await user.type(within(dialog).getByLabelText(/Name/), 'Diagnostic key leaked')
     await user.click(within(dialog).getByRole('button', { name: 'Create & open' }))
-    expect(await screen.findByRole('heading', { name: 'Diagnostic key leaked, Damage Scenario DS-2' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Diagnostic key leaked, Damage scenario DS-2' })).toBeInTheDocument()
   })
 
   it('links further assets with the properties they have', async () => {
     const { user } = renderApp(project)
     const dialog = await openNewDamageScenarioDialog(user)
 
-    await user.click(within(dialog).getByRole('button', { name: 'Add Asset' }))
-    await user.click(screen.getByRole('menuitem', { name: /AS-3 Camera image data/ }))
+    await user.click(within(dialog).getByRole('button', { name: 'Add asset' }))
+    await user.click(screen.getByRole('option', { name: /AS-3 Camera image data/ }))
 
     const properties = within(dialog).getByRole('group', { name: 'AS-3 properties' })
     expect(within(properties).getAllByRole('button', { pressed: true }).map((button) => button.textContent)).toEqual(['I', 'A'])
@@ -78,17 +79,23 @@ describe('create damage scenario', () => {
 
   it('drops the linked assets when another item is chosen', async () => {
     const api = createMockItemApi()
-    await api.items.create('headlamp', { name: 'Rear lights', scope_type: 'ITEM' })
+    const rearLights = await api.items.create('headlamp', { name: 'Rear lights', scope_type: 'ITEM' })
     const { user } = renderApp(`${project}/assets/a-04`, api)
     const dialog = await openNewDamageScenarioDialog(user)
     expect(within(dialog).getByRole('group', { name: 'AS-4 properties' })).toBeInTheDocument()
 
-    await user.selectOptions(within(dialog).getByLabelText('Item'), 'Rear lights')
+    await user.click(within(dialog).getByLabelText('Item'))
+    await user.type(screen.getByRole('combobox', { name: 'Search by name or ID' }), rearLights.display_id.toLowerCase())
+    expect(screen.getAllByRole('option')).toHaveLength(1)
+    await user.click(await screen.findByRole('option', { name: /Rear lights/ }))
     expect(within(dialog).queryByRole('group', { name: 'AS-4 properties' })).not.toBeInTheDocument()
-    expect(within(dialog).getByRole('button', { name: 'Add Asset' })).toBeDisabled()
+    await user.click(within(dialog).getByRole('button', { name: 'Add asset' }))
+    expect(await screen.findByText('No more elements to link for this item.')).toBeVisible()
+    await user.keyboard('{Escape}')
 
     // Assets belong to one item, so going back does not bring the link back either.
-    await user.selectOptions(within(dialog).getByLabelText('Item'), 'Headlamp system')
+    await user.click(within(dialog).getByLabelText('Item'))
+    await user.click(await screen.findByRole('option', { name: /Headlamp system/ }))
     expect(within(dialog).queryByRole('group', { name: 'AS-4 properties' })).not.toBeInTheDocument()
   })
 
@@ -117,8 +124,8 @@ describe('create damage scenario', () => {
     await user.type(within(dialog).getByLabelText(/Name/), 'Manipulated firmware')
     await user.click(within(dialog).getByRole('button', { name: 'Create & open' }))
 
-    expect(await screen.findByRole('heading', { name: 'Manipulated firmware, Damage Scenario DS-2' })).toBeInTheDocument()
-    const unassigned = within(await within(tree()).findByRole('list', { name: 'Damage Scenarios in Headlamp system' }))
+    expect(await screen.findByRole('heading', { name: 'Manipulated firmware, Damage scenario DS-2' })).toBeInTheDocument()
+    const unassigned = within(await within(tree()).findByRole('list', { name: 'Damage scenarios in Headlamp system' }))
     expect(unassigned.getByRole('link', { name: 'DS-2 Manipulated firmware' })).toHaveAttribute('aria-current', 'page')
     expect((await api.content.unassigned('headlamp', 'i-01'))[0]).toMatchObject({ code: 'DS-2' })
   })
@@ -143,10 +150,10 @@ describe('create damage scenario', () => {
     expect(within(dialog).getByLabelText('Item')).toHaveAccessibleDescription('The items are still loading.')
 
     act(() => loadTree())
-    await waitFor(() => expect(within(dialog).getByLabelText('Item')).toHaveDisplayValue('Headlamp system'))
+    await waitFor(() => expect(within(dialog).getByLabelText('Item')).toHaveTextContent('Headlamp system'))
     expect(within(dialog).queryByRole('alert')).not.toBeInTheDocument()
     await user.click(within(dialog).getByRole('button', { name: 'Create & open' }))
-    expect(await screen.findByRole('heading', { name: 'Manipulated firmware, Damage Scenario DS-2' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Manipulated firmware, Damage scenario DS-2' })).toBeInTheDocument()
   })
 
   it('asks for an item first in a project without items', async () => {
@@ -188,7 +195,28 @@ describe('create damage scenario', () => {
     act(() => loadAssets())
     await within(dialog).findByRole('button', { name: 'AS-2 Integrity' })
     await user.click(within(dialog).getByRole('button', { name: 'Create & open' }))
-    expect(await screen.findByRole('heading', { name: 'Manipulated firmware, Damage Scenario DS-2' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Manipulated firmware, Damage scenario DS-2' })).toBeInTheDocument()
+  })
+
+  it('keeps a requested asset link until the list can resolve it', async () => {
+    const api = createMockItemApi()
+    const assets = api.content.assets
+    api.content.assets = async (...args) => (await assets(...args)).filter(({ id }) => id !== 'a-02')
+    const { user } = renderApp(`${project}/assets/a-02`, api)
+    const dialog = await openNewDamageScenarioDialog(user)
+    const name = 'Manipulated firmware'
+
+    await user.type(within(dialog).getByLabelText(/Name/), name)
+    await user.click(within(dialog).getByRole('button', { name: 'Create & open' }))
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('Some selected assets are unavailable.')
+    expect(await api.content.damageScenarios('headlamp', 'i-01')).not.toContainEqual(expect.objectContaining({ name }))
+
+    api.content.assets = assets
+    await user.click(within(dialog).getByRole('button', { name: 'Retry' }))
+    await within(dialog).findByRole('button', { name: 'AS-2 Integrity' })
+    await user.click(within(dialog).getByRole('button', { name: 'Create & open' }))
+    expect(await screen.findByRole('heading', { name: `${name}, Damage scenario DS-2` })).toBeInTheDocument()
+    expect((await api.content.assets('headlamp', 'i-01')).find(({ id }) => id === 'a-02')).toMatchObject({ damageScenarios: 1 })
   })
 
   it('keeps the dialog open with "Create & add another"', async () => {
@@ -232,8 +260,8 @@ describe('damage scenario page', () => {
   it('shows the type label with the prefixed ID above the title', async () => {
     renderApp(page)
 
-    const heading = await screen.findByRole('heading', { name: 'Headlamp turns off while driving at night, Damage Scenario DS-1' })
-    expect(screen.getByText('Damage Scenario DS-1')).toBeInTheDocument()
+    const heading = await screen.findByRole('heading', { name: 'Headlamp turns off while driving at night, Damage scenario DS-1' })
+    expect(screen.getByText('Damage scenario DS-1')).toBeInTheDocument()
     expect(heading.parentElement).toHaveTextContent('DS-1')
   })
 
@@ -246,14 +274,14 @@ describe('damage scenario page', () => {
     })
     const { user } = renderApp(page, api)
 
-    await screen.findByRole('heading', { name: 'Headlamp turns off while driving at night, Damage Scenario DS-1' })
-    expect(screen.getByText('Damage Scenario DS-1')).toBeInTheDocument()
+    await screen.findByRole('heading', { name: 'Headlamp turns off while driving at night, Damage scenario DS-1' })
+    expect(screen.getByText('Damage scenario DS-1')).toBeInTheDocument()
     await user.click(await within(tree()).findByRole('link', { name: 'DS-2 Diagnostic key leaked' }))
 
     expect(location()).toHaveTextContent(`${project}/damage-scenarios/${second.id}`)
-    await screen.findByRole('heading', { name: 'Diagnostic key leaked, Damage Scenario DS-2' })
-    expect(screen.getByText('Damage Scenario DS-2')).toBeInTheDocument()
-    expect(screen.queryByText('Damage Scenario DS-1')).not.toBeInTheDocument()
+    await screen.findByRole('heading', { name: 'Diagnostic key leaked, Damage scenario DS-2' })
+    expect(screen.getByText('Damage scenario DS-2')).toBeInTheDocument()
+    expect(screen.queryByText('Damage scenario DS-1')).not.toBeInTheDocument()
   })
 
   it('falls back to the tree code when the API returns an empty code', async () => {
@@ -262,8 +290,8 @@ describe('damage scenario page', () => {
     api.damageScenarios.get = async (...args) => ({ ...(await get(...args)), code: '' })
     renderApp(page, api)
 
-    await screen.findByRole('heading', { name: 'Headlamp turns off while driving at night, Damage Scenario DS-1' })
-    expect(screen.getByText('Damage Scenario DS-1')).toBeInTheDocument()
+    await screen.findByRole('heading', { name: 'Headlamp turns off while driving at night, Damage scenario DS-1' })
+    expect(screen.getByText('Damage scenario DS-1')).toBeInTheDocument()
   })
 
   it('shows a not-found state for unknown damage scenarios', async () => {
@@ -271,23 +299,23 @@ describe('damage scenario page', () => {
 
     expect(await screen.findByRole('heading', { name: 'Damage scenario not found' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Back to project' })).toHaveAttribute('href', project)
-    expect(screen.queryByRole('navigation', { name: 'Damage Scenario tabs' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('navigation', { name: 'Damage scenario tabs' })).not.toBeInTheDocument()
   })
 
   it('keeps the damage scenario page when a refetch of the loaded damage scenario fails', async () => {
     const api = createMockItemApi()
     const { user } = renderApp(page, api)
 
-    const harm = await screen.findByLabelText('Harm To Road User')
+    const harm = await screen.findByLabelText('Harm to road user')
     await user.type(harm, ' Glare.')
     // The save invalidates the damage scenario; its refetch fails, but the loaded data is still valid.
     api.damageScenarios.get = () => Promise.reject(new Error('network'))
     await user.click(screen.getByRole('button', { name: 'Save' }))
 
-    expect(await screen.findByText('Saved.')).toBeInTheDocument()
+    expect((await notifications().findAllByText(/^(Damage scenario .+|Impact ratings) saved$/)).at(-1)).toBeInTheDocument()
     expect(await screen.findByRole('alert')).toHaveTextContent('could not be refreshed')
-    expect(screen.getByRole('heading', { name: 'Headlamp turns off while driving at night, Damage Scenario DS-1' })).toBeInTheDocument()
-    expect(screen.getByLabelText('Harm To Road User')).toHaveDisplayValue(/ Glare\.$/)
+    expect(screen.getByRole('heading', { name: 'Headlamp turns off while driving at night, Damage scenario DS-1' })).toBeInTheDocument()
+    expect(screen.getByLabelText('Harm to road user')).toHaveDisplayValue(/ Glare\.$/)
   })
 
   it('shows the number of relations in the tab', async () => {
@@ -303,17 +331,17 @@ describe('damage scenario definition', () => {
 
     const name = await screen.findByLabelText(/Name/)
     expect(name).toHaveValue('Headlamp turns off while driving at night')
-    expect(screen.getByLabelText('Relation To Item Functionality')).toHaveDisplayValue(/low beam/)
-    expect(screen.getByLabelText('Harm To Road User')).toHaveDisplayValue(/collision/)
-    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
+    expect(screen.getByLabelText('Relation to item functionality')).toHaveDisplayValue(/low beam/)
+    expect(screen.getByLabelText('Harm to road user')).toHaveDisplayValue(/collision/)
+    expect(screen.getByRole('button', { name: 'Saved' })).toBeDisabled()
 
     await user.clear(name)
     await user.type(name, '  Low beam fails at night ')
-    await user.clear(screen.getByLabelText('Harm To Road User'))
+    await user.clear(screen.getByLabelText('Harm to road user'))
     await user.click(screen.getByRole('button', { name: 'Save' }))
 
-    expect(await screen.findByText('Saved.')).toBeInTheDocument()
-    expect(await screen.findByRole('heading', { name: 'Low beam fails at night, Damage Scenario DS-1' })).toBeInTheDocument()
+    expect((await notifications().findAllByText(/^(Damage scenario .+|Impact ratings) saved$/)).at(-1)).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Low beam fails at night, Damage scenario DS-1' })).toBeInTheDocument()
     expect(within(tree()).getByRole('link', { name: 'DS-1 Low beam fails at night' })).toBeInTheDocument()
     expect(await api.damageScenarios.get('headlamp', 'ds-01')).toMatchObject({
       title: 'Low beam fails at night',
@@ -336,11 +364,11 @@ describe('damage scenario definition', () => {
     api.damageScenarios.update = () => Promise.reject(new Error('network'))
     const { user } = renderApp(page, api)
 
-    await user.type(await screen.findByLabelText('Harm To Road User'), ' Glare.')
+    await user.type(await screen.findByLabelText('Harm to road user'), ' Glare.')
     await user.click(screen.getByRole('button', { name: 'Save' }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent('could not be saved')
-    expect(screen.getByLabelText('Harm To Road User')).toHaveDisplayValue(/Glare\.$/)
+    expect(screen.getByLabelText('Harm to road user')).toHaveDisplayValue(/Glare\.$/)
   })
 
   it('keeps Save disabled while saving and keeps the edits made meanwhile', async () => {
@@ -353,7 +381,7 @@ describe('damage scenario definition', () => {
     await user.click(screen.getByRole('button', { name: 'Save' }))
 
     await user.type(name, '3')
-    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Saving…' })).toBeDisabled()
     await act(() => update.release())
 
     expect(name).toHaveDisplayValue('Headlamp turns off while driving at night 23')
@@ -373,7 +401,7 @@ describe('damage scenario impact', () => {
     await user.click(screen.getByRole('button', { name: 'Save' }))
 
     await user.click(radio('Operational', 'Severe'))
-    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Saving…' })).toBeDisabled()
     await act(() => update.release())
 
     expect(radio('Operational', 'Severe')).toBeChecked()
@@ -404,7 +432,7 @@ describe('damage scenario impact', () => {
     expect(screen.getByRole('button', { name: 'Clear Operational' })).toBeDisabled()
     await user.click(screen.getByRole('button', { name: 'Save' }))
 
-    expect(await screen.findByText('Saved.')).toBeInTheDocument()
+    expect((await notifications().findAllByText(/^(Damage scenario .+|Impact ratings) saved$/)).at(-1)).toBeInTheDocument()
     const ratings = await api.damageScenarios.impactRatings('headlamp', 'ds-01')
     expect(ratings.find((r) => r.impact_category === 'OPERATIONAL')).toMatchObject({
       rating_value: null,
@@ -448,8 +476,8 @@ describe('damage scenario impact', () => {
     await user.click(radio('Operational', 'Omitted'))
     await user.click(screen.getByRole('button', { name: 'Save' }))
 
-    expect(await screen.findByText('Saved.')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
+    expect((await notifications().findAllByText(/^(Damage scenario .+|Impact ratings) saved$/)).at(-1)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Saved' })).toBeDisabled()
     const ratings = await api.damageScenarios.impactRatings('headlamp', 'ds-01')
     expect(ratings.find((r) => r.impact_category === 'FINANCIAL')).toMatchObject({
       rating_value: 'MAJOR',
@@ -473,7 +501,7 @@ describe('damage scenario impact', () => {
     await user.type(screen.getByRole('textbox', { name: 'Operational rationale' }), '   ')
     await user.click(screen.getByRole('button', { name: 'Save' }))
 
-    expect(await screen.findByText('Saved.')).toBeInTheDocument()
+    expect((await notifications().findAllByText(/^(Damage scenario .+|Impact ratings) saved$/)).at(-1)).toBeInTheDocument()
     const ratings = await api.damageScenarios.impactRatings('headlamp', 'ds-01')
     expect(ratings.find((r) => r.impact_category === 'FINANCIAL')?.omission_or_rating_rationale).toBe('Recall of the vehicle series')
     expect(ratings.find((r) => r.impact_category === 'OPERATIONAL')?.omission_or_rating_rationale).toBeNull()
@@ -487,13 +515,14 @@ describe('damage scenario impact', () => {
     await user.click(screen.getByRole('button', { name: 'Save' }))
 
     const rationale = screen.getByRole('textbox', { name: 'Financial rationale' })
+    expect(rationale).toBeRequired()
     expect(rationale).toHaveAccessibleDescription('A rationale is required to omit Financial.')
     expect(await api.damageScenarios.impactRatings('headlamp', 'ds-01')).toHaveLength(3)
 
     await user.type(rationale, 'Covered by the safety rating')
     await user.click(screen.getByRole('button', { name: 'Save' }))
 
-    expect(await screen.findByText('Saved.')).toBeInTheDocument()
+    expect((await notifications().findAllByText(/^(Damage scenario .+|Impact ratings) saved$/)).at(-1)).toBeInTheDocument()
   })
 
   it('omits a category only in favour of a rated one', async () => {
@@ -523,7 +552,7 @@ describe('damage scenario impact', () => {
     await user.click(radio('Financial', 'Negligible'))
     await user.click(screen.getByRole('button', { name: 'Save' }))
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('could not be saved')
+    expect(await screen.findByRole('alert')).toHaveTextContent('Stored ratings are reloaded; your draft is kept.')
     expect(radio('Financial', 'Negligible')).toBeChecked()
   })
 

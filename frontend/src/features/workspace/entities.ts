@@ -27,6 +27,15 @@ export function entityTitle({ code, name }: Pick<TreeNode, 'code' | 'name'>) {
   return code ? `${formatEntityId(code)} ${name}` : name
 }
 
+export function filterEntities<T extends Pick<TreeNode, 'code' | 'name'>>(options: T[], query: string): T[] {
+  const terms = query.toLowerCase().trim().split(/\s+/).filter(Boolean)
+  if (!terms.length) return options
+  return options.filter((option) => {
+    const title = entityTitle(option).toLowerCase()
+    return terms.every((term) => title.includes(term))
+  })
+}
+
 /** Display IDs retain their agreed type prefix and have no padding. */
 export function formatEntityId(code: string): string
 export function formatEntityId(code: string | undefined): string | undefined
@@ -64,4 +73,44 @@ export function findNodePath(type: EntityType, id: string, nodes: TreeNode[]): T
     if (path) return [node, ...path]
   }
   return undefined
+}
+
+/** Every occurrence, because an analysis element can have several parents. */
+export function findNodePaths(type: EntityType, id: string, nodes: readonly TreeNode[]): TreeNode[][] {
+  return nodes.flatMap((node) => {
+    if (node.type === type && node.id === id) return [[node]]
+    return findNodePaths(type, id, nodesBelow(node)).map((path) => [node, ...path])
+  })
+}
+
+/** Names and display codes may change; a path is identified by its types and technical IDs. */
+export function hierarchyPathKey(path: readonly TreeNode[]): string {
+  return JSON.stringify(path.map(({ type, id }) => [type, id]))
+}
+
+export function selectedHierarchyPath(paths: TreeNode[][], search: string): TreeNode[] | undefined {
+  const selected = new URLSearchParams(search).get('hierarchy')
+  return paths.find((path) => hierarchyPathKey(path) === selected) ?? paths[0]
+}
+
+/** Keep unrelated query parameters and only carry a hierarchy when a choice was needed. */
+export function hierarchySearch(search: string, path: readonly TreeNode[], shared = false): string {
+  const params = new URLSearchParams(search)
+  if (shared || params.has('hierarchy')) params.set('hierarchy', hierarchyPathKey(path))
+  return params.size ? `?${params}` : ''
+}
+
+/** Count occurrences in one traversal, including unassigned elements, rather than searching from every row. */
+export function sharedNodeKeys(nodes: readonly TreeNode[]): ReadonlySet<string> {
+  const seen = new Set<string>()
+  const shared = new Set<string>()
+  const pending = [...nodes]
+  while (pending.length) {
+    const node = pending.pop()!
+    const key = `${node.type}/${node.id}`
+    if (seen.has(key)) shared.add(key)
+    else seen.add(key)
+    for (const child of nodesBelow(node)) pending.push(child)
+  }
+  return shared
 }

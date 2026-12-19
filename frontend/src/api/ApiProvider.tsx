@@ -1,9 +1,8 @@
 import { createContext, useContext, useMemo, type ReactNode } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { createApiClient, type ApiClient } from './client'
 import { createItemApi } from './items'
-import { createMockItemApi } from './mocks/mockItemApi'
-import { createExampleProjectApi } from './mocks/mockProjectApi'
-import { createMockProjectExtras } from './mocks/mockProjectExtras'
+import { createSearchApi } from './search'
 import { createProjectApi } from './projects'
 import type { AssetService } from './services/assets'
 import type { AttackPathService } from './services/attackPaths'
@@ -15,8 +14,7 @@ import type { ThreatScenarioService } from './services/threatScenarios'
 import { useAuth } from '@/auth/useAuth'
 
 /**
- * Everything the app reads from the backend. `client`, `projects` and `items` talk to the real backend, with
- * the example project and everything below the items still mocked. Tests pass mocks through `api`.
+ * App services for the backend. Tests can pass fixture services through `api`.
  */
 export interface Api {
   client: ApiClient
@@ -32,7 +30,6 @@ export interface Api {
 
 const ApiContext = createContext<Api | null>(null)
 
-
 export function ApiProvider({
   api,
   children,
@@ -40,32 +37,27 @@ export function ApiProvider({
   api?: Partial<Api>
   children: ReactNode
 }) {
-  const { accessToken, signOut } = useAuth()
-  // Created once, so the mocked parts of the projects survive a new token (and with it a new client).
-  const projectMocks = useMemo(
-    () => ({ extras: createMockProjectExtras(), example: createExampleProjectApi() }),
-    [],
-  )
-  // Created once, so edits in the item mocks survive a new token (and with it a new project service).
-  const defaultMocks = useMemo(() => createMockItemApi(), [])
-
+  const { getAccessToken, recoverSession } = useAuth()
+  const queryClient = useQueryClient()
   const client = useMemo(
     () =>
       api?.client ??
       createApiClient({
-        getToken: () => accessToken,
-        onUnauthorized: () => {
-          void signOut({ localOnly: true })
+        // The token at request time, renewed first if needed: requests must not send a replaced or expired one.
+        getToken: getAccessToken,
+        // An expired token, or one another tab has replaced, is renewed first; the failed queries then load again.
+        onUnauthorized: (rejectedToken) => {
+          void recoverSession(rejectedToken).then((recovered) => {
+            // Several requests may fail with the same token; queries already loading again are not restarted.
+            if (recovered) void queryClient.invalidateQueries(undefined, { cancelRefetch: false })
+          })
         },
       }),
-    [accessToken, api?.client, signOut],
+    [api?.client, getAccessToken, queryClient, recoverSession],
   )
-  const defaultProjects = useMemo(() => createProjectApi(client, projectMocks), [client, projectMocks])
-  const defaultItems = useMemo(() => createItemApi(client, defaultMocks), [client, defaultMocks])
-
-  const projects = api?.projects ?? defaultProjects
-  // The mock search reads the user's projects, so it uses the current project service.
-  const search = useMemo(() => api?.search ?? defaultMocks.searchWith(projects), [api?.search, defaultMocks, projects])
+  const projects = useMemo(() => api?.projects ?? createProjectApi(client), [api?.projects, client])
+  const defaultItems = useMemo(() => createItemApi(client, queryClient), [client, queryClient])
+  const search = useMemo(() => api?.search ?? createSearchApi(client), [api?.search, client])
 
   const value = useMemo<Api>(
     () => ({

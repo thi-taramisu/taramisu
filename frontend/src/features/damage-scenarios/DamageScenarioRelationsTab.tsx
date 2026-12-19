@@ -1,6 +1,6 @@
+import { useRelationFeedback } from '../relations/useRelationFeedback'
 import { useTranslation } from 'react-i18next'
 import { useParams } from 'react-router-dom'
-import { exampleProject } from '../../api/mocks/data/headlamp'
 import type { DamageScenario } from '../../api/models/damageScenario'
 import {
   useDamageScenario,
@@ -29,6 +29,7 @@ export function DamageScenarioRelationsTab() {
 
 function Relations({ projectId, scenario }: { projectId: string; scenario: DamageScenario }) {
   const { t } = useTranslation()
+  const feedback = useRelationFeedback()
   const relations = useDamageScenarioRelations(projectId, scenario.id)
   // Links stay within the item that owns the damage scenario.
   const itemAssets = useItemAssets(projectId, scenario.item_definition_id)
@@ -55,19 +56,18 @@ function Relations({ projectId, scenario }: { projectId: string; scenario: Damag
         direction="up"
         title={t('ui:relationAssetsTitle')}
         pluralLabel={t('ui:relationAssetsPlural')}
-        elementLabel={t('entities.assets')}
+        elementLabel={t('entitiesInline.assets')}
         candidates={assetCandidates.map((asset) => ({ ...asset, details: <CiaProperties properties={asset.properties} /> }))}
         removeEffect={t('ui:removeLinkWithTargets')}
         pending={saving}
         candidatesLoading={itemAssets.isPending}
         candidatesError={itemAssets.isLoadingError ? t('ui:loadItemAssetsError') : undefined}
-        error={assetLink.isError ? t('ui:saveRelationError') : undefined}
         // New links start with all properties of the asset, as in the create dialog; they are refined in the table.
         onAdd={(assetId) => {
-          const properties = assetCandidates.find((asset) => asset.id === assetId)?.properties ?? []
-          assetLink.mutate({ assetId, properties })
+          const asset = assetCandidates.find((entry) => entry.id === assetId)
+          if (asset) assetLink.mutate({ assetId, properties: asset.properties }, feedback('linked', asset))
         }}
-        onRemove={(assetId) => assetLink.mutate({ assetId, properties: [] })}
+        onRemove={(assetId) => assetLink.mutate({ assetId, properties: [] }, feedback('unlinked', assets.find((entry) => entry.id === assetId)))}
         rows={assets.map((asset) => ({
           id: asset.id,
           code: formatEntityId(asset.code),
@@ -80,7 +80,7 @@ function Relations({ projectId, scenario }: { projectId: string; scenario: Damag
               showUnavailable
               pending={saving}
               disabled={!canEdit}
-              onChange={(properties) => assetLink.mutate({ assetId: asset.id, properties })}
+              onChange={(properties) => assetLink.mutate({ assetId: asset.id, properties }, feedback('propertiesUpdated', asset))}
             />
           ),
         }))}
@@ -91,19 +91,18 @@ function Relations({ projectId, scenario }: { projectId: string; scenario: Damag
         direction="down"
         title={t('ui:relationThreatsTitle')}
         pluralLabel={t('ui:relationThreatsPlural')}
-        elementLabel={t('entities.threat-scenarios')}
+        elementLabel={t('entitiesInline.threat-scenarios')}
         candidates={threatCandidates}
         removeEffect={t('ui:removeLinkWithTargets')}
         pending={saving}
         candidatesLoading={itemThreats.isPending}
         candidatesError={itemThreats.isLoadingError ? t('ui:loadItemThreatsError') : undefined}
-        error={threatLink.isError ? t('ui:saveRelationError') : undefined}
-        onAdd={(id) => threatLink.mutate({ id, linked: true })}
-        onRemove={(id) => threatLink.mutate({ id, linked: false })}
+        onAdd={(id) => threatLink.mutate({ id, linked: true }, feedback('linked', threatCandidates.find((entry) => entry.id === id)))}
+        onRemove={(id) => threatLink.mutate({ id, linked: false }, feedback('unlinked', threats.find((entry) => entry.id === id)))}
         rows={threats}
         // Opened on this damage scenario's page, the dialog starts linked to it.
         renderCreateDialog={(dialog) => (
-          <CreateThreatScenarioDialog {...dialog} projectId={projectId} projectName={exampleProject.name} lockedItemId={scenario.item_definition_id} />
+          <CreateThreatScenarioDialog {...dialog} projectId={projectId} lockedItemId={scenario.item_definition_id} />
         )}
       />
       <p className="text-xs text-muted-foreground">

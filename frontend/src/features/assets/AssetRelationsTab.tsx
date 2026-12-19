@@ -1,7 +1,9 @@
+import { useRelationFeedback } from '../relations/useRelationFeedback'
 import { useTranslation } from 'react-i18next'
 import { useParams } from 'react-router-dom'
 import type { Asset, AssetRelations } from '../../api/models/asset'
 import { useAsset, useAssetRelations, useItemDamageScenarios, useSetAssetDamageLink } from '../../api/queries/items'
+import { CreateDamageScenarioDialog } from '../damage-scenarios/CreateDamageScenarioDialog'
 import { CiaProperties } from '../items/RiskBadge'
 import { ReadOnlyRelationSection } from '../relations/ReadOnlyRelationSection'
 import { RelationSection } from '../relations/RelationSection'
@@ -20,6 +22,7 @@ export function AssetRelationsTab() {
 
 function Relations({ projectId, asset }: { projectId: string; asset: Asset }) {
   const { t } = useTranslation()
+  const feedback = useRelationFeedback()
   const relations = useAssetRelations(projectId, asset.id)
   // Links stay within the item that owns the asset.
   const itemDamageScenarios = useItemDamageScenarios(projectId, asset.item_definition_id)
@@ -42,7 +45,7 @@ function Relations({ projectId, asset }: { projectId: string; asset: Asset }) {
         direction="down"
         title={t('ui:relationDamageTitle')}
         pluralLabel={t('ui:relationDamagePlural')}
-        elementLabel={t('entities.damage-scenarios')}
+        elementLabel={t('entitiesInline.damage-scenarios')}
         removeEffect={t('ui:removeLinkWithTargets')}
         // A link needs at least one property, so an asset without any cannot be linked [RQ-15-02].
         candidates={properties.length > 0 ? candidates : []}
@@ -55,10 +58,12 @@ function Relations({ projectId, asset }: { projectId: string; asset: Asset }) {
               ? t('ui:damageScenariosLoadError')
               : undefined
         }
-        error={damageLink.isError ? t('ui:saveRelationError') : undefined}
         // New links start with all properties of the asset, as in the create dialog; they are refined in the list.
-        onAdd={(damageScenarioId) => damageLink.mutate({ damageScenarioId, properties })}
-        onRemove={(damageScenarioId) => damageLink.mutate({ damageScenarioId, properties: [] })}
+        onAdd={(damageScenarioId) => damageLink.mutate({ damageScenarioId, properties }, feedback('linked', candidates.find((entry) => entry.id === damageScenarioId)))}
+        onRemove={(damageScenarioId) => damageLink.mutate({ damageScenarioId, properties: [] }, feedback('unlinked', damageScenarios.find((entry) => entry.id === damageScenarioId)))}
+        renderCreateDialog={properties.length > 0 ? (dialog) => (
+          <CreateDamageScenarioDialog {...dialog} projectId={projectId} sourceAsset={asset} />
+        ) : undefined}
         rows={damageScenarios.map((ds) => ({
           id: ds.id,
           code: ds.code,
@@ -70,7 +75,7 @@ function Relations({ projectId, asset }: { projectId: string; asset: Asset }) {
               requireOne
               showUnavailable
               pending={damageLink.isPending}
-              onChange={(next) => damageLink.mutate({ damageScenarioId: ds.id, properties: next })}
+              onChange={(next) => damageLink.mutate({ damageScenarioId: ds.id, properties: next }, feedback('propertiesUpdated', ds))}
             />
           ),
         }))}

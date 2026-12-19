@@ -1,16 +1,20 @@
+import { showToast } from '@/components/toast/showToast'
 import { useTranslation } from 'react-i18next'
 import { useId, useState, type FormEvent } from 'react'
 import { useParams } from 'react-router-dom'
-import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
+import { Label, RequiredFieldsHint } from '@/components/ui/label'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { cn } from '@/lib/utils'
 import type { AnalysisApproach, AttackPath, AttackStep } from '../../api/models/attackPath'
 import { useAttackPath, useUpdateAttackPath } from '../../api/queries/items'
 import { useProjectAccess } from '../../api/queries/projects'
+import { isVersionConflict } from './writeErrors'
 import { AttackStepsField, type StepDraft } from './AttackStepsField'
+import { entityPath } from '../workspace/entities'
+import { WorkspaceFormActions } from '../workspace/WorkspaceFormActions'
+import { WorkspaceFormSection } from '../workspace/WorkspaceFormSection'
 
 const APPROACHES: { value: AnalysisApproach; label: string }[] = [
   { value: 'TOP_DOWN', label: 'ui:topDown' },
@@ -54,13 +58,13 @@ function DefinitionForm({ projectId, path }: { projectId: string; path: AttackPa
   // Last saved state; kept here so a failed refetch cannot make the form dirty again.
   const [saved, setSaved] = useState(path)
   const [titleError, setTitleError] = useState<string>()
-  const update = useUpdateAttackPath(projectId, path.id)
-  const { canEdit } = useProjectAccess(projectId)
+  const update = useUpdateAttackPath(projectId, path.id, saved.version)
+  const { canEdit, archived } = useProjectAccess(projectId)
   const dirty =
     values.title.trim() !== saved.title ||
     (values.analysis_approach || null) !== saved.analysis_approach ||
     values.is_partial_early_stage !== saved.is_partial_early_stage ||
-    JSON.stringify(toSteps(steps)) !== JSON.stringify(saved.attack_steps_and_weaknesses ?? [])
+    (!saved.unsupported_steps && JSON.stringify(toSteps(steps)) !== JSON.stringify(saved.attack_steps_and_weaknesses ?? []))
 
   function change(next: Partial<FormValues>) {
     setValues((prev) => ({ ...prev, ...next }))
@@ -71,6 +75,7 @@ function DefinitionForm({ projectId, path }: { projectId: string; path: AttackPa
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (!canEdit || !dirty || update.isPending) return
     const title = values.title.trim()
     if (!title) {
       setTitleError('ui:nameRequired')
@@ -81,11 +86,13 @@ function DefinitionForm({ projectId, path }: { projectId: string; path: AttackPa
         title,
         analysis_approach: values.analysis_approach || null,
         is_partial_early_stage: values.is_partial_early_stage,
-        attack_steps_and_weaknesses: toSteps(steps),
+        // Steps in an unsupported format are left as they are.
+        ...(!saved.unsupported_steps && { attack_steps_and_weaknesses: toSteps(steps) }),
       },
       {
         // Takes over the saved values only where nothing was edited while saving.
         onSuccess: (updated) => {
+          showToast({ tone: 'success', title: t('feedback.attackSaved', { name: updated.title }) })
           setValues((current) => (current === values ? toValues(updated) : current))
           setSteps((current) => (current === steps ? toDrafts(updated.attack_steps_and_weaknesses) : current))
           setSaved(updated)
@@ -94,67 +101,73 @@ function DefinitionForm({ projectId, path }: { projectId: string; path: AttackPa
     )
   }
 
+  const partialCheckbox = (
+    <Label className="font-normal">
+      <Checkbox checked={values.is_partial_early_stage} onCheckedChange={(checked) => change({ is_partial_early_stage: checked === true })} />{t('ui:partialAttackPath')}</Label>
+  )
+
   return (
-    <form onSubmit={handleSubmit} noValidate className="grid max-w-3xl gap-4">
-      {/* Read-only projects show the fields and steps disabled and no Save. */}
+    <form id={id} onSubmit={handleSubmit} noValidate className="@container grid max-w-4xl gap-4">
       <fieldset disabled={!canEdit} className="contents">
-        <p className="text-xs text-muted-foreground">{t('ui:requiredFields')}</p>
-        <div className="grid gap-2">
-          <Label htmlFor={`${id}-title`}>{t('ui:requiredName')}</Label>
-          <Input
-            id={`${id}-title`}
-            value={values.title}
-            required
-            onChange={(event) => change({ title: event.target.value })}
-            aria-invalid={Boolean(titleError)}
-            aria-describedby={titleError ? `${id}-title-error` : undefined}
+        <RequiredFieldsHint />
+        <WorkspaceFormSection title={t('navigation.details')} className="@lg:grid-cols-2">
+          <div className="grid min-w-0 content-start gap-2">
+            <Label htmlFor={`${id}-title`} required>{t('ui:name')}</Label>
+            <Input
+              id={`${id}-title`}
+              value={values.title}
+              required
+              onChange={(event) => change({ title: event.target.value })}
+              aria-invalid={Boolean(titleError)}
+              aria-describedby={titleError ? `${id}-title-error` : undefined}
+            />
+            {titleError && (
+              <p id={`${id}-title-error`} role="alert" className="text-sm text-destructive">
+                {t(titleError)}
+              </p>
+            )}
+          </div>
+          <div className="grid min-w-0 content-start gap-2">
+            <Label htmlFor={`${id}-approach`}>{t('ui:analysisApproach')}</Label>
+            <NativeSelect
+              id={`${id}-approach`}
+              value={values.analysis_approach}
+              onChange={(event) => change({ analysis_approach: event.target.value as FormValues['analysis_approach'] })}
+              className={cn('w-full', !values.analysis_approach && 'text-muted-foreground')}
+            >
+              <NativeSelectOption value="">{t('ui:select')}</NativeSelectOption>
+              {APPROACHES.map((approach) => (
+                <NativeSelectOption key={approach.value} value={approach.value}>
+                  {t(approach.label)}
+                </NativeSelectOption>
+              ))}
+            </NativeSelect>
+          </div>
+        </WorkspaceFormSection>
+        {saved.unsupported_steps ? (
+          <div className="grid gap-2">
+            {partialCheckbox}
+            <p role="note" className="text-sm text-muted-foreground">{t('ui:attackPathApi.unsupportedSteps')}</p>
+          </div>
+        ) : (
+          <AttackStepsField
+            actions={partialCheckbox}
+            steps={steps}
+            onChange={(next) => {
+              setSteps(next)
+              if (!update.isPending) update.reset()
+            }}
           />
-          {titleError && (
-            <p id={`${id}-title-error`} role="alert" className="text-sm text-destructive">
-              {t(titleError)}
-            </p>
-          )}
-        </div>
-        <div className="grid gap-2">
-          <Label htmlFor={`${id}-approach`}>{t('ui:analysisApproach')}</Label>
-          <NativeSelect
-            id={`${id}-approach`}
-            value={values.analysis_approach}
-            onChange={(event) => change({ analysis_approach: event.target.value as FormValues['analysis_approach'] })}
-            className={cn('w-full', !values.analysis_approach && 'text-muted-foreground')}
-          >
-            <NativeSelectOption value="">{t('ui:select')}</NativeSelectOption>
-            {APPROACHES.map((approach) => (
-              <NativeSelectOption key={approach.value} value={approach.value}>
-                {t(approach.label)}
-              </NativeSelectOption>
-            ))}
-          </NativeSelect>
-        </div>
-        <hr className="border-border" />
-        <AttackStepsField
-          actions={
-            <Label className="font-normal">
-              <Checkbox checked={values.is_partial_early_stage} onCheckedChange={(checked) => change({ is_partial_early_stage: checked === true })} />{t('ui:partialAttackPath')}</Label>
-          }
-          steps={steps}
-          onChange={(next) => {
-            setSteps(next)
-            if (!update.isPending) update.reset()
-          }}
-        />
+        )}
       </fieldset>
-      {canEdit && (
-        <div className="flex items-center gap-3">
-          <Button type="submit" disabled={!dirty || update.isPending}>{t('ui:save')}</Button>
-          <output aria-live="polite" className="text-sm text-muted-foreground">
-            {update.isSuccess && !dirty && t('ui:saved')}
-          </output>
-          {update.isError && (
-            <p role="alert" className="text-sm text-destructive">{t('ui:theAttackPathCouldNotBeSavedPleaseTryAgain')}</p>
-          )}
-        </div>
-      )}
+      <WorkspaceFormActions
+        formId={id}
+        access={{ canEdit, archived }}
+        dirty={dirty}
+        saving={update.isPending}
+        next={{ path: `${entityPath(projectId, 'attack-paths', path.id)}/rating`, label: t('navigation.tabs.rating') }}
+        saveError={update.isError ? t(isVersionConflict(update.error) ? 'ui:attackPathApi.conflict' : 'ui:theAttackPathCouldNotBeSavedPleaseTryAgain') : undefined}
+      />
     </form>
   )
 }

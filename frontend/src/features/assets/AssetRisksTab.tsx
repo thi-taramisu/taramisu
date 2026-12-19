@@ -1,3 +1,4 @@
+import { TableSkeleton } from '@/components/loading/ContentSkeletons'
 import { useTranslation } from 'react-i18next'
 import { Link, useParams } from 'react-router-dom'
 import { Badge } from '@/components/ui/badge'
@@ -22,7 +23,7 @@ export function AssetRisksTab() {
     return relations.isError ? (
       <p role="alert" className="text-sm text-destructive">{t('ui:assetPage.risksLoadError')}</p>
     ) : (
-      <output className="text-sm text-muted-foreground">{t('ui:loadingRisks')}</output>
+      <TableSkeleton label={t('ui:loadingRisks')} />
     )
   }
   if (relations.data.damageScenarios.length === 0) {

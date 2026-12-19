@@ -1,6 +1,6 @@
 import { screen, within } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
-import { createMockItemApi } from '../../api/mocks/mockItemApi'
+import { describe, expect, it, vi } from 'vitest'
+import { createMockItemApi } from '@/test/mocks/mockItemApi'
 import { renderApp } from '../../test/renderApp'
 import { findSimilarAsset } from './similarAsset'
 
@@ -10,7 +10,7 @@ const tree = () => screen.getByRole('navigation', { name: 'Project elements' })
 async function openNewAssetDialog(user: ReturnType<typeof renderApp>['user']) {
   await user.click(await within(tree()).findByRole('button', { name: 'New' }))
   await user.click(screen.getByRole('menuitem', { name: 'Asset' }))
-  return screen.findByRole('dialog', { name: 'New Asset' })
+  return screen.findByRole('dialog', { name: 'New asset' })
 }
 
 describe('create asset', () => {
@@ -18,7 +18,7 @@ describe('create asset', () => {
     const { user, api } = renderApp(project)
     const dialog = await openNewAssetDialog(user)
 
-    expect(await within(dialog).findByLabelText('Item')).toHaveDisplayValue('Headlamp system')
+    expect(await within(dialog).findByLabelText('Item')).toHaveTextContent('Headlamp system')
     await user.type(within(dialog).getByLabelText(/Name/), '  Low beam relay  ')
     await user.click(within(dialog).getByRole('button', { name: 'Create & open' }))
 
@@ -30,6 +30,26 @@ describe('create asset', () => {
     const created = (await api.content.assets('headlamp', 'i-01')).at(-1)!
     expect(created).toMatchObject({ code: 'AS-5', name: 'Low beam relay', component: '', properties: [] })
     expect(await api.assets.get('headlamp', created.id)).toMatchObject({ description: null, identification_source: null, properties: [] })
+  })
+
+  it('shows the asset in the tree when creating one of its properties failed', async () => {
+    const api = createMockItemApi()
+    const addAsset = api.content.addAsset
+    // As the real service: the asset is created, then creating a property fails.
+    api.content.addAsset = async (projectId, itemId, asset) => {
+      await addAsset(projectId, itemId, { ...asset, properties: [] })
+      throw new Error('Server error')
+    }
+    const { user } = renderApp(project, api)
+    const dialog = await openNewAssetDialog(user)
+
+    await user.type(within(dialog).getByLabelText(/Name/), 'Low beam relay')
+    await user.click(within(dialog).getByRole('checkbox', { name: 'Integrity' }))
+    await user.click(within(dialog).getByRole('button', { name: 'Create & open' }))
+
+    expect(await within(dialog).findByRole('alert')).toBeInTheDocument()
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+    expect(await within(tree()).findByRole('link', { name: 'AS-5 Low beam relay' })).toBeInTheDocument()
   })
 
   it('creates the declared properties in C / I / A order', async () => {
@@ -59,6 +79,21 @@ describe('create asset', () => {
     expect(await api.content.assets('headlamp', 'i-01')).toHaveLength(4)
   })
 
+  it('explains the required owning item before sending a create request', async () => {
+    const api = createMockItemApi()
+    await api.items.delete('headlamp', 'i-01')
+    const addAsset = vi.spyOn(api.content, 'addAsset')
+    const { user } = renderApp(project, api)
+    const dialog = within(await openNewAssetDialog(user))
+
+    await user.type(dialog.getByLabelText('Name'), 'Diagnostic log')
+    await user.click(dialog.getByRole('button', { name: 'Create & open' }))
+
+    expect(await dialog.findByRole('alert')).toHaveTextContent('Create an item first.')
+    expect(dialog.getByLabelText('Item')).toHaveAccessibleDescription('Create an item first.')
+    expect(addAsset).not.toHaveBeenCalled()
+  })
+
   it('starts with the item of the current page', async () => {
     const api = createMockItemApi()
     const second = await api.items.create('headlamp', { name: 'Charging unit', scope_type: 'COMPONENT' })
@@ -66,7 +101,7 @@ describe('create asset', () => {
 
     const dialog = await openNewAssetDialog(user)
 
-    expect(await within(dialog).findByLabelText('Item')).toHaveDisplayValue('Charging unit')
+    expect(await within(dialog).findByLabelText('Item')).toHaveTextContent('Charging unit')
     expect(within(dialog).getByLabelText('Item')).toBeEnabled()
   })
 

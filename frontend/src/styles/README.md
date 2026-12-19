@@ -1,13 +1,7 @@
 # Frontend colour sheet
 
-Built on the Tailwind v4 / shadcn setup from [#113](https://github.com/thi-taramisu/taramisu/pull/113) and
-[#82](https://github.com/thi-taramisu/taramisu/issues/82). These are palette proposals for team review. No palette choice or TARA assessment
-policy is implied.
-
-Run `npm run dev` and open [the comparison page](http://localhost:5173/design-system/colors). It shows all three schemes in light and dark
-mode. Each scheme also has its own shareable application route: `/design-system/colors/neutral`, `/design-system/colors/ocean` and
-`/design-system/colors/iris`. The old `/design-sheet.html` URL redirects to the comparison through React Router. These pages render in
-the browser as part of the existing Vite application.
+TARAmisu uses neutral surfaces with blue controls, selected states and focus rings. Light mode uses the Ocean blue accent; dark mode
+uses a softer blue on charcoal surfaces. Both modes use the same semantic TARA rating tokens.
 
 ## Configuration
 
@@ -18,22 +12,13 @@ Tailwind configuration.
 | --- | --- |
 | `../index.css` | CSS entry point and imports; also the entry used by the shadcn CLI |
 | `tailwind.css` | Tailwind utilities, fonts, radius and dark variant |
-| `themes/neutral.css` | Default neutral palette, light and dark |
-| `themes/ocean.css` | Cool slate surfaces and blue controls, light and dark |
-| `themes/iris.css` | Warm stone surfaces and violet controls, light and dark |
+| `themes/neutral.css` | Neutral palette, light and dark |
 | `tara.css` | Shared risk, rating and entity colours, light and dark |
 | `base.css` | Document sizing and base styles |
 
-Set the scheme on the document root. Omit the attribute for Neutral. Dark mode is independent of the palette:
-
-```html
-<html data-color-scheme="ocean">
-<html data-color-scheme="iris" class="dark">
-```
-
 Use existing semantic shadcn utilities such as `bg-background`, `text-foreground`, `bg-primary`, `text-primary-foreground`,
 `bg-sidebar-accent` and `text-sidebar-accent-foreground`. New components should not select a palette or hard-code its hex values. Keep
-palette overrides and TARA colours in their respective files. When adding shadcn components, retain these imports if the CLI proposes
+palette and TARA colours in their respective files. When adding shadcn components, retain these imports if the CLI proposes
 replacing the entry stylesheet.
 
 ## TARA colours
@@ -79,19 +64,16 @@ entity. Generic `chart-1`–`chart-5` tokens are categorical UI colours and must
 
 - Use each background with its matching foreground; never use a pale background token as text on white.
 - Show a number or explicit label as well as colour. Graphs also need labelled nodes/edges or another non-colour cue.
-- A rating's colour does not change between UI palettes. An unassessed scenario is not automatically low risk.
+- An unassessed scenario has its own token and label.
 - Check real controls, hover/focus states, colour-blindness simulations and grayscale as part of
   [#88](https://github.com/thi-taramisu/taramisu/issues/88). Token contrast checks do not complete that review.
-- Neutral is the default palette. The Colour schemes page lets users choose Neutral, Ocean or Iris independently of light/dark mode.
 
 ## Light and dark mode (#188)
 
 The project-list and workspace/settings headers expose an accessible, icon-only light/dark toggle. Its icon, title and pressed state
-indicate the current mode, saved as `taramisu.theme` in local storage. The palette selector is on the Colour schemes page.
-The selected Neutral, Ocean or Iris palette
-is applied to the document root and saved independently as `taramisu.colorScheme`. Missing or invalid preferences
-default to light and Neutral, regardless of the OS preference. The blocking `public/theme-init.js` script applies
+indicate the current mode, saved as `taramisu.theme` in local storage. Older palette preferences are ignored. Missing or invalid mode
+preferences default to light. The blocking `public/theme-init.js` script applies
 the saved mode before the app and styles load; `features/theme/` keeps mounted controls and tabs in sync.
 If storage is unavailable, switching still works for the current page.
 
-Authentik login and enrollment load the same palettes and Geist font from the shared `/theme.css` stylesheet.
+Authentik login and enrollment load the same palette and Geist font from the shared `/theme.css` stylesheet.

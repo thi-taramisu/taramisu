@@ -286,6 +286,15 @@ func TestScenarioAssetPropertyPostgresCRUD(t *testing.T) {
 				if len(rows) != want {
 					t.Fatalf("list %s: %s", query, response.Body)
 				}
+				// Damage links name the asset of their property; the two links point to properties of different assets.
+				if kind == "damage" {
+					assets := map[string]string{newProperty: f.asset, f.property: f.secondAsset}
+					for _, listed := range rows {
+						if listed["asset_id"] != assets[listed["asset_cybersecurity_property_id"].(string)] || listed["asset_name"] != "ECU" {
+							t.Fatalf("list %s asset: %v", query, listed)
+						}
+					}
+				}
 			}
 			// Either reference from another item is rejected for every write operation.
 			for _, invalid := range []map[string]any{

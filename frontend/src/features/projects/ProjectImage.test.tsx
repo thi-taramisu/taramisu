@@ -1,31 +1,28 @@
-import { render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
-import { ProjectImage } from './ProjectImage'
-import { generatedProjectImage } from './projectImageSource'
+import { generatedProjectImage, isProjectImageSource } from './projectImageSource'
 
-const project = { projectId: 'headlamp' }
+function tint(src: string) {
+  const svg = new DOMParser().parseFromString(decodeURIComponent(src.split(',')[1]), 'image/svg+xml')
+  return svg.querySelector('rect[opacity]')?.getAttribute('fill')
+}
 
-describe('ProjectImage', () => {
-  it('displays a local object URL as a decorative image', () => {
-    render(<ProjectImage {...project} image="blob:http://localhost/1234-5678" />)
-    expect(screen.getByAltText('')).toHaveAttribute('src', 'blob:http://localhost/1234-5678')
+describe('isProjectImageSource', () => {
+  it.each(['data:image/png;base64,iVBORw==', 'data:image/jpeg;base64,/9j/4A=='])('accepts a loaded title image: %s', (source) => {
+    expect(isProjectImageSource(source)).toBe(true)
   })
 
   it.each([
     undefined,
     '',
+    'blob:http://localhost/1234-5678',
     'javascript:alert(1)',
     'data:text/html,<script>alert(1)</script>',
+    'data:image/svg+xml;base64,PHN2Zy8+',
+    'data:image/png;base64,iVBORw=="><img src=x onerror=alert(1)>',
     'https://example.com/tracker.png',
     '//example.com/tracker.png',
-  ])('uses the generated image for a non-object URL: %s', (image) => {
-    render(<ProjectImage {...project} image={image} />)
-    expect(screen.getByAltText('')).toHaveAttribute('src', generatedProjectImage(project.projectId))
-  })
-
-  it('encodes HTML meta-characters in an object URL', () => {
-    render(<ProjectImage {...project} image={'blob:http://localhost/<image>"'} />)
-    expect(screen.getByAltText('')).toHaveAttribute('src', 'blob:http://localhost/%3Cimage%3E%22')
+  ])('rejects anything else: %s', (source) => {
+    expect(isProjectImageSource(source)).toBe(false)
   })
 })
 
@@ -35,6 +32,8 @@ describe('generatedProjectImage', () => {
 
     expect(image).toMatch(/^data:image\/svg\+xml[;,]/)
     expect(generatedProjectImage('project-1')).toBe(image)
-    expect(generatedProjectImage('project-2')).not.toBe(image)
+    expect(tint(image)).toMatch(/^#[0-9a-f]{6}$/i)
+    expect(decodeURIComponent(image)).toContain(`color="${tint(image)}"`)
+    expect(tint(generatedProjectImage('project-2'))).not.toBe(tint(image))
   })
 })

@@ -1,35 +1,45 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { QueryClient } from '@tanstack/react-query'
 import { render } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import App from '../App'
-import { ApiProvider } from '../api/ApiProvider'
 import { createApiClient } from '../api/client'
-import { createMockItemApi } from '../api/mocks/mockItemApi'
+import { createMockItemApi } from '@/test/mocks/mockItemApi'
+import type { ItemApi } from '../api/services/items'
 import type { ProjectService } from '../api/services/projects'
+import type { AuthProviderProps } from '../auth/AuthContext'
 import { AuthProvider } from '../auth/AuthContext'
 
 // eslint-disable-next-line react/only-export-components
 function LocationDisplay() {
-  const { pathname } = useLocation()
-  return <output data-testid="location">{pathname}</output>
+  const { pathname, search } = useLocation()
+  return <output data-testid="location">{pathname + search}</output>
 }
 
-/** Renders the whole app at `path` with fresh mock item and project APIs and a fresh query cache. */
-export function renderApp(path: string, api = createMockItemApi(), projects: ProjectService = api.projects) {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+/** Pass the item API's query client when the test needs to exercise shared cache invalidation. */
+export function renderApp(
+  path: string,
+  api: ItemApi & Pick<ReturnType<typeof createMockItemApi>, 'projects' | 'search'> = createMockItemApi(),
+  projects: ProjectService = api.projects,
+  auth: Omit<AuthProviderProps, 'children'> = {},
+  initialClient?: QueryClient,
+) {
+  let queryClient: QueryClient
+  function createQueryClient() {
+    queryClient = initialClient ?? new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    initialClient = undefined
+    return queryClient
+  }
   const user = userEvent.setup()
   render(
-    <QueryClientProvider client={queryClient}>
-      <AuthProvider>
-        <ApiProvider api={{ client: createApiClient({ baseUrl: 'http://api.test' }), ...api, projects }}>
-          <MemoryRouter initialEntries={[path]}>
-            <App />
-            <LocationDisplay />
-          </MemoryRouter>
-        </ApiProvider>
-      </AuthProvider>
-    </QueryClientProvider>,
+    <AuthProvider initialTokens={{
+      accessToken: 'test-session', refreshToken: null, idToken: null, expiresAt: Date.now() + 3_600_000,
+    }} {...auth}>
+      <MemoryRouter initialEntries={[path]}>
+        <App api={{ client: createApiClient({ baseUrl: 'http://api.test' }), ...api, projects }} createQueryClient={createQueryClient} />
+        <LocationDisplay />
+      </MemoryRouter>
+    </AuthProvider>,
   )
-  return { api, projects, user }
+  return { api, projects, get queryClient() { return queryClient }, user }
 }

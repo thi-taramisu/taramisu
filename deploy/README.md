@@ -27,6 +27,9 @@ The same commands remain available through `make -C backend`. Backend `run`, `te
 remain backend-specific. Both `down` commands now stop frontend and proxy as well as backend and IAM.
 The stack restarts with Docker (`restart: unless-stopped`) until it is stopped with `down`.
 
+Run `make -C deploy loadtest` against the running stack to exercise authenticated project listing.
+See [API load testing](../docs/internal/dev-workflow/load-testing.md) for requirements, thresholds, and results.
+
 > **Warning:** `make -C deploy reset` (or `make -C backend reset`) deletes all six stack data volumes,
 > including Authentik accounts and pgAdmin settings. Use `down` for a normal stop. Reset keeps `iam/.env` and `storage/.env`.
 
@@ -65,7 +68,7 @@ Current local addresses:
 - Authentik (via proxy): <http://localhost/auth/if/admin/>
 
 `APP_URL` defaults to `http://localhost` and defines the public origin, OIDC callback (`${APP_URL}/auth/callback`),
-and post-logout return URL (`${APP_URL}/projects`).
+post-logout return URL (`${APP_URL}/signed-out`), and Authentik's Base URL on its first start.
 Authentik runs under `AUTHENTIK_WEB__PATH=/auth/` behind NGINX (`location /auth/`), so the public OIDC issuer is
 `${APP_URL}/auth/application/o/taramisu/`, while the Go API fetches JWKS keys internally via
 `http://authentik-server:9000/auth/application/o/taramisu/jwks/`.
@@ -124,13 +127,15 @@ LLM_API_KEY=...   # personal SAIA key from https://saia.gwdg.de/keys
 ```
 
 With the flag off, the API does not send questions to the LLM service (the assistant endpoint answers 503), and
-`GET /api/v1/assistant` reports `{"enabled": false}`, so the workspace hides the Assistant button and panel.
+`GET /api/v1/assistant` reports `{"enabled": false}`, so the workspace and the project list hide the Assistant button and panel.
 With the flag on but no `LLM_API_KEY`, the panel is shown and answers that the assistant is not available.
 
 ## Assistant tracing with Langfuse (optional)
 
 The LLM service can report every model call to a self-hosted [Langfuse](https://langfuse.com): messages, answer, tool calls,
 token usage, duration and errors. All calls of one assistant question form one trace. Langfuse is not part of this stack.
+For a request through the proxy, the trace has the ID of the request: the `X-Request-ID` response header, which the API
+and proxy logs carry too.
 It stores the full prompts, including project data, so only use an instance you run yourself, not Langfuse Cloud.
 
 1. Start Langfuse on your machine with its [Docker Compose setup](https://langfuse.com/self-hosting/deployment/docker-compose).
@@ -147,6 +152,12 @@ It stores the full prompts, including project data, so only use an instance you 
 
 Without these variables nothing is sent. `compose.dev.yaml` maps `host.docker.internal` to the host for the LLM service.
 Reports are sent in the background; when Langfuse is unreachable, the LLM service logs a warning and the assistant keeps working.
+
+## Assistant test set
+
+[`assistant-test-set/`](assistant-test-set) measures how often the assistant answers correctly and how often it invents
+data. It runs by hand against the local stack and the real model, not in CI. How to seed, run and read it is described in
+the [assistant documentation](../docs/internal/architecture/assistant/test-set.md).
 
 ## Checks
 
@@ -303,7 +314,8 @@ firewall for all sources (Let's Encrypt checks from several places in the world,
 
 1. Before the first deployment, add `PROXY_BIND=127.0.0.1` and `APP_URL=https://<domain>` to `iam/.env`
    (generate the file with `sudo -u taramisu /opt/taramisu/deploy/dev.sh --init` first). On a running host, change
-   both and run `taramisu-ctl.sh` once; it also updates the login redirects in Authentik.
+   both and run `taramisu-ctl.sh` once; it also updates the login redirects in Authentik. Authentik keeps the Base URL
+   from its first start, so also change it in the Authentik admin interface under **System** > **Settings**.
 2. Install Caddy from its [Debian repository](https://caddyserver.com/docs/install#debian-ubuntu-raspbian)
    (distribution packages may be outdated) and write `/etc/caddy/Caddyfile`:
 

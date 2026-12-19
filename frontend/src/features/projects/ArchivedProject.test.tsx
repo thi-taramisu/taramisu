@@ -1,16 +1,16 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { ApiError } from '@/api/errors'
-import { mockProjects } from '@/api/mocks/data/projects'
-import { createMockItemApi } from '@/api/mocks/mockItemApi'
-import { createMockProjectApi } from '@/api/mocks/mockProjectApi'
+import { mockProjects } from '@/test/mocks/data/projects'
+import { createMockItemApi } from '@/test/mocks/mockItemApi'
+import { createMockProjectApi } from '@/test/mocks/mockProjectApi'
 import { renderApp } from '@/test/renderApp'
 
 const project = '/projects/headlamp'
 
-function renderArchived(path: string) {
+function renderArchived(path: string, api = createMockItemApi()) {
   const projects = createMockProjectApi(mockProjects.map((p) => (p.id === 'headlamp' ? { ...p, archived: true } : p)))
-  return renderApp(path, createMockItemApi(), projects)
+  return renderApp(path, api, projects)
 }
 
 /** The banner appears once the project is loaded, so the page has its final read-only state then. */
@@ -27,18 +27,31 @@ describe('archived project', () => {
 
     await findBanner()
     expect(within(tree()).getByRole('button', { name: 'New' })).toBeDisabled()
-    expect(await screen.findByRole('textbox', { name: 'Name *' })).toBeDisabled()
-    expect(screen.getByRole('textbox', { name: 'Boundary *' })).toBeDisabled()
-    expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument()
+    expect(await screen.findByRole('textbox', { name: 'Name' })).toBeDisabled()
+    expect(screen.getByRole('textbox', { name: 'Boundary' })).toBeDisabled()
+    const saveButtons = screen.getAllByRole('button', { name: 'Read-only' })
+    expect(saveButtons).toHaveLength(2)
+    for (const button of saveButtons) {
+      expect(button).toBeDisabled()
+      expect(button).toHaveAccessibleDescription('Unarchive this project before saving changes.')
+    }
     expect(screen.queryByRole('button', { name: 'Delete item' })).not.toBeInTheDocument()
   })
 
-  it('lists the assets of an item without "Add Asset"', async () => {
+  it('lists the assets of an item without "Add asset"', async () => {
     renderArchived(`${project}/items/i-01/assets`)
     await findBanner()
 
     expect(await screen.findByRole('link', { name: 'Headlamp on/off command' })).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Add Asset' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Add asset' })).not.toBeInTheDocument()
+  })
+
+  it('shows the asset page without "Delete asset"', async () => {
+    renderArchived(`${project}/assets/a-01`)
+    await findBanner()
+
+    expect(await screen.findByRole('heading', { name: /Headlamp on\/off command/ })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Delete asset' })).not.toBeInTheDocument()
   })
 
   it('lists the relations of a damage scenario without changing them', async () => {
@@ -48,9 +61,26 @@ describe('archived project', () => {
     await screen.findByRole('region', { name: 'Assets' })
     expect(section('Assets').getByRole('link', { name: 'Headlamp on/off command' })).toBeInTheDocument()
     expect(section('Assets').getByRole('button', { name: 'AS-1 Integrity', pressed: true })).toBeDisabled()
-    expect(screen.queryByRole('button', { name: 'Add Asset' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Add Threat Scenario' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Add asset' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Add threat scenario' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /^Remove link to/ })).not.toBeInTheDocument()
+  })
+
+  it('offers Next on a damage scenario definition once its ratings are loaded', async () => {
+    renderArchived(`${project}/damage-scenarios/ds-01`)
+    await findBanner()
+
+    expect(await screen.findByRole('link', { name: 'Next: Relations' })).toBeInTheDocument()
+  })
+
+  it('does not ask read-only users to rate the impact before continuing', async () => {
+    const api = createMockItemApi()
+    api.damageScenarios.impactRatings = async () => []
+    renderArchived(`${project}/damage-scenarios/ds-01/impact`, api)
+    await findBanner()
+
+    expect(await screen.findByRole('link', { name: 'Next: Relations' })).toBeInTheDocument()
+    expect(screen.queryByText('Save at least one impact rating to continue.')).not.toBeInTheDocument()
   })
 
   it('shows the impact ratings disabled, but the rationale can still be read', async () => {
@@ -61,7 +91,7 @@ describe('archived project', () => {
     expect(safety.getByRole('radio', { name: 'Severe' })).toBeChecked()
     expect(safety.getByRole('radio', { name: 'Severe' })).toBeDisabled()
     expect(screen.getByRole('button', { name: 'Clear Safety' })).toBeDisabled()
-    expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument()
+    expect(screen.getAllByRole('button', { name: 'Read-only' })).toHaveLength(2)
 
     await user.click(screen.getByRole('button', { name: 'Safety Rationale' }))
     const rationale = screen.getByRole('textbox', { name: 'Safety rationale' })
@@ -74,67 +104,64 @@ describe('archived project', () => {
     await findBanner()
 
     expect(await screen.findByLabelText('Elicitation')).toBeDisabled()
-    expect(screen.getByRole('textbox', { name: 'Name *' })).toBeDisabled()
-    expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument()
+    expect(screen.getByRole('textbox', { name: 'Name' })).toBeDisabled()
+    expect(screen.getAllByRole('button', { name: 'Read-only' })).toHaveLength(2)
   })
 
   it('shows the attack path definition and steps disabled', async () => {
     renderArchived(`${project}/attack-paths/ap-01`)
     await findBanner()
 
-    expect(await screen.findByRole('textbox', { name: 'Name *' })).toBeDisabled()
-    expect(screen.getByLabelText('Analysis Approach')).toBeDisabled()
-    expect(screen.getByRole('checkbox', { name: /Partial Attack Path/ })).toBeDisabled()
+    expect(await screen.findByRole('textbox', { name: 'Name' })).toBeDisabled()
+    expect(screen.getByLabelText('Analysis approach')).toBeDisabled()
+    expect(screen.getByRole('checkbox', { name: /Partial attack path/ })).toBeDisabled()
     expect(screen.getByRole('textbox', { name: 'Step 1' })).toBeDisabled()
-    expect(screen.getByRole('button', { name: 'Add Step' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Add step' })).toBeDisabled()
     expect(screen.getByRole('button', { name: 'Remove step 1' })).toBeDisabled()
-    expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument()
+    expect(screen.getAllByRole('button', { name: 'Read-only' })).toHaveLength(2)
   })
 
   it('shows the attack path rating disabled, with its feasibility', async () => {
     renderArchived(`${project}/attack-paths/ap-01/rating`)
     await findBanner()
 
-    const elapsedTime = within(await screen.findByRole('radiogroup', { name: 'Elapsed Time' }))
+    const elapsedTime = within(await screen.findByRole('radiogroup', { name: 'Elapsed time' }))
     expect(elapsedTime.getByRole('radio', { name: '≤6 months 17 points' })).toBeChecked()
     expect(elapsedTime.getByRole('radio', { name: '≤6 months 17 points' })).toBeDisabled()
-    expect(screen.getByRole('button', { name: 'Clear Elapsed Time' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Clear Elapsed time' })).toBeDisabled()
     expect(screen.getByRole('textbox', { name: 'Rationale' })).toBeDisabled()
-    expect(screen.getByText('Low feasibility')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument()
+    expect(screen.getByText('Attack feasibility: Low')).toBeInTheDocument()
+    expect(screen.getAllByRole('button', { name: 'Read-only' })).toHaveLength(2)
   })
 
-  it('shows the general settings disabled, but keeps Restore and the members editable', async () => {
-    const { user } = renderArchived(`${project}/settings`)
+  it('shows the general settings disabled with Unarchive available', async () => {
+    renderArchived(`${project}/settings`)
 
     await findBanner()
     expect(screen.getByLabelText('Name')).toBeDisabled()
-    expect(screen.getByRole('button', { name: 'Upload image' })).toBeDisabled()
     expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument()
-    expect(section('Danger Zone').getByRole('button', { name: 'Unarchive Project' })).toBeEnabled()
+    expect(section('Danger zone').getByRole('button', { name: 'Unarchive project' })).toBeEnabled()
 
-    await user.click(screen.getByRole('link', { name: 'Members' }))
-    expect(await screen.findByRole('button', { name: 'Add member' })).toBeEnabled()
   })
 
   it('makes the workspace read-only after archiving in the settings, and editable again after restoring', async () => {
     const { user } = renderApp(`${project}/settings`)
 
-    const lifecycle = within(await screen.findByRole('region', { name: 'Danger Zone' }))
-    await user.click(lifecycle.getByRole('button', { name: 'Archive Project' }))
+    const lifecycle = within(await screen.findByRole('region', { name: 'Danger zone' }))
+    await user.click(lifecycle.getByRole('button', { name: 'Archive project' }))
     const dialog = await screen.findByRole('alertdialog', { name: 'Archive Headlamp System' })
-    await user.click(within(dialog).getByRole('button', { name: 'Archive Project' }))
+    await user.click(within(dialog).getByRole('button', { name: 'Archive project' }))
     await findBanner()
 
-    await user.click(screen.getByRole('link', { name: '← Back' }))
+    await user.click(screen.getByRole('link', { name: 'Headlamp System' }))
     await findBanner()
     expect(within(tree()).getByRole('button', { name: 'New' })).toBeDisabled()
 
     await user.click(screen.getByRole('link', { name: 'Settings' }))
-    const restore = within(await screen.findByRole('region', { name: 'Danger Zone' })).getByRole('button', { name: 'Unarchive Project' })
+    const restore = within(await screen.findByRole('region', { name: 'Danger zone' })).getByRole('button', { name: 'Unarchive project' })
     await user.click(restore)
     await screen.findByRole('button', { name: 'Save' })
-    await user.click(await screen.findByRole('link', { name: '← Back' }))
+    await user.click(await screen.findByRole('link', { name: 'Headlamp System' }))
 
     await waitFor(() => expect(within(tree()).getByRole('button', { name: 'New' })).toBeEnabled())
     expect(screen.queryByText(/This project is archived/)).not.toBeInTheDocument()
