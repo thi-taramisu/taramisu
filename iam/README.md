@@ -68,6 +68,7 @@ picks up preference changes made in another tab. A fresh browser uses light Neut
 
 Edit shared colours and radius in `frontend/src/styles/themes/` and Authentik control styles in
 `iam/blueprints/branding.yaml`. Rebuild the frontend to publish palette changes at `/theme.css`.
+Keep the [wordmark mask](../frontend/public/taramisu.svg) in sync with [Logo.tsx](../frontend/src/components/layout/Logo.tsx).
 Apply blueprint changes with the usual Compose startup. If the shared stylesheet is unavailable,
 login controls fall back to browser system colours.
 
