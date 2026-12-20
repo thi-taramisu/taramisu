@@ -153,11 +153,20 @@ describe('treatment in a project from the backend', () => {
   })
 })
 
+/** The example project without the decisions that its first threat scenario starts with. */
+async function undecidedApi() {
+  const api = createMockItemApi()
+  const { treatmentDecisions, deleteTreatmentDecision } = api.threatScenarios
+  for (const decision of await treatmentDecisions('headlamp', 'ts-01')) await deleteTreatmentDecision('headlamp', decision)
+  return api
+}
+
 describe('treatment in the example project', () => {
   const page = '/projects/headlamp/threat-scenarios/ts-01'
 
   it('decides all open risks at once and lets one risk have another option', async () => {
-    const { user, api } = renderApp(`${page}/treatment`)
+    const api = await undecidedApi()
+    const { user } = renderApp(`${page}/treatment`, api)
     const { riskValues } = await api.threatScenarios.risks('headlamp', 'ts-01')
     await user.click(await screen.findByRole('button', { name: `Decide all open (${riskValues.length})` }))
     const dialog = await dialogNamed('Decide risk treatment')
@@ -180,7 +189,7 @@ describe('treatment in the example project', () => {
   })
 
   it('refreshes what the project page shows of the decisions after a save', async () => {
-    const app = renderApp(`${page}/treatment`)
+    const app = renderApp(`${page}/treatment`, await undecidedApi())
     const analysis = ['projects', 'headlamp', 'items', 'i-01', 'analysis']
     const other = ['projects', 'other', 'items', 'i-01', 'analysis']
     for (const key of [analysis, other]) app.queryClient.setQueryData(key, {})
@@ -194,7 +203,7 @@ describe('treatment in the example project', () => {
   })
 
   it('does not decide a risk twice when saving several fails halfway', async () => {
-    const api = createMockItemApi()
+    const api = await undecidedApi()
     const create = api.threatScenarios.createTreatmentDecision
     const { riskValues } = await api.threatScenarios.risks('headlamp', 'ts-01')
     let calls = 0
@@ -212,7 +221,7 @@ describe('treatment in the example project', () => {
   })
 
   it('assigns a decision without a risk to one', async () => {
-    const api = createMockItemApi()
+    const api = await undecidedApi()
     await api.threatScenarios.createTreatmentDecision('headlamp', 'ts-01', { treatment_option: 'REDUCING', decision_rationale: 'For all of it' })
     const { user } = renderApp(`${page}/treatment`, api)
     const section = within(await screen.findByRole('region', { name: 'Decisions without a risk' }))
@@ -226,7 +235,7 @@ describe('treatment in the example project', () => {
   })
 
   it('does not assign a decision to a risk that already has its option', async () => {
-    const api = createMockItemApi()
+    const api = await undecidedApi()
     const { riskValues } = await api.threatScenarios.risks('headlamp', 'ts-01')
     for (const { id } of riskValues) await api.threatScenarios.createTreatmentDecision('headlamp', 'ts-01', { treatment_option: 'REDUCING', risk_value_id: id })
     await api.threatScenarios.createTreatmentDecision('headlamp', 'ts-01', { treatment_option: 'REDUCING' })
