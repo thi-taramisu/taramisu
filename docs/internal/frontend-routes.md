@@ -106,10 +106,15 @@ scenario's Risks tab and the backend: every linked damage scenario counts (see [
 treatment is open until every risk value has a decision. A decision without a risk value leaves it partly open, as it may have lost its
 risk value and cannot be told from one for the whole threat scenario.
 
-Both subpages load the same analysis of each item (`content.analysis`, `frontend/src/api/itemAnalysis.ts`). In projects from the backend it
-reads the lists and links once per item, and the impact ratings, feasibility ratings, risks and treatment decisions with one request per
-element, so large projects take many requests until an endpoint returns them together. Decisions are only read; the Treatment tab of the
-threat scenario, where they are made, is still a placeholder (#356).
+Coverage is filled in item by item, so the page can be used while a large project is still loading. Until all items are loaded, a step
+shows the open work found so far or "Loading…", but never "Done" or "Not started", and the next step is only suggested once no earlier
+step can change it. The highest risk follows at the end. Risk Overview still waits for all items, so its counts do not change meanwhile.
+
+Both subpages load the same analysis of each item (`content.analysis`, `frontend/src/api/itemAnalysis.ts`), two items at a time
+(`frontend/src/api/queries/analysisQueue.ts`). Items that have not started yet are not loaded once the page is left. In projects from the
+backend it reads the lists and links once per item, and the impact ratings, feasibility ratings, risks and treatment decisions with one
+request per element, so large projects take many requests until an endpoint returns them together. Decisions are only read; the Treatment
+tab of the threat scenario, where they are made, is still a placeholder (#356).
 
 Items (#250): projects from the backend show their items from `/api/v1/projects/{project_id}/item-definitions` in the tree. The Definition
 tab edits every field of the item: name, boundary, functions and operational environment (labelled as needed for a complete item
