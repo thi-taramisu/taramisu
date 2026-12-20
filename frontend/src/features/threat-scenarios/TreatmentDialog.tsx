@@ -75,6 +75,7 @@ export function TreatmentDialog({ projectId, threatScenarioId, decision, risks: 
     decide.mutate({
       ...body,
       riskValueIds: selected,
+      isRetry: decide.isError,
       onDecided: (riskId) => decided.add(riskId),
     }, {
       onSuccess: finish,

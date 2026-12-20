@@ -21,13 +21,25 @@ function useRefresh(projectId: string, threatScenarioId: string) {
   }
 }
 
+interface RisksToDecide extends Omit<TreatmentDecisionBody, 'risk_value_id'> {
+  riskValueIds: string[]
+  /** Set after a failed attempt: its last decision may be stored although the response got lost. */
+  isRetry: boolean
+  onDecided: (riskValueId: string) => void
+}
+
 /** Decides several risks the same way. The backend stores one decision per risk value, so a failure can leave the first ones decided. */
 export function useDecideRisks(projectId: string, threatScenarioId: string) {
   const api = useApi()
   return useSessionMutation({
-    mutationFn: async ({ riskValueIds, onDecided, ...body }: Omit<TreatmentDecisionBody, 'risk_value_id'> & { riskValueIds: string[]; onDecided: (riskValueId: string) => void }) => {
+    mutationFn: async ({ riskValueIds, isRetry, onDecided, ...body }: RisksToDecide) => {
+      const stored = isRetry ? await api.threatScenarios.treatmentDecisions(projectId, threatScenarioId) : []
       for (const riskValueId of riskValueIds) {
-        await api.threatScenarios.createTreatmentDecision(projectId, threatScenarioId, { ...body, risk_value_id: riskValueId })
+        const isStored = stored.some((decision) =>
+          decision.risk_value_id === riskValueId
+          && decision.treatment_option === body.treatment_option
+          && (decision.decision_rationale ?? null) === (body.decision_rationale ?? null))
+        if (!isStored) await api.threatScenarios.createTreatmentDecision(projectId, threatScenarioId, { ...body, risk_value_id: riskValueId })
         onDecided(riskValueId)
       }
     },

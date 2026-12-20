@@ -145,12 +145,12 @@ attack paths (`threat-damage-links`, `threat-attack-path-links`) and the Risks t
 (`/api/v1/threat-scenarios/{threat_scenario_id}/risks`, #413). The Treatment tab (#356) is described below. The
 threat scenario page has "Delete threat scenario", which returns to the item.
 
-The Treatment tab lists every risk of the threat scenario from the highest down, with the impact category and damage scenario it comes from
-and how it is treated. A decision is made for one risk or for several open ones at once; the backend stores one per risk value
+The Treatment tab lists every risk of the threat scenario from the highest down, with the impact category and damage scenario it comes
+from and how it is treated. A decision is made for one risk or for several open ones at once; the backend stores one per risk value
 (`/api/v1/threat-scenarios/{threat_scenario_id}/risk-treatment-decisions`), so if saving fails halfway, the risks saved before stay
-decided. A risk can have several options. For sharing and retaining the rationale is required and recorded as the cybersecurity claim.
-Decisions without a risk value, made for the whole threat scenario or left when their risk value disappeared, are listed separately and
-can be assigned to a risk.
+decided. Trying again first reloads the decisions and skips those that were stored although their response got lost. A risk can have
+several options. For sharing and retaining the rationale is required and recorded as the cybersecurity claim. Decisions without a risk
+value, made for the whole threat scenario or left when their risk value disappeared, are listed separately and can be assigned to a risk.
 
 The "+ New" menu briefly explains each element type. The create dialogs give more detail (#571).
 
