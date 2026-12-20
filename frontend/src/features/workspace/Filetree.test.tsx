@@ -170,6 +170,14 @@ describe('Filetree', () => {
     expect(screen.getByRole('button', { name: 'Collapse DS-2 Loss of light' })).toBeInTheDocument()
   })
 
+  it('starts with the project open and its items collapsed on the project page', () => {
+    renderTree(project, undefined, { expanded: false })
+
+    expect(screen.getByRole('button', { name: 'Collapse Vehicle lighting' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'IT-1 Headlamp' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Expand IT-1 Headlamp' })).toBeInTheDocument()
+  })
+
   it('nests the items below the project and reveals them when one of their elements is opened', async () => {
     const user = userEvent.setup()
     renderTree(`${project}/risk-overview`)
