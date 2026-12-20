@@ -7,7 +7,7 @@ import type { EntityRef } from './tree'
 // Everything below an item in one piece, for the views of the whole project (Coverage, Risk Overview).
 
 /** Risk treatment decision [RQ-15-17] for one risk value; without one if it names none or its risk value is gone. */
-export interface TreatmentDecision {
+export interface AnalysedDecision {
   option: TreatmentOption
   riskValueId: string | null
 }
@@ -15,7 +15,7 @@ export interface TreatmentDecision {
 /** A threat scenario with its risks and the decisions on them. */
 export interface AnalysedThreat extends EntityRef {
   risks: ThreatScenarioRisks
-  decisions: TreatmentDecision[]
+  decisions: AnalysedDecision[]
 }
 
 export interface ItemAnalysis {

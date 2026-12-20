@@ -86,5 +86,6 @@ export interface ThreatScenarioRisks {
   riskValues: RiskValue[]
 }
 
-/** Treatment option of a risk treatment decision [RQ-15-17]. */
-export type TreatmentOption = components['schemas']['RiskTreatmentDecision']['treatment_option']
+/** Risk treatment decision of a threat scenario [RQ-15-17], for one of its risk values or without one. */
+export type TreatmentDecision = components['schemas']['RiskTreatmentDecision']
+export type TreatmentOption = TreatmentDecision['treatment_option']

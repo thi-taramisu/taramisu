@@ -8,8 +8,8 @@ export function createMockAnalysis(db: Map<string, StoredItem>, threatScenarios:
     const entry = findItem(db, projectId, itemId)
     const threats = await Promise.all(entry.threatScenarios.map(async (threat) => {
       const risks = await threatScenarios.risks(projectId, threat.id)
-      const option = entry.decisions[threat.id]
-      return { ...titleRef(threat), risks, decisions: option ? risks.riskValues.map(({ id }) => ({ option, riskValueId: id })) : [] }
+      const decisions = entry.treatmentDecisions.filter((decision) => decision.threat_scenario_id === threat.id)
+      return { ...titleRef(threat), risks, decisions: decisions.map((row) => ({ option: row.treatment_option, riskValueId: row.risk_value_id ?? null })) }
     }))
     return structuredClone({
       item: { id: itemId, code: '', name: entry.item.name },

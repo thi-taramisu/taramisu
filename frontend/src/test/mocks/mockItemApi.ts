@@ -33,7 +33,7 @@ import { createMockAnalysis } from './mockAnalysis'
 import { createMockAssetService } from './mockAssets'
 import { createMockAttackPathService } from './mockAttackPaths'
 import { summarizeMockProject } from './mockProjectSummary'
-import { createMockThreatScenarioService } from './mockThreatScenarios'
+import { createMockThreatScenarioService, decideRisks } from './mockThreatScenarios'
 
 // In-memory item API for UI tests.
 
@@ -54,8 +54,9 @@ function seed(moreItems: StoredItem[]): Map<string, StoredItem> {
     attackFeasibilityRatings: headlampAttackFeasibilityRatings,
     threatTargets: headlampThreatTargets,
     riskValues: [],
-    decisions: { 'ts-01': 'REDUCING' as const },
+    treatmentDecisions: [],
   })
+  decideRisks(entry, 'ts-01', 'REDUCING')
   return new Map([entry, ...moreItems].map((stored) => [stored.item.id, stored]))
 }
 
@@ -201,7 +202,7 @@ export function createMockItemApi(projects: ProjectService = createMockProjectAp
             attackFeasibilityRatings: [],
             threatTargets: [],
             riskValues: [],
-            decisions: {},
+            treatmentDecisions: [],
           })
           return item
         }),

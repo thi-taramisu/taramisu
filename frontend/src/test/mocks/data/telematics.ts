@@ -3,6 +3,7 @@ import type { CiaProperty } from '../../../api/models/asset'
 import type { ImpactCategory } from '../../../api/models/damageScenario'
 import type { TreatmentOption } from '../../../api/models/threatScenario'
 import { RISK_MATRIX, type RatedImpact } from '../../../api/riskMatrix'
+import { decideRisks } from '../mockThreatScenarios'
 import { syncLinks, type StoredItem } from '../mockStore'
 import { exampleProject } from './headlamp'
 
@@ -144,8 +145,9 @@ export function telematicsItem(): StoredItem {
       id: `afr-${pad(number)}`, attack_path_id: pathId(number), ...scores[feasibility], feasibility_rating: feasibility, rationale: null,
     })),
     riskValues: [],
-    decisions: Object.fromEntries(threats.flatMap(([number, , , , option]) => (option ? [[threatId(number), option]] : []))),
+    treatmentDecisions: [],
   }
+  for (const [number, , , , option] of threats) if (option) decideRisks(entry, threatId(number), option)
   syncLinks(entry)
   return entry
 }
