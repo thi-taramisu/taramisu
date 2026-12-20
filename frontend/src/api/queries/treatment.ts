@@ -13,7 +13,12 @@ export function useTreatmentDecisions(projectId: string, threatScenarioId: strin
 /** Also after a failure, so a decision that was changed meanwhile is shown in its latest version. */
 function useRefresh(projectId: string, threatScenarioId: string) {
   const queryClient = useQueryClient()
-  return () => queryClient.invalidateQueries({ queryKey: key(projectId, threatScenarioId) })
+  return () => {
+    // The analyses of the items, which Coverage and Risk Overview of the project page (#494) are built from, contain the decisions.
+    // Not awaited, as they take many requests.
+    void queryClient.invalidateQueries({ queryKey: ['projects', projectId, 'items'], predicate: ({ queryKey }) => queryKey[4] === 'analysis' })
+    return queryClient.invalidateQueries({ queryKey: key(projectId, threatScenarioId) })
+  }
 }
 
 /** Decides several risks the same way. The backend stores one decision per risk value, so a failure can leave the first ones decided. */

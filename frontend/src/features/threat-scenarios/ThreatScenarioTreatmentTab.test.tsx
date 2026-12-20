@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
 import { setupServer } from 'msw/node'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
@@ -177,6 +177,20 @@ describe('treatment in the example project', () => {
     await user.click(second.getByRole('radio', { name: 'Avoid' }))
     await user.click(second.getByRole('button', { name: 'Save' }))
     expect(await (await findRisk(/Safety/)).findByText('Avoid')).toBeInTheDocument()
+  })
+
+  it('refreshes what the project page shows of the decisions after a save', async () => {
+    const app = renderApp(`${page}/treatment`)
+    const analysis = ['projects', 'headlamp', 'items', 'i-01', 'analysis']
+    const other = ['projects', 'other', 'items', 'i-01', 'analysis']
+    for (const key of [analysis, other]) app.queryClient.setQueryData(key, {})
+    await app.user.click(await screen.findByRole('button', { name: /^Decide all open/ }))
+    const dialog = await dialogNamed('Decide risk treatment')
+    await app.user.click(dialog.getByRole('radio', { name: 'Reduce' }))
+    await app.user.click(dialog.getByRole('button', { name: /^Save for/ }))
+
+    await waitFor(() => expect(app.queryClient.getQueryState(analysis)?.isInvalidated).toBe(true))
+    expect(app.queryClient.getQueryState(other)?.isInvalidated).toBe(false)
   })
 
   it('does not decide a risk twice when saving several fails halfway', async () => {
