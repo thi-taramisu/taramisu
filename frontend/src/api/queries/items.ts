@@ -1,6 +1,7 @@
 import { useSearchParams } from 'react-router-dom'
 import { queryOptions, useQueries, useQuery, useQueryClient, type QueryClient, type QueryKey } from '@tanstack/react-query'
 import { projectKeys } from './projects'
+import { analysisQueue } from './analysisQueue'
 import { analysisKey, refreshProject } from './refreshProject'
 import { useApi } from '../ApiProvider'
 import { linkOnce } from './linkOnce'
@@ -490,14 +491,17 @@ export function useThreatScenariosRisks(projectId: string, threatScenarioIds: st
 
 /**
  * Everything below the given items, none while they are unknown. One query per item, so an item that fails leaves the
- * others. Saved changes refresh it; otherwise it is kept for a while, as it takes many requests in projects from the backend.
+ * others. The items take turns, so the first ones are there early. Saved changes refresh it; otherwise it is kept for a
+ * while, as it takes many requests in projects from the backend.
  */
 export function useProjectAnalysis(projectId: string, items: readonly { id: string }[] = []) {
   const api = useApi()
+  const queue = analysisQueue(useQueryClient())
   const queries = useQueries({
     queries: items.map(({ id }) => ({
       queryKey: keys.analysis(projectId, id),
-      queryFn: () => api.content.analysis(projectId, id),
+      // The signal stops the items that still wait once the page is left.
+      queryFn: ({ signal }: { signal: AbortSignal }) => queue(() => api.content.analysis(projectId, id), signal),
       staleTime: 30_000,
     })),
   })
