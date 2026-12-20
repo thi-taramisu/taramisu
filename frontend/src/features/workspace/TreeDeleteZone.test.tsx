@@ -2,6 +2,7 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { ApiError } from '../../api/errors'
 import { createMockItemApi } from '@/test/mocks/mockItemApi'
+import { openBranches, openTree } from '../../test/openTree'
 import { renderApp } from '../../test/renderApp'
 
 const project = '/projects/headlamp'
@@ -10,6 +11,7 @@ const location = () => screen.getByTestId('location')
 
 /** Drags an element from the tree onto the delete zone, which only exists during the drag. */
 async function dropOnDeleteZone(name: string) {
+  await openTree()
   const row = (await within(tree()).findByRole('link', { name })).closest('[data-filetree-row]')!
   fireEvent.dragStart(row)
   const zone = screen.getByText('Delete')
@@ -118,7 +120,10 @@ describe.each(elements)('deleting from the tree: $name', ({ service, page, id, n
     await waitFor(() => expect(location()).toHaveTextContent(`${project}/items/i-01`))
     expect(versions).toEqual([version])
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
-    await waitFor(() => expect(within(tree()).queryByRole('link', { name })).not.toBeInTheDocument())
+    await waitFor(() => {
+      openBranches()
+      expect(within(tree()).queryByRole('link', { name })).not.toBeInTheDocument()
+    })
     expect(within(tree()).getByRole('link', { name: stays })).toBeInTheDocument()
   })
 
@@ -220,7 +225,8 @@ describe('deleting an element below an item', () => {
     api.projects.get = async (projectId) => ({ ...await get(projectId), archived: true })
     renderApp(project, api)
 
-    await within(tree()).findByRole('link', { name: 'AS-1 Headlamp on/off command' })
+    await openTree()
+    expect(within(tree()).getByRole('link', { name: 'AS-1 Headlamp on/off command' })).toBeInTheDocument()
     expect(document.querySelectorAll('[draggable="true"]')).toHaveLength(0)
   })
 })
