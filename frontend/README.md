@@ -54,10 +54,10 @@ entity independently expandable, highlights the active entity on its subpages, a
 Graph navigation selects and reveals the corresponding tree row. For shared elements, it prefers the branch closest to the current one.
 Entries show the element name only; the code (e.g. `A-01`) stays in the accessible names of tree links and toggles, so screen readers
 can tell same-named elements apart. The element's page header shows its ID as `#` plus the number (e.g. `A-01` → `#01`) next to the type.
-Branches start expanded; navigating to a hidden descendant reveals its ancestors. Use Tab to reach links and disclosure buttons, Enter to
-follow links, and Enter/Space to toggle branches. Arrow Up/Down and Home/End move between visible links and "Unassigned" toggles; Arrow
-Right expands a branch or moves to its first child, and Arrow Left collapses it or moves to its parent. Overflowing labels scroll on hover
-or keyboard focus and reset on leave; reduced-motion preferences disable the animation.
+Branches start collapsed, except on the path to the open element; navigating to a hidden descendant reveals its ancestors. Use Tab to reach
+links and disclosure buttons, Enter to follow links, and Enter/Space to toggle branches. Arrow Up/Down and Home/End move between visible
+links and "Unassigned" toggles; Arrow Right expands a branch or moves to its first child, and Arrow Left collapses it or moves to its
+parent. Overflowing labels scroll on hover or keyboard focus and reset on leave; reduced-motion preferences disable the animation.
 
 An item with elements that have no link upwards yet ends with an "Unassigned" section (Flexible Definition wireframe) that counts them:
 damage scenarios without an asset, threat scenarios without a damage scenario and attack paths without a threat scenario, grouped by type.

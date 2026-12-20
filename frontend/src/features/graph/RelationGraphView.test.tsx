@@ -1,5 +1,6 @@
 import { screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
+import { openTree } from '../../test/openTree'
 import { renderApp } from '../../test/renderApp'
 import { createMockItemApi } from '@/test/mocks/mockItemApi'
 
@@ -11,6 +12,7 @@ describe('graph view', () => {
     expect(toggle).toHaveAttribute('aria-checked', 'false')
     await user.click(toggle)
     expect(toggle).toHaveAttribute('aria-checked', 'true')
+    await openTree()
     expect(screen.getByRole('link', { name: /AP-2 Malicious/ })).toHaveAttribute('href', expect.stringContaining('graphMode=minimal'))
     await user.click(toggle)
     expect(toggle).toHaveAttribute('aria-checked', 'false')

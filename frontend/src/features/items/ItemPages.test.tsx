@@ -2,6 +2,7 @@ import { deferred } from '@/test/deferred'
 import { notifications } from '@/test/notifications'
 import { act, screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
+import { openTree } from '../../test/openTree'
 import { renderApp } from '../../test/renderApp'
 import { createMockItemApi } from '@/test/mocks/mockItemApi'
 import { i18n } from '../../i18n'
@@ -26,6 +27,7 @@ describe('sidebar tree', () => {
 
     expect(await within(tree()).findByRole('link', { name: /Extra item/ })).toHaveAttribute('href', `${project}/items/${extra.id}`)
     expect(within(tree()).getByRole('link', { name: 'Headlamp system' })).toHaveAttribute('href', `${project}/items/i-01`)
+    await openTree()
     expect(within(tree()).getByRole('link', { name: 'AP-2 Malicious device on the OBD-II connector' })).toBeInTheDocument()
   })
 

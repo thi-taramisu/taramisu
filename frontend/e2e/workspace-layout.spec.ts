@@ -19,7 +19,9 @@ test.describe('Workspace layout', () => {
 
   test('scrolls the sidebar content above its footer and not behind it', async ({ page }) => {
     await page.setViewportSize({ width: 1300, height: 500 })
-    await page.goto('/projects/headlamp')
+    // Branches start collapsed; the path to an attack path makes the tree long enough to scroll.
+    await page.goto('/projects/headlamp/attack-paths/ap-01')
+    await expect(page.locator('#main-sidebar').getByRole('link', { name: /^AP-1 / })).toBeVisible()
     const settings = page.locator('#main-sidebar').getByRole('link', { name: 'Settings' })
     await expect(settings).toBeInViewport({ ratio: 1 })
 

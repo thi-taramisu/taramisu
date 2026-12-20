@@ -1,6 +1,7 @@
 import { screen, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { createMockItemApi } from '@/test/mocks/mockItemApi'
+import { openTree } from '../../test/openTree'
 import { renderApp } from '../../test/renderApp'
 import { findSimilarAsset } from './similarAsset'
 
@@ -49,6 +50,7 @@ describe('create asset', () => {
 
     expect(await within(dialog).findByRole('alert')).toBeInTheDocument()
     await user.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+    await openTree()
     expect(await within(tree()).findByRole('link', { name: 'AS-5 Low beam relay' })).toBeInTheDocument()
   })
 

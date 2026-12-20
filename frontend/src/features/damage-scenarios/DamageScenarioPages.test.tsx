@@ -2,6 +2,7 @@ import { notifications } from '@/test/notifications'
 import { act, screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { holdRequest } from '../../test/holdRequest'
+import { openTree } from '../../test/openTree'
 import { renderApp } from '../../test/renderApp'
 import { createMockItemApi } from '@/test/mocks/mockItemApi'
 
@@ -276,6 +277,7 @@ describe('damage scenario page', () => {
 
     await screen.findByRole('heading', { name: 'Headlamp turns off while driving at night, Damage scenario DS-1' })
     expect(screen.getByText('Damage scenario DS-1')).toBeInTheDocument()
+    await openTree()
     await user.click(await within(tree()).findByRole('link', { name: 'DS-2 Diagnostic key leaked' }))
 
     expect(location()).toHaveTextContent(`${project}/damage-scenarios/${second.id}`)

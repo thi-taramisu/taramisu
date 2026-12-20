@@ -3,6 +3,7 @@ import { act, screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { ApiError } from '../../api/errors'
 import { createMockItemApi } from '@/test/mocks/mockItemApi'
+import { openBranches, openTree } from '../../test/openTree'
 import { renderApp } from '../../test/renderApp'
 
 const project = '/projects/headlamp'
@@ -54,6 +55,7 @@ describe('damage scenario relations', () => {
     await add(user, 'Threat scenarios', 'Add threat scenario', /TS-2 Replayed headlamp command/)
 
     expect(await section('Threat scenarios').findByRole('link', { name: 'Replayed headlamp command on the CAN bus' })).toBeInTheDocument()
+    await openTree()
     expect(await within(tree()).findByRole('link', { name: /TS-2 Replayed headlamp command/ })).toBeInTheDocument()
     expect(await screen.findByRole('link', { name: 'Relations 3' })).toBeInTheDocument()
     expect((await api.damageScenarios.relations('headlamp', 'ds-01')).threatScenarios.map((t) => t.code)).toEqual(['TS-1', 'TS-2'])
@@ -82,7 +84,10 @@ describe('damage scenario relations', () => {
 
     await add(user, 'Threat scenarios', 'Add threat scenario', /TS-1 Spoofed/)
 
-    await waitFor(() => expect(within(tree()).getAllByRole('link', { name: new RegExp(TS01) })).toHaveLength(2))
+    await waitFor(() => {
+      openBranches()
+      expect(within(tree()).getAllByRole('link', { name: new RegExp(TS01) })).toHaveLength(2)
+    })
     // The attack paths of the threat scenario come along.
     expect(within(tree()).getAllByRole('link', { name: /AP-1/ })).toHaveLength(2)
   })
@@ -176,6 +181,7 @@ describe('damage scenario relations', () => {
     expect(screen.getByRole('heading', { name: 'Headlamp turns off while driving at night, Damage scenario DS-1' })).toBeInTheDocument()
     const unassigned = within(await within(tree()).findByRole('list', { name: 'Damage scenarios in Headlamp system' }))
     expect(unassigned.getByRole('link', { name: /DS-1/ })).toHaveAttribute('aria-current', 'page')
+    openBranches()
     expect(unassigned.getByRole('link', { name: /TS-1/ })).toBeInTheDocument()
     expect(within(tree()).getAllByRole('link', { name: /DS-1/ })).toHaveLength(1)
     expect(await api.damageScenarios.get('headlamp', 'ds-01')).toMatchObject({ code: 'DS-1' })

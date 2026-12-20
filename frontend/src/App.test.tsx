@@ -2,6 +2,7 @@ import { screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import type { EntityType } from './api/models/tree'
 import { ENTITY_TYPES } from './features/workspace/entities'
+import { openTree } from './test/openTree'
 import { renderApp as renderAt } from './test/renderApp'
 
 const project = '/projects/headlamp'
@@ -22,6 +23,7 @@ describe('routing', () => {
       'href',
       `${project}/items/i-01`,
     )
+    await openTree()
     expect(within(tree).getByRole('link', { name: 'AP-2 Malicious device on the OBD-II connector' })).toHaveAttribute('href', `${project}/attack-paths/ap-02`)
     expect(screen.getByText('Select an element in the tree')).toBeVisible()
   })
