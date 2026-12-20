@@ -91,10 +91,10 @@ any progress are "Not started". In a project without items the first step offers
 The card below lists the work of the selected step by task, e.g. "Derive damage scenarios" and "Rate the impact of damage scenarios", each
 entry with a link to the tab where it is done. The number of open entries is the one next to the step. Items are done once the fields
 needed for a complete item definition are filled in. An asset without a cybersecurity property is open work of the assets, as no damage
-scenario can be linked to it. The treatment entries lead to the risks until decisions can be made (#356); without any risk value the
-treatment is "Not needed". "Review links" lists what is not counted as open: unassigned elements, cybersecurity properties that lead to no
-damage scenario, and threat scenarios whose targets do not lead to a linked damage scenario. There is no overall percentage, as it is not
-agreed when a TARA is complete (#458).
+scenario can be linked to it. The treatment entries lead to the Treatment tab of the threat scenario; without any risk value the treatment
+is "Not needed". "Review links" lists what is not counted as open: unassigned elements, cybersecurity properties that lead to no damage
+scenario, and threat scenarios whose targets do not lead to a linked damage scenario. There is no overall percentage, as it is not agreed
+when a TARA is complete (#458).
 
 Risk Overview replaces the Risks tab of the items. It places every threat scenario in the risk matrix by its highest risk value, next to
 the number of threat scenarios per risk value; selecting a field or a value filters the list below. "Treatment open" narrows both to the
@@ -115,8 +115,8 @@ waits for all items, so its counts do not change meanwhile.
 Both subpages load the same analysis of each item (`content.analysis`, `frontend/src/api/itemAnalysis.ts`), two items at a time
 (`frontend/src/api/queries/analysisQueue.ts`). Items that have not started yet are not loaded once the page is left. In projects from the
 backend it reads the lists and links once per item, and the impact ratings, feasibility ratings, risks and treatment decisions with one
-request per element, so large projects take many requests until an endpoint returns them together. Decisions are only read; the Treatment
-tab of the threat scenario, where they are made, is still a placeholder (#356).
+request per element, so large projects take many requests until an endpoint returns them together. Decisions are made on the Treatment tab
+of the threat scenario; saving one loads the analyses of the project again.
 
 Items (#250): projects from the backend show their items from `/api/v1/projects/{project_id}/item-definitions` in the tree. The Definition
 tab edits every field of the item: name, boundary, functions and operational environment (labelled as needed for a complete item

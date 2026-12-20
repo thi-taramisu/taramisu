@@ -123,11 +123,11 @@ function stepsOf({ item, definition, assets, damageScenarios, threatScenarios, a
       ],
       hints: unassigned('attack-paths', attackPaths.filter((path) => !linkedPaths.has(path.id))),
     },
-    // Only a risk value can be treated. Until decisions can be made on the Treatment tab (#356), the entries lead to the risks.
+    // Only a risk value can be treated.
     treatment: {
       total: atRisk.length,
       gaps: atRisk.filter(isTreatmentOpen).map(({ threat, treatment }): Finding => ({
-        task: 'decide', type: 'threat-scenarios', entity: threat, tab: 'risks', ...(treatment.options.length > 0 && { detail: { kind: 'PARTLY_OPEN' } }),
+        task: 'decide', type: 'threat-scenarios', entity: threat, tab: 'treatment', ...(treatment.options.length > 0 && { detail: { kind: 'PARTLY_OPEN' } }),
       })),
     },
   }

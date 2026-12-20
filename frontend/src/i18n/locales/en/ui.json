@@ -714,7 +714,6 @@
     "continue": "Continue with {{step}}",
     "notNeeded": "Not needed",
     "noRisks": "There is no risk to treat.",
-    "treatmentUnavailable": "Treatment options cannot be selected in the app yet. The entries lead to the risks they are about.",
     "tasks": {
       "define": {
         "title": "Complete item definitions",
