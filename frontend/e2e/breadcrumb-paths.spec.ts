@@ -5,6 +5,7 @@ test('selects shared hierarchy paths from the tree and breadcrumbs across tabs a
   await page.getByRole('region', { name: 'Assets', exact: true }).getByRole('button', { name: 'Add asset', exact: true }).click()
   await page.getByRole('dialog', { name: 'Add asset', exact: true }).getByRole('button', { name: /AS-2 Body control ECU firmware/ }).click()
   const tree = page.getByRole('navigation', { name: 'Project elements' })
+  await tree.getByRole('button', { name: 'Expand AS-2 Body control ECU firmware' }).click()
   const occurrences = tree.getByRole('link', { name: /^DS-1 / })
   await expect(occurrences).toHaveCount(2)
   await occurrences.nth(1).click()
