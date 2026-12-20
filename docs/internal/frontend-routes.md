@@ -90,11 +90,11 @@ any progress are "Not started". In a project without items the first step offers
 
 The card below lists the work of the selected step by task, e.g. "Derive damage scenarios" and "Rate the impact of damage scenarios", each
 entry with a link to the tab where it is done. The number of open entries is the one next to the step. Items are done once the fields
-needed for a complete item definition are filled in. An asset without a cybersecurity property is open work of the assets, as no damage scenario can be linked to it.
-The treatment entries lead to the risks until decisions can be made (#356); without any risk value the treatment is "Not needed". "Review
-links" lists what is not counted as open: unassigned elements, cybersecurity properties that lead to no damage scenario, and threat
-scenarios whose targets do not lead to a linked damage scenario. There is no overall percentage, as it is not agreed when a TARA is
-complete (#458).
+needed for a complete item definition are filled in. An asset without a cybersecurity property is open work of the assets, as no damage
+scenario can be linked to it. The treatment entries lead to the risks until decisions can be made (#356); without any risk value the
+treatment is "Not needed". "Review links" lists what is not counted as open: unassigned elements, cybersecurity properties that lead to no
+damage scenario, and threat scenarios whose targets do not lead to a linked damage scenario. There is no overall percentage, as it is not
+agreed when a TARA is complete (#458).
 
 Risk Overview replaces the Risks tab of the items. It places every threat scenario in the risk matrix by its highest risk value, next to
 the number of threat scenarios per risk value; selecting a field or a value filters the list below. "Treatment open" narrows both to the
