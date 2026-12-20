@@ -49,7 +49,7 @@ export function CoverageFindings({ projectId, coverage, next, severalItems, onSe
   const entries = (of: 'gaps' | 'hints'): Entry[] => items.flatMap((entry) => entry[of].map((finding) => ({ finding, item: entry.item.name })))
   const gaps = entries('gaps')
   const hints = entries('hints')
-  const noItems = step === 'items' && gaps.length === 0 && covered < total
+  const noItems = step === 'items' && gaps.length === 0 && covered < total && status !== 'LOADING'
   const tasks = [...new Set(gaps.flatMap(({ finding }) => finding.task ?? []))]
   const list = { projectId, nameItems: severalItems }
   return (
@@ -80,7 +80,7 @@ export function CoverageFindings({ projectId, coverage, next, severalItems, onSe
           )}
         </div>
       )}
-      {total === 0 && status !== 'DONE' && before && <p className="border-t bg-muted/30 px-5 py-3 text-sm text-muted-foreground">{t('ui:coverage.buildsOn', { step: t(before.label) })}</p>}
+      {total === 0 && status === 'NOT_STARTED' && before && <p className="border-t bg-muted/30 px-5 py-3 text-sm text-muted-foreground">{t('ui:coverage.buildsOn', { step: t(before.label) })}</p>}
       {step === 'treatment' && gaps.length > 0 && <p className="border-t bg-muted/30 px-5 py-3 text-sm text-muted-foreground">{t('ui:coverage.treatmentUnavailable')}</p>}
       {noItems && <div className="border-t"><EmptyProject /></div>}
       {tasks.map((task) => (

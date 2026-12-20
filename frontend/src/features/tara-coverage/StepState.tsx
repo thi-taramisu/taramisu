@@ -26,7 +26,7 @@ export function StepMark({ coverage: { step, status } }: { coverage: StepCoverag
 export function StepState({ coverage: { status, total, covered }, next }: { coverage: StepCoverage; next: boolean }) {
   const { t } = useTranslation()
   if (status !== 'OPEN') {
-    const text = status === 'NOT_STARTED' ? 'ui:coverage.notStarted' : total === 0 ? 'ui:coverage.notNeeded' : 'ui:coverage.done'
+    const text = status === 'LOADING' ? 'ui:loading' : status === 'NOT_STARTED' ? 'ui:coverage.notStarted' : total === 0 ? 'ui:coverage.notNeeded' : 'ui:coverage.done'
     return <span className="shrink-0 px-2 text-xs text-muted-foreground">{t(text)}</span>
   }
   return (

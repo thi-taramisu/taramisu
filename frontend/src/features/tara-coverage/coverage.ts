@@ -39,8 +39,13 @@ export interface StepCoverage {
   elements?: number
   items: { item: EntityRef; gaps: Finding[]; hints: Finding[] }[]
   hints: number
-  /** Not started: nothing is done, not even partly, and an earlier step is open, so its gaps are not due yet. */
-  status: 'DONE' | 'OPEN' | 'NOT_STARTED'
+  /** How much of the step is done, from 0 to 1; items that are still loading count as not done. */
+  share: number
+  /**
+   * Not started: nothing is done, not even partly, and an earlier step is open, so its gaps are not due yet.
+   * Loading: items are missing that decide between the others; a step with begun work is open whatever they hold.
+   */
+  status: 'DONE' | 'OPEN' | 'NOT_STARTED' | 'LOADING'
 }
 
 type ItemStep = { total: number; elements?: number; gaps: Finding[]; hints?: Finding[] }
@@ -130,8 +135,9 @@ const isBegun = ({ detail }: Finding) =>
 
 const sum = (numbers: number[]) => numbers.reduce((total, number) => total + number, 0)
 
-/** How far each step is over all items of the project. */
-export function coverageOf(project: ItemAnalysis[]): StepCoverage[] {
+/** How far each step is over all items of the project; `project` holds those of the `itemCount` items that are loaded. */
+export function coverageOf(project: ItemAnalysis[], itemCount = project.length): StepCoverage[] {
+  const isLoading = project.length < itemCount
   const byItem = project.map((analysis) => ({ item: analysis.item, steps: stepsOf(analysis) }))
   let earlierOpen = false
   return STEPS.map((step) => {
@@ -143,15 +149,24 @@ export function coverageOf(project: ItemAnalysis[]): StepCoverage[] {
     // Without any risk value there is nothing to treat, e.g. if all impacts are omitted.
     const done = covered === total && (total > 0 || (step === 'treatment' && !earlierOpen))
     const begun = covered > 0 || items.some(({ gaps }) => gaps.some(isBegun))
-    const status = done ? 'DONE' : !begun && (earlierOpen || total === 0) ? 'NOT_STARTED' : 'OPEN'
+    const isOpen = begun && covered < needed
+    const status = isLoading ? (isOpen ? 'OPEN' : 'LOADING') : done ? 'DONE' : !begun && (earlierOpen || total === 0) ? 'NOT_STARTED' : 'OPEN'
     earlierOpen ||= !done
     const elements = step === 'treatment' ? undefined : sum(byItem.map(({ steps }) => steps[step].elements ?? 0))
-    return { step, total, covered, elements, items: items.filter(({ gaps, hints }) => gaps.length + hints.length > 0), hints: sum(items.map(({ hints }) => hints.length)), status }
+    const share = total > 0 ? (covered / total) * (isLoading ? project.length / itemCount : 1) : 0
+    return { step, total, covered, share, elements, items: items.filter(({ gaps, hints }) => gaps.length + hints.length > 0), hints: sum(items.map(({ hints }) => hints.length)), status }
   })
 }
 
-/** The step to work on: the first with gaps, then the first with hints. */
+/** The step to work on next, the first with gaps; undefined if there is none or an earlier step is still loading. */
+export function nextStep(steps: StepCoverage[]): Step | undefined {
+  const first = steps.find(({ status }) => status === 'OPEN' || status === 'LOADING')
+  return first?.status === 'OPEN' ? first.step : undefined
+}
+
+/** The step to show at first: the next one, then the first with hints. Stays at the first step until the next one is known. */
 export function currentStep(steps: StepCoverage[]): Step {
+  if (steps.some(({ status }) => status === 'LOADING')) return nextStep(steps) ?? steps[0].step
   return (steps.find(({ status }) => status === 'OPEN') ?? steps.find(({ hints }) => hints > 0) ?? steps[steps.length - 1]).step
 }
 
