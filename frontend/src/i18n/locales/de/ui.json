@@ -732,7 +732,6 @@
     "continue": "Weiter mit {{step}}",
     "notNeeded": "Entfällt",
     "noRisks": "Es gibt kein Risiko zu behandeln.",
-    "treatmentUnavailable": "Behandlungsoptionen lassen sich in der Anwendung noch nicht wählen. Die Einträge führen zu den betroffenen Risiken.",
     "tasks": {
       "define": {
         "title": "Item-Definitionen vervollständigen",
