@@ -21,9 +21,9 @@ function containsRoute(nodes: readonly TreeNode[], projectId: string, selectedPa
   })
 }
 
-/** Branches start expanded and reveal a newly selected descendant; tab switches must preserve manual collapse choices. */
+/** Branches start collapsed, except on the path to the open element, and reveal a newly selected descendant; tab switches must preserve manual collapse choices. */
 function useExpanded(nodes: readonly TreeNode[], projectId: string, selectedPath: string, selection = selectedPath) {
-  const [branch, setBranch] = useState({ selection, expanded: true })
+  const [branch, setBranch] = useState(() => ({ selection, expanded: containsRoute(nodes, projectId, selectedPath) }))
   const reveal = branch.selection !== selection && containsRoute(nodes, projectId, selectedPath)
   const expanded = branch.expanded || reveal
   if (branch.selection !== selection) setBranch({ selection, expanded })

@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Filetree } from './Filetree'
 import type { FiletreeDragProps } from './useFiletreeDrag'
 import type { TreeNode } from '../../api/models/tree'
+import { openBranches } from '../../test/openTree'
 
 const project = '/projects/test-project'
 const nodes: TreeNode[] = [
@@ -20,8 +21,9 @@ const nodes: TreeNode[] = [
   },
 ]
 
-function renderTree(path = project, tree = nodes) {
-  return render(
+/** Branches start collapsed; most tests need the whole tree, so it is opened unless `expanded` is false. */
+function renderTree(path = project, tree = nodes, { expanded = true } = {}) {
+  const view = render(
     <MemoryRouter initialEntries={[path]}>
       <nav aria-label="Project elements"><Filetree projectId="test-project" nodes={tree} /></nav>
       <Link to={`${project}/damage-scenarios/ds-01/impact`}>Open impact externally</Link>
@@ -31,6 +33,8 @@ function renderTree(path = project, tree = nodes) {
       <Link to={`${project}/assets/a-01/?view=graph`}>Open asset graph</Link>
     </MemoryRouter>,
   )
+  if (expanded) openBranches()
+  return view
 }
 
 const withUnassigned: TreeNode[] = [
@@ -52,11 +56,13 @@ const row = (name: string) => screen.getByRole('link', { name }).closest('[data-
 const targets = () => Array.from(document.querySelectorAll('[data-drop="target"] a'), (link) => link.textContent)
 
 function renderDraggable(props: FiletreeDragProps) {
-  return render(
+  const view = render(
     <MemoryRouter initialEntries={[project]}>
       <Filetree projectId="test-project" nodes={withUnassigned} {...props} />
     </MemoryRouter>,
   )
+  openBranches()
+  return view
 }
 
 afterEach(() => vi.unstubAllGlobals())
@@ -87,6 +93,32 @@ describe('Filetree', () => {
     expect(links).toHaveLength(5)
     expect(within(tree).getByRole('link', { name: 'AS-12 CAN bus' })).toHaveAttribute('title', 'Asset: CAN bus')
     expect(within(tree).getByRole('button', { name: 'Collapse TS-14 Spoofed frames' })).toBeInTheDocument()
+  })
+
+  it('starts with every branch collapsed', () => {
+    renderTree(project, withUnassigned, { expanded: false })
+
+    expect(screen.getByRole('button', { name: 'Expand IT-1 Headlamp' })).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.queryByRole('link', { name: 'AS-1 Long asset name' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'DS-2 Unsafe cell operation' })).not.toBeInTheDocument()
+  })
+
+  it('opens the path to the open element on the first render and keeps other branches collapsed', () => {
+    const second: TreeNode = { type: 'items', id: 'i-02', code: 'IT-2', name: 'Tail light', children: [{ type: 'assets', id: 'a-03', code: 'AS-3', name: 'Driver', children: [] }] }
+    renderTree(`${project}/damage-scenarios/ds-01`, [nodes[0], second], { expanded: false })
+
+    expect(screen.getByRole('link', { name: 'DS-1 Loss of light' })).toHaveAttribute('aria-current', 'page')
+    expect(screen.getByRole('button', { name: 'Collapse IT-1 Headlamp' })).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByRole('button', { name: 'Collapse AS-1 Long asset name' })).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByRole('button', { name: 'Expand IT-2 Tail light' })).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.queryByRole('link', { name: 'AS-3 Driver' })).not.toBeInTheDocument()
+  })
+
+  it('opens the "Unassigned" section on the first render when its element is open', () => {
+    renderTree(`${project}/attack-paths/ap-01`, withUnassigned, { expanded: false })
+
+    expect(unassignedSection('IT-1 Headlamp')).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByRole('link', { name: 'AP-1 Manipulated firmware' })).toHaveAttribute('aria-current', 'page')
   })
 
   it('keeps elements with the same name distinguishable for assistive technology', () => {
@@ -230,6 +262,7 @@ describe('Filetree', () => {
           <Link to={`${project}/attack-paths/ap-01/rating`}>Open attack path</Link>
         </MemoryRouter>,
       )
+      openBranches()
 
       await user.click(unassignedSection('IT-1 Headlamp'))
       expect(unassignedSection('IT-1 Headlamp')).toHaveAttribute('aria-expanded', 'false')

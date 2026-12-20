@@ -90,7 +90,7 @@ describe('language selector', () => {
     expect(screen.getByRole('separator', { name: 'Breite der Seitenleiste ändern' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Assets 4' })).toHaveAttribute('aria-current', 'page')
     expect(screen.getByRole('heading', { name: 'Headlamp system' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Headlamp system einklappen' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Headlamp system ausklappen' })).toBeInTheDocument()
 
     await user.click(screen.getByRole('link', { name: 'Risiken' }))
     expect(screen.getByTestId('location')).toHaveTextContent('/projects/headlamp/items/i-01/risks')
