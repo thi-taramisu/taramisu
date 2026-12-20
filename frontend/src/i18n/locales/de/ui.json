@@ -622,6 +622,8 @@
     "RETAINING": "Beibehalten"
   },
   "coverage": {
+    "itemsLoaded_one": "{{loaded, number}} von {{count, number}} Item geladen",
+    "itemsLoaded_other": "{{loaded, number}} von {{count, number}} Items geladen",
     "notStarted": "Noch nicht begonnen",
     "noGaps": "Dieser Schritt hat keine offenen Aufgaben.",
     "hints_one": "{{step}}: {{count, number}} Hinweis",

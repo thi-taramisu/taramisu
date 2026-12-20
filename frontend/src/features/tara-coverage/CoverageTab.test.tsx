@@ -1,5 +1,6 @@
-import { screen, within } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
+import { deferred } from '../../test/deferred'
 import { telematicsItem } from '../../test/mocks/data/telematics'
 import { createMockItemApi } from '../../test/mocks/mockItemApi'
 import { renderApp } from '../../test/renderApp'
@@ -14,7 +15,12 @@ const step = (name: string) => steps().getByRole('button', { name: new RegExp(`^
 const findings = (name: string) => within(main().getByRole('region', { name }))
 /** The entries of a task of the selected step. */
 const rows = (task: string) => findings(task).getAllByRole('listitem').map((row) => row.textContent)
-const ready = () => main().findByRole('region', { name: 'Coverage' })
+/** Waits until all items are loaded. */
+async function ready() {
+  const region = await main().findByRole('region', { name: 'Coverage' })
+  await waitFor(() => expect(within(region).queryByRole('progressbar')).not.toBeInTheDocument())
+  return region
+}
 
 describe('coverage', () => {
   it('leads through the five steps of the project list and the treatment with what is open in each', async () => {
@@ -207,6 +213,52 @@ describe('coverage', () => {
     expect(rows('Derive damage scenarios')).toHaveLength(5)
     await user.click(main().getByRole('button', { name: 'Show all 9' }))
     expect(rows('Derive damage scenarios')).toHaveLength(9)
+  })
+
+  it('fills the steps in item by item and calls none done or next before it is certain', async () => {
+    const api = withTelematics()
+    const { analysis } = api.content
+    const gates = new Map([['i-01', deferred()], ['i-02', deferred()]])
+    api.content.analysis = async (projectId, id) => {
+      await gates.get(id)?.promise
+      return analysis(projectId, id)
+    }
+    renderApp(page, api)
+
+    expect(await main().findByRole('progressbar')).toHaveAttribute('aria-valuetext', '0 of 2 items loaded')
+    expect(steps().getAllByRole('button', { name: /Loading…$/ })).toHaveLength(6)
+    expect(main().queryByRole('button', { name: 'Define the first item' })).not.toBeInTheDocument()
+
+    await act(async () => { gates.get('i-01')?.release(); await Promise.resolve() })
+    await waitFor(() => expect(main().getByRole('progressbar')).toHaveAttribute('aria-valuetext', '1 of 2 items loaded'))
+    expect(step('Items .* Loading…')).toHaveAttribute('aria-pressed', 'true')
+    expect(step('Damage scenarios .* open')).toBeInTheDocument()
+    expect(steps().queryByRole('button', { name: /(Done|Not started|Not needed)$/ })).not.toBeInTheDocument()
+    expect(main().queryByText('Next step')).not.toBeInTheDocument()
+    expect(steps().queryByRole('link', { name: /Highest risk/ })).not.toBeInTheDocument()
+
+    await act(async () => { gates.get('i-02')?.release(); await Promise.resolve() })
+    await ready()
+    expect(step('Items .* Done')).toBeInTheDocument()
+    expect(step('Damage scenarios .* 5 open')).toHaveAttribute('aria-pressed', 'true')
+    expect(steps().getByRole('link', { name: /Highest risk/ })).toBeInTheDocument()
+  })
+
+  it('keeps the step that was selected while the items were loading', async () => {
+    const api = withTelematics()
+    const { analysis } = api.content
+    const gate = deferred()
+    api.content.analysis = async (projectId, id) => {
+      await gate.promise
+      return analysis(projectId, id)
+    }
+    const { user } = renderApp(page, api)
+    await main().findByRole('progressbar')
+    await user.click(step('Attack paths'))
+
+    gate.release()
+    await ready()
+    expect(step('Attack paths')).toHaveAttribute('aria-pressed', 'true')
   })
 
   it('does not show gaps that come from a failed request', async () => {

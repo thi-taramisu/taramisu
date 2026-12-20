@@ -622,6 +622,8 @@
     "RETAINING": "Retain"
   },
   "coverage": {
+    "itemsLoaded_one": "{{loaded, number}} of {{count, number}} item loaded",
+    "itemsLoaded_other": "{{loaded, number}} of {{count, number}} items loaded",
     "notStarted": "Not started",
     "noGaps": "This step has no open work.",
     "hints_one": "{{step}}: {{count, number}} note",
