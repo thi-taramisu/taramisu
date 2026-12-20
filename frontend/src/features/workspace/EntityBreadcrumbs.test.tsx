@@ -6,6 +6,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { ApiProvider } from '../../api/ApiProvider'
 import { createApiClient } from '../../api/client'
 import { createMockItemApi } from '@/test/mocks/mockItemApi'
+import { openTree } from '../../test/openTree'
 import type { EntityType, TreeNode } from '../../api/models/tree'
 import { EntityPage } from './EntityPage'
 import { formatEntityId, hierarchySearch } from './entities'
@@ -194,7 +195,8 @@ describe('shared hierarchy paths', () => {
     const user = userEvent.setup()
     renderPage('damage-scenarios/ds-01', api, true)
     const tree = within(screen.getByRole('navigation', { name: 'Test hierarchy' }))
-    const links = await tree.findAllByRole('link', { name: /^DS-1 / })
+    await openTree()
+    const links = tree.getAllByRole('link', { name: /^DS-1 / })
     await user.click(links[1])
     expect(breadcrumbs().getByRole('link', { name: /AS-2/ })).toBeInTheDocument()
     expect(links[1]).toHaveAttribute('aria-current', 'page')

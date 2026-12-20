@@ -114,6 +114,40 @@ describe('Filetree', () => {
     expect(screen.queryByRole('link', { name: 'AS-3 Driver' })).not.toBeInTheDocument()
   })
 
+  describe('with a scenario linked under two assets', () => {
+    const damage: TreeNode = { type: 'damage-scenarios', id: 'ds-01', code: 'DS-1', name: 'Loss of light' }
+    const sharedTree: TreeNode[] = [{ ...nodes[0], children: [
+      { type: 'assets', id: 'a-01', code: 'AS-1', name: 'Command', children: [damage] },
+      { type: 'assets', id: 'a-02', code: 'AS-2', name: 'Firmware', children: [damage] },
+    ] }]
+    const below = (asset: string) => `${project}/damage-scenarios/ds-01?hierarchy=${encodeURIComponent(JSON.stringify([['items', 'i-01'], ['assets', asset], ['damage-scenarios', 'ds-01']]))}`
+
+    it.each([
+      ['the selected path', below('a-02'), 'AS-2 Firmware', 'AS-1 Command'],
+      ['the first path without a selection', `${project}/damage-scenarios/ds-01`, 'AS-1 Command', 'AS-2 Firmware'],
+    ])('opens only %s on the first render', (_, path, open, closed) => {
+      renderTree(path, sharedTree, { expanded: false })
+
+      expect(screen.getByRole('button', { name: `Collapse ${open}` })).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: `Expand ${closed}` })).toBeInTheDocument()
+      expect(screen.getByRole('link', { name: 'DS-1 Loss of light' })).toHaveAttribute('aria-current', 'page')
+    })
+
+    it('opens only the selected path when navigating to it', async () => {
+      const user = userEvent.setup()
+      render(
+        <MemoryRouter initialEntries={[project]}>
+          <Filetree projectId="test-project" nodes={sharedTree} />
+          <Link to={below('a-02')}>Open below AS-2</Link>
+        </MemoryRouter>,
+      )
+      await user.click(screen.getByRole('link', { name: 'Open below AS-2' }))
+
+      expect(screen.getByRole('button', { name: 'Collapse AS-2 Firmware' })).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Expand AS-1 Command' })).toBeInTheDocument()
+    })
+  })
+
   it('opens the "Unassigned" section on the first render when its element is open', () => {
     renderTree(`${project}/attack-paths/ap-01`, withUnassigned, { expanded: false })
 

@@ -5,7 +5,7 @@ import { matchPath, useLocation } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import type { EntityType, TreeNode } from '../../api/models/tree'
-import { ENTITY_TYPES, entityPath, entityTitle, nodesBelow, findNodePaths, selectedHierarchyPath, hierarchyPathKey, hierarchySearch, sharedNodeKeys } from './entities'
+import { ENTITY_TYPES, entityTitle, nodesBelow, findNodePaths, selectedHierarchyPath, hierarchyPathKey, hierarchySearch, sharedNodeKeys } from './entities'
 import { FiletreeLink } from './FiletreeLink'
 import { FiletreeDeleteZone } from './FiletreeDeleteZone'
 import { FiletreeDragPreview } from './FiletreeDragPreview'
@@ -14,18 +14,18 @@ import { combineHandlers, DragContext, rowStates, useOpenOnDragHover, useRowDrag
 import type { TreeDrag } from './treeDragDrop'
 import { useTranslation } from 'react-i18next'
 
-function containsRoute(nodes: readonly TreeNode[], projectId: string, selectedPath: string): boolean {
-  return nodes.some((node) => {
-    const path = entityPath(projectId, node.type, node.id)
-    return selectedPath === path || containsRoute(nodesBelow(node), projectId, selectedPath)
-  })
+/** Whether the path leads to the open element or is its path; an element with several parents only counts below the selected one. */
+function isOnActivePath(path: readonly TreeNode[], activeKey: string): boolean {
+  const key = hierarchyPathKey(path)
+  return activeKey === key || activeKey.startsWith(`${key.slice(0, -1)},`)
 }
 
 /** Branches start collapsed, except on the path to the open element, and reveal a newly selected descendant; tab switches must preserve manual collapse choices. */
-function useExpanded(nodes: readonly TreeNode[], projectId: string, selectedPath: string, selection = selectedPath) {
-  const [branch, setBranch] = useState(() => ({ selection, expanded: containsRoute(nodes, projectId, selectedPath) }))
-  const reveal = branch.selection !== selection && containsRoute(nodes, projectId, selectedPath)
-  const expanded = branch.expanded || reveal
+function useExpanded(below: readonly TreeNode[], ancestors: readonly TreeNode[], activeKey: string, selectedPath: string) {
+  const selection = `${selectedPath}:${activeKey}`
+  const onPath = () => below.some((node) => isOnActivePath([...ancestors, node], activeKey))
+  const [branch, setBranch] = useState(() => ({ selection, expanded: onPath() }))
+  const expanded = branch.expanded || (branch.selection !== selection && onPath())
   if (branch.selection !== selection) setBranch({ selection, expanded })
   return [expanded, (open: boolean) => setBranch({ selection, expanded: open })] as const
 }
@@ -63,7 +63,7 @@ function FiletreeBranch({ node, item = node, parent, projectId, selectedPath, se
   const linkSearch = hierarchySearch(search, path, shared.has(`${node.type}/${node.id}`))
   const below = nodesBelow(node)
   const rowDrag = useRowDrag(node, item, parent)
-  const [expanded, setExpanded] = useExpanded(below, projectId, selectedPath, `${selectedPath}:${activeKey}`)
+  const [expanded, setExpanded] = useExpanded(below, path, activeKey, selectedPath)
   const hasChildren = below.length > 0
   const hoverOpen = useOpenOnDragHover(hasChildren && !expanded, () => setExpanded(true))
   const Icon = ENTITY_ICONS[node.type]
@@ -127,7 +127,7 @@ interface UnassignedProps extends Omit<BranchProps, 'node' | 'parent'> {
 function FiletreeUnassigned({ item, nodes, projectId, selectedPath, search, ancestors, shared, activeKey, onKeyDown }: UnassignedProps) {
   const { t } = useTranslation()
   const id = useId()
-  const [expanded, setExpanded] = useExpanded(nodes, projectId, selectedPath, `${selectedPath}:${activeKey}`)
+  const [expanded, setExpanded] = useExpanded(nodes, ancestors, activeKey, selectedPath)
   const hoverOpen = useOpenOnDragHover(!expanded, () => setExpanded(true))
   const groups = (Object.keys(ENTITY_TYPES) as EntityType[])
     .map((type) => ({ type, nodes: nodes.filter((node) => node.type === type) }))
