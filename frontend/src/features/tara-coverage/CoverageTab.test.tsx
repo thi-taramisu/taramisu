@@ -261,18 +261,54 @@ describe('coverage', () => {
     expect(step('Attack paths')).toHaveAttribute('aria-pressed', 'true')
   })
 
-  it('does not show gaps that come from a failed request', async () => {
+  it('keeps what is loaded if an item fails, without calling a step done', async () => {
     const api = withTelematics()
     const { analysis } = api.content
     api.content.analysis = (projectId, id) => id === 'i-01' ? Promise.reject(new Error('network')) : analysis(projectId, id)
     const { user } = renderApp(page, api)
 
-    expect(await main().findByRole('alert')).toHaveTextContent('could not be loaded')
-    expect(main().queryByRole('region', { name: 'Coverage' })).not.toBeInTheDocument()
+    expect(await main().findByRole('alert')).toHaveTextContent('Some items could not be loaded')
+    expect(main().getByRole('progressbar')).toHaveAttribute('aria-valuetext', '1 of 2 items loaded')
+    expect(step('Items .* Unknown')).toBeInTheDocument()
+    expect(step('Damage scenarios .* open')).toBeInTheDocument()
+    expect(steps().queryByRole('button', { name: /(Done|Not started|Loading…)$/ })).not.toBeInTheDocument()
+    expect(steps().queryByRole('link', { name: /Highest risk/ })).not.toBeInTheDocument()
 
     api.content.analysis = analysis
     await user.click(main().getByRole('button', { name: 'Retry' }))
-    expect(await ready()).toBeInTheDocument()
+    await ready()
     expect(main().queryByRole('alert')).not.toBeInTheDocument()
+    expect(step('Items .* Done')).toBeInTheDocument()
+  })
+
+  it('shows only the error if nothing could be loaded', async () => {
+    const api = withTelematics()
+    api.content.analysis = () => Promise.reject(new Error('network'))
+    renderApp(page, api)
+
+    expect(await main().findByRole('alert')).toHaveTextContent('could not be loaded')
+    expect(main().queryByRole('region', { name: 'Coverage' })).not.toBeInTheDocument()
+  })
+
+  it('shows the steps before the tree is loaded and analyses the items after it', async () => {
+    const api = withTelematics()
+    const { children, analysis } = api.content
+    const tree = deferred()
+    const analysed: string[] = []
+    api.content.children = async (projectId, id) => {
+      await tree.promise
+      return children(projectId, id)
+    }
+    api.content.analysis = (projectId, id) => {
+      analysed.push(id)
+      return analysis(projectId, id)
+    }
+    renderApp(page, api)
+
+    expect(await main().findByRole('progressbar')).toHaveAttribute('aria-valuetext', '0 of 2 items loaded')
+    expect(analysed).toEqual([])
+    tree.release()
+    await ready()
+    expect(analysed).toEqual(['i-01', 'i-02'])
   })
 })

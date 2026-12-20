@@ -622,6 +622,8 @@
     "RETAINING": "Retain"
   },
   "coverage": {
+    "someItemsError": "Some items could not be loaded, so the coverage is incomplete.",
+    "unknown": "Unknown",
     "itemsLoaded_one": "{{loaded, number}} of {{count, number}} item loaded",
     "itemsLoaded_other": "{{loaded, number}} of {{count, number}} items loaded",
     "notStarted": "Not started",

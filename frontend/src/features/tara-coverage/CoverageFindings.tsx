@@ -49,7 +49,7 @@ export function CoverageFindings({ projectId, coverage, next, severalItems, onSe
   const entries = (of: 'gaps' | 'hints'): Entry[] => items.flatMap((entry) => entry[of].map((finding) => ({ finding, item: entry.item.name })))
   const gaps = entries('gaps')
   const hints = entries('hints')
-  const noItems = step === 'items' && gaps.length === 0 && covered < total && status !== 'LOADING'
+  const noItems = step === 'items' && gaps.length === 0 && covered < total && status === 'OPEN'
   const tasks = [...new Set(gaps.flatMap(({ finding }) => finding.task ?? []))]
   const list = { projectId, nameItems: severalItems }
   return (

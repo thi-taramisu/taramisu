@@ -622,6 +622,8 @@
     "RETAINING": "Beibehalten"
   },
   "coverage": {
+    "someItemsError": "Einige Items konnten nicht geladen werden, daher ist die Abdeckung unvollständig.",
+    "unknown": "Unbekannt",
     "itemsLoaded_one": "{{loaded, number}} von {{count, number}} Item geladen",
     "itemsLoaded_other": "{{loaded, number}} von {{count, number}} Items geladen",
     "notStarted": "Noch nicht begonnen",

@@ -106,9 +106,11 @@ scenario's Risks tab and the backend: every linked damage scenario counts (see [
 treatment is open until every risk value has a decision. A decision without a risk value leaves it partly open, as it may have lost its
 risk value and cannot be told from one for the whole threat scenario.
 
-Coverage is filled in item by item, so the page can be used while a large project is still loading. Until all items are loaded, a step
-shows the open work found so far or "Loading…", but never "Done" or "Not started", and the next step is only suggested once no earlier
-step can change it. The highest risk follows at the end. Risk Overview still waits for all items, so its counts do not change meanwhile.
+Coverage is filled in item by item, so the page can be used while a large project is still loading. Until all items are loaded, a step shows
+the open work found so far or "Loading…", but never "Done" or "Not started", and the next step is only suggested once no earlier step can
+change it. The highest risk follows at the end. The steps appear with the list of the items, and the items are analysed once the tree is
+loaded. If an item cannot be loaded, the others stay and the steps it could change are "Unknown" until a retry succeeds. Risk Overview still
+waits for all items, so its counts do not change meanwhile.
 
 Both subpages load the same analysis of each item (`content.analysis`, `frontend/src/api/itemAnalysis.ts`), two items at a time
 (`frontend/src/api/queries/analysisQueue.ts`). Items that have not started yet are not loaded once the page is left. In projects from the
