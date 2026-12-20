@@ -32,7 +32,7 @@ export function RiskMatrix({ impact, feasibility }: { impact: RatedImpact; feasi
           ))}
         </tr>
       </thead>
-      <tbody>
+      <tbody className="striped-rows">
         {IMPACT_ROWS.map((row, index) => (
           <tr key={row.value}>
             {/* The axis label runs up the left side; the row headers already name each impact level. */}

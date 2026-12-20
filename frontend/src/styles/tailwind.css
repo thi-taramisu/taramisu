@@ -1,5 +1,11 @@
 @custom-variant dark (&:is(.dark *));
 
+@utility striped-rows {
+  & > :where(:nth-child(even)) {
+    background-color: var(--table-stripe);
+  }
+}
+
 @theme inline {
   --font-heading: var(--font-sans);
   --font-sans: 'Geist Variable', sans-serif;

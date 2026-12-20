@@ -30,7 +30,7 @@ test('creates, edits and deletes an item of a project from the backend', async (
   await page.getByLabel(/Functions/).fill('Braking on driver request')
   await page.getByLabel('Scope type').selectOption('COMPONENT')
   await page.getByLabel('Architectural design').fill('Brake ECU on the chassis CAN')
-  await page.getByRole('button', { name: 'Save' }).click()
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
   await expect(page.getByText(/^Item .+ saved$/)).toBeVisible()
 
   // The values come back from the (stubbed) backend after a reload.

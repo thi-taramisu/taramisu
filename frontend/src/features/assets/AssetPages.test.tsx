@@ -2,7 +2,7 @@ import { notifications } from '@/test/notifications'
 import { act, screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { ApiError } from '../../api/errors'
-import { createMockItemApi } from '../../api/mocks/mockItemApi'
+import { createMockItemApi } from '@/test/mocks/mockItemApi'
 import { holdRequest } from '../../test/holdRequest'
 import { renderApp } from '../../test/renderApp'
 
@@ -34,6 +34,41 @@ async function apiWithSecondScenario() {
 }
 
 describe('asset page', () => {
+  it('links a new damage scenario to the opened asset even when the item asset list is stale', async () => {
+    const api = createMockItemApi()
+    const asset = await api.content.addAsset('headlamp', 'i-01', { name: 'Light sensor', properties: [] })
+    const listAssets = api.content.assets
+    api.content.assets = async (...args) => (await listAssets(...args)).filter(({ id }) => id !== asset.id)
+    const { user } = renderApp(`${project}/assets/${asset.id}`, api)
+
+    const next = await screen.findByRole('button', { name: 'Next: Relations' })
+    expect(next).toBeDisabled()
+    expect(next).toHaveAccessibleDescription('Select and save a cybersecurity property to add a damage scenario.')
+    await user.click(screen.getByRole('checkbox', { name: /Integrity/ }))
+    expect(screen.queryByRole('link', { name: 'Next: Relations' })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    await user.click(await screen.findByRole('link', { name: 'Next: Relations' }))
+
+    const damage = await findSection('Damage scenarios')
+    await user.click(damage.getByRole('button', { name: 'Add damage scenario' }))
+    const picker = within(await screen.findByRole('dialog', { name: 'Add damage scenario' }))
+    await user.type(picker.getByRole('textbox'), 'Light sensor stops responding')
+    await user.click(picker.getByRole('button', { name: /Create "Light sensor stops responding"/ }))
+
+    const create = within(await screen.findByRole('dialog', { name: 'New damage scenario' }))
+    expect(create.getByLabelText('Item')).toBeDisabled()
+    expect(await create.findByRole('button', { name: `${asset.code} Integrity` })).toHaveAttribute('aria-pressed', 'true')
+    await user.click(create.getByRole('button', { name: 'Create & open' }))
+
+    expect(await screen.findByRole('heading', { name: /Light sensor stops responding, Damage scenario/ })).toBeVisible()
+    expect(await screen.findByRole('link', { name: 'Next: Impact' })).toHaveAttribute('href', expect.stringContaining('?itemId=i-01'))
+    await user.click(within(tree()).getByRole('link', { name: `${asset.code} Light sensor` }))
+    expect(await screen.findByRole('link', { name: 'Next: Risks' })).toBeVisible()
+    expect((await api.assets.relations('headlamp', asset.id)).damageScenarios).toEqual([
+      expect.objectContaining({ name: 'Light sensor stops responding', linkedProperties: ['I'] }),
+    ])
+  })
+
   it('shows the tabs of the wireframe with Definition as default and the number of relations', async () => {
     renderApp(page)
 
@@ -161,7 +196,7 @@ describe('asset definition', () => {
   it('edits and saves the fields and properties and renames the asset in the tree', async () => {
     const { user, api } = renderApp(page)
     const name = await screen.findByLabelText(/Name/)
-    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Saved' })).toBeDisabled()
 
     await user.clear(name)
     await user.type(name, 'Low beam command')
@@ -171,7 +206,7 @@ describe('asset definition', () => {
     await user.click(screen.getByRole('button', { name: 'Save' }))
 
     expect((await notifications().findAllByText(/^Asset .+ saved$/)).at(-1)).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Saved' })).toBeDisabled()
     expect(await within(tree()).findByRole('link', { name: /AS-1 Low beam command/ })).toBeInTheDocument()
     expect(await api.assets.get('headlamp', 'a-01')).toMatchObject({
       name: 'Low beam command',
@@ -228,7 +263,7 @@ describe('asset definition', () => {
 
     expect(integrity).toBeChecked()
     expect(integrity).toHaveAttribute('aria-disabled', 'true')
-    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Saved' })).toBeDisabled()
     expect(screen.getAllByRole('link', { name: 'Remove its links on the Relations tab to remove the property.' })[0]).toHaveAttribute('href', `${page}/relations`)
   })
 

@@ -11,7 +11,7 @@ describe('routing', () => {
     renderAt('/')
 
     expect(screen.getByRole('heading', { name: 'All projects' })).toBeInTheDocument()
-    expect(await screen.findByRole('link', { name: /headlamp system \(example\)/i })).toHaveAttribute('href', project)
+    expect(await within(screen.getByRole('main')).findByRole('link', { name: 'Headlamp System' })).toHaveAttribute('href', project)
   })
 
   it('shows the workspace with the element tree', async () => {
@@ -32,12 +32,11 @@ describe('routing', () => {
     expect(await screen.findByRole('dialog', { name: 'New item' })).toBeVisible()
   })
 
-  it('shows the item definition diagram on the item route', async () => {
+  it('shows the item definition form on the item route', async () => {
     renderAt(`${project}/items/i-01`)
 
     expect(await screen.findByRole('heading', { name: 'Headlamp system' })).toBeInTheDocument()
-    expect(await screen.findByText('Gateway ECU')).toBeInTheDocument()
-    expect(screen.getByText('Item boundary: Headlamp system')).toBeInTheDocument()
+    expect((screen.getByRole('textbox', { name: /boundary/i }) as HTMLTextAreaElement).value).toContain('Headlamp system')
   })
 
   it.each(

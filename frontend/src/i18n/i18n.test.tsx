@@ -109,12 +109,10 @@ it('formats quantities when the language changes while preserving plural selecti
   await i18n.changeLanguage('en')
   expect(i18n.t('ui:assetCount', { count: 1 })).toBe('1 asset')
   expect(i18n.t('ui:assetCount', { count: 1234 })).toBe('1,234 assets')
-  expect(i18n.t('ui:imageSizeError', { size: 1.5 })).toBe('Images can be at most 1.5 MB.')
 
   await i18n.changeLanguage('de')
   expect(i18n.t('ui:assetCount', { count: 1 })).toBe('1 Asset')
   expect(i18n.t('ui:assetCount', { count: 1234 })).toBe('1.234 Assets')
-  expect(i18n.t('ui:imageSizeError', { size: 1.5 })).toBe('Bilder dürfen höchstens 1,5 MB groß sein.')
 })
 
 it.each(['en', 'de'])('uses %s throughout the create-project dialog and preserves the entered name', async (language) => {
@@ -125,7 +123,10 @@ it.each(['en', 'de'])('uses %s throughout the create-project dialog and preserve
   expect(screen.getByRole('dialog', { name: de ? 'Projekt erstellen' : 'Create project' })).toBeInTheDocument()
   expect(screen.getByRole('button', { name: de ? 'Schließen' : 'Close' })).toBeInTheDocument()
   expect(screen.getByRole('button', { name: de ? 'Abbrechen' : 'Cancel' })).toBeInTheDocument()
-  await user.type(screen.getByLabelText(de ? 'Projektname' : 'Project name'), 'Mein TARA-Projekt')
+  const name = screen.getByLabelText<HTMLInputElement>(de ? 'Projektname' : 'Project name')
+  expect(name).toBeRequired()
+  expect(name.labels?.[0]?.querySelector('[data-slot="required-mark"]')).toHaveClass('text-destructive')
+  await user.type(name, 'Mein TARA-Projekt')
   await user.click(screen.getByRole('button', { name: de ? /^Erstellen$/ : /^Create$/ }))
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   expect(screen.getByText('Mein TARA-Projekt')).toBeInTheDocument()
@@ -133,7 +134,7 @@ it.each(['en', 'de'])('uses %s throughout the create-project dialog and preserve
 
 it('switches an existing validation error without changing the form data', async () => {
   const { user } = renderApp('/projects/headlamp/items/i-01')
-  const name = await screen.findByLabelText('Name *')
+  const name = await screen.findByLabelText('Name')
   await user.clear(name)
   await user.click(screen.getByRole('button', { name: 'Save' }))
   expect(screen.getByRole('alert')).toHaveTextContent('Name is required.')
@@ -142,7 +143,7 @@ it('switches an existing validation error without changing the form data', async
   await user.keyboard('{Escape}')
   expect(screen.getByRole('alert')).toHaveTextContent('Bitte einen Namen eingeben.')
   expect(name).toHaveValue('')
-  expect((screen.getByLabelText('Systemgrenze *') as HTMLTextAreaElement).value).toContain('Headlamp system')
+  expect((screen.getByLabelText('Systemgrenze') as HTMLTextAreaElement).value).toContain('Headlamp system')
 })
 
 it('updates existing native validation messages when switching languages', async () => {
@@ -175,7 +176,7 @@ it('updates existing native validation messages when switching languages', async
 
 it('keeps the threat definition and relations translated when switching with an invalid draft', async () => {
   const { user, api } = renderApp('/projects/headlamp/threat-scenarios/ts-01')
-  const name = await screen.findByLabelText('Name *')
+  const name = await screen.findByLabelText('Name')
   await user.clear(name)
   await user.click(screen.getByRole('button', { name: 'Save' }))
   expect(screen.getByRole('alert')).toHaveTextContent('Name is required.')

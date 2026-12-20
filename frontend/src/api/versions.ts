@@ -1,6 +1,6 @@
 import { ApiError } from './errors'
 
-/** Optional for projects from the mock project API. The API uses strong, quoted ETags. */
+/** The API uses strong, quoted ETags. */
 export interface Versioned {
   version?: number
 }

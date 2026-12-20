@@ -2,7 +2,7 @@ import { notifications } from '@/test/notifications'
 import { act, screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { ApiError } from '../../api/errors'
-import { createMockItemApi } from '../../api/mocks/mockItemApi'
+import { createMockItemApi } from '@/test/mocks/mockItemApi'
 import { holdRequest } from '../../test/holdRequest'
 import { renderApp } from '../../test/renderApp'
 
@@ -61,7 +61,7 @@ describe('attack path definition', () => {
   it('edits and saves the definition and renames the attack path in the tree', async () => {
     const { user, api } = renderApp(page)
     const name = await screen.findByLabelText(/Name/)
-    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Saved' })).toBeDisabled()
 
     await user.clear(name)
     await user.type(name, ' Remote head unit exploit ')
@@ -119,7 +119,7 @@ describe('attack path definition', () => {
     expect(stepTexts()).toEqual(before)
 
     await user.click(steps.getByRole('button', { name: 'Add step' }))
-    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Saved' })).toBeDisabled()
   })
 
   it('treats a stored attack path without a step list as having no steps', async () => {
@@ -128,7 +128,7 @@ describe('attack path definition', () => {
     renderApp(`${project}/attack-paths/ap-03`, api)
 
     expect(await (await findSection('Steps')).findByText('No steps yet.')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Saved' })).toBeDisabled()
   })
 
   it('shows an empty state without steps', async () => {
@@ -147,6 +147,8 @@ describe('attack path definition', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent('could not be saved')
     expect(screen.getByLabelText(/Name/)).toHaveDisplayValue('Compromised navigation ECU via cellular 2')
+    expect(screen.getByRole('button', { name: 'Next: Rating' })).toBeDisabled()
+    expect(screen.queryByRole('link', { name: 'Next: Rating' })).not.toBeInTheDocument()
   })
 
   it('keeps Save disabled while saving and keeps the edits made meanwhile', async () => {
@@ -160,7 +162,7 @@ describe('attack path definition', () => {
 
     await user.type(name, '3')
     await user.type(screen.getAllByRole('textbox', { name: /^Step / })[0], ' Again.')
-    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Saving…' })).toBeDisabled()
     await act(() => update.release())
 
     expect(name).toHaveDisplayValue('Compromised navigation ECU via cellular 23')
@@ -236,7 +238,7 @@ describe('attack path rating', () => {
     await user.click(screen.getByRole('button', { name: 'Save' }))
 
     await user.click(factor('Elapsed time').getByRole('radio', { name: '≤1 month 4 points' }))
-    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Saving…' })).toBeDisabled()
     await act(() => update.release())
 
     expect(factor('Elapsed time').getByRole('radio', { name: '≤1 month 4 points' })).toBeChecked()
