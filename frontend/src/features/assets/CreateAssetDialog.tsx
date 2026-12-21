@@ -9,7 +9,7 @@ import { CreateElementDialog } from '../workspace/CreateElementDialog'
 import { entityPath, formatEntityId } from '../workspace/entities'
 import { ItemSelectField } from '../workspace/ItemSelectField'
 import { usePageContext } from '../workspace/usePageContext'
-import { CIA_PROPERTIES } from './ciaProperties'
+import { CIA_PROPERTIES, propertyExample } from './ciaProperties'
 import { findSimilarAsset } from './similarAsset'
 
 interface CreateAssetDialogProps {
@@ -90,7 +90,7 @@ export function CreateAssetDialog({ projectId, open, onOpenChange, returnFocusTo
           {t('ui:assetPage.propertiesExplanation')}
         </p>
         <div className="grid gap-3 sm:grid-cols-3">
-          {CIA_PROPERTIES.map(({ value, label, hint }) => (
+          {CIA_PROPERTIES.map(({ value, label, hint, example }) => (
             <ChoiceCard
               key={value}
               controlId={`${id}-${value}`}
@@ -98,6 +98,7 @@ export function CreateAssetDialog({ projectId, open, onOpenChange, returnFocusTo
               title={t(label)}
               hint={t(hint)}
               hintId={`${id}-${value}-hint`}
+              help={propertyExample(t, label, example)}
               control={
                 <Checkbox
                   id={`${id}-${value}`}

@@ -1,12 +1,13 @@
-import { Fragment } from 'react'
+import { Fragment, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Link } from 'react-router-dom'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Textarea } from '@/components/ui/textarea'
 import type { AssetRelations, CiaProperty } from '../../api/models/asset'
 import type { EntityRef } from '../../api/models/tree'
 import { ChoiceCard } from '../workspace/ChoiceCard'
 import { formatEntityId } from '../workspace/entities'
-import { CIA_PROPERTIES } from './ciaProperties'
+import { CIA_PROPERTIES, propertyExample } from './ciaProperties'
 
 /** One C / I / A property in the form; `description` is kept while the property is not declared. */
 export interface PropertyValue {
@@ -21,6 +22,8 @@ interface AssetPropertiesFieldProps {
   value: PropertyValues
   onChange: (property: CiaProperty, value: PropertyValue) => void
   relations: AssetRelations
+  /** The asset's Relations tab, where the links of a locked property are removed. */
+  relationsPath: string
   /** Whether the damage scenarios a property leads to are known; without the scenarios no usage is shown. */
   showUsage?: boolean
 }
@@ -33,8 +36,10 @@ function codes(entities: EntityRef[]) {
  * Part of the Definition form ("Asset Definition" wireframe): the declared cybersecurity properties [RQ-15-02, WP-15-02].
  * First the choice as cards, as in the create dialog; below, one full-width row per declared property for its reason.
  */
-export function AssetPropertiesField({ idPrefix, value, onChange, relations, showUsage = true }: AssetPropertiesFieldProps) {
+export function AssetPropertiesField({ idPrefix, value, onChange, relations, relationsPath, showUsage = true }: AssetPropertiesFieldProps) {
   const { t } = useTranslation()
+  // A try to deselect a locked property opens its explanation, so nobody has to find the lock first.
+  const [explained, setExplained] = useState<CiaProperty>()
   const properties = CIA_PROPERTIES.map((property) => {
     const damageScenarios = relations.damageScenarios.filter((ds) => ds.linkedProperties.includes(property.value))
     const id = `${idPrefix}-${property.value}`
@@ -63,7 +68,7 @@ export function AssetPropertiesField({ idPrefix, value, onChange, relations, sho
       </div>
       <div className="grid gap-4 p-4">
         <div className="grid gap-3 @2xl:grid-cols-3">
-          {properties.map(({ value: property, label, hint, current, locked, damageScenarios, threats, id, hintId, usageId }) => {
+          {properties.map(({ value: property, label, hint, example, current, locked, damageScenarios, threats, id, hintId, usageId }) => {
             // Explains why a linked property cannot be removed; nothing to say about one without links.
             const usage = showUsage && damageScenarios.length > 0
             const usageText = threats.length > 0
@@ -77,8 +82,20 @@ export function AssetPropertiesField({ idPrefix, value, onChange, relations, sho
                   title={t(label)}
                   hint={t(hint)}
                   hintId={hintId}
-                  locked={locked}
-                  lockTitle={usage ? usageText : undefined}
+                  help={propertyExample(t, label, example)}
+                  lock={locked ? {
+                    label: t('ui:assetPage.lockedLabel', { property: t(label) }),
+                    title: t('ui:assetPage.lockedTitle'),
+                    open: explained === property,
+                    onOpenChange: (open) => setExplained(open ? property : undefined),
+                    content: (
+                      <div className="grid gap-1.5 text-xs">
+                        {usage && <p>{usageText}</p>}
+                        <p className="text-muted-foreground">{t('ui:assetPage.unlockHint')}</p>
+                        <Link to={relationsPath} className="w-fit font-medium underline underline-offset-2">{t('ui:assetPage.openRelations')}</Link>
+                      </div>
+                    ),
+                  } : undefined}
                   control={
                     <Checkbox
                       id={id}
@@ -87,13 +104,14 @@ export function AssetPropertiesField({ idPrefix, value, onChange, relations, sho
                       aria-describedby={usage ? `${hintId} ${usageId}` : hintId}
                       className={locked ? 'opacity-70' : undefined}
                       onCheckedChange={(checked) => {
-                        if (!locked) onChange(property, { ...current, declared: checked === true })
+                        if (locked) setExplained(property)
+                        else onChange(property, { ...current, declared: checked === true })
                       }}
                     />
                   }
                 />
                 {usage && (
-                  // Not shown: the lock says enough. Screen readers get it as the checkbox description, the lock as its tooltip.
+                  // Not on the card, the lock opens it; screen readers also get it as the description of the checkbox.
                   <p id={usageId} className="sr-only">
                     {usageText}
                   </p>

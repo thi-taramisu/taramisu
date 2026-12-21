@@ -8,6 +8,7 @@ import { renderApp } from '../../test/renderApp'
 
 const project = '/projects/headlamp'
 const page = `${project}/assets/a-01`
+const location = () => screen.getByTestId('location')
 
 const tree = () => screen.getByRole('navigation', { name: 'Project elements' })
 const section = (name: string) => within(screen.getByRole('region', { name }))
@@ -271,6 +272,26 @@ describe('asset definition', () => {
     expect(integrity).toBeChecked()
     expect(integrity).toHaveAttribute('aria-disabled', 'true')
     expect(screen.getByRole('button', { name: 'Saved' })).toBeDisabled()
+  })
+
+  it('explains a locked property when it is clicked and leads to the Relations tab', async () => {
+    const { user } = renderApp(page)
+
+    // Trying to deselect it opens the explanation, as does the lock itself.
+    await user.click(await screen.findByRole('checkbox', { name: /Integrity/ }))
+    expect(await screen.findByText('Linked to damage scenarios')).toBeVisible()
+    expect(screen.getByText(/^Leads to DS-1/, { selector: '[data-slot="popover-content"] p' })).toBeVisible()
+    await user.click(screen.getByRole('link', { name: 'Open Relations' }))
+
+    expect(location()).toHaveTextContent(`${page}/relations`)
+  })
+
+  it('opens the same explanation from the lock', async () => {
+    const { user } = renderApp(page)
+
+    await user.click(await screen.findByRole('button', { name: 'Why Integrity is locked' }))
+    expect(await screen.findByText('Linked to damage scenarios')).toBeVisible()
+    expect(screen.getByRole('checkbox', { name: /Integrity/ })).toBeChecked()
   })
 
   it('shows an error when saving fails', async () => {

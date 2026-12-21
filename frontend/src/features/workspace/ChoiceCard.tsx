@@ -1,5 +1,6 @@
 import { Lock } from 'lucide-react'
 import type { ReactNode } from 'react'
+import { HelpPopover } from './HelpPopover'
 
 interface ChoiceCardProps {
   /** The shadcn radio group item or checkbox; `controlId` is its id. */
@@ -13,14 +14,14 @@ interface ChoiceCardProps {
   /** One sentence that explains the choice, read as the description of the control. */
   hint: string
   hintId: string
-  /** Shows a lock beside the control: the choice cannot be changed at the moment. */
-  locked?: boolean
-  /** Tooltip of the lock, e.g. why the choice is locked. */
-  lockTitle?: string
+  /** Shows a lock beside the control: the choice cannot be changed at the moment. The lock opens why and how to change it. */
+  lock?: { label: string; title: string; content: ReactNode; open?: boolean; onOpenChange?: (open: boolean) => void }
+  /** A question mark right after the title that opens more, e.g. an example. */
+  help?: { label: string; title: string; content: ReactNode }
 }
 
 /** A choice as a card: a click anywhere on the card changes the control, and the explanation is part of the choice. */
-export function ChoiceCard({ control, controlId, title, reference, badge, hint, hintId, locked = false, lockTitle }: ChoiceCardProps) {
+export function ChoiceCard({ control, controlId, title, reference, badge, hint, hintId, lock, help }: ChoiceCardProps) {
   // Its click area covers the whole card.
   const titleLabel = (
     <label htmlFor={controlId} className="flex cursor-pointer flex-wrap items-baseline gap-x-2 text-sm font-medium after:absolute after:inset-0 after:rounded-lg">
@@ -30,6 +31,15 @@ export function ChoiceCard({ control, controlId, title, reference, badge, hint, 
       {reference && <span className="text-xs font-normal text-muted-foreground">{reference}</span>}
     </label>
   )
+  // Outside the label, so it is neither part of the control's name nor ticks it; above the click area of the card.
+  const heading = help ? (
+    <div className="flex items-center gap-0.5">
+      {titleLabel}
+      <span className="relative z-10 -my-1 flex">
+        <HelpPopover label={help.label} title={help.title}>{help.content}</HelpPopover>
+      </span>
+    </div>
+  ) : titleLabel
   return (
     <div className="group relative grid content-start gap-2 rounded-lg border bg-card p-3 transition-colors hover:bg-muted/50 has-data-checked:border-primary has-data-checked:bg-primary/5 has-data-checked:ring-1 has-data-checked:ring-primary has-focus-visible:ring-3 has-focus-visible:ring-ring/50 has-disabled:pointer-events-none has-disabled:opacity-60">
       <div className="flex items-center justify-between gap-2">
@@ -41,15 +51,29 @@ export function ChoiceCard({ control, controlId, title, reference, badge, hint, 
             {badge}
           </span>
         ) : (
-          titleLabel
+          heading
         )}
         {/* Above the click area of the card, so the control itself also takes clicks directly. */}
         <span className="relative z-10 flex items-center gap-1.5">
-          {locked && <Lock aria-hidden="true" className="size-3.5 text-muted-foreground">{lockTitle && <title>{lockTitle}</title>}</Lock>}
+          {/* A button, not a tooltip: touch and keyboard users reach the explanation too. */}
+          {lock && (
+            <HelpPopover
+              icon={Lock}
+              label={lock.label}
+              title={lock.title}
+              open={lock.open}
+              onOpenChange={lock.onOpenChange}
+              align="end"
+              // Red while open, so it is clear which lock the explanation belongs to.
+              className="data-[state=open]:bg-destructive/10 data-[state=open]:text-destructive"
+            >
+              {lock.content}
+            </HelpPopover>
+          )}
           {control}
         </span>
       </div>
-      {badge && titleLabel}
+      {badge && heading}
       <p id={hintId} className="text-xs text-muted-foreground">
         {hint}
       </p>
