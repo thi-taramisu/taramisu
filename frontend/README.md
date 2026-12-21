@@ -352,4 +352,5 @@ use the owning element's route. Uploads send multipart data and show transfer pr
 PNG, JPEG, GIF, WebP or plain text. Viewers can download and cannot upload or delete.
 
 Project and item routes are available independently of #523, which provides the remaining element routes. The API currently
-returns the uploader ID without a display name. The test fixture retains session-local example files and uploads.
+returns only an uploader ID, so the uploader line is hidden unless a display name is available. The test fixture retains
+session-local example files and uploads.

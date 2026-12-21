@@ -60,7 +60,7 @@ export function ApiProvider({
   )
   const projects = useMemo(() => api?.projects ?? createProjectApi(client), [api?.projects, client])
   const defaultItems = useMemo(() => createItemApi(client, queryClient), [client, queryClient])
-  const attachments = useMemo(() => api?.attachments ?? createAttachments(getAccessToken), [api?.attachments, getAccessToken])
+  const attachments = useMemo(() => api?.attachments ?? createAttachments(getAccessToken, recoverSession), [api?.attachments, getAccessToken, recoverSession])
   const search = useMemo(() => api?.search ?? createSearchApi(client), [api?.search, client])
 
   const value = useMemo<Api>(

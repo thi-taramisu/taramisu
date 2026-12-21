@@ -51,6 +51,23 @@ describe('attachments tab', () => {
     fireEvent.click(panel().getByRole('button', { name: 'Project tree' }))
     expect(panel().queryByRole('button', { name: /Delete/ })).not.toBeInTheDocument()
   })
+  it.each(['success', 'error'])('clears the upload %s when switching owners and keeps the selected view', async (result) => {
+    const services = api()
+    if (result === 'error') {
+      services.attachments.upload = vi.fn<typeof services.attachments.upload>().mockRejectedValue(new Error('Upload failed'))
+    }
+    const { user } = renderApp(page, services)
+    await panel().findByText('asset-notes.txt')
+    await user.click(panel().getByRole('button', { name: 'Project tree' }))
+    const message = result === 'success' ? 'File uploaded.' : 'The file could not be uploaded. Please try again.'
+    await user.upload(panel().getByLabelText('Choose attachment'), new File(['x'], 'notes.txt', { type: 'text/plain' }))
+    expect(await panel().findByText(message)).toBeVisible()
+
+    await user.click(screen.getByRole('link', { name: 'AS-2 Body control ECU firmware' }))
+    expect(panel().queryByText(message)).not.toBeInTheDocument()
+    expect(panel().getByRole('button', { name: 'Project tree' })).toHaveAttribute('aria-pressed', 'true')
+  })
+
   it('keeps the existing files when an upload fails', async () => {
     const services = api()
     services.attachments.upload = vi.fn<typeof services.attachments.upload>().mockRejectedValue(new Error('Upload failed'))

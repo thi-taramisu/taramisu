@@ -8,7 +8,7 @@ export interface Attachment {
   name: string
   type: string
   size: number
-  uploadedBy: string
+  uploadedBy?: string
   uploadedAt: string
 }
 export interface AttachmentService {

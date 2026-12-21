@@ -7,7 +7,6 @@ interface Metadata {
   file_name: string
   content_type: string
   size_bytes: number
-  uploaded_by: string
   created_at: string
 }
 
@@ -18,16 +17,33 @@ function path(projectId: string, owner?: AttachmentOwner, id?: string) {
 }
 
 function view(row: Metadata, owner: AttachmentOwner): Attachment {
-  return { id: row.id, projectId: row.project_id, owner, name: row.file_name, type: row.content_type, size: row.size_bytes, uploadedBy: row.uploaded_by, uploadedAt: row.created_at }
+  return { id: row.id, projectId: row.project_id, owner, name: row.file_name, type: row.content_type, size: row.size_bytes, uploadedAt: row.created_at }
 }
 
-export function createAttachments(getToken: () => Promise<string | null>): AttachmentService {
-  async function request(url: string, method = 'GET') {
+export function createAttachments(
+  getToken: () => Promise<string | null>,
+  recoverSession: (rejectedToken: string) => Promise<boolean>,
+): AttachmentService {
+  async function withSession<T>(send: (token: string) => Promise<T>): Promise<T> {
     const token = await getToken()
     if (!token) throw new ApiError(401, 'Authentication required')
-    const response = await fetch(url, { method, headers: { Authorization: `Bearer ${token}` } })
-    if (!response.ok) throw new ApiError(response.status, response.statusText)
-    return response
+    try {
+      return await send(token)
+    } catch (error) {
+      // Only a rejected authentication may be retried. Network failures can occur after a write was accepted.
+      if (!(error instanceof ApiError) || error.status !== 401 || !await recoverSession(token)) throw error
+      const renewedToken = await getToken()
+      if (!renewedToken) throw error
+      return send(renewedToken)
+    }
+  }
+
+  function request(url: string, method = 'GET') {
+    return withSession(async (token) => {
+      const response = await fetch(url, { method, headers: { Authorization: `Bearer ${token}` } })
+      if (!response.ok) throw new ApiError(response.status, response.statusText)
+      return response
+    })
   }
   return {
     async list(projectId, owner = { type: 'projects', id: projectId }) {
@@ -40,11 +56,9 @@ export function createAttachments(getToken: () => Promise<string | null>): Attac
       }
     },
     async upload(projectId, owner, file, _uploadedBy, onProgress) {
-      const token = await getToken()
-      if (!token) throw new ApiError(401, 'Authentication required')
       const body = new FormData()
       body.append('file', file)
-      return new Promise((resolve, reject) => {
+      return withSession((token) => new Promise<Attachment>((resolve, reject) => {
         const xhr = new XMLHttpRequest()
         xhr.open('POST', path(projectId, owner))
         xhr.setRequestHeader('Authorization', `Bearer ${token}`)
@@ -61,7 +75,7 @@ export function createAttachments(getToken: () => Promise<string | null>): Attac
           xhr.addEventListener(event, () => reject(new Error('Upload interrupted')), { once: true })
         }
         xhr.send(body)
-      })
+      }))
     },
     async download(projectId, id, owner) {
       return (await request(path(projectId, owner, id))).blob()

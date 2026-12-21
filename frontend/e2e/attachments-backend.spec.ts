@@ -51,6 +51,7 @@ test('uploads and downloads real-route attachments in the correct scope', async 
   rejectUpload = false
   await picker.setInputFiles(file)
   await expect(panel.getByText('notes.txt', { exact: true })).toBeVisible()
+  await expect(panel.getByText(/Uploaded by|user-id/)).toHaveCount(0)
   await panel.getByRole('button', { name: 'Project tree' }).click()
   await expect(panel.getByText('project.txt', { exact: true })).toBeVisible()
   const download = page.waitForEvent('download')
