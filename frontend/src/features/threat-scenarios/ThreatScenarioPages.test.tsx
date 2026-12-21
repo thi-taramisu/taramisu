@@ -522,7 +522,7 @@ describe('threat scenario relations', () => {
 
     await waitFor(() => expect(section('Attack paths').getAllByRole('listitem')).toHaveLength(1))
     await openTree()
-    expect(await within(within(tree()).getByRole('list', { name: 'Attack paths in Headlamp system' })).findByRole('link', { name: /AP-1/ })).toBeInTheDocument()
+    expect(await within(within(tree()).getByRole('list', { name: 'Attack paths in IT-1 Headlamp system' })).findByRole('link', { name: /AP-1/ })).toBeInTheDocument()
     expect(within(tree()).getAllByRole('link', { name: /AP-1/ })).toHaveLength(1)
     expect(await api.content.attackPaths('headlamp', 'i-01')).toContainEqual(expect.objectContaining({ code: 'AP-1' }))
   })
