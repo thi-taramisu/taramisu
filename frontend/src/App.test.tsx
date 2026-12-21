@@ -19,7 +19,7 @@ describe('routing', () => {
     renderAt(project)
 
     const tree = screen.getByRole('navigation', { name: 'Project elements' })
-    expect(await within(tree).findByRole('link', { name: 'Headlamp system' })).toHaveAttribute(
+    expect(await within(tree).findByRole('link', { name: 'IT-1 Headlamp system' })).toHaveAttribute(
       'href',
       `${project}/items/i-01`,
     )
@@ -37,7 +37,7 @@ describe('routing', () => {
   it('shows the item definition form on the item route', async () => {
     renderAt(`${project}/items/i-01`)
 
-    expect(await screen.findByRole('heading', { name: 'Headlamp system' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Headlamp system, Item IT-1' })).toBeInTheDocument()
     expect((screen.getByRole('textbox', { name: /boundary/i }) as HTMLTextAreaElement).value).toContain('Headlamp system')
   })
 

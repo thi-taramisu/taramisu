@@ -89,8 +89,8 @@ describe('language selector', () => {
     expect(screen.getByRole('navigation', { name: 'Projektelemente' })).toBeInTheDocument()
     expect(screen.getByRole('separator', { name: 'Breite der Seitenleiste ändern' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Assets 4' })).toHaveAttribute('aria-current', 'page')
-    expect(screen.getByRole('heading', { name: 'Headlamp system' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Headlamp system ausklappen' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Headlamp system, Item IT-1' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'IT-1 Headlamp system ausklappen' })).toBeInTheDocument()
 
     await user.click(within(screen.getByRole('navigation', { name: 'Navigationspfad' })).getByRole('link', { name: 'Headlamp System' }))
     await user.click(screen.getByRole('link', { name: 'Risikoübersicht' }))
@@ -205,7 +205,7 @@ it.each([
 ] as const)('uses consistent glossary labels in the %s new-element menu', async (language, button, labels) => {
   await i18n.changeLanguage(language)
   const { user } = renderApp('/projects/headlamp/items/i-01')
-  await screen.findByRole('heading', { name: 'Headlamp system' })
+  await screen.findByRole('heading', { name: 'Headlamp system, Item IT-1' })
   await user.click(screen.getByRole('button', { name: button }))
   const entries = screen.getAllByRole('menuitem')
   expect(entries).toHaveLength(labels.length)
