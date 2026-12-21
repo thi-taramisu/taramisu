@@ -27,13 +27,14 @@ test.describe('Project element sidebar', () => {
 
     // Dragging past the maximum stops at the limit; releasing outside the 1280px window still ends the drag.
     await page.mouse.move(2000, y, { steps: 5 })
-    await expect.poll(sidebarWidth).toBe(560)
+    await expect.poll(sidebarWidth).toBe(536)
+    await expect.poll(contentWidth).toBe(360)
     await page.mouse.up()
     await page.mouse.move(300, y)
-    await expect.poll(sidebarWidth).toBe(560)
+    await expect.poll(sidebarWidth).toBe(536)
 
     await page.reload()
     await expect(sidebar).toBeVisible()
-    await expect.poll(sidebarWidth).toBe(560)
+    await expect.poll(sidebarWidth).toBe(536)
   })
 })

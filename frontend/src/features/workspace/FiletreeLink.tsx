@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next'
 import { useEffect, useRef, type ComponentType, type KeyboardEventHandler } from 'react'
 import { Link } from 'react-router-dom'
 import type { TreeNode } from '../../api/models/tree'
-import { entityPath, formatEntityId } from './entities'
+import { entityPath, entityTitle, formatEntityId } from './entities'
 
 interface FiletreeLinkProps {
   itemId?: string
@@ -62,7 +62,7 @@ export function FiletreeLink({ node, projectId, search, selected, icon: Icon, on
     <Link
       to={{ pathname: entityPath(projectId, node.type, node.id), search: params.toString() }}
       aria-current={selected ? 'page' : undefined}
-      title={`${t(`entities.${node.type}`)}: ${node.name}`}
+      title={`${t(`entities.${node.type}`)}: ${entityTitle(node)}`}
       draggable={draggable}
       onKeyDown={onKeyDown}
       onMouseEnter={() => updateScrolling('hovered', true)}
@@ -72,8 +72,7 @@ export function FiletreeLink({ node, projectId, search, selected, icon: Icon, on
       className={`group/filetree-link flex min-w-0 flex-1 items-center gap-1.5 rounded-md px-1.5 py-[5px] text-[13px] leading-[18px] outline-none hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring ${selected ? 'bg-sidebar-accent font-semibold text-sidebar-accent-foreground' : ''}`}
     >
       <Icon aria-hidden={true} className="size-3.5 shrink-0 text-muted-foreground" />
-      {/* The space sits outside the span so the accessible name reads "AS-1 Firmware"; flex layout does not render it. */}
-      {displayCode && <><span className="sr-only">{displayCode}</span>{' '}</>}
+      {displayCode && <><span className="shrink-0 whitespace-nowrap text-xs tabular-nums text-muted-foreground">{displayCode}</span>{' '}</>}
       <span className="min-w-0 truncate motion-safe:group-hover/filetree-link:text-clip motion-safe:group-focus/filetree-link:text-clip">
         <span ref={label} className="motion-safe:group-hover/filetree-link:inline-block motion-safe:group-focus/filetree-link:inline-block">
           {node.name}

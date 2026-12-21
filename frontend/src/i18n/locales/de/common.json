@@ -1,4 +1,15 @@
 {
+  "metaSidebar": {
+    "title": "Elementdetails",
+    "attachments": "Anhänge",
+    "guidance": "Hilfestellung",
+    "ai": "KI",
+    "emptyAttachments": "Noch keine Anhänge.",
+    "emptyAttachmentsHint": "Dateien zu diesem Element erscheinen hier.",
+    "emptyGuidance": "Noch keine Hilfestellung verfügbar.",
+    "emptyGuidanceHint": "Hilfe zu diesem Element erscheint hier.",
+    "close": "Seitenleiste schließen"
+  },
   "language": "Sprache",
   "navigation": {
     "projects": "Projekte",
