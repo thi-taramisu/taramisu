@@ -88,7 +88,7 @@ func (h *ProjectMembers) Register(api huma.API) {
 
 // ProjectMember is one role assignment, either for a user or for an Authentik group.
 type ProjectMember struct {
-	DirectoryStatus string `json:"directory_status,omitempty" enum:"deleted,deactivated"`
+	DirectoryStatus string `json:"directory_status,omitempty" enum:"deleted,deactivated,unassignable"`
 	ID              string `json:"id" format:"uuid"`
 	Type            string `json:"type" enum:"user,group"`
 	// UserID is the internal user ID (compare with GET /api/v1/me) for user members.
@@ -382,6 +382,9 @@ func (n *nameResolver) member(ctx context.Context, row db.GetProjectMemberRow) P
 				m.DirectoryStatus = "deleted"
 			} else if err == nil {
 				m.Name = nonEmpty(group.Name)
+				if !group.Assignable {
+					m.DirectoryStatus = "unassignable"
+				}
 			}
 		}
 	}

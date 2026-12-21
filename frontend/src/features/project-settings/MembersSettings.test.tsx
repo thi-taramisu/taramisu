@@ -65,6 +65,22 @@ it('labels unavailable principals and lets the owner select them for removal', a
   }
 })
 
+it('keeps a group that no longer grants access visible until the owner removes it', async () => {
+  const writes: string[] = []
+  const { user } = open('OWNER', async (req) => {
+    if (req.method === 'GET') return Response.json(writes.length ? [owner] : [owner, { ...group, directory_status: 'unassignable' }])
+    writes.push(`${req.method} ${new URL(req.url).pathname}`)
+    return new Response(null, { status: 204 })
+  })
+  const row = await screen.findByRole('row', { name: /Group · Team/ })
+  expect(within(row).getByText('No longer grants access')).toBeVisible()
+  expect(writes).toEqual([])
+  await user.click(within(row).getByLabelText('Remove Group · Team'))
+  await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Remove' }))
+  await vi.waitFor(() => expect(screen.queryByText('Group · Team')).toBeNull())
+  expect(writes).toEqual([`DELETE ${path}/assignment`])
+})
+
 it('allows a viewer to remove only their own assignment', async () => {
   open('VIEWER', async (req) => Response.json(new URL(req.url).pathname === '/api/v1/me'
     ? { id: 'me' } : [{ ...owner, role: 'VIEWER' }, group]), null)

@@ -2894,7 +2894,8 @@
           "directory_status": {
             "enum": [
               "deleted",
-              "deactivated"
+              "deactivated",
+              "unassignable"
             ],
             "type": "string"
           },

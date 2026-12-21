@@ -228,6 +228,20 @@ func (a memberAPI) call(method, path, body string) *httptest.ResponseRecorder {
 
 const membersPath = "/api/v1/projects/" + projectID + "/members"
 
+func TestProjectMembersListUnassignableGroup(t *testing.T) {
+	store := newFakeMembers(db.ProjectRoleOWNER)
+	*store.members[2].ExternalIamGroupID = "dddddddd-0000-4000-8000-000000000001"
+	rr := newMemberAPI(t, store, &fakeDirectory{}).call(http.MethodGet, membersPath, "")
+	var got []handlers.ProjectMember
+	if err := json.Unmarshal(rr.Body.Bytes(), &got); err != nil || rr.Code != http.StatusOK || len(got) != 3 {
+		t.Fatalf("list: %d %s", rr.Code, rr.Body.String())
+	}
+	group := got[2]
+	if group.ID != groupMemberID || group.DirectoryStatus != "unassignable" || group.Name == nil || *group.Name != "Admins" {
+		t.Fatalf("unassignable group = %+v", group)
+	}
+}
+
 func TestProjectMembersList(t *testing.T) {
 	directory := &fakeDirectory{deactivated: true}
 	rr := newMemberAPI(t, newFakeMembers(db.ProjectRoleVIEWER), directory).call(http.MethodGet, membersPath, "")
@@ -238,7 +252,7 @@ func TestProjectMembersList(t *testing.T) {
 	if got[0].DirectoryStatus != "deactivated" || got[0].Type != "user" || got[0].UserID == nil || *got[0].UserID != authtest.UserID || got[0].Email == nil {
 		t.Fatalf("user member = %+v", got[0])
 	}
-	if got[2].Type != "group" || got[2].GroupID == nil || *got[2].GroupID != teamGroupID || got[2].Name == nil || *got[2].Name != "Team" {
+	if got[2].DirectoryStatus != "" || got[2].Type != "group" || got[2].GroupID == nil || *got[2].GroupID != teamGroupID || got[2].Name == nil || *got[2].Name != "Team" {
 		t.Fatalf("group member = %+v", got[2])
 	}
 
@@ -252,7 +266,7 @@ func TestProjectMembersList(t *testing.T) {
 	down := &fakeDirectory{err: errors.New("authentik down")}
 	rr = newMemberAPI(t, newFakeMembers(db.ProjectRoleVIEWER), down).call(http.MethodGet, membersPath, "")
 	got = nil
-	if err := json.Unmarshal(rr.Body.Bytes(), &got); err != nil || rr.Code != http.StatusOK || got[0].Name != nil || got[0].DirectoryStatus != "" || down.calls != 1 {
+	if err := json.Unmarshal(rr.Body.Bytes(), &got); err != nil || rr.Code != http.StatusOK || got[0].Name != nil || got[0].DirectoryStatus != "" || got[2].DirectoryStatus != "" || down.calls != 1 {
 		t.Fatalf("list without directory: %d calls=%d %s", rr.Code, down.calls, rr.Body.String())
 	}
 

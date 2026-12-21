@@ -1890,7 +1890,7 @@ export interface components {
             /** Format: date-time */
             assigned_at: string;
             /** @enum {string} */
-            directory_status?: "deleted" | "deactivated";
+            directory_status?: "deleted" | "deactivated" | "unassignable";
             email?: string;
             group_id?: string;
             /** Format: uuid */

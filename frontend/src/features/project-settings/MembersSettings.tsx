@@ -16,6 +16,12 @@ import { PROJECT_ROLES, type ProjectMemberRole } from './roles'
 import { AddMemberDialog } from './AddMemberDialog'
 import { RemoveMemberDialog } from './RemoveMemberDialog'
 
+const statusLabels = {
+  deleted: 'ui:memberDeleted',
+  deactivated: 'ui:memberDeactivated',
+  unassignable: 'ui:memberUnassignable',
+} as const
+
 export interface MembershipAccessCheck {
   checkingRemoval: boolean
   setCheckingRemoval: (checking: boolean) => void
@@ -116,7 +122,7 @@ function MemberList({ projectId, owner }: { projectId: string; owner: boolean })
                   <span>{assignmentLabel(member)}</span>
                   {member.directory_status && (
                     <Badge variant={member.directory_status === 'deleted' ? 'destructive' : 'secondary'}>
-                      {member.directory_status === 'deleted' ? t('ui:memberDeleted') : t('ui:memberDeactivated')}
+                      {t(statusLabels[member.directory_status])}
                     </Badge>
                   )}
                 </span>

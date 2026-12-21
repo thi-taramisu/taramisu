@@ -2,6 +2,7 @@
   "memberGroup": "Gruppe",
   "memberUserAccount": "Benutzerkonto",
   "memberDeleted": "Gelöscht",
+  "memberUnassignable": "Gewährt keinen Zugriff mehr",
   "memberDeactivated": "Deaktiviert",
   "signedOut": "Sie sind von TARAmisu abgemeldet.",
   "restoringSession": "Sitzung wird wiederhergestellt…",
