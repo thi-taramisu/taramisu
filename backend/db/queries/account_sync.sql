@@ -19,10 +19,15 @@ WHERE missing_since <= sqlc.arg(cutoff)::timestamptz AND NOT (external_iam_sub =
 ORDER BY id;
 
 -- Projects in which one of these users has the Owner role, including projects marked as deleted.
--- name: ListProjectsOwnedByUsers :many
-SELECT DISTINCT tara_project_id FROM project_role_assignment
-WHERE user_id = ANY(sqlc.arg(user_ids)::uuid[]) AND project_role = 'OWNER'
-ORDER BY tara_project_id;
+-- Locks them like LockTaraProject, in ID order, so that deleting the users waits for membership
+-- changes there and the last-Owner check of a change sees the deletion.
+-- name: LockProjectsOwnedByUsers :many
+SELECT id FROM tara_project
+WHERE id IN (
+    SELECT tara_project_id FROM project_role_assignment
+    WHERE user_id = ANY(sqlc.arg(user_ids)::uuid[]) AND project_role = 'OWNER')
+ORDER BY id
+FOR NO KEY UPDATE;
 
 -- Of these projects, those without any user Owner.
 -- name: ListProjectsWithoutUserOwner :many

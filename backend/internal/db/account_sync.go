@@ -29,8 +29,10 @@ type AccountSync struct {
 // subjects of every Authentik account, active or not. A user missing from it is marked first and
 // deleted only if it was marked before cutoff and is still missing, so a gap in a single list
 // deletes nobody. Deleting a user also deletes their role assignments and favourites; their files
-// stay with the project. This records no audit event, like the other changes the system makes on
-// its own. If another replica is syncing, it returns without waiting.
+// stay with the project. Before deleting, it locks the projects in which the users are Owners, as
+// membership changes do, so that a change of another Owner cannot leave such a project without an
+// Owner unreported. This records no audit event, like the other changes the system makes on its
+// own. If another replica is syncing, it returns without waiting.
 func (s *Store) SyncAccounts(ctx context.Context, present []string, cutoff pgtype.Timestamptz) (AccountSync, error) {
 	var result AccountSync
 	tx, err := s.conn.Begin(ctx)
@@ -53,7 +55,7 @@ func (s *Store) SyncAccounts(ctx context.Context, present []string, cutoff pgtyp
 		return result, err
 	}
 	if len(result.Deleted) > 0 {
-		owned, err := q.ListProjectsOwnedByUsers(ctx, result.Deleted)
+		owned, err := q.LockProjectsOwnedByUsers(ctx, result.Deleted)
 		if err != nil {
 			return result, err
 		}
