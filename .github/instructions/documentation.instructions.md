@@ -11,6 +11,8 @@ These rules are mandatory. Do not trade them for completeness.
 ADRs and meeting records are records, and status and future work are part of them by design. The rules on status
 banners, future work, shortening and deleting stale content do not apply to them, whether you write or edit one.
 Keep ADR status lines and proposed decisions, and meeting status updates, plans and tasks as recorded.
+A proposal or draft in `docs/internal` keeps its status line, such as "Status: proposal for #218, under team review",
+until the team decides on it. Then update or remove the line.
 
 User documentation in `docs/external/` also follows the
 [authoring guide](../../docs/internal/documentation/contributing.md). Where the guide differs from these rules, the
