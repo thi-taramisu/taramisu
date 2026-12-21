@@ -4,7 +4,8 @@ import { Background, ConnectionMode, Controls, ReactFlow, useNodesState, type Ed
 import { GraphNode, type RelationNode } from './GraphNode'
 
 const nodeTypes = { relation: GraphNode }
-const fitViewOptions = { padding: 0.22, maxZoom: 1 }
+// The same margin as the former padding of 0.22, which React Flow 13 would read as pixels.
+const fitViewOptions = { padding: '9%', maxZoom: 1 } as const
 
 /** Keep the high-frequency drag updates inside the canvas, preserving React Flow's dragging state. */
 export function GraphCanvas({ nodes: initialNodes, edges, onMove, onClearSelection }: {
@@ -15,7 +16,7 @@ export function GraphCanvas({ nodes: initialNodes, edges, onMove, onClearSelecti
 }) {
   const { t } = useTranslation()
   const [nodes, setNodes, onNodesChange] = useNodesState(initialNodes)
-  // Changes from navigation, display mode, or mock data update labels and saved positions.
+  // Changes from navigation, display mode, or relation data update labels and saved positions.
   // Pointer movement only uses onNodesChange and does not rebuild the parent graph.
   useEffect(() => setNodes(initialNodes), [initialNodes, setNodes])
 
@@ -27,6 +28,9 @@ export function GraphCanvas({ nodes: initialNodes, edges, onMove, onClearSelecti
         'controls.zoomOut.ariaLabel': t('ui:zoomOut'),
         'controls.fitView.ariaLabel': t('ui:fitView'),
       }}
+      // React Flow 13 would otherwise take its colours from a dark system theme while the app is light. Its light
+      // defaults stay, as before; nodes, edges and controls carry the app theme.
+      forceColorMode="light"
       nodes={nodes}
       edges={edges}
       onNodesChange={onNodesChange}

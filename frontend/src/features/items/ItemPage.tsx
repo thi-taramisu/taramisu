@@ -1,4 +1,5 @@
-import { Link, useParams } from 'react-router-dom'
+import { EntityPageSkeleton } from '@/components/loading/ContentSkeletons'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { EntityPage } from '../workspace/EntityPage'
 import { DeleteItemDialog } from './DeleteItemDialog'
 import { isNotFound } from '../../api/errors'
@@ -9,6 +10,7 @@ import { useProjectAccess } from '../../api/queries/projects'
 /** Item page: header from the item API, delete action and the asset count on the Assets tab. */
 export function ItemPage() {
   const { t } = useTranslation()
+  const [params] = useSearchParams()
   const { projectId = '', entityId = '' } = useParams()
   const item = useItem(projectId, entityId)
   const assets = useItemAssets(projectId, entityId)
@@ -29,7 +31,7 @@ export function ItemPage() {
     return item.isError ? (
       <p role="alert" className="text-sm text-destructive">{t('ui:loadItemError')}</p>
     ) : (
-      <output className="text-sm text-muted-foreground">{t('ui:loadingItem')}</output>
+      <EntityPageSkeleton label={t('ui:loadingItem')} graph={params.get('view') === 'graph'} />
     )
   }
 
@@ -48,7 +50,7 @@ export function ItemPage() {
           {canEdit && <DeleteItemDialog projectId={projectId} item={item.data} />}
         </>
       }
-      tabLabels={assets.data ? { assets: t('navigation.assetsWithCount', { count: assets.data.length }) } : undefined}
+      tabCounts={assets.data ? { assets: assets.data.length } : undefined}
     />
   )
 }

@@ -1,5 +1,3 @@
-import { isExampleProject } from '../../api/mocks/data/headlamp'
-import { CreateBackendAttackPathDialog } from './CreateBackendAttackPathDialog'
 import { useTranslation } from 'react-i18next'
 import type { AttackPath } from '../../api/models/attackPath'
 import { useCreateAttackPath } from '../../api/queries/items'
@@ -10,10 +8,6 @@ import { CreateLinkedElementDialog, type CreateLinkedElementDialogProps } from '
  * scenario's page it starts linked to that threat scenario; steps and the rating follow on its page.
  */
 export function CreateAttackPathDialog(props: CreateLinkedElementDialogProps<AttackPath>) {
-  return isExampleProject(props.projectId) ? <CreateExampleAttackPathDialog {...props} /> : <CreateBackendAttackPathDialog {...props} />
-}
-
-function CreateExampleAttackPathDialog(props: CreateLinkedElementDialogProps<AttackPath>) {
   const { t } = useTranslation()
   const createAttackPath = useCreateAttackPath(props.projectId)
   return (
@@ -21,10 +15,9 @@ function CreateExampleAttackPathDialog(props: CreateLinkedElementDialogProps<Att
       {...props}
       config={{
         type: 'attack-paths',
-        link: { type: 'threat-scenarios', label: t('entities.threat-scenarios') },
+        link: { type: 'threat-scenarios', label: t('entitiesInline.threat-scenarios') },
         texts: {
           title: t('ui:newAttackPath'),
-          description: t('ui:attackPathContext', { name: props.projectName }),
           namePlaceholder: t('ui:attackPathNamePlaceholder'),
           hint: t('ui:attackPathTreeHint'),
           linksLoading: t('ui:threatScenariosLoading'),

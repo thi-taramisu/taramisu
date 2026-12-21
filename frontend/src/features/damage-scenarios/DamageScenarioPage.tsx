@@ -17,7 +17,7 @@ export function DamageScenarioPage() {
       projectId={projectId}
       entity={scenario}
       actions={canEdit && scenario.data && <DeleteDamageScenarioDialog projectId={projectId} scenario={scenario.data} />}
-      tabCounts={relations.data && relations.data.threatScenariosAvailable !== false ? { relations: relations.data.assets.length + relations.data.threatScenarios.length } : undefined}
+      tabCounts={relations.data ? { relations: relations.data.assets.length + relations.data.threatScenarios.length } : undefined}
     />
   )
 }

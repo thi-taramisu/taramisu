@@ -1,6 +1,8 @@
 import { useSearchParams } from 'react-router-dom'
-import { useQueries, useQuery, useQueryClient, type QueryKey } from '@tanstack/react-query'
+import { queryOptions, useQueries, useQuery, useQueryClient, type QueryClient, type QueryKey } from '@tanstack/react-query'
+import { projectKeys } from './projects'
 import { useApi } from '../ApiProvider'
+import { linkOnce } from './linkOnce'
 import { useSessionMutation } from './session'
 import { isNotFound } from '../errors'
 import type { Asset, CiaProperty, NewAsset, PatchAssetBody } from '../models/asset'
@@ -8,11 +10,13 @@ import type { DamageScenarioBody, ImpactRatingBody, PatchDamageScenarioBody } fr
 import type { ItemDefinitionBody, PatchItemDefinitionBody } from '../models/item'
 import type { PatchThreatScenarioBody, ThreatScenarioBody, ThreatTarget } from '../models/threatScenario'
 import type { EntityRef, TreeNode } from '../models/tree'
+import { unlinkInTree, type TreeUnlink } from '../treeUnlink'
 
 // Everything below a project shares the key prefix, so a change invalidates the tree and the item
 // views together.
 const keys = {
   project: (projectId: string) => ['projects', projectId] as const,
+  itemList: (projectId: string) => ['projects', projectId, 'items'] as const,
   tree: (projectId: string) => ['projects', projectId, 'tree'] as const,
   item: (projectId: string, itemId: string) => ['projects', projectId, 'items', itemId] as const,
   children: (projectId: string, itemId: string) => ['projects', projectId, 'items', itemId, 'children'] as const,
@@ -32,14 +36,28 @@ const keys = {
   threatScenarioRisks: (projectId: string, id: string) => ['projects', projectId, 'threat-scenarios', id, 'risks'] as const,
 }
 
+function projectItemsOptions(api: ReturnType<typeof useApi>, projectId: string) {
+  return queryOptions({
+    queryKey: keys.itemList(projectId),
+    queryFn: () => api.items.list(projectId),
+  })
+}
+
+/** The owning-item picker only needs the item directory, independent of the tree's relations. */
+export function useProjectItems(projectId: string) {
+  return useQuery(projectItemsOptions(useApi(), projectId))
+}
+
 /** Sidebar tree: the items of the project with the elements below them and their unassigned elements. */
 export function useProjectTree(projectId: string, { enabled = true } = {}) {
   const api = useApi()
+  const queryClient = useQueryClient()
   return useQuery({
     enabled,
     queryKey: keys.tree(projectId),
     queryFn: async (): Promise<TreeNode[]> => {
-      const items = await api.items.list(projectId)
+      // The tree query retries already; retrying here too would multiply the requests.
+      const items = await queryClient.fetchQuery({ ...projectItemsOptions(api, projectId), retry: false })
       return Promise.all(
         items.map(async (item) => {
           // One item failing (e.g. deleted meanwhile) must not hide the whole tree.
@@ -99,7 +117,7 @@ export function useAssetsWithoutProperties(projectId: string, itemIds: readonly 
 
 export function useItemRisks(projectId: string, itemId: string) {
   const api = useApi()
-  return useQuery({ queryKey: keys.risks(projectId, itemId), queryFn: () => api.content.risks(projectId, itemId) })
+  return useQuery({ queryKey: keys.risks(projectId, itemId), queryFn: () => api.content.risks?.(projectId, itemId) ?? [] })
 }
 
 /** Damage or threat scenarios of an item, e.g. the elements a new one can be linked to; shares the cache with the hooks per type. */
@@ -123,19 +141,35 @@ function useInvalidateProject(projectId: string) {
   const queryClient = useQueryClient()
   return () => Promise.all([
     queryClient.invalidateQueries({ queryKey: keys.project(projectId) }),
+    queryClient.invalidateQueries({ queryKey: projectKeys.list }),
     queryClient.invalidateQueries({ queryKey: ['search'] }),
   ])
 }
 
+function cancelProjectItemReads(queryClient: QueryClient, projectId: string) {
+  // The tree awaits the shared item list. Restart both so a new tree load cannot reuse a pre-write response.
+  void queryClient.cancelQueries({ queryKey: keys.tree(projectId), exact: true })
+  void queryClient.cancelQueries({ queryKey: keys.itemList(projectId), exact: true })
+}
+
+function useInvalidateAfterItemWrite(projectId: string) {
+  const queryClient = useQueryClient()
+  const invalidate = useInvalidateProject(projectId)
+  return () => {
+    cancelProjectItemReads(queryClient, projectId)
+    return invalidate()
+  }
+}
+
 export function useCreateItem(projectId: string) {
   const api = useApi()
-  const invalidate = useInvalidateProject(projectId)
+  const invalidate = useInvalidateAfterItemWrite(projectId)
   return useSessionMutation({ mutationFn: (body: ItemDefinitionBody) => api.items.create(projectId, body), onSuccess: invalidate })
 }
 
 export function useUpdateItem(projectId: string, itemId: string) {
   const api = useApi()
-  const invalidate = useInvalidateProject(projectId)
+  const invalidate = useInvalidateAfterItemWrite(projectId)
   return useSessionMutation({
     mutationFn: ({ body, version }: { body: PatchItemDefinitionBody; version?: number }) =>
       api.items.update(projectId, itemId, body, version),
@@ -149,12 +183,17 @@ export function useDeleteItem(projectId: string, itemId: string) {
   return useSessionMutation({
     mutationFn: (version?: number) => api.items.delete(projectId, itemId, version),
     onSuccess: () => {
-      // Only the tree is refreshed: refetching the item's own queries would end in a 404 while
+      cancelProjectItemReads(queryClient, projectId)
+      // Refresh the tree and owning-item list. The deleted item's queries would return a 404 while
       // its page is still mounted. If the item page is opened again (browser back), its refetch
       // gets the 404 without retries and shows the not-found state.
       queryClient.setQueryData<TreeNode[]>(keys.tree(projectId), (tree) => tree?.filter((node) => node.id !== itemId))
+      void queryClient.invalidateQueries({ queryKey: projectKeys.list })
       void queryClient.invalidateQueries({ queryKey: ['search'] })
-      return queryClient.invalidateQueries({ queryKey: keys.tree(projectId) })
+      return Promise.all([
+        queryClient.invalidateQueries({ queryKey: keys.tree(projectId) }),
+        queryClient.invalidateQueries({ queryKey: keys.itemList(projectId), exact: true }),
+      ])
     },
   })
 }
@@ -329,17 +368,29 @@ export function useSetDamageScenarioAssetLink(projectId: string, damageScenarioI
   })
 }
 
-/** Links or unlinks an element; the service returns the relations, which replace the stored ones. */
+/**
+ * Links or unlinks an element; the service returns the relations, which replace the stored ones. Refreshes the views
+ * after a failure too, as the link can be saved although reading the relations failed (`linkOnce`).
+ */
 function useLinkMutation<Relations>(
   projectId: string,
   key: QueryKey,
-  link: (id: string) => Promise<Relations>,
-  unlink: (id: string) => Promise<Relations>,
+  { link, unlink, read, linked: linkedElements }: {
+    link: (id: string) => Promise<Relations>
+    unlink: (id: string) => Promise<Relations>
+    read: () => Promise<Relations>
+    /** The elements of the linked type in the relations. */
+    linked: (relations: Relations) => EntityRef[]
+  },
 ) {
   const storeSaved = useStoreSaved(projectId, key)
+  const invalidate = useInvalidateProject(projectId)
   return useSessionMutation({
-    mutationFn: ({ id, linked }: { id: string; linked: boolean }) => (linked ? link(id) : unlink(id)),
+    mutationFn: ({ id, linked }: { id: string; linked: boolean }) => linked
+      ? linkOnce(() => link(id), read, (relations) => linkedElements(relations).some((element) => element.id === id))
+      : unlink(id),
     onSuccess: storeSaved,
+    onError: invalidate,
   })
 }
 
@@ -349,8 +400,12 @@ export function useSetDamageScenarioThreatLink(projectId: string, damageScenario
   return useLinkMutation(
     projectId,
     keys.damageScenarioRelations(projectId, damageScenarioId),
-    (id) => api.damageScenarios.linkThreatScenario(projectId, damageScenarioId, id, itemId),
-    (id) => api.damageScenarios.unlinkThreatScenario(projectId, damageScenarioId, id, itemId),
+    {
+      link: (id) => api.damageScenarios.linkThreatScenario(projectId, damageScenarioId, id, itemId),
+      unlink: (id) => api.damageScenarios.unlinkThreatScenario(projectId, damageScenarioId, id, itemId),
+      read: () => api.damageScenarios.relations(projectId, damageScenarioId, itemId),
+      linked: (relations) => relations.threatScenarios,
+    },
   )
 }
 
@@ -372,28 +427,57 @@ export function useThreatScenario(projectId: string, threatScenarioId: string) {
   })
 }
 
-/** Saves the fields of the Definition tab; the targets are saved on their own, so a failure of one keeps the other. */
+/** Refreshes the views after a failure too: without its links the new threat scenario is deleted again, which can fail. */
 export function useCreateThreatScenario(projectId: string) {
   const api = useApi()
   const invalidate = useInvalidateProject(projectId)
-  return useSessionMutation({ mutationFn: (body: ThreatScenarioBody) => api.threatScenarios.create(projectId, body), onSuccess: invalidate })
+  return useSessionMutation({
+    mutationFn: (body: ThreatScenarioBody) => api.threatScenarios.create(projectId, body),
+    onSuccess: invalidate,
+    onError: invalidate,
+  })
 }
 
+/** Saves the fields of the Definition tab; the targets are saved on their own, so a failure of one keeps the other. */
 export function useUpdateThreatScenario(projectId: string, threatScenarioId: string) {
   const api = useApi()
   const storeSaved = useStoreSaved(projectId, keys.threatScenario(projectId, threatScenarioId))
   return useSessionMutation({
-    mutationFn: (body: PatchThreatScenarioBody) => api.threatScenarios.update(projectId, threatScenarioId, body),
+    mutationFn: ({ body, version }: { body: PatchThreatScenarioBody; version?: number }) =>
+      api.threatScenarios.update(projectId, threatScenarioId, body, version),
     onSuccess: storeSaved,
   })
 }
 
+/**
+ * Deletes a threat scenario. Its own queries are left out of the refresh: refetching them would end in a 404 while
+ * its page is still mounted. If the page is opened again, the refetch shows the not-found state.
+ */
+export function useDeleteThreatScenario(projectId: string, threatScenarioId: string) {
+  const api = useApi()
+  const queryClient = useQueryClient()
+  return useSessionMutation({
+    mutationFn: (version?: number) => api.threatScenarios.delete(projectId, threatScenarioId, version),
+    onSuccess: () => {
+      const own = keys.threatScenario(projectId, threatScenarioId)
+      void queryClient.invalidateQueries({ queryKey: ['search'] })
+      return queryClient.invalidateQueries({
+        queryKey: keys.project(projectId),
+        predicate: (query) => !own.every((part, index) => query.queryKey[index] === part),
+      })
+    },
+  })
+}
+
+/** Refreshes the views after a failure too: the backend changes the targets link by link, so part can be saved. */
 export function useSetThreatTargets(projectId: string, threatScenarioId: string) {
   const api = useApi()
   const storeSaved = useStoreSaved(projectId, keys.threatScenarioRelations(projectId, threatScenarioId))
+  const invalidate = useInvalidateProject(projectId)
   return useSessionMutation({
     mutationFn: (targets: ThreatTarget[]) => api.threatScenarios.setTargets(projectId, threatScenarioId, targets),
     onSuccess: storeSaved,
+    onError: invalidate,
   })
 }
 
@@ -416,11 +500,13 @@ export function useThreatScenariosRisks(projectId: string, threatScenarioIds: st
   })
 }
 
-export function useThreatScenarioRelations(projectId: string, threatScenarioId: string) {
+/** @param enabled false where the view shows nothing of the relations, so they are not requested */
+export function useThreatScenarioRelations(projectId: string, threatScenarioId: string, enabled = true) {
   const api = useApi()
   return useQuery({
     queryKey: keys.threatScenarioRelations(projectId, threatScenarioId),
     queryFn: () => api.threatScenarios.relations(projectId, threatScenarioId),
+    enabled,
   })
 }
 
@@ -429,8 +515,12 @@ export function useSetThreatDamageLink(projectId: string, threatScenarioId: stri
   return useLinkMutation(
     projectId,
     keys.threatScenarioRelations(projectId, threatScenarioId),
-    (id) => api.threatScenarios.linkDamageScenario(projectId, threatScenarioId, id),
-    (id) => api.threatScenarios.unlinkDamageScenario(projectId, threatScenarioId, id),
+    {
+      link: (id) => api.threatScenarios.linkDamageScenario(projectId, threatScenarioId, id),
+      unlink: (id) => api.threatScenarios.unlinkDamageScenario(projectId, threatScenarioId, id),
+      read: () => api.threatScenarios.relations(projectId, threatScenarioId),
+      linked: (relations) => relations.damageScenarios,
+    },
   )
 }
 
@@ -439,8 +529,12 @@ export function useSetThreatAttackPathLink(projectId: string, threatScenarioId: 
   return useLinkMutation(
     projectId,
     keys.threatScenarioRelations(projectId, threatScenarioId),
-    (id) => api.threatScenarios.linkAttackPath(projectId, threatScenarioId, id),
-    (id) => api.threatScenarios.unlinkAttackPath(projectId, threatScenarioId, id),
+    {
+      link: (id) => api.threatScenarios.linkAttackPath(projectId, threatScenarioId, id),
+      unlink: (id) => api.threatScenarios.unlinkAttackPath(projectId, threatScenarioId, id),
+      read: () => api.threatScenarios.relations(projectId, threatScenarioId),
+      linked: (relations) => relations.attackPaths,
+    },
   )
 }
 
@@ -488,36 +582,15 @@ export function useLinkInTree(projectId: string) {
   })
 }
 
-/** The link to the parent a dropped element was dragged from (#349). */
-export interface TreeUnlink {
-  type: TreeLink['type']
-  id: string
-  from: string
-}
-
 /**
  * Removes the link to the parent an element was dragged from, which turns a link made in the tree into a move. Resolves
- * with the step that restores the link; a damage scenario gets back the properties it was linked with.
+ * with the step that restores the link with what was removed together with it, see `unlinkInTree`.
  */
 export function useUnlinkInTree(projectId: string) {
   const api = useApi()
   const invalidate = useInvalidateProject(projectId)
   return useSessionMutation({
-    mutationFn: async ({ type, id, from }: TreeUnlink) => {
-      switch (type) {
-        case 'damage-scenarios': {
-          const properties = (await api.damageScenarios.relations(projectId, id)).assets.find((asset) => asset.id === from)?.linkedProperties ?? []
-          await api.damageScenarios.unlinkAsset(projectId, id, from)
-          return { undo: async () => { await api.damageScenarios.linkAsset(projectId, id, from, properties) } }
-        }
-        case 'threat-scenarios':
-          await api.threatScenarios.unlinkDamageScenario(projectId, id, from)
-          return { undo: async () => { await api.threatScenarios.linkDamageScenario(projectId, id, from) } }
-        case 'attack-paths':
-          await api.attackPaths.unlinkThreatScenario(projectId, id, from)
-          return { undo: async () => { await api.attackPaths.linkThreatScenario(projectId, id, from) } }
-      }
-    },
+    mutationFn: (link: TreeUnlink) => unlinkInTree(api, projectId, link),
     onSettled: invalidate,
   })
 }

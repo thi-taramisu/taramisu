@@ -1,5 +1,6 @@
 /// <reference lib="dom" />
-import { expect, test } from '@playwright/test'
+import { expect, test } from './fixtures.js'
+import { stubProjectsApi } from './support/projectsApi.ts'
 
 test.skip(!process.env.AUTHENTIK_THEME_TEST_URL, 'Requires a provisioned Authentik stack')
 const loginPath = '/auth/if/flow/default-authentication-flow/'
@@ -10,12 +11,13 @@ test('an open login and a new enrollment form follow the frontend appearance', a
   const button = login.getByRole('button', { name: 'Log in', exact: true })
   await expect(button).toBeVisible()
 
+  await stubProjectsApi(page)
   await page.goto('/projects')
-  await page.getByRole('button', { name: 'Dark mode' }).click()
-  await page.goto('/design-system/colors')
-  await page.getByRole('combobox', { name: 'Colour scheme' }).selectOption('ocean')
-  const primary = await page.getByRole('link', { name: 'Compare all', exact: true })
-    .evaluate(el => getComputedStyle(el).backgroundColor)
+  await page.getByRole('banner').locator('button[aria-haspopup="dialog"][title]').click()
+  await page.getByRole('button', { name: 'Dark', exact: true }).click()
+  await page.keyboard.press('Escape')
+  const primary = await page.getByRole('button', { name: 'Create project', exact: true })
+    .evaluate(element => getComputedStyle(element).backgroundColor)
   await expect(login.locator('html')).toHaveAttribute('data-theme', 'dark')
   await expect(button).toHaveCSS('background-color', primary)
 

@@ -1,3 +1,4 @@
+import { showToast } from '@/components/toast/showToast'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
@@ -21,7 +22,7 @@ export function DeleteAttackPathDialog({ projectId, path }: { projectId: string;
       setVersion(path.version)
       setOpen(next)
     }}>
-      <AlertDialogTrigger asChild><Button variant="outline" size="sm"><Trash2 aria-hidden="true" />{t('ui:attackPathApi.delete')}</Button></AlertDialogTrigger>
+      <AlertDialogTrigger asChild><Button variant="destructive" size="sm"><Trash2 aria-hidden="true" />{t('ui:attackPathApi.delete')}</Button></AlertDialogTrigger>
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>{t('ui:attackPathApi.deleteTitle', { name: path.title })}</AlertDialogTitle>
@@ -32,7 +33,12 @@ export function DeleteAttackPathDialog({ projectId, path }: { projectId: string;
           <AlertDialogCancel disabled={remove.isPending}>{t('ui:cancel')}</AlertDialogCancel>
           <AlertDialogAction variant="destructive" disabled={remove.isPending} onClick={(event) => {
             event.preventDefault()
-            remove.mutate(undefined, { onSuccess: () => navigate(`/projects/${projectId}/items/${path.item_definition_id}`) })
+            remove.mutate(undefined, {
+              onSuccess: () => {
+                showToast({ tone: 'success', title: t('feedback.elementDeleted', { name: path.title }) })
+                navigate(`/projects/${projectId}/items/${path.item_definition_id}`)
+              },
+            })
           }}>{t('ui:attackPathApi.delete')}</AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -82,6 +83,28 @@ type Client interface {
 // ErrRateLimited means the model API refused the request because a rate limit was reached.
 var ErrRateLimited = errors.New("model rate limit reached")
 
+// RateLimitError is ErrRateLimited with the wait the model API asked for in its Retry-After header. SAIA's limits
+// last from seconds (per 10 s) to an hour (per hour), so the wait tells a caller whether trying again soon helps.
+type RateLimitError struct {
+	// RetryAfter is zero when the model API named no wait.
+	RetryAfter time.Duration
+}
+
+func (e *RateLimitError) Error() string        { return ErrRateLimited.Error() }
+func (e *RateLimitError) Is(target error) bool { return target == ErrRateLimited }
+
+// retryAfter reads a Retry-After header in seconds or as an HTTP date; zero when it is missing or invalid.
+func retryAfter(header http.Header, now time.Time) time.Duration {
+	value := header.Get("Retry-After")
+	if seconds, err := strconv.Atoi(value); err == nil && seconds > 0 {
+		return time.Duration(seconds) * time.Second
+	}
+	if at, err := http.ParseTime(value); err == nil && at.After(now) {
+		return at.Sub(now)
+	}
+	return 0
+}
+
 // ErrUnavailable means the LLM service or the model API could not answer, for example without an API key.
 var ErrUnavailable = errors.New("model unavailable")
 
@@ -134,7 +157,7 @@ func (c *HTTPClient) Complete(ctx context.Context, req Request) (Completion, err
 	switch status := resp.StatusCode; {
 	case status == http.StatusOK:
 	case status == http.StatusTooManyRequests:
-		return Completion{}, ErrRateLimited
+		return Completion{}, &RateLimitError{RetryAfter: retryAfter(resp.Header, time.Now())}
 	case status == http.StatusUnauthorized || status == http.StatusForbidden:
 		// The service's API key is wrong; no request can succeed until it is fixed.
 		return Completion{}, fmt.Errorf("%w: LLM service answered %d", ErrUnavailable, status)

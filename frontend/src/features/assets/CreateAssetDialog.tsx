@@ -14,7 +14,6 @@ import { findSimilarAsset } from './similarAsset'
 
 interface CreateAssetDialogProps {
   projectId: string
-  projectName: string
   open: boolean
   onOpenChange: (open: boolean) => void
   returnFocusTo?: HTMLButtonElement | null
@@ -26,14 +25,19 @@ interface CreateAssetDialogProps {
  * "+ New → Asset" wireframe: only the name is required, the rest follows on the asset page. Starts with the
  * item of the current page and points out a similar existing asset to avoid duplicates.
  */
-export function CreateAssetDialog({ projectId, projectName, open, onOpenChange, returnFocusTo, lockedItemId }: CreateAssetDialogProps) {
+export function CreateAssetDialog({ projectId, open, onOpenChange, returnFocusTo, lockedItemId }: CreateAssetDialogProps) {
   const { t } = useTranslation()
   const id = useId()
-  const items = (useProjectTree(projectId).data ?? []).filter((node) => node.type === 'items')
+  const tree = useProjectTree(projectId)
+  const items = (tree.data ?? []).filter((node) => node.type === 'items')
   const context = usePageContext(items)
   // Only the user's choice is stored, so a default that arrives later (the tree loads after opening) still applies.
   const [chosenItemId, setChosenItemId] = useState<string>()
   const itemId = lockedItemId ?? chosenItemId ?? context.itemId
+  const [submittedWithoutItem, setSubmittedWithoutItem] = useState(false)
+  const itemError = submittedWithoutItem && !itemId
+    ? t(tree.isPending ? 'ui:itemsLoading' : tree.isError ? 'ui:loadItemsError' : 'ui:itemRequired')
+    : undefined
   const [properties, setProperties] = useState<CiaProperty[]>([])
   const [name, setName] = useState('')
   const { data: assets } = useItemAssets(projectId, itemId)
@@ -41,6 +45,10 @@ export function CreateAssetDialog({ projectId, projectName, open, onOpenChange, 
   const similar = assets && findSimilarAsset(name, assets)
 
   async function create(trimmedName: string) {
+    if (!itemId) {
+      setSubmittedWithoutItem(true)
+      return
+    }
     const asset = await createAsset.mutateAsync({
       itemId,
       // Kept in C / I / A order, whatever order they were ticked in.
@@ -51,8 +59,8 @@ export function CreateAssetDialog({ projectId, projectName, open, onOpenChange, 
 
   return (
     <CreateElementDialog
+      type="assets"
       title={t('ui:assetPage.newAsset')}
-      description={t('ui:assetPage.context', { name: projectName })}
       open={open}
       onOpenChange={onOpenChange}
       returnFocusTo={returnFocusTo}
@@ -63,6 +71,7 @@ export function CreateAssetDialog({ projectId, projectName, open, onOpenChange, 
       onNameChange={setName}
       onReset={() => {
         setChosenItemId(undefined)
+        setSubmittedWithoutItem(false)
         setProperties([])
       }}
     >
@@ -74,7 +83,7 @@ export function CreateAssetDialog({ projectId, projectName, open, onOpenChange, 
           </Link>
         </p>
       )}
-      <ItemSelectField items={items} value={itemId} locked={Boolean(lockedItemId)} onChange={setChosenItemId} />
+      <ItemSelectField projectId={projectId} value={itemId} locked={Boolean(lockedItemId)} onChange={setChosenItemId} error={itemError} />
       <fieldset className="grid gap-2">
         <legend className="mb-2 text-sm font-medium">{t('ui:cybersecurityProperties')}</legend>
         <div className="flex flex-wrap gap-x-6 gap-y-2">

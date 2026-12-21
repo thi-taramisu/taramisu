@@ -1,5 +1,6 @@
 import { QueryClient } from '@tanstack/react-query'
-import { createScenarioScope, metadata, requireVersion, type RecordMetadata } from './damageScenarioScope'
+import { createScenarioScope, metadata, type RecordMetadata } from './damageScenarioScope'
+import { requireVersion } from './versions'
 import type { ApiClient } from './client'
 import { ApiError } from './errors'
 import type { components } from './schema'
@@ -7,9 +8,10 @@ import type { CiaProperty, ItemAsset } from './models/asset'
 import type { DamageScenario, DamageScenarioRelations, ImpactRating } from './models/damageScenario'
 import type { DamageScenarioService } from './services/damageScenarios'
 import type { ItemService } from './services/items'
-import { isExampleProject } from './mocks/data/headlamp'
 import { unwrap } from './unwrap'
 import { readAllPages, type PageRequest } from './pagination'
+import type { EntityRef } from './models/tree'
+import { createThreatLinks } from './threatLinks'
 
 type Schemas = components['schemas']
 const collection = '/api/v1/item-definitions/{item_definition_id}/damage-scenarios'
@@ -19,8 +21,6 @@ const ratingMember =
   '/api/v1/item-definitions/{item_definition_id}/damage-scenarios/{damage_scenario_id}/impact-ratings/{id}'
 const links = '/api/v1/item-definitions/{item_definition_id}/damage-scenario-asset-properties'
 const linkMember = '/api/v1/item-definitions/{item_definition_id}/damage-scenario-asset-properties/{id}'
-const threatLinks = '/api/v1/item-definitions/{item_definition_id}/threat-damage-links'
-const threatLinkMember = '/api/v1/item-definitions/{item_definition_id}/threat-damage-links/{id}'
 const propertyNames = { CONFIDENTIALITY: 'C', INTEGRITY: 'I', AVAILABILITY: 'A' } as const
 
 const inItem = (itemId: string) => ({ params: { path: { item_definition_id: itemId } } })
@@ -51,9 +51,23 @@ function ratingView(row: Schemas['ImpactRatingBody'] & RecordMetadata): ImpactRa
   }
 }
 
-/** Real API scoped through the project's items; the Headlamp example stays in its own mock store. */
-export function createDamageScenarioApi(client: ApiClient, items: ItemService, example: DamageScenarioService, queryClient = new QueryClient()) {
+/** What the damage scenarios need of the threat scenarios of an item; `./items.ts` passes their adapter. */
+export interface DamageScenarioThreats {
+  /** The threat scenarios of an item, to name the linked ones. */
+  list(projectId: string, itemId: string): Promise<EntityRef[]>
+  /** Removes the targets that no longer lead to a linked damage scenario, after a cause or link was taken away. */
+  pruneTargets(itemId: string): Promise<void>
+}
+
+/** Real API scoped through the project’s items. */
+export function createDamageScenarioApi(
+  client: ApiClient,
+  items: ItemService,
+  threatScenarios: DamageScenarioThreats,
+  queryClient = new QueryClient(),
+) {
   const scope = createScenarioScope(client, items)
+  const threatLinks = createThreatLinks(client).damageScenarios
   const list = async (projectId: string, itemId: string) => (await scope.list(projectId, itemId)).map(scenarioView)
   async function loadAssets(projectId: string, itemId: string) {
     await scope.checkItem(projectId, itemId)
@@ -94,8 +108,10 @@ export function createDamageScenarioApi(client: ApiClient, items: ItemService, e
     const [allAssets, propertyLinks, threats] = await Promise.all([
       assets(projectId, itemId),
       readAllPages((query) => unwrap(client.GET(links, pageInItem(itemId, query))).then((page) => page ?? [])),
-      readAllPages((query) => unwrap(client.GET(threatLinks, pageInItem(itemId, query))).then((page) => page ?? [])),
+      threatLinks.list(itemId),
     ])
+    const threatIds = threats.filter((link) => link.otherId === id).map((link) => link.threatScenarioId)
+    const named = threatIds.length ? await threatScenarios.list(projectId, itemId) : []
     return {
       assets: allAssets.flatMap(({ asset, properties }) => {
         const linked = properties.filter((p) =>
@@ -115,10 +131,7 @@ export function createDamageScenarioApi(client: ApiClient, items: ItemService, e
             ]
           : []
       }),
-      // #379 supplies threat names/codes; do not present UUIDs as placeholder labels meanwhile.
-      threatScenariosAvailable: false,
-      threatScenarios: threats.filter((link) => link.damage_scenario_id === id)
-        .map((link) => ({ id: link.threat_scenario_id, code: '', name: '' })),
+      threatScenarios: named.filter((threat) => threatIds.includes(threat.id)),
     }
   }
   async function setAsset(projectId: string, id: string, assetId: string, selected: CiaProperty[], itemHint?: string) {
@@ -143,10 +156,11 @@ export function createDamageScenarioApi(client: ApiClient, items: ItemService, e
         )
       }
     }
-    for (const link of existing) {
-      if (!desired.some((p) => p.id === link.asset_cybersecurity_property_id))
-        await unwrap(client.DELETE(linkMember, { ...inScenario(itemId, link.id), headers: ifMatch(metadata(link).version) }))
-    }
+    const removed = existing.filter((link) => !desired.some((p) => p.id === link.asset_cybersecurity_property_id))
+    for (const link of removed)
+      await unwrap(client.DELETE(linkMember, { ...inScenario(itemId, link.id), headers: ifMatch(metadata(link).version) }))
+    // A removed property may have been the only reason a threat scenario could target it.
+    if (removed.length) await threatScenarios.pruneTargets(itemId)
     return relations(projectId, id, itemId)
   }
 
@@ -200,6 +214,8 @@ export function createDamageScenarioApi(client: ApiClient, items: ItemService, e
       const headers = ifMatch(expectedVersion)
       const itemId = await scope.resolve(projectId, id, itemHint)
       await unwrap(client.DELETE(member, { ...inScenario(itemId, id), headers }))
+      // The links of the damage scenario go with it, so the targets they allowed may no longer lead anywhere.
+      await threatScenarios.pruneTargets(itemId)
     },
     impactRatings: async (projectId, id, itemHint) => {
       const itemId = await scope.resolve(projectId, id, itemHint)
@@ -233,51 +249,29 @@ export function createDamageScenarioApi(client: ApiClient, items: ItemService, e
     unlinkAsset: (projectId, id, assetId, hint) => setAsset(projectId, id, assetId, [], hint),
     linkThreatScenario: async (projectId, id, threatId, itemHint) => {
       const itemId = await scope.resolve(projectId, id, itemHint)
-      await unwrap(
-        client.POST(threatLinks, {
-          ...inItem(itemId),
-          body: { threat_scenario_id: threatId, damage_scenario_id: id },
-        }),
-      )
+      await threatLinks.add(itemId, threatId, id)
       return relations(projectId, id, itemId)
     },
     unlinkThreatScenario: async (projectId, id, threatId, itemHint) => {
       const itemId = await scope.resolve(projectId, id, itemHint)
-      const existing = await readAllPages((query) => unwrap(client.GET(threatLinks, pageInItem(itemId, query))).then((page) => page ?? []))
-      for (const link of existing.filter(
-        (row) => row.damage_scenario_id === id && row.threat_scenario_id === threatId,
-      )) {
-        await unwrap(client.DELETE(threatLinkMember, { ...inScenario(itemId, link.id), headers: ifMatch(metadata(link).version) }))
-      }
+      // Threat damage links have no version, so they are removed without If-Match.
+      await threatLinks.remove(itemId, threatId, id)
+      await threatScenarios.pruneTargets(itemId)
       return relations(projectId, id, itemId)
     },
   }
-  const target = (projectId: string) => (isExampleProject(projectId) ? example : real)
-  const service: DamageScenarioService = {
-    create: (p, body) => target(p).create(p, body),
-    get: (p, id, hint) => target(p).get(p, id, hint),
-    update: (p, id, body, hint) => target(p).update(p, id, body, hint),
-    delete: (p, id, version, hint) => target(p).delete(p, id, version, hint),
-    impactRatings: (p, id, hint) => target(p).impactRatings(p, id, hint),
-    updateImpactRatings: (p, id, body, hint) => target(p).updateImpactRatings(p, id, body, hint),
-    relations: (p, id, hint) => target(p).relations(p, id, hint),
-    linkAsset: (p, id, assetId, properties, hint) => target(p).linkAsset(p, id, assetId, properties, hint),
-    unlinkAsset: (p, id, assetId, hint) => target(p).unlinkAsset(p, id, assetId, hint),
-    linkThreatScenario: (p, id, threatId, hint) => target(p).linkThreatScenario(p, id, threatId, hint),
-    unlinkThreatScenario: (p, id, threatId, hint) => target(p).unlinkThreatScenario(p, id, threatId, hint),
+  /** The damage scenarios of an item with the assets whose properties they are linked to, e.g. for the tree. */
+  async function listWithAssets(projectId: string, itemId: string) {
+    const [rows, propertyLinks] = await Promise.all([
+      list(projectId, itemId),
+      readAllPages((query) => unwrap(client.GET(links, pageInItem(itemId, query))).then((page) => page ?? [])),
+    ])
+    return rows.map((row) => ({
+      id: row.id,
+      code: row.code,
+      name: row.title,
+      assetIds: propertyLinks.filter((link) => link.damage_scenario_id === row.id).map((link) => link.asset_id),
+    }))
   }
-  const tree = (projectId: string, itemId: string) => queryClient.fetchQuery({
-    queryKey: ['projects', projectId, 'items', itemId, 'damage-tree'],
-    queryFn: async () => {
-      const [rows, propertyLinks] = await Promise.all([
-        list(projectId, itemId),
-        readAllPages((query) => unwrap(client.GET(links, pageInItem(itemId, query))).then((page) => page ?? [])),
-      ])
-      const linked = new Set(propertyLinks.map((link) => link.damage_scenario_id))
-      const nodes = rows.map((row) => ({ type: 'damage-scenarios' as const, id: row.id, name: row.title, code: row.code }))
-      return { children: nodes.filter((node) => linked.has(node.id)), unassigned: nodes.filter((node) => !linked.has(node.id)) }
-    },
-    staleTime: 30_000,
-  })
-  return { service, list, tree, assets: assetViews }
+  return { service: real, list, listWithAssets, assets: assetViews }
 }

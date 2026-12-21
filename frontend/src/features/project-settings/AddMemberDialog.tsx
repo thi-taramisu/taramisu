@@ -1,3 +1,5 @@
+import { showToast } from '@/components/toast/showToast'
+import { memberLabel } from '@/api/projectMembers'
 import { useTranslation } from 'react-i18next'
 import { type FormEvent, useState } from 'react'
 import { Plus } from 'lucide-react'
@@ -39,7 +41,12 @@ export function AddMemberDialog({ add, onSubmit, disabled }: {
     const form = new FormData(event.currentTarget)
     const identity = group ? { group_id: String(form.get('group')) } : { email: String(form.get('email')).trim() }
     onSubmit()
-    add.mutate({ ...identity, role: form.get('role') as ProjectMemberRole }, { onSuccess: () => setOpen(false) })
+    add.mutate({ ...identity, role: form.get('role') as ProjectMemberRole }, {
+      onSuccess: (member) => {
+        setOpen(false)
+        showToast({ tone: 'success', title: t('feedback.memberAdded', { name: memberLabel(member, t) }) })
+      },
+    })
   }
 
   return (
@@ -59,7 +66,7 @@ export function AddMemberDialog({ add, onSubmit, disabled }: {
           <div className="grid gap-2">
             <Label><input type="checkbox" checked={group} onChange={(event) => setGroup(event.target.checked)} disabled={busy} />{t('ui:assignGroup')}</Label>
             {group ? <>
-              <Label htmlFor="member-group">{t('ui:selectGroup')}</Label>
+              <Label htmlFor="member-group" required>{t('ui:selectGroup')}</Label>
               <NativeSelect disabled={busy || !availableGroups.length} name="group" id="member-group" required defaultValue="">
                 <option value="">{t('ui:selectGroup')}</option>
                 {availableGroups.map((g) => <option key={g.group_id} value={g.group_id}>{g.name}</option>)}
@@ -71,13 +78,13 @@ export function AddMemberDialog({ add, onSubmit, disabled }: {
                 <Button type="button" variant="outline" onClick={() => void groups.refetch()}>{t('ui:retry')}</Button>
               </div>}
             </> : <>
-              <Label htmlFor="member-email">{t('ui:email')}</Label>
+              <Label htmlFor="member-email" required>{t('ui:email')}</Label>
               <Input disabled={busy} id="member-email" name="email" type="email" required />
             </>}
           </div>
           <div className="grid gap-2">
-            <Label htmlFor="member-role">{t('ui:role')}</Label>
-            <NativeSelect disabled={busy} id="member-role" name="role" defaultValue={DEFAULT_PROJECT_ROLE} className="w-full">
+            <Label htmlFor="member-role" required>{t('ui:role')}</Label>
+            <NativeSelect disabled={busy} id="member-role" name="role" defaultValue={DEFAULT_PROJECT_ROLE} required className="w-full">
               {PROJECT_ROLES.map(({ value, label }) => (
                 <NativeSelectOption key={value} value={value}>
                   {t(label)}

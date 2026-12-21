@@ -1,24 +1,26 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './fixtures.js'
 import { stubAssetsApi } from './support/assetsApi.ts'
 import { stubItemsApi } from './support/itemsApi.ts'
 import { stubProjectsApi } from './support/projectsApi.ts'
+import { stubThreatScenariosApi } from './support/threatScenariosApi.ts'
 
 test('creates, edits and deletes an item of a project from the backend', async ({ page }) => {
   await stubProjectsApi(page)
   await stubItemsApi(page)
   await stubAssetsApi(page)
+  await stubThreatScenariosApi(page)
   await page.route(/\/api\/v1\/item-definitions\/[^/]+\/(damage-scenarios|damage-scenario-asset-properties)(\?.*)?$/, (route) => route.fulfill({ json: [] }))
   await page.goto('/projects')
-  await page.getByRole('button', { name: 'Create Project', exact: true }).click()
+  await page.getByRole('button', { name: 'Create project', exact: true }).click()
   await page.getByRole('dialog').getByLabel('Project name').fill('Brake system')
   await page.getByRole('dialog').getByRole('button', { name: 'Create', exact: true }).click()
   await page.getByRole('link', { name: 'Brake system', exact: true }).click()
 
   const tree = page.getByRole('navigation', { name: 'Project elements' })
   await tree.getByRole('button', { name: 'New' }).click()
-  await expect(page.getByRole('menuitem')).toHaveText(['Item', 'Asset', 'Damage Scenario', 'Attack Path'])
+  await expect(page.getByRole('menuitem')).toContainText(['Item', 'Asset', 'Damage scenario', 'Threat scenario', 'Attack path'])
   await page.getByRole('menuitem', { name: 'Item' }).click()
-  const dialog = page.getByRole('dialog', { name: 'New Item' })
+  const dialog = page.getByRole('dialog', { name: 'New item' })
   await dialog.getByLabel(/Name/).fill('Brake controller')
   await dialog.getByRole('button', { name: 'Create & open' }).click()
   await expect(page.getByRole('heading', { name: 'Brake controller' })).toBeVisible()
@@ -28,8 +30,8 @@ test('creates, edits and deletes an item of a project from the backend', async (
   await page.getByLabel(/Functions/).fill('Braking on driver request')
   await page.getByLabel('Scope type').selectOption('COMPONENT')
   await page.getByLabel('Architectural design').fill('Brake ECU on the chassis CAN')
-  await page.getByRole('button', { name: 'Save' }).click()
-  await expect(page.getByText('Saved.')).toBeVisible()
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(page.getByText(/^Item .+ saved$/)).toBeVisible()
 
   // The values come back from the (stubbed) backend after a reload.
   await page.reload()
@@ -37,7 +39,7 @@ test('creates, edits and deletes an item of a project from the backend', async (
   await expect(page.getByLabel(/Functions/)).toHaveValue('Braking on driver request')
   await expect(page.getByLabel('Scope type')).toHaveValue('COMPONENT')
   await expect(page.getByLabel('Architectural design')).toHaveValue('Brake ECU on the chassis CAN')
-  await page.getByRole('link', { name: 'Assets (0)' }).click()
+  await page.getByRole('link', { name: 'Assets 0' }).click()
   await expect(page.getByText('No assets yet.')).toBeVisible()
 
   await page.getByRole('button', { name: 'Delete item' }).click()

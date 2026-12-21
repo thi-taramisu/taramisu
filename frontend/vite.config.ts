@@ -4,7 +4,7 @@ import react from '@vitejs/plugin-react'
 import { configDefaults, defineConfig } from 'vitest/config'
 
 // https://vite.dev/config/
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   plugins: [react(), tailwindcss()],
   build: {
     rolldownOptions: {
@@ -17,17 +17,25 @@ export default defineConfig({
     },
   },
   resolve: {
-    alias: {
-      '@': path.resolve(import.meta.dirname, './src'),
-    },
+    alias: [
+      ...(mode === 'e2e' ? [{ find: './App.tsx', replacement: path.resolve(import.meta.dirname, 'src/test/E2EApp.tsx') }] : []),
+      { find: '@', replacement: path.resolve(import.meta.dirname, './src') },
+    ],
   },
   // Same routing as proxy/nginx.conf for `npm run dev` without Compose: the backend serves these paths
   // itself, so they are forwarded without a rewrite. /health is only proxied here, for local checks.
   // /auth/callback is bypassed and served by index.html so the SPA handles the OIDC PKCE redirect.
   server: {
     proxy: {
+      '/docs/': 'http://localhost',
       '/api': process.env.VITE_API_PROXY_TARGET ?? 'http://localhost',
       '/health': process.env.VITE_API_PROXY_TARGET ?? 'http://localhost',
+      // Authentik derives the issuer from Host when issuing tokens and validating logout.
+      // Keep login and callback on the browser origin.
+      '^/auth/application/o/(?:token|[^/]+/end-session)/(?:[?]|$)': {
+        target: process.env.VITE_AUTH_PROXY_TARGET ?? process.env.VITE_API_PROXY_TARGET ?? 'http://localhost',
+        changeOrigin: true,
+      },
       '/auth': {
         target: process.env.VITE_AUTH_PROXY_TARGET ?? process.env.VITE_API_PROXY_TARGET ?? 'http://localhost',
         bypass(req) {
@@ -61,4 +69,4 @@ export default defineConfig({
       },
     },
   },
-})
+}))

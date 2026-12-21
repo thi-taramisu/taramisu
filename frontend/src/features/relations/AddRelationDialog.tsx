@@ -1,3 +1,4 @@
+import { ListSkeleton } from '@/components/loading/ContentSkeletons'
 import { useTranslation } from 'react-i18next'
 import { useId, useState, type ReactNode, type Ref } from 'react'
 import { Plus } from 'lucide-react'
@@ -5,7 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import type { EntityRef } from '../../api/models/tree'
-import { formatEntityId } from '../workspace/entities'
+import { filterEntities, formatEntityId } from '../workspace/entities'
 
 /** A linked element or one that can be linked. */
 export interface RelationEntry extends EntityRef {
@@ -39,8 +40,8 @@ export function AddRelationDialog({ elementLabel, pluralLabel, options, loading 
   const [open, setOpen] = useState(false)
   const [search, setSearch] = useState('')
   const title = t('ui:addRelation', { element: elementLabel })
-  const term = search.trim().toLowerCase()
-  const matches = options.filter((option) => `${formatEntityId(option.code)} ${option.name}`.toLowerCase().includes(term))
+  const term = search.trim()
+  const matches = filterEntities(options, term)
 
   function handleOpenChange(next: boolean) {
     setOpen(next && !pending)
@@ -71,7 +72,7 @@ export function AddRelationDialog({ elementLabel, pluralLabel, options, loading 
                 {loadError}
               </p>
             ) : loading ? (
-              <output className="py-2 text-muted-foreground">{t('ui:loading')}</output>
+              <ListSkeleton label={t('ui:loading')} />
             ) : matches.length === 0 ? (
               <p className="py-2 text-muted-foreground">
                 {t(term ? 'ui:noRelationMatches' : 'ui:noRemainingRelations', { elements: pluralLabel, search: search.trim() })}
