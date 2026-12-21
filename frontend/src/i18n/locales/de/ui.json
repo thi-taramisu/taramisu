@@ -582,7 +582,7 @@
     "propertyDescriptionPlaceholder": "Warum eine Kompromittierung dieser Eigenschaft schaden würde",
     "leadsTo": "Führt zu {{codes}}.",
     "leadsToTargeted": "Führt zu {{codes}} · Ziel von {{threats}}.",
-    "propertiesExplanation": "Wähle die Eigenschaften, deren Kompromittierung zu einem Schadensszenario führen könnte. Über sie werden später Schadensszenarien verknüpft.",
+    "propertiesExplanation": "Wähle die Eigenschaften, deren Kompromittierung zu einem Schadensszenario führen könnte. Mit ihnen werden später Schadensszenarien verknüpft.",
     "confidentialityHint": "Das Asset wird unbefugten Personen, Systemen oder Prozessen nicht offengelegt.",
     "integrityHint": "Das Asset bleibt korrekt und vollständig.",
     "availabilityHint": "Befugte Personen und Systeme können bei Bedarf auf das Asset zugreifen und es nutzen.",

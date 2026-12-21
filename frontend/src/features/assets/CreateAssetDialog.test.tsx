@@ -75,7 +75,7 @@ describe('create asset', () => {
     const dialog = await openNewAssetDialog(user)
 
     const group = within(dialog).getByRole('group', { name: 'Cybersecurity properties' })
-    expect(group).toHaveAccessibleDescription(/whose compromise could lead to a damage scenario.*later linked through them/)
+    expect(group).toHaveAccessibleDescription(/whose compromise could lead to a damage scenario.*later linked to them/)
     const confidentiality = within(group).getByRole('checkbox', { name: 'Confidentiality' })
     const integrity = within(group).getByRole('checkbox', { name: 'Integrity' })
     const availability = within(group).getByRole('checkbox', { name: 'Availability' })

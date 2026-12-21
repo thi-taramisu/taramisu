@@ -582,7 +582,7 @@
     "propertyDescriptionPlaceholder": "Why a compromise of this property would cause harm",
     "leadsTo": "Leads to {{codes}}.",
     "leadsToTargeted": "Leads to {{codes}} · targeted by {{threats}}.",
-    "propertiesExplanation": "Select the properties whose compromise could lead to a damage scenario. Damage scenarios are later linked through them.",
+    "propertiesExplanation": "Select the properties whose compromise could lead to a damage scenario. Damage scenarios are later linked to them.",
     "confidentialityHint": "The asset is not disclosed to unauthorised persons, systems or processes.",
     "integrityHint": "The asset stays accurate and complete.",
     "availabilityHint": "Authorised persons and systems can access and use the asset on demand.",
