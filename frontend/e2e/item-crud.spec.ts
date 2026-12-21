@@ -28,7 +28,7 @@ test('creates, edits and deletes an item of a project from the backend', async (
 
   await page.getByLabel(/Boundary/).fill('Brake ECU and its CAN interface')
   await page.getByLabel(/Functions/).fill('Braking on driver request')
-  await page.getByLabel('Scope type').selectOption('COMPONENT')
+  await page.getByRole('radio', { name: 'Component WP-10-01' }).check()
   await page.getByLabel('Architectural design').fill('Brake ECU on the chassis CAN')
   await page.getByRole('button', { name: 'Save', exact: true }).click()
   await expect(page.getByText(/^Item .+ saved$/)).toBeVisible()
@@ -37,7 +37,7 @@ test('creates, edits and deletes an item of a project from the backend', async (
   await page.reload()
   await expect(page.getByLabel(/Boundary/)).toHaveValue('Brake ECU and its CAN interface')
   await expect(page.getByLabel(/Functions/)).toHaveValue('Braking on driver request')
-  await expect(page.getByLabel('Scope type')).toHaveValue('COMPONENT')
+  await expect(page.getByRole('radio', { name: 'Component WP-10-01' })).toBeChecked()
   await expect(page.getByLabel('Architectural design')).toHaveValue('Brake ECU on the chassis CAN')
   await page.getByRole('link', { name: 'Assets 0' }).click()
   await expect(page.getByText('No assets yet.')).toBeVisible()

@@ -84,7 +84,7 @@ describe('create item', () => {
     const dialog = await openNewItemDialog(user)
 
     await user.type(within(dialog).getByLabelText(/Name/), 'Charging Control Unit')
-    await user.selectOptions(within(dialog).getByLabelText('Scope type'), 'COMPONENT')
+    await user.click(within(dialog).getByRole('radio', { name: 'Component WP-10-01' }))
     await user.selectOptions(within(dialog).getByLabelText('Lifecycle phase'), 'Product development')
     await user.click(within(dialog).getByRole('button', { name: 'Create & open' }))
 
@@ -94,6 +94,54 @@ describe('create item', () => {
     expect(created).toMatchObject({ scope_type: 'COMPONENT', lifecycle_phase: 'Product development' })
     expect(location()).toHaveTextContent(`${project}/items/${created.id}`)
     expect(within(tree()).getByRole('link', { name: /Charging Control Unit/ })).toHaveAttribute('aria-current', 'page')
+  })
+
+  it('explains the selected scope type and lifecycle phase, starting with the defaults again when reopened', async () => {
+    const { user } = renderApp(project)
+    let dialog = await openNewItemDialog(user)
+
+    const scopes = within(within(dialog).getByRole('radiogroup', { name: 'Scope type' }))
+    const item = scopes.getByRole('radio', { name: 'Item WP-09-01' })
+    const component = scopes.getByRole('radio', { name: 'Component WP-10-01' })
+    expect(item).toBeChecked()
+    expect(item).toHaveAccessibleDescription('A complete vehicle function with all its components.')
+    expect(component).toHaveAccessibleDescription('A single part that is assessed on its own.')
+    const phase = within(dialog).getByLabelText('Lifecycle phase')
+    expect(phase).toHaveAccessibleDescription(/being defined/)
+
+    // The example comes first, then the scope types are one stop in the tab order and chosen with the arrow keys; the phase follows.
+    await user.click(within(dialog).getByLabelText(/Name/))
+    await user.tab()
+    expect(within(dialog).getByRole('button', { name: 'Example of item and component' })).toHaveFocus()
+    await user.tab()
+    expect(item).toHaveFocus()
+    // Held like a real key press: the radio group selects the item that gets the focus while an arrow key is down.
+    await user.keyboard('{ArrowRight>}')
+    await waitFor(() => expect(component).toBeChecked())
+    await user.keyboard('{/ArrowRight}')
+    expect(component).toHaveFocus()
+    await user.tab()
+    expect(phase).toHaveFocus()
+    await user.selectOptions(phase, 'Post-development')
+    expect(phase).toHaveAccessibleDescription(/in production, in use/)
+
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+    dialog = await openNewItemDialog(user)
+    expect(within(dialog).getByLabelText('Lifecycle phase')).toHaveValue('Concept')
+    expect(within(dialog).getByLabelText('Lifecycle phase')).toHaveAccessibleDescription(/being defined/)
+    expect(within(dialog).getByRole('radio', { name: 'Item WP-09-01' })).toBeChecked()
+  })
+
+  it('shows an example of item and component next to the scope type and closes it without the dialog', async () => {
+    const { user } = renderApp(project)
+    const dialog = await openNewItemDialog(user)
+
+    await user.click(within(dialog).getByRole('button', { name: 'Example of item and component' }))
+    expect(await screen.findByText('The headlamp system with its control unit, switch and lamps is assessed as a whole.')).toBeVisible()
+    expect(screen.getByText('Only the headlamp control unit is assessed on its own.')).toBeVisible()
+    await user.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByText(/^The headlamp system/)).not.toBeInTheDocument())
+    expect(screen.getByRole('dialog', { name: 'New item' })).toBeInTheDocument()
   })
 
   it('keeps the dialog open with "Create & add another"', async () => {
@@ -281,21 +329,40 @@ describe('item page', () => {
   it('edits the scope type and lifecycle phase, and clears the phase', async () => {
     const { user, api } = renderApp(`${project}/items/i-01`)
 
-    const scope = await screen.findByLabelText('Scope type')
+    const component = await screen.findByRole('radio', { name: 'Component WP-10-01' })
     const phase = screen.getByLabelText('Lifecycle phase')
-    expect(scope).toHaveValue('ITEM')
+    expect(screen.getByRole('radio', { name: 'Item WP-09-01' })).toBeChecked()
+    expect(screen.getByRole('radio', { name: 'Item WP-09-01' })).toHaveAccessibleDescription('A complete vehicle function with all its components.')
+    expect(component).toHaveAccessibleDescription('A single part that is assessed on its own.')
     expect(phase).toHaveValue('Concept')
+    expect(phase).toHaveAccessibleDescription(/being defined/)
 
-    await user.selectOptions(scope, 'COMPONENT')
+    await user.click(screen.getByText('WP-10-01'))
+    expect(component).toBeChecked()
     await user.selectOptions(phase, 'Product development')
+    expect(phase).toHaveAccessibleDescription(/designed, implemented and tested/)
     await user.click(screen.getByRole('button', { name: 'Save' }))
     expect((await notifications().findAllByText(/^Item .+ saved$/)).at(-1)).toBeInTheDocument()
     const saved = await api.items.get('headlamp', 'i-01')
     expect([saved.scope_type, saved.lifecycle_phase]).toEqual(['COMPONENT', 'Product development'])
 
     await user.selectOptions(phase, 'Not set')
+    expect(phase).toHaveAccessibleDescription('The phase the item is currently in.')
     await user.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(async () => expect((await api.items.get('headlamp', 'i-01')).lifecycle_phase).toBeNull())
+  })
+
+  it('keeps the scope type cards unchangeable in an archived project', async () => {
+    const api = createMockItemApi()
+    const get = api.projects.get
+    api.projects.get = async (projectId) => ({ ...await get(projectId), archived: true })
+    const { user } = renderApp(`${project}/items/i-01`, api)
+
+    const component = await screen.findByRole('radio', { name: 'Component WP-10-01' })
+    await waitFor(() => expect(component).toBeDisabled())
+    await user.click(screen.getByText('WP-10-01'))
+    expect(component).not.toBeChecked()
+    expect(screen.getByRole('radio', { name: 'Item WP-09-01' })).toBeChecked()
   })
 
   it('edits the optional fields, which are not marked as required', async () => {
@@ -331,6 +398,7 @@ describe('item page', () => {
 
     const boundary = await screen.findByLabelText(/Boundary/)
     expect(screen.getByLabelText('Lifecycle phase')).toHaveDisplayValue('Production')
+    expect(screen.getByLabelText('Lifecycle phase')).toHaveAccessibleDescription('The phase the item is currently in.')
     await user.type(boundary, ' and wiring')
     await user.click(screen.getByRole('button', { name: 'Save' }))
 
