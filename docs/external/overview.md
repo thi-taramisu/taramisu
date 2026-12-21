@@ -22,6 +22,7 @@ the planned features are already available or that conformity has been demonstra
 | --- | --- |
 | Access the prototype | [Access and first project](getting-started/access.md) |
 | Understand the intended workflow | [Project workflow](user-guide/project-workflow.md) |
+| Find and link elements in a project | [Work in the project tree](user-guide/work-in-the-project-tree.md) |
 | Describe the system you assess | [Define an item](user-guide/define-item.md) |
 | Identify what needs protection | [Identify assets](user-guide/identify-assets.md) |
 | See a worked assessment | [Headlamp example](examples/headlamp-item-and-assets.md) |
