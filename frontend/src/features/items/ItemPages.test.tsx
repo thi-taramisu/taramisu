@@ -1,3 +1,5 @@
+import { setupDockedWorkspace } from '../../test/dockedWorkspace'
+import { createMockAttachments } from '@/test/mocks/mockAttachments'
 import { deferred } from '@/test/deferred'
 import { notifications } from '@/test/notifications'
 import { act, screen, waitFor, within } from '@testing-library/react'
@@ -427,6 +429,16 @@ describe('item page', () => {
     expect(screen.getByLabelText('Name')).toBeRequired()
     expect((await notifications().findAllByText(/^Item .+ saved$/)).at(-1)).toBeInTheDocument()
     expect((await api.items.get('headlamp', 'i-01')).boundary).toBeNull()
+  })
+
+  describe('attachments in the docked sidebar', () => {
+    setupDockedWorkspace()
+    it('moves supporting files from the definition into the Attachments tab', async () => {
+      renderApp(`${project}/items/i-01`, { ...createMockItemApi(), attachments: createMockAttachments() })
+      const files = await screen.findByRole('region', { name: 'Attachments' })
+      expect(await within(files).findByText('item-scope.txt')).toBeInTheDocument()
+      expect(screen.queryByRole('region', { name: /Supporting files/ })).not.toBeInTheDocument()
+    })
   })
 
   it('shows the asset count in the tab label and the assets of the item', async () => {

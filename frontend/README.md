@@ -343,3 +343,14 @@ Focused regression checks:
 ```sh
 npm test -- src/api/attackPaths.test.ts src/features/attack-paths/BackendAttackPaths.test.tsx
 ```
+
+## Element attachments (#496, #500)
+
+The meta sidebar lists files for the project or selected element. Its project-tree view loads each distinct owner in
+batches of up to six requests and paginates each list. The API has no project-wide attachment index. Download and delete
+use the owning element's route. Uploads send multipart data and show transfer progress. File limits are 10 MiB and PDF,
+PNG, JPEG, GIF, WebP or plain text. Viewers can download and cannot upload or delete.
+
+Project and item routes are available independently of #523, which provides the remaining element routes. The API currently
+returns only an uploader ID, so the uploader line is hidden unless a display name is available. The test fixture retains
+session-local example files and uploads.

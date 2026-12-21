@@ -1,6 +1,7 @@
+import { AttachmentsTab } from '../attachments/AttachmentsTab'
 import { useEffect, useRef } from 'react'
 import { Tabs } from 'radix-ui'
-import { BookOpen, Paperclip, X, type LucideIcon } from 'lucide-react'
+import { BookOpen, X, type LucideIcon } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { AssistantPanel } from '../assistant/AssistantPanel'
@@ -55,7 +56,7 @@ export function MetaSidebar({ projectId, open, overlay, assistantEnabled, active
           ))}
         </Tabs.List>
         <Tabs.Content value="attachments" className="overflow-y-auto p-4 outline-none focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset">
-          <EmptyState icon={Paperclip} title={t('metaSidebar.emptyAttachments')} hint={t('metaSidebar.emptyAttachmentsHint')} />
+          <AttachmentsTab key={projectId} projectId={projectId} />
         </Tabs.Content>
         <Tabs.Content value="guidance" className="overflow-y-auto p-4 outline-none focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset">
           <EmptyState icon={BookOpen} title={t('metaSidebar.emptyGuidance')} hint={t('metaSidebar.emptyGuidanceHint')} />
