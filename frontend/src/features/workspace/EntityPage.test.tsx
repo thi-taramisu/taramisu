@@ -28,8 +28,9 @@ describe('element header', () => {
   it('shows no ID for items, which have none', async () => {
     renderApp(`${project}/items/i-01`)
 
-    await screen.findByRole('heading', { name: 'Headlamp system' })
-    expect(screen.getByText('Item')).toBeInTheDocument()
+    const heading = await screen.findByRole('heading', { name: 'Headlamp system' })
+    // The header, not the scope type of the Definition tab, which is also called "Item".
+    expect(within(heading.parentElement!).getByText('Item')).toBeInTheDocument()
     expect(screen.queryByText(/^Item #/)).not.toBeInTheDocument()
   })
 })
