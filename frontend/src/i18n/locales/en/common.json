@@ -1,4 +1,15 @@
 {
+  "metaSidebar": {
+    "title": "Element details",
+    "attachments": "Attachments",
+    "guidance": "Guidance",
+    "ai": "AI",
+    "emptyAttachments": "No attachments yet.",
+    "emptyAttachmentsHint": "Files for this element will appear here.",
+    "emptyGuidance": "No guidance available yet.",
+    "emptyGuidanceHint": "Help for this element will appear here.",
+    "close": "Close sidebar"
+  },
   "language": "Language",
   "navigation": {
     "project": "Project",

@@ -45,9 +45,9 @@ const viewportWidth = () => window.innerWidth
  * Sidebar width chosen by the user, persisted in local storage and kept within the limits. The rendered `width` also
  * shrinks with a narrow window so the main content stays usable, and returns to the chosen width when the window grows.
  */
-export function useSidebarWidth() {
+export function useSidebarWidth(reservedWidth = 0) {
   const [preferred, setPreferred] = useState(readStoredSidebarWidth)
-  const max = maxSidebarWidth(useSyncExternalStore(subscribeToViewport, viewportWidth))
+  const max = maxSidebarWidth(useSyncExternalStore(subscribeToViewport, viewportWidth) - reservedWidth)
   const width = clamp(preferred, SIDEBAR_WIDTH.min, max)
 
   /** Sets the width, clamped to the current limits. Pass `persist: false` for intermediate drag positions. */

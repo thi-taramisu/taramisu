@@ -24,9 +24,9 @@ export function SearchProvider({ children }: { children: ReactNode }) {
     if (!signedIn) return
     function shortcut(event: KeyboardEvent) {
       if (event.defaultPrevented || event.repeat || event.altKey || !(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 'k') return
-      // Do not open a second modal over an edit or confirmation dialog.
-      if (!session.open && document.querySelector('[role="dialog"], [role="alertdialog"]')) return
       event.preventDefault()
+      // Do not open a second modal over an edit or confirmation dialog.
+      if (!session.open && document.querySelector('dialog[open], [role="dialog"], [role="alertdialog"]')) return
       if (session.open) setSession((previous) => ({ ...previous, open: false }))
       else openSearch()
     }
