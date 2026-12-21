@@ -50,7 +50,7 @@ export function ItemPage() {
           {canEdit && <DeleteItemDialog projectId={projectId} item={item.data} />}
         </>
       }
-      tabLabels={assets.data ? { assets: t('navigation.assetsWithCount', { count: assets.data.length }) } : undefined}
+      tabCounts={assets.data ? { assets: assets.data.length } : undefined}
     />
   )
 }

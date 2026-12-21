@@ -3,9 +3,8 @@ import { FormSkeleton } from '@/components/loading/ContentSkeletons'
 import { useTranslation } from 'react-i18next'
 import { useId, useState, type FormEvent } from 'react'
 import { useParams } from 'react-router-dom'
-import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
+import { Label, RequiredFieldsHint } from '@/components/ui/label'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { Textarea } from '@/components/ui/textarea'
 import { cn } from '@/lib/utils'
@@ -15,6 +14,8 @@ import { useProjectAccess } from '../../api/queries/projects'
 import { canShowElements } from '../../api/projectFeatures'
 import { isVersionConflict } from '../../api/versions'
 import { entityPath } from '../workspace/entities'
+import { WorkspaceFormActions } from '../workspace/WorkspaceFormActions'
+import { WorkspaceFormSection } from '../workspace/WorkspaceFormSection'
 import { hasSameTargets } from './targetSelection'
 import { ThreatTargetsField } from './ThreatTargetsField'
 
@@ -89,7 +90,7 @@ function DefinitionForm({ projectId, scenario, relations, withTargets }: {
   // Keep the version that the fields were populated from, including during a background refetch.
   const [version, setVersion] = useState(scenario.version)
   const saveTargets = useSetThreatTargets(projectId, scenario.id)
-  const { canEdit } = useProjectAccess(projectId)
+  const { canEdit, archived } = useProjectAccess(projectId)
   const [status, setStatus] = useState<SaveStatus>('idle')
   // Set once the fields are saved, so a failure of the targets after them does not say nothing was saved.
   const [fieldsSaved, setFieldsSaved] = useState(false)
@@ -122,6 +123,7 @@ function DefinitionForm({ projectId, scenario, relations, withTargets }: {
   // Sends only the changed parts, so an edit of the fields cannot fail on the targets and the other way round.
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (!canEdit || !dirty || status === 'pending') return
     const title = values.title.trim()
     if (!title) {
       setTitleError('ui:nameRequired')
@@ -165,60 +167,61 @@ function DefinitionForm({ projectId, scenario, relations, withTargets }: {
   }
 
   return (
-    <form onSubmit={handleSubmit} noValidate className="grid max-w-3xl gap-4">
-      {/* Read-only projects show the fields and targets disabled and no Save. */}
+    <form id={id} onSubmit={handleSubmit} noValidate className="@container grid max-w-3xl gap-4">
       <fieldset disabled={!canEdit} className="contents">
-        <p className="text-xs text-muted-foreground">{t('ui:requiredFields')}</p>
-        <div className="grid gap-2">
-          <Label htmlFor={`${id}-title`}>{t('ui:requiredName')}</Label>
-          <Input
-            id={`${id}-title`}
-            value={values.title}
-            required
-            onChange={(event) => change({ title: event.target.value })}
-            aria-invalid={Boolean(titleError)}
-            aria-describedby={titleError ? `${id}-title-error` : undefined}
-          />
-          {titleError && (
-            <p id={`${id}-title-error`} role="alert" className="text-sm text-destructive">
-              {t(titleError)}
-            </p>
-          )}
-        </div>
-        <div className="grid gap-2">
-          <Label htmlFor={`${id}-cause`}>{t('ui:compromiseCause')}</Label>
-          <Input
-            id={`${id}-cause`}
-            value={values.cause_of_compromise}
-            placeholder={t('ui:compromisePlaceholder')}
-            onChange={(event) => change({ cause_of_compromise: event.target.value })}
-          />
-        </div>
-        <div className="grid gap-2">
-          <Label htmlFor={`${id}-elicitation`}>{t('ui:elicitation')}</Label>
-          <NativeSelect
-            id={`${id}-elicitation`}
-            value={values.elicitation_method}
-            onChange={(event) => change({ elicitation_method: event.target.value as FormValues['elicitation_method'] })}
-            className={cn('w-full', !values.elicitation_method && 'text-muted-foreground')}
-          >
-            <NativeSelectOption value="">{t('ui:select')}</NativeSelectOption>
-            {ELICITATION_METHODS.map((method) => (
-              <NativeSelectOption key={method} value={method}>
-                {t(`ui:elicitationMethods.${method}`)}
-              </NativeSelectOption>
-            ))}
-          </NativeSelect>
-        </div>
-        <div className="grid gap-2">
-          <Label htmlFor={`${id}-notes`}>{t('ui:technicalNotes')}</Label>
-          <Textarea
-            id={`${id}-notes`}
-            value={values.technical_notes}
-            placeholder={t('ui:technicalNotesPlaceholder')}
-            onChange={(event) => change({ technical_notes: event.target.value })}
-          />
-        </div>
+        <RequiredFieldsHint />
+        <WorkspaceFormSection title={t('navigation.details')} className="@lg:grid-cols-2">
+          <div className="grid gap-2 @lg:col-span-2">
+            <Label htmlFor={`${id}-title`} required>{t('ui:name')}</Label>
+            <Input
+              id={`${id}-title`}
+              value={values.title}
+              required
+              onChange={(event) => change({ title: event.target.value })}
+              aria-invalid={Boolean(titleError)}
+              aria-describedby={titleError ? `${id}-title-error` : undefined}
+            />
+            {titleError && (
+              <p id={`${id}-title-error`} role="alert" className="text-sm text-destructive">
+                {t(titleError)}
+              </p>
+            )}
+          </div>
+          <div className="grid gap-2">
+            <Label htmlFor={`${id}-cause`}>{t('ui:compromiseCause')}</Label>
+            <Input
+              id={`${id}-cause`}
+              value={values.cause_of_compromise}
+              placeholder={t('ui:compromisePlaceholder')}
+              onChange={(event) => change({ cause_of_compromise: event.target.value })}
+            />
+          </div>
+          <div className="grid gap-2">
+            <Label htmlFor={`${id}-elicitation`}>{t('ui:elicitation')}</Label>
+            <NativeSelect
+              id={`${id}-elicitation`}
+              value={values.elicitation_method}
+              onChange={(event) => change({ elicitation_method: event.target.value as FormValues['elicitation_method'] })}
+              className={cn('w-full', !values.elicitation_method && 'text-muted-foreground')}
+            >
+              <NativeSelectOption value="">{t('ui:select')}</NativeSelectOption>
+              {ELICITATION_METHODS.map((method) => (
+                <NativeSelectOption key={method} value={method}>
+                  {t(`ui:elicitationMethods.${method}`)}
+                </NativeSelectOption>
+              ))}
+            </NativeSelect>
+          </div>
+          <div className="grid gap-2 @lg:col-span-2">
+            <Label htmlFor={`${id}-notes`}>{t('ui:technicalNotes')}</Label>
+            <Textarea
+              id={`${id}-notes`}
+              value={values.technical_notes}
+              placeholder={t('ui:technicalNotesPlaceholder')}
+              onChange={(event) => change({ technical_notes: event.target.value })}
+            />
+          </div>
+        </WorkspaceFormSection>
         {withTargets && (
           <ThreatTargetsField
             damageScenarios={relations.damageScenarios}
@@ -231,20 +234,17 @@ function DefinitionForm({ projectId, scenario, relations, withTargets }: {
           />
         )}
       </fieldset>
-      {canEdit && (
-        <div className="flex items-center gap-3">
-          <Button type="submit" disabled={!dirty || status === 'pending'}>{t('ui:save')}</Button>
-          {status === 'fields-failed' && (
-            <p role="alert" className="text-sm text-destructive">
-              {t(isVersionConflict(updateScenario.error) ? 'ui:recordVersionConflict' : 'ui:saveThreatError')}
-            </p>
-          )}
-          {status === 'targets-failed' && (
-            <p role="alert" className="text-sm text-destructive">
-              {t(fieldsSaved ? 'ui:fieldsSavedTargetsError' : 'ui:saveTargetsError')} </p>
-          )}
-        </div>
-      )}
+      <WorkspaceFormActions
+        formId={id}
+        access={{ canEdit, archived }}
+        dirty={dirty}
+        saving={status === 'pending'}
+        saveError={status === 'fields-failed'
+          ? t(isVersionConflict(updateScenario.error) ? 'ui:recordVersionConflict' : 'ui:saveThreatError')
+          : status === 'targets-failed'
+            ? t(fieldsSaved ? 'ui:fieldsSavedTargetsError' : 'ui:saveTargetsError')
+            : undefined}
+      />
     </form>
   )
 }

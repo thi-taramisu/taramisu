@@ -55,7 +55,7 @@ test.describe('Workspace layout', () => {
   test('scrolls long pages inside the content area and not the whole window', async ({ page }) => {
     await page.setViewportSize({ width: 1300, height: 600 })
     await page.goto('/projects/headlamp/threat-scenarios/ts-01')
-    await expect(page.getByRole('group', { name: 'Targeted Assets and Compromised Properties' })).toBeAttached()
+    await expect(page.getByRole('group', { name: 'Targeted assets and compromised properties' })).toBeAttached()
 
     const { documentHeight, windowHeight, contentScrolls } = await page.locator('main').evaluate((main) => ({
       documentHeight: main.ownerDocument.documentElement.scrollHeight,
@@ -65,6 +65,33 @@ test.describe('Workspace layout', () => {
 
     expect(documentHeight).toBe(windowHeight)
     expect(contentScrolls).toBe(true)
+  })
+
+  test('scrolls the sidebar content above its footer and not behind it', async ({ page }) => {
+    await page.setViewportSize({ width: 1300, height: 500 })
+    // Branches start collapsed; the path to an attack path makes the tree long enough to scroll.
+    await page.goto('/projects/headlamp/attack-paths/ap-01')
+    await expect(page.locator('#main-sidebar').getByRole('link', { name: /^AP-1 / })).toBeVisible()
+    const settings = page.locator('#main-sidebar').getByRole('link', { name: 'Settings' })
+    await expect(settings).toBeInViewport({ ratio: 1 })
+
+    const { scrollers, containsFooter, scrollerBottom, footerTop } = await settings.evaluate((link) => {
+      const nav = link.closest('nav')!
+      const view = link.ownerDocument.defaultView!
+      const scrolling = [nav, ...nav.querySelectorAll('*')].filter((element) =>
+        ['auto', 'scroll'].includes(view.getComputedStyle(element).overflowY) && element.scrollHeight > element.clientHeight)
+      return {
+        scrollers: scrolling.length,
+        containsFooter: scrolling.some((element) => element.contains(link)),
+        scrollerBottom: scrolling[0]?.getBoundingClientRect().bottom ?? 0,
+        footerTop: link.getBoundingClientRect().top,
+      }
+    })
+
+    // One scroll area for the long tree, which ends where the footer starts.
+    expect(scrollers).toBe(1)
+    expect(containsFooter).toBe(false)
+    expect(scrollerBottom).toBeLessThanOrEqual(footerTop)
   })
 })
 

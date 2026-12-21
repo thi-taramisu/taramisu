@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Filetree } from './Filetree'
 import type { FiletreeDragProps } from './useFiletreeDrag'
 import type { TreeNode } from '../../api/models/tree'
+import { openBranches } from '../../test/openTree'
 
 const project = '/projects/test-project'
 const nodes: TreeNode[] = [
@@ -20,8 +21,9 @@ const nodes: TreeNode[] = [
   },
 ]
 
-function renderTree(path = project, tree = nodes) {
-  return render(
+/** Branches start collapsed; most tests need the whole tree, so it is opened unless `expanded` is false. */
+function renderTree(path = project, tree = nodes, { expanded = true } = {}) {
+  const view = render(
     <MemoryRouter initialEntries={[path]}>
       <nav aria-label="Project elements"><Filetree projectId="test-project" nodes={tree} /></nav>
       <Link to={`${project}/damage-scenarios/ds-01/impact`}>Open impact externally</Link>
@@ -31,6 +33,8 @@ function renderTree(path = project, tree = nodes) {
       <Link to={`${project}/assets/a-01/?view=graph`}>Open asset graph</Link>
     </MemoryRouter>,
   )
+  if (expanded) openBranches()
+  return view
 }
 
 const withUnassigned: TreeNode[] = [
@@ -52,11 +56,13 @@ const row = (name: string) => screen.getByRole('link', { name }).closest('[data-
 const targets = () => Array.from(document.querySelectorAll('[data-drop="target"] a'), (link) => link.textContent)
 
 function renderDraggable(props: FiletreeDragProps) {
-  return render(
+  const view = render(
     <MemoryRouter initialEntries={[project]}>
       <Filetree projectId="test-project" nodes={withUnassigned} {...props} />
     </MemoryRouter>,
   )
+  openBranches()
+  return view
 }
 
 afterEach(() => vi.unstubAllGlobals())
@@ -87,6 +93,66 @@ describe('Filetree', () => {
     expect(links).toHaveLength(5)
     expect(within(tree).getByRole('link', { name: 'AS-12 CAN bus' })).toHaveAttribute('title', 'Asset: CAN bus')
     expect(within(tree).getByRole('button', { name: 'Collapse TS-14 Spoofed frames' })).toBeInTheDocument()
+  })
+
+  it('starts with every branch collapsed', () => {
+    renderTree(project, withUnassigned, { expanded: false })
+
+    expect(screen.getByRole('button', { name: 'Expand IT-1 Headlamp' })).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.queryByRole('link', { name: 'AS-1 Long asset name' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'DS-2 Unsafe cell operation' })).not.toBeInTheDocument()
+  })
+
+  it('opens the path to the open element on the first render and keeps other branches collapsed', () => {
+    const second: TreeNode = { type: 'items', id: 'i-02', code: 'IT-2', name: 'Tail light', children: [{ type: 'assets', id: 'a-03', code: 'AS-3', name: 'Driver', children: [] }] }
+    renderTree(`${project}/damage-scenarios/ds-01`, [nodes[0], second], { expanded: false })
+
+    expect(screen.getByRole('link', { name: 'DS-1 Loss of light' })).toHaveAttribute('aria-current', 'page')
+    expect(screen.getByRole('button', { name: 'Collapse IT-1 Headlamp' })).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByRole('button', { name: 'Collapse AS-1 Long asset name' })).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByRole('button', { name: 'Expand IT-2 Tail light' })).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.queryByRole('link', { name: 'AS-3 Driver' })).not.toBeInTheDocument()
+  })
+
+  describe('with a scenario linked under two assets', () => {
+    const damage: TreeNode = { type: 'damage-scenarios', id: 'ds-01', code: 'DS-1', name: 'Loss of light' }
+    const sharedTree: TreeNode[] = [{ ...nodes[0], children: [
+      { type: 'assets', id: 'a-01', code: 'AS-1', name: 'Command', children: [damage] },
+      { type: 'assets', id: 'a-02', code: 'AS-2', name: 'Firmware', children: [damage] },
+    ] }]
+    const below = (asset: string) => `${project}/damage-scenarios/ds-01?hierarchy=${encodeURIComponent(JSON.stringify([['items', 'i-01'], ['assets', asset], ['damage-scenarios', 'ds-01']]))}`
+
+    it.each([
+      ['the selected path', below('a-02'), 'AS-2 Firmware', 'AS-1 Command'],
+      ['the first path without a selection', `${project}/damage-scenarios/ds-01`, 'AS-1 Command', 'AS-2 Firmware'],
+    ])('opens only %s on the first render', (_, path, open, closed) => {
+      renderTree(path, sharedTree, { expanded: false })
+
+      expect(screen.getByRole('button', { name: `Collapse ${open}` })).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: `Expand ${closed}` })).toBeInTheDocument()
+      expect(screen.getByRole('link', { name: 'DS-1 Loss of light' })).toHaveAttribute('aria-current', 'page')
+    })
+
+    it('opens only the selected path when navigating to it', async () => {
+      const user = userEvent.setup()
+      render(
+        <MemoryRouter initialEntries={[project]}>
+          <Filetree projectId="test-project" nodes={sharedTree} />
+          <Link to={below('a-02')}>Open below AS-2</Link>
+        </MemoryRouter>,
+      )
+      await user.click(screen.getByRole('link', { name: 'Open below AS-2' }))
+
+      expect(screen.getByRole('button', { name: 'Collapse AS-2 Firmware' })).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Expand AS-1 Command' })).toBeInTheDocument()
+    })
+  })
+
+  it('opens the "Unassigned" section on the first render when its element is open', () => {
+    renderTree(`${project}/attack-paths/ap-01`, withUnassigned, { expanded: false })
+
+    expect(unassignedSection('IT-1 Headlamp')).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByRole('link', { name: 'AP-1 Manipulated firmware' })).toHaveAttribute('aria-current', 'page')
   })
 
   it('keeps elements with the same name distinguishable for assistive technology', () => {
@@ -205,12 +271,12 @@ describe('Filetree', () => {
 
       expect(unassignedSection('IT-1 Headlamp')).toHaveAccessibleName('Unassigned in IT-1 Headlamp, 3 elements')
       expect(unassignedSection('IT-1 Headlamp')).toHaveAttribute('aria-expanded', 'true')
-      const damage = within(screen.getByRole('list', { name: 'Damage Scenarios in IT-1 Headlamp' }))
+      const damage = within(screen.getByRole('list', { name: 'Damage scenarios in IT-1 Headlamp' }))
       expect(damage.getByRole('link', { name: 'DS-2 Unsafe cell operation' })).toHaveAttribute('href', `${project}/damage-scenarios/ds-02?itemId=i-01`)
       // Linked to the unassigned damage scenario, so it is shown below it and not on its own.
       expect(damage.getByRole('link', { name: 'TS-1 Firmware tampering' })).toBeInTheDocument()
-      expect(within(screen.getByRole('list', { name: 'Threat Scenarios in IT-1 Headlamp' })).getAllByRole('link').map((link) => link.textContent)).toEqual(['TS-2 Replayed command'])
-      expect(within(screen.getByRole('list', { name: 'Attack Paths in IT-1 Headlamp' })).getByRole('link', { name: 'AP-1 Manipulated firmware' })).toBeInTheDocument()
+      expect(within(screen.getByRole('list', { name: 'Threat scenarios in IT-1 Headlamp' })).getAllByRole('link').map((link) => link.textContent)).toEqual(['TS-2 Replayed command'])
+      expect(within(screen.getByRole('list', { name: 'Attack paths in IT-1 Headlamp' })).getByRole('link', { name: 'AP-1 Manipulated firmware' })).toBeInTheDocument()
     })
 
     it('shows no section for items whose elements are all linked', () => {
@@ -230,6 +296,7 @@ describe('Filetree', () => {
           <Link to={`${project}/attack-paths/ap-01/rating`}>Open attack path</Link>
         </MemoryRouter>,
       )
+      openBranches()
 
       await user.click(unassignedSection('IT-1 Headlamp'))
       expect(unassignedSection('IT-1 Headlamp')).toHaveAttribute('aria-expanded', 'false')
@@ -354,7 +421,7 @@ describe('Filetree', () => {
 
       const [preview] = setDragImage.mock.calls[0]
       const [type, name] = preview.querySelectorAll('span')
-      expect(type).toHaveTextContent('Damage Scenario DS-2')
+      expect(type).toHaveTextContent('Damage scenario DS-2')
       expect(name).toHaveTextContent('Unsafe cell operation')
       expect(name).toHaveClass('font-semibold')
       expect(preview.querySelector('svg')).toBeInTheDocument()
@@ -374,34 +441,38 @@ describe('Filetree', () => {
       expect(targets()).toEqual([])
     })
 
-    it('shows the delete zone only while an item is dragged and passes the dropped item', () => {
+    it('shows the delete zone only while something is dragged and passes the dropped position', () => {
       const onDelete = vi.fn<NonNullable<FiletreeDragProps['onDelete']>>()
       renderDraggable({ onLink: vi.fn<NonNullable<FiletreeDragProps['onLink']>>(), onDelete })
 
       fireEvent.dragStart(row('DS-2 Unsafe cell operation'))
-      expect(screen.queryByText(/^Drop here to delete/)).not.toBeInTheDocument()
-      fireEvent.dragEnd(row('DS-2 Unsafe cell operation'))
+      fireEvent.drop(screen.getByText('Delete'))
+      expect(onDelete).toHaveBeenCalledWith(expect.objectContaining({ node: expect.objectContaining({ code: 'DS-2' }), item: expect.objectContaining({ id: 'i-01' }) }))
 
       fireEvent.dragStart(row('Rear lights'))
       expect(targets()).toEqual([])
       fireEvent.dragEnd(row('Rear lights'))
-      expect(screen.queryByText(/^Drop here to delete/)).not.toBeInTheDocument()
+      expect(screen.queryByText('Delete')).not.toBeInTheDocument()
 
       fireEvent.dragStart(row('IT-1 Headlamp'))
-      const zone = screen.getByText('Drop here to delete IT-1 Headlamp')
+      const zone = screen.getByText('Delete')
       fireEvent.dragOver(zone)
       fireEvent.drop(zone)
-      expect(onDelete).toHaveBeenCalledWith(expect.objectContaining({ id: 'i-01' }))
-      expect(screen.queryByText(/^Drop here to delete/)).not.toBeInTheDocument()
+      expect(onDelete).toHaveBeenLastCalledWith(expect.objectContaining({ node: expect.objectContaining({ id: 'i-01' }) }))
+      expect(screen.queryByText('Delete')).not.toBeInTheDocument()
     })
 
-    it('drags nothing without the callbacks and items only to delete them', () => {
+    it('drags nothing without the callbacks and every element to delete it', () => {
       const { unmount } = renderDraggable({})
       expect(document.querySelectorAll('[draggable]')).toHaveLength(0)
+      expect(screen.queryByTitle('Drag TS-2 Replayed command')).not.toBeInTheDocument()
       unmount()
 
       renderDraggable({ onDelete: vi.fn<NonNullable<FiletreeDragProps['onDelete']>>() })
-      expect(Array.from(document.querySelectorAll('[draggable] > a'), (link) => link.textContent)).toEqual(['IT-1 Headlamp', 'Rear lights'])
+      expect(document.querySelectorAll('[draggable="true"]')).toHaveLength(document.querySelectorAll('[data-filetree-row] > a').length)
+      expect(screen.getByTitle('Drag TS-2 Replayed command').closest('[data-filetree-row]')).toHaveAttribute('draggable', 'true')
+      expect(screen.queryByTitle('Drag TS-1 Firmware tampering')).not.toBeInTheDocument()
+      expect(screen.queryByTitle('Drag Rear lights')).not.toBeInTheDocument()
     })
 
     it('drags the row, not its link, so Safari shows the drag card instead of its link preview', () => {
