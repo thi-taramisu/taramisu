@@ -29,11 +29,11 @@ describe('initial loading states', () => {
     renderApp('/projects/headlamp', api)
     const tree = within(screen.getByRole('navigation', { name: 'Project elements' }))
     expect(await tree.findByRole('status', { name: 'Loading project elements…' })).toBeInTheDocument()
-    expect(tree.queryByRole('link', { name: 'Headlamp system' })).not.toBeInTheDocument()
+    expect(tree.queryByRole('link', { name: 'IT-1 Headlamp system' })).not.toBeInTheDocument()
     await waitFor(() => expect(request.calls).toBeGreaterThan(0))
 
     await act(request.release)
-    expect(await tree.findByRole('link', { name: 'Headlamp system' })).toBeVisible()
+    expect(await tree.findByRole('link', { name: 'IT-1 Headlamp system' })).toBeVisible()
     expect(tree.queryByRole('status', { name: 'Loading project elements…' })).not.toBeInTheDocument()
   })
 

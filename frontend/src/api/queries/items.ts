@@ -69,7 +69,7 @@ export function useProjectTree(projectId: string, { enabled = true } = {}) {
               throw error
             }),
           ])
-          return { type: 'items' as const, id: item.id, name: item.name, children, unassigned }
+          return { type: 'items' as const, id: item.id, code: item.display_id || undefined, name: item.name, children, unassigned }
         }),
       )
     },
