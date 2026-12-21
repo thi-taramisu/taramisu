@@ -1,6 +1,6 @@
 ---
-description: "Use when writing or editing documentation. READMEs, ADRs, how-tos, reference pages, changelogs, docs/internal, docs/external."
-applyTo: "docs/**/*.md,**/README.md"
+description: "Use when writing or editing documentation: READMEs, ADRs, how-tos, reference pages, docs/internal, docs/external."
+applyTo: "docs/**/*.md,docs/**/*.mdx,**/README.md"
 ---
 
 # Documentation rules
@@ -11,6 +11,11 @@ These rules are mandatory. Do not trade them for completeness.
 ADRs and meeting records are records, and status and future work are part of them by design. The rules on status
 banners, future work, shortening and deleting stale content do not apply to them, whether you write or edit one.
 Keep ADR status lines and proposed decisions, and meeting status updates, plans and tasks as recorded.
+
+User documentation in `docs/external/` also follows the
+[authoring guide](../../docs/internal/documentation/contributing.md). Where the guide differs from these rules, the
+guide takes precedence; it lists the
+[differences](../../docs/internal/documentation/contributing.md#differences-from-the-general-rules).
 
 ## Decide whether a doc is the right place
 
@@ -24,8 +29,7 @@ One fact lives in one place. Link to the primary source; never restate it.
 
 - Setup, build, test, CI: the area README linked from the root `AGENTS.md`
 - Architecture, design, internal how-tos and decisions: `docs/internal`
-- User-facing features: `docs/external`, following the
-  [authoring guide](../../docs/internal/documentation/contributing.md)
+- User-facing features: `docs/external`
 
 ## Write
 
@@ -39,7 +43,7 @@ Never write:
 - Negative scoping ("This is not X; it does not cover Y") unless readers demonstrably confuse the two.
 - Hedging: "might", "should probably", "it is worth noting", "in general", "typically".
 - Summaries of linked docs. Link and stop.
-- History of changelogs inside living docs. Git keeps history.
+- History or changelogs inside living docs. Git keeps history.
 - Speculative future work. Create an issue instead.
 - Closing summaries that repeat the body.
 

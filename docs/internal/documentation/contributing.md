@@ -2,6 +2,8 @@
 
 These rules apply to `docs/external/`, which Docusaurus publishes. They add to the general
 [documentation rules](../../../.github/instructions/documentation.instructions.md) and [docs/AGENTS.md](../../AGENTS.md).
+Where this guide differs from the general rules, this guide takes precedence; the
+[differences](#differences-from-the-general-rules) are listed at the end.
 
 ## Readers
 
@@ -23,28 +25,32 @@ Readers move from orientation to their task and only then to details. Each level
 | Background | `concepts/` | TARA in brief and how Taramisu maps its workflow |
 | Release notes | `release-notes.md` | User-visible changes per release |
 
-The landing page and the user-guide pages fit on about one screen. Only detail pages may be long.
+The landing page and the user-guide pages fit on about one screen. Only examples and detail pages may be long.
 
 ## Entry pages and detail pages
 
-- Entry pages summarise in one sentence at most and link to the detail page for exceptions, field meanings and rules.
-- Detail pages own the facts: field meanings, limits, permissions and validation rules live only there.
+- Detail pages own the facts: field meanings, exceptions, limits such as maximum sizes, permissions and validation
+  rules live only there.
+- Entry pages link to the detail page for these facts.
 - A section with a `<!-- guidance: … -->` marker can be shown alone in the application. It must make sense
   without the surrounding page, but it still links to related facts instead of repeating them.
 
 ## Writing
 
-- Start each page with one sentence that says what the reader can do or learn there.
+- Start each page with one sentence that says what the reader can do or learn there, for example "Export a project
+  to move it to another server.", not "This page describes how to export a project."
 - Address the reader as "you".
 - Give each task its own heading with numbered steps. Keep exceptions and field explanations out of the steps.
 - Write interface labels in bold, exactly as the application shows them.
 - Use the domain terms from the glossary. Avoid implementation terms such as backend, mock data or frontend state.
+- Where the reader has to judge, name what to consider and give an example instead of hedging.
 - Use the same example system across pages, so that examples build on each other.
 
 ## Content status
 
 - Describe only behaviour that is available on `main` and checked in the application.
-- If a limitation affects users, state it once on the page of the affected task and remove it when it is fixed.
+- If a known gap or defect affects users, state it once on the page of the affected task and remove it when it is
+  fixed.
 - Record user-visible changes in the release notes.
 
 ## Standards and learning resources
@@ -56,6 +62,42 @@ The landing page and the user-guide pages fit on about one screen. Only detail p
 
 Add screenshots only where text cannot show the location of a control. Crop them to the relevant area, provide alt
 text and update them with the interface.
+
+## Differences from the general rules
+
+Each item names the general rule it changes. **Instead** replaces that rule for user documentation; **Also** adds to it.
+
+- **Purpose** ([general][general-purpose]). Instead of "an answer in under a minute": measure every page by what the
+  reader came to it for. The landing page, getting started, examples and background pages also orient and teach.
+- **Lead with the answer** ([general][general-write]). Also: the opening sentence from [Writing](#writing) is not a
+  preamble. After it, lead with the steps, the table or the decision.
+- **Prose** ([general][general-write]). Instead of "prose only for reasoning": use prose for a concept or a judgement
+  that has no other form.
+- **Where a fact belongs** ([general][general-place]). Instead: users see neither check output nor code comments. If a
+  label, hint or error message would answer the question better, open an issue. Until the application shows it,
+  document the fact on the page that owns it, and remove it afterwards.
+- **One fact in one place** ([general][general-place]). Also: if new users are likely to confuse two terms, such as
+  damage scenario and impact rating, distinguish them in one sentence at their first use on a page and link to the
+  glossary. This is the only allowed restatement of a fact.
+- **Negative scoping** ([general][general-write]). Instead of "unless readers demonstrably confuse the two", only two
+  exceptions: the term distinction above, and what Taramisu does not do where readers would otherwise rely on it, such
+  as demonstrating ISO/SAE 21434 conformity.
+- **Link and stop** ([general][general-write]). Instead: give at most one sentence per link on why to follow it, for
+  example "To decide which risks need treatment, see Risk and treatment." Do not summarise the linked page.
+- **Changelogs** ([general][general-write]). Instead: only the release notes contain change history. Add entries, but
+  do not shorten, rewrite or delete past ones, even when they are outdated.
+- **Future work** ([general][general-write]). Instead: do not mention planned features, even confirmed ones; create an
+  issue for them.
+- **Shortening** ([general][general-edit]). Also: a page may grow by a required example, a term distinction or a link
+  sentence.
+- **Verification** ([general][general-edit]). Also: check steps, interface labels and known gaps against the
+  application, and file formats, field names and API details against the code.
+- **Renaming** ([general][general-edit]). Also: search for slugs and sidebar entries.
+
+[general-purpose]: ../../../.github/instructions/documentation.instructions.md#documentation-rules
+[general-write]: ../../../.github/instructions/documentation.instructions.md#write
+[general-place]: ../../../.github/instructions/documentation.instructions.md#decide-whether-a-doc-is-the-right-place
+[general-edit]: ../../../.github/instructions/documentation.instructions.md#edit-existing-docs
 
 ## Changing these rules
 
