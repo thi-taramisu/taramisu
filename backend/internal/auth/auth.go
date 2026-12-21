@@ -21,7 +21,6 @@ type Config struct {
 	Issuer      string
 	ClientID    string
 	JWKSURL     string
-	CacheTTL    time.Duration
 	JWKSTimeout time.Duration
 }
 
@@ -44,13 +43,12 @@ type UserStore interface {
 
 // Manager validates incoming Bearer JWT access tokens statelessly using cached JWKS public keys.
 type Manager struct {
-	verifier  *oidc.IDTokenVerifier
-	issuer    string
-	users     UserStore
-	userCache *ttlCache[string, string]
+	verifier *oidc.IDTokenVerifier
+	issuer   string
+	users    UserStore
 }
 
-// New constructs a stateless JWT authentication manager backed by an in-memory JWKS key set and subject-to-UUID TTL cache.
+// New constructs a stateless JWT authentication manager backed by an in-memory JWKS key set.
 func New(ctx context.Context, cfg Config, users UserStore) (*Manager, error) {
 	if err := validateEndpointURL(cfg.Issuer); err != nil {
 		return nil, errors.New("OIDC_ISSUER must be a valid http(s) URL without credentials or query parameters")
@@ -81,10 +79,9 @@ func New(ctx context.Context, cfg Config, users UserStore) (*Manager, error) {
 		SupportedSigningAlgs: []string{oidc.RS256},
 	})
 	return &Manager{
-		verifier:  verifier,
-		issuer:    cfg.Issuer,
-		users:     users,
-		userCache: newTTLCache[string, string](cfg.CacheTTL, defaultCacheMax),
+		verifier: verifier,
+		issuer:   cfg.Issuer,
+		users:    users,
 	}, nil
 }
 
@@ -185,19 +182,17 @@ func (m *Manager) Require(next http.Handler) http.Handler {
 			return
 		}
 
-		userID, ok := m.userCache.get(token.Subject)
-		if !ok {
-			userID, err = m.users.UpsertIAMUser(r.Context(), token.Subject)
-			if err != nil {
-				if r.Context().Err() != nil {
-					slog.InfoContext(r.Context(), "request cancelled", "error", err)
-				} else {
-					slog.ErrorContext(r.Context(), "resolve IAM user", "error", err)
-				}
-				fail(r, w, http.StatusServiceUnavailable, "user database unavailable")
-				return
+		// Resolved on every request, not cached: the account sync may delete the user at any time,
+		// and a cached ID would then make every write fail until it expired.
+		userID, err := m.users.UpsertIAMUser(r.Context(), token.Subject)
+		if err != nil {
+			if r.Context().Err() != nil {
+				slog.InfoContext(r.Context(), "request cancelled", "error", err)
+			} else {
+				slog.ErrorContext(r.Context(), "resolve IAM user", "error", err)
 			}
-			m.userCache.set(token.Subject, userID)
+			fail(r, w, http.StatusServiceUnavailable, "user database unavailable")
+			return
 		}
 
 		logging.SetActor(r.Context(), userID)

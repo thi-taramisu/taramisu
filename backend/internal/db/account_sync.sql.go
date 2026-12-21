@@ -150,33 +150,6 @@ func (q *Queries) ListDeletedIAMUsers(ctx context.Context, arg ListDeletedIAMUse
 	return items, nil
 }
 
-const listProjectsOwnedByUsers = `-- name: ListProjectsOwnedByUsers :many
-SELECT DISTINCT tara_project_id FROM project_role_assignment
-WHERE user_id = ANY($1::uuid[]) AND project_role = 'OWNER'
-ORDER BY tara_project_id
-`
-
-// Projects in which one of these users has the Owner role, including projects marked as deleted.
-func (q *Queries) ListProjectsOwnedByUsers(ctx context.Context, userIds []pgtype.UUID) ([]pgtype.UUID, error) {
-	rows, err := q.db.Query(ctx, listProjectsOwnedByUsers, userIds)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []pgtype.UUID
-	for rows.Next() {
-		var tara_project_id pgtype.UUID
-		if err := rows.Scan(&tara_project_id); err != nil {
-			return nil, err
-		}
-		items = append(items, tara_project_id)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const listProjectsWithoutUserOwner = `-- name: ListProjectsWithoutUserOwner :many
 SELECT p.id FROM tara_project p
 WHERE p.id = ANY($1::uuid[]) AND NOT EXISTS (
@@ -188,6 +161,38 @@ ORDER BY p.id
 // Of these projects, those without any user Owner.
 func (q *Queries) ListProjectsWithoutUserOwner(ctx context.Context, projectIds []pgtype.UUID) ([]pgtype.UUID, error) {
 	rows, err := q.db.Query(ctx, listProjectsWithoutUserOwner, projectIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []pgtype.UUID
+	for rows.Next() {
+		var id pgtype.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const lockProjectsOwnedByUsers = `-- name: LockProjectsOwnedByUsers :many
+SELECT id FROM tara_project
+WHERE id IN (
+    SELECT tara_project_id FROM project_role_assignment
+    WHERE user_id = ANY($1::uuid[]) AND project_role = 'OWNER')
+ORDER BY id
+FOR NO KEY UPDATE
+`
+
+// Projects in which one of these users has the Owner role, including projects marked as deleted.
+// Locks them like LockTaraProject, in ID order, so that deleting the users waits for membership
+// changes there and the last-Owner check of a change sees the deletion.
+func (q *Queries) LockProjectsOwnedByUsers(ctx context.Context, userIds []pgtype.UUID) ([]pgtype.UUID, error) {
+	rows, err := q.db.Query(ctx, lockProjectsOwnedByUsers, userIds)
 	if err != nil {
 		return nil, err
 	}

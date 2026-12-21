@@ -52,10 +52,8 @@ sequenceDiagram
         API->>AS: GET /auth/application/o/taramisu/jwks/
         AS-->>API: Public keys (cached in memory per replica)
     end
-    opt External sub not in local sub->UUID TTL cache
-        API->>DB: UpsertIAMUser(sub) -> internal iam_user.id (UUID)
-        DB-->>API: UserID (cached in memory per replica)
-    end
+    API->>DB: UpsertIAMUser(sub): read, created on first use (not cached, the account sync may delete it)
+    DB-->>API: UserID (internal iam_user.id)
     API->>DB: Resolve highest role of UserID or its token groups (taramisu_groups) on project {id}
     DB-->>API: e.g. EDITOR
     alt Role sufficient

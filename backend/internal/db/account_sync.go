@@ -36,7 +36,9 @@ type AccountSync struct {
 // group; nil if no group list could be read. A user or group missing from its list is marked first
 // and deleted only if it was marked before cutoff and is still missing, so a gap in a single list
 // deletes nothing. Deleting a user also deletes their role assignments and favourites; their files
-// stay with the project. Deleting a group also deletes its role assignments. This records no audit
+// stay with the project. Before deleting users, it locks the projects in which they are Owners, as
+// membership changes do, so that a change of another Owner cannot leave such a project without an
+// Owner unreported. Deleting a group also deletes its role assignments. This records no audit
 // event, like the other changes the system makes on its own. If another replica is syncing, it
 // returns without waiting.
 func (s *Store) SyncAccounts(ctx context.Context, present, presentGroups []string, cutoff pgtype.Timestamptz) (AccountSync, error) {
@@ -61,7 +63,7 @@ func (s *Store) SyncAccounts(ctx context.Context, present, presentGroups []strin
 		return result, err
 	}
 	if len(result.Deleted) > 0 {
-		owned, err := q.ListProjectsOwnedByUsers(ctx, result.Deleted)
+		owned, err := q.LockProjectsOwnedByUsers(ctx, result.Deleted)
 		if err != nil {
 			return result, err
 		}
