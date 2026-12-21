@@ -37,7 +37,7 @@ export class AssistantError extends Error {
   }
 }
 
-// Only projects of the backend have a UUID; the example project lives in the frontend, so the assistant cannot read it.
+// The assistant accepts a project UUID as workspace context.
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 /** A question with the conversation so far and the project open in the workspace, if any. */

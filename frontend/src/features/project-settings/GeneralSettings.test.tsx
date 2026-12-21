@@ -1,11 +1,14 @@
 import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { ApiError } from '@/api/errors'
-import { mockProjects } from '@/api/mocks/data/projects'
-import { createMockItemApi } from '@/api/mocks/mockItemApi'
-import { createMockProjectApi } from '@/api/mocks/mockProjectApi'
+import { QueryClient } from '@tanstack/react-query'
+import { ApiError, retryTransient } from '@/api/errors'
+import { projectKeys } from '@/api/queries/projects'
+import { mockProjects } from '@/test/mocks/data/projects'
+import { createMockItemApi } from '@/test/mocks/mockItemApi'
+import { createMockProjectApi } from '@/test/mocks/mockProjectApi'
 import type { ProjectRole } from '@/api/models/project'
+import { deferred } from '@/test/deferred'
 import { notifications } from '@/test/notifications'
 import { renderApp } from '@/test/renderApp'
 import { MAX_IMAGE_SIZE } from '@/lib/imageUpload'
@@ -38,14 +41,122 @@ describe('GeneralSettings', () => {
   })
 
   it('keeps the project image in the breadcrumb when returning to the workspace', async () => {
-    const image = 'blob:http://localhost/headlamp'
-    const projects = createMockProjectApi(mockProjects.map(p => p.id === 'headlamp' ? { ...p, image } : p))
+    const projects = createMockProjectApi()
+    await projects.setImage('headlamp', new File(['a'], 'headlamp.png', { type: 'image/png' }))
     const { user } = await renderGeneral(projects)
     const projectLink = within(screen.getByRole('banner')).getByRole('link', { name: 'Headlamp System' })
+    await waitFor(() => expect(within(projectLink).getByAltText('')).toHaveAttribute('src', 'data:image/png;base64,YQ=='))
 
     await user.click(within(projectLink).getByAltText(''))
     await screen.findByRole('navigation', { name: 'Project elements' })
-    expect(within(screen.getByRole('banner')).getByAltText('')).toHaveAttribute('src', image)
+    expect(within(screen.getByRole('banner')).getByAltText('')).toHaveAttribute('src', 'data:image/png;base64,YQ==')
+  })
+
+  it('uploads a new image with Save and shows it in the header', async () => {
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:image')
+    const projects = createMockProjectApi()
+    const setImage = vi.spyOn(projects, 'setImage')
+    const update = vi.spyOn(projects, 'update')
+    const { user } = await renderGeneral(projects, 'battery-security')
+
+    await user.upload(screen.getByLabelText('Image'), new File(['a'], 'battery.png', { type: 'image/png' }))
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+
+    await waitFor(() => expect(within(screen.getByRole('banner')).getByAltText('')).toHaveAttribute('src', 'data:image/png;base64,YQ=='))
+    expect(setImage).toHaveBeenCalledOnce()
+    expect(screen.getByAltText('Preview')).toHaveAttribute('src', 'data:image/png;base64,YQ==')
+    expect(screen.getByLabelText('Image')).toHaveValue('')
+
+    // The image input was reset, so a second Save does not upload the file again.
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(update).toHaveBeenCalledTimes(2))
+    expect(setImage).toHaveBeenCalledOnce()
+  })
+
+  it('removes the saved image with Save', async () => {
+    const projects = createMockProjectApi()
+    await projects.setImage('battery-security', new File(['a'], 'battery.png', { type: 'image/png' }))
+    const removeImage = vi.spyOn(projects, 'removeImage')
+    const { user } = await renderGeneral(projects, 'battery-security')
+
+    expect(await screen.findByAltText('Preview')).toHaveAttribute('src', 'data:image/png;base64,YQ==')
+    await user.click(screen.getByRole('button', { name: 'Remove' }))
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+
+    await waitFor(() => expect(removeImage).toHaveBeenCalledWith('battery-security'))
+    await waitFor(() => expect(within(screen.getByRole('banner')).getByAltText('')).toHaveAttribute('src', expect.stringMatching(/^data:image\/svg\+xml/)))
+    expect(await projects.get('battery-security')).toMatchObject({ hasImage: false })
+  })
+
+  it('keeps the saved name when only the image fails and can save the image again', async () => {
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:image')
+    const projects = createMockProjectApi()
+    const setImage = vi.spyOn(projects, 'setImage').mockRejectedValueOnce(new ApiError(413, 'too large'))
+    const { user } = await renderGeneral(projects, 'battery-security')
+
+    await user.clear(screen.getByLabelText('Name'))
+    await user.type(screen.getByLabelText('Name'), 'Battery Pack')
+    await user.upload(screen.getByLabelText('Image'), new File(['a'], 'battery.png', { type: 'image/png' }))
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('The name and description were saved, but the image was not.')
+    expect(within(screen.getByRole('banner')).getByRole('link', { name: 'Battery Pack' })).toBeInTheDocument()
+    expect(screen.getByAltText('Preview')).toHaveAttribute('src', 'blob:image')
+
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(setImage).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(within(screen.getByRole('banner')).getByAltText('')).toHaveAttribute('src', 'data:image/png;base64,YQ=='))
+  })
+
+  it('retries loading the project after the image was saved, without uploading it again', async () => {
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:image')
+    const projects = createMockProjectApi()
+    const setImage = vi.spyOn(projects, 'setImage')
+    // Like the app, which retries failed queries.
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: retryTransient, retryDelay: 0 } } })
+    const { user } = renderApp('/projects/battery-security/settings', createMockItemApi(), projects, {}, queryClient)
+    await screen.findByRole('button', { name: 'Save' })
+
+    await user.upload(screen.getByLabelText('Image'), new File(['a'], 'battery.png', { type: 'image/png' }))
+    const get = vi.spyOn(projects, 'get').mockRejectedValueOnce(new ApiError(503, 'Unavailable'))
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+
+    await waitFor(() => expect(within(screen.getByRole('banner')).getByAltText('')).toHaveAttribute('src', 'data:image/png;base64,YQ=='))
+    expect(get).toHaveBeenCalledTimes(2)
+    expect(setImage).toHaveBeenCalledOnce()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('loads the project again after the image was saved, not a load that started before', async () => {
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:image')
+    const projects = createMockProjectApi()
+    const before = await projects.get('battery-security')
+    const { user, queryClient } = await renderGeneral(projects, 'battery-security')
+    const update = vi.spyOn(projects, 'update')
+    // The mock keeps no versions; like the backend, the saved image raises the version.
+    const get = projects.get
+    // A background refresh of the project that answers only after the save.
+    const running = deferred()
+    vi.spyOn(projects, 'get')
+      .mockImplementation(async (projectId) => ({ ...await get(projectId), version: (before.version ?? 0) + 1 }))
+      .mockImplementationOnce(async () => {
+        await running.promise
+        return before
+      })
+    void queryClient.refetchQueries({ queryKey: projectKeys.project('battery-security') })
+
+    await user.upload(screen.getByLabelText('Image'), new File(['a'], 'battery.png', { type: 'image/png' }))
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+
+    await waitFor(() => expect(within(screen.getByRole('banner')).getByAltText('')).toHaveAttribute('src', 'data:image/png;base64,YQ=='))
+    running.release()
+    await act(async () => { await running.promise })
+    expect(within(screen.getByRole('banner')).getByAltText('')).toHaveAttribute('src', 'data:image/png;base64,YQ==')
+
+    // The next Save sends the version from after the image was saved.
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(update).toHaveBeenCalledTimes(2))
+    expect(update).toHaveBeenLastCalledWith('battery-security', expect.anything(), (before.version ?? 0) + 1)
   })
 
   it('saves a new name and description and shows them in the header', async () => {
@@ -109,13 +220,13 @@ describe('GeneralSettings', () => {
     projects.restore = async (projectId) => ({ ...await restore(projectId), version: ++version })
     const update = vi.spyOn(projects, 'update')
     const { user } = await renderGeneral(projects, 'battery-security')
-    const lifecycle = screen.getByRole('region', { name: 'Danger Zone' })
+    const lifecycle = screen.getByRole('region', { name: 'Danger zone' })
 
-    await user.click(within(lifecycle).getByRole('button', { name: 'Archive Project' }))
+    await user.click(within(lifecycle).getByRole('button', { name: 'Archive project' }))
     const dialog = await screen.findByRole('alertdialog', { name: 'Archive Battery Security' })
-    await user.click(within(dialog).getByRole('button', { name: 'Archive Project' }))
-    await user.click(await within(lifecycle).findByRole('button', { name: 'Unarchive Project' }))
-    await within(lifecycle).findByRole('button', { name: 'Archive Project' })
+    await user.click(within(dialog).getByRole('button', { name: 'Archive project' }))
+    await user.click(await within(lifecycle).findByRole('button', { name: 'Unarchive project' }))
+    await within(lifecycle).findByRole('button', { name: 'Archive project' })
     await user.click(screen.getByRole('button', { name: 'Save' }))
 
     expect(await notifications().findByText('Project “Battery Security” saved')).toBeInTheDocument()
@@ -142,13 +253,13 @@ describe('GeneralSettings', () => {
     const { user } = renderApp('/projects/headlamp/settings', createMockItemApi(), projects)
 
     expect(await screen.findByRole('alert')).toHaveTextContent('The project could not be loaded.')
-    expect(screen.queryByRole('region', { name: 'Danger Zone' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Danger zone' })).not.toBeInTheDocument()
 
     fail = false
     await user.click(screen.getByRole('button', { name: 'Retry' }))
 
     expect(await screen.findByLabelText('Name')).toHaveValue('Headlamp System')
-    expect(await screen.findByRole('region', { name: 'Danger Zone' })).toBeInTheDocument()
+    expect(await screen.findByRole('region', { name: 'Danger zone' })).toBeInTheDocument()
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
@@ -199,21 +310,23 @@ describe('GeneralSettings', () => {
     expect(revokeObjectURL).toHaveBeenCalledWith('blob:image')
   })
 
-  it('only accepts PNG, JPEG and WebP images', async () => {
+  it('only accepts PNG and JPEG images', async () => {
     vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:image')
     // Without applyAccept, user-event uploads files the picker would hide, like choosing "All files".
     const user = userEvent.setup({ applyAccept: false })
     await renderGeneral()
 
     const image = screen.getByLabelText('Image')
-    expect(image).toHaveAttribute('accept', 'image/png,image/jpeg,image/webp')
+    expect(image).toHaveAttribute('accept', 'image/png,image/jpeg')
 
-    await user.upload(image, new File(['notes'], 'notes.txt', { type: 'text/plain' }))
-    expect(screen.getByRole('alert')).toHaveTextContent('Only PNG, JPEG and WebP images are supported.')
-    expect(screen.queryByAltText('Preview')).not.toBeInTheDocument()
-    expect(image).toHaveValue('')
+    for (const file of [new File(['notes'], 'notes.txt', { type: 'text/plain' }), new File(['image'], 'headlamp.webp', { type: 'image/webp' })]) {
+      await user.upload(image, file)
+      expect(screen.getByRole('alert')).toHaveTextContent('Only PNG and JPEG images are supported.')
+      expect(screen.queryByAltText('Preview')).not.toBeInTheDocument()
+      expect(image).toHaveValue('')
+    }
 
-    await user.upload(image, new File(['image'], 'headlamp.webp', { type: 'image/webp' }))
+    await user.upload(image, new File(['image'], 'headlamp.jpg', { type: 'image/jpeg' }))
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
     expect(screen.getByAltText('Preview')).toBeInTheDocument()
   })

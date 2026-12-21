@@ -57,7 +57,7 @@ function DamageScenarioTargets({ scenario, value, onChange }: DamageScenarioTarg
         </span>
       </div>
       {causes.length === 0 && <p className="px-4 py-3 text-sm text-muted-foreground">{t('ui:noDamageAssets')}</p>}
-      <div className="divide-y">
+      <div className="striped-rows divide-y">
         {causes.map(({ asset, property }) => {
           const target = { assetId: asset.id, property }
           const checked = value.some((entry) => isSameTarget(entry, target))

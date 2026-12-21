@@ -10,7 +10,7 @@ import {
   useSetDamageScenarioAssetLink,
   useSetDamageScenarioThreatLink,
 } from '../../api/queries/items'
-import { useProject, useProjectAccess } from '../../api/queries/projects'
+import { useProjectAccess } from '../../api/queries/projects'
 import { AssetPropertyToggles } from '../assets/AssetPropertyToggles'
 import { CiaProperties } from '../items/RiskBadge'
 import { RelationSection } from '../relations/RelationSection'
@@ -37,7 +37,6 @@ function Relations({ projectId, scenario }: { projectId: string; scenario: Damag
   const assetLink = useSetDamageScenarioAssetLink(projectId, scenario.id)
   const threatLink = useSetDamageScenarioThreatLink(projectId, scenario.id)
   const { canEdit } = useProjectAccess(projectId)
-  const projectName = useProject(projectId).data?.name ?? ''
   // Both write the full relations into the cache, so only one may run at a time; otherwise an older response could overwrite a newer one.
   const saving = assetLink.isPending || threatLink.isPending
 
@@ -57,7 +56,7 @@ function Relations({ projectId, scenario }: { projectId: string; scenario: Damag
         direction="up"
         title={t('ui:relationAssetsTitle')}
         pluralLabel={t('ui:relationAssetsPlural')}
-        elementLabel={t('entities.assets')}
+        elementLabel={t('entitiesInline.assets')}
         candidates={assetCandidates.map((asset) => ({ ...asset, details: <CiaProperties properties={asset.properties} /> }))}
         removeEffect={t('ui:removeLinkWithTargets')}
         pending={saving}
@@ -92,7 +91,7 @@ function Relations({ projectId, scenario }: { projectId: string; scenario: Damag
         direction="down"
         title={t('ui:relationThreatsTitle')}
         pluralLabel={t('ui:relationThreatsPlural')}
-        elementLabel={t('entities.threat-scenarios')}
+        elementLabel={t('entitiesInline.threat-scenarios')}
         candidates={threatCandidates}
         removeEffect={t('ui:removeLinkWithTargets')}
         pending={saving}
@@ -103,7 +102,7 @@ function Relations({ projectId, scenario }: { projectId: string; scenario: Damag
         rows={threats}
         // Opened on this damage scenario's page, the dialog starts linked to it.
         renderCreateDialog={(dialog) => (
-          <CreateThreatScenarioDialog {...dialog} projectId={projectId} projectName={projectName} lockedItemId={scenario.item_definition_id} />
+          <CreateThreatScenarioDialog {...dialog} projectId={projectId} lockedItemId={scenario.item_definition_id} />
         )}
       />
       <p className="text-xs text-muted-foreground">

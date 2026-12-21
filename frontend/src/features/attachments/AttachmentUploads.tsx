@@ -1,5 +1,6 @@
 import { AttachmentUploadContext, type AttachmentTarget } from './attachmentUploadContext'
-import { fileError } from './attachmentValidation'
+import { validateAttachment } from '../../api/attachmentValidation'
+import { ApiError } from '../../api/errors'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
@@ -37,12 +38,17 @@ export function AttachmentUploads({ projectId, children }: { projectId: string; 
       update(task.id, { status: 'done', percent: 100 })
       return cache.invalidateQueries({ queryKey: attachmentKey(projectId) })
     },
-    onError: (_error, task) => update(task.id, { status: 'error', error: 'ui:attachments.uploadError' }),
+    onError: (error, task) => {
+      const status = error instanceof ApiError ? error.status : undefined
+      const message = status === 413 ? 'fileDrop.tooLarge' : status === 415 ? 'fileDrop.invalidType' : status === 401 || status === 403 ? 'attachments.permissionError' : 'attachments.uploadError'
+      update(task.id, { status: 'error', error: `ui:${message}` })
+    },
   })
   function enqueue(target: AttachmentTarget, files: File[]) {
     if (!canEdit) return
     const next = files.map((file): UploadTask => {
-      const error = fileError(file)
+      const invalid = validateAttachment(file)
+      const error = invalid ? `ui:fileDrop.${invalid}` : undefined
       return { id: crypto.randomUUID(), file, target: { ...target }, status: error ? 'error' : 'queued', error }
     })
     setTasks((current) => [...current, ...next])

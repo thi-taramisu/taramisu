@@ -6,7 +6,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { QueryClient } from '@tanstack/react-query'
 import { createApiClient } from '../../api/client'
 import { createItemApi } from '../../api/items'
-import { createMockItemApi } from '../../api/mocks/mockItemApi'
+import { createMockItemApi } from '@/test/mocks/mockItemApi'
 import type { components } from '../../api/schema'
 import { renderApp } from '../../test/renderApp'
 
@@ -78,7 +78,7 @@ async function setup({ readOnly = false, steps, initialRating = null }: { readOn
   )
   // Shared with the app, as in `ApiProvider`, so its invalidations reach the tree cached by the item API.
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  const real = createItemApi(createApiClient({ baseUrl }), api, queryClient)
+  const real = createItemApi(createApiClient({ baseUrl }), queryClient)
   Object.assign(api, { items: real.items, content: real.content, attackPaths: real.attackPaths })
   const page = `/projects/${project.id}/attack-paths/path-1`
   const renderPage = (path: string) => renderApp(path, api, api.projects, undefined, queryClient)
@@ -89,13 +89,13 @@ describe('backend attack path workspace', () => {
   it('creates and opens a standalone path in the selected item', async () => {
     const { renderPage, page } = await setup()
     const { user } = renderPage(page)
-    await screen.findByRole('heading', { name: 'Diagnostic exploit, Attack Path AP-100' })
+    await screen.findByRole('heading', { name: 'Diagnostic exploit, Attack path AP-100' })
     await user.click(screen.getByRole('button', { name: /New/ }))
-    await user.click(screen.getByRole('menuitem', { name: 'Attack Path' }))
+    await user.click(screen.getByRole('menuitem', { name: 'Attack path' }))
     const dialog = await screen.findByRole('dialog')
     await user.type(within(dialog).getByLabelText(/Name/), 'New exploit')
     await user.click(within(dialog).getByRole('button', { name: 'Create & open' }))
-    expect(await screen.findByRole('heading', { name: 'New exploit, Attack Path AP-101' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'New exploit, Attack path AP-101' })).toBeInTheDocument()
     expect(screen.getByTestId('location')).toHaveTextContent('/attack-paths/created-path')
     expect(await screen.findByRole('link', { name: /AP-101 New exploit/ })).toBeInTheDocument()
   })
@@ -141,14 +141,14 @@ describe('backend attack path workspace', () => {
   it('creates, replaces, clears and deletes a rating without losing zero-valued factors', async () => {
     const { renderPage, page, getRating } = await setup()
     const { user } = renderPage(`${page}/rating`)
-    for (const name of ['Elapsed Time', 'Specialist Expertise', 'Knowledge of the Item', 'Window of Opportunity', 'Equipment']) {
+    for (const name of ['Elapsed time', 'Specialist expertise', 'Knowledge of the item', 'Window of opportunity', 'Equipment']) {
       const group = within(await screen.findByRole('radiogroup', { name }))
       await user.click(group.getAllByRole('radio')[0]!)
     }
     await user.click(screen.getByRole('button', { name: 'Save' }))
     await notifications().findByText('Feasibility rating saved')
     expect(getRating()).toMatchObject({ version: 1, ap_total_score: 0, feasibility_rating: 'HIGH' })
-    await user.click(screen.getByRole('button', { name: 'Clear Elapsed Time' }))
+    await user.click(screen.getByRole('button', { name: 'Clear Elapsed time' }))
     await user.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(getRating()).toMatchObject({ version: 2 }))
     expect(getRating()).not.toHaveProperty('ap_total_score')
@@ -158,6 +158,7 @@ describe('backend attack path workspace', () => {
     expect(await screen.findByText('5 of 5 factors open')).toBeInTheDocument()
     expect(getRating()).toBeNull()
     expect(screen.queryByRole('button', { name: 'Delete rating' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Saved' })).not.toBeInTheDocument()
   })
 
   it.each(['CVSS', 'ATTACK_VECTOR'] as const)('leaves an existing %s rating read-only', async (method) => {
@@ -195,11 +196,12 @@ describe('backend attack path workspace', () => {
     expect(await screen.findByRole('link', { name: /^Relations\s*1/ })).toBeInTheDocument()
   })
 
-  it('shows viewers disabled forms without save, delete or create actions', async () => {
+  it('shows viewers disabled forms without delete or create actions', async () => {
     const { renderPage, page } = await setup({ readOnly: true })
     renderPage(page)
     expect(await screen.findByLabelText(/Name/)).toBeDisabled()
-    expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument()
+    expect(screen.getAllByRole('button', { name: 'Read-only' })).toHaveLength(2)
+    expect(screen.getAllByRole('button', { name: 'Read-only' })[0]).toHaveAccessibleDescription('You need edit access to save changes.')
     expect(screen.queryByRole('button', { name: 'Delete attack path' })).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: /New/ })).toBeDisabled()
   })

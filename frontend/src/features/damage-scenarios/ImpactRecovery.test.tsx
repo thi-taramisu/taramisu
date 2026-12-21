@@ -2,7 +2,7 @@ import { notifications } from '@/test/notifications'
 import { screen, within, waitFor } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { ApiError } from '../../api/errors'
-import { createMockItemApi } from '../../api/mocks/mockItemApi'
+import { createMockItemApi } from '@/test/mocks/mockItemApi'
 import { renderApp } from '../../test/renderApp'
 
 const page = '/projects/headlamp/damage-scenarios/ds-01'

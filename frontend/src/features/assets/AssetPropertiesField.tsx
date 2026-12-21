@@ -39,7 +39,7 @@ export function AssetPropertiesField({ idPrefix, value, onChange, relations, rel
         <span className="text-sm font-medium">{t('ui:cybersecurityProperties')}</span>
         <span className="text-xs text-muted-foreground">{t('ui:assetPage.propertiesHint')}</span>
       </div>
-      <ul className="divide-y">
+      <ul className="striped-rows divide-y">
         {CIA_PROPERTIES.map(({ value: property, label }) => {
           const current = value[property]
           const damageScenarios = relations.damageScenarios.filter((ds) => ds.linkedProperties.includes(property))

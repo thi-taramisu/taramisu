@@ -1,10 +1,9 @@
 import { AttachmentsTab } from '../attachments/AttachmentsTab'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef } from 'react'
 import { Tabs } from 'radix-ui'
 import { BookOpen, X, type LucideIcon } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
-import { useAssistantEnabled } from '../../api/queries/assistant'
 import { AssistantPanel } from '../assistant/AssistantPanel'
 
 function EmptyState({ icon: Icon, title, hint }: { icon: LucideIcon; title: string; hint: string }) {
@@ -17,11 +16,18 @@ function EmptyState({ icon: Icon, title, hint }: { icon: LucideIcon; title: stri
   )
 }
 
-export function MetaSidebar({ projectId, open, overlay, onClose }: { projectId: string; open: boolean; overlay: boolean; onClose: () => void }) {
+type MetaSidebarProps = {
+  projectId: string
+  open: boolean
+  overlay: boolean
+  assistantEnabled: boolean
+  active: string
+  onTabChange: (tab: string) => void
+  onClose: () => void
+}
+
+export function MetaSidebar({ projectId, open, overlay, assistantEnabled, active, onTabChange, onClose }: MetaSidebarProps) {
   const { t } = useTranslation()
-  const enabled = useAssistantEnabled()
-  const [selected, setSelected] = useState('attachments')
-  const active = selected === 'ai' && !enabled ? 'attachments' : selected
   const dialog = useRef<HTMLDialogElement>(null)
   useEffect(() => {
     const element = dialog.current
@@ -38,9 +44,9 @@ export function MetaSidebar({ projectId, open, overlay, onClose }: { projectId: 
         <h2 className="text-sm font-semibold">{t('metaSidebar.title')}</h2>
         <Button size="icon-sm" variant="ghost" onClick={onClose} aria-label={t('metaSidebar.close')}><X /></Button>
       </div>
-      <Tabs.Root value={active} onValueChange={setSelected} className="flex min-h-0 flex-1 flex-col">
+      <Tabs.Root value={active} onValueChange={onTabChange} className="flex min-h-0 flex-1 flex-col">
         <Tabs.List aria-label={t('metaSidebar.title')} className="flex gap-4 border-b px-4">
-          {(['attachments', 'guidance', 'ai'] as const).filter(tab => tab !== 'ai' || enabled).map(tab => (
+          {(['attachments', 'guidance', 'ai'] as const).filter(tab => tab !== 'ai' || assistantEnabled).map(tab => (
             <Tabs.Trigger key={tab} value={tab}
               // Radix focuses the tab from script on mouse down, which would show the keyboard focus ring.
               onMouseDown={event => event.currentTarget.focus({ focusVisible: false } as FocusOptions)}
@@ -55,7 +61,7 @@ export function MetaSidebar({ projectId, open, overlay, onClose }: { projectId: 
         <Tabs.Content value="guidance" className="overflow-y-auto p-4 outline-none focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset">
           <EmptyState icon={BookOpen} title={t('metaSidebar.emptyGuidance')} hint={t('metaSidebar.emptyGuidanceHint')} />
         </Tabs.Content>
-        {enabled && <Tabs.Content value="ai" className="min-h-0 flex-1 outline-none focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset data-[state=active]:flex"><AssistantPanel open projectId={projectId} /></Tabs.Content>}
+        {assistantEnabled && <Tabs.Content value="ai" className="min-h-0 flex-1 outline-none focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset data-[state=active]:flex"><AssistantPanel open projectId={projectId} /></Tabs.Content>}
       </Tabs.Root>
     </>
   )

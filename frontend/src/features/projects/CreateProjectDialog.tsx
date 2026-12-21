@@ -11,7 +11,7 @@ import {
 } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
+import { Label, RequiredFieldsHint } from '@/components/ui/label'
 import { ProjectImageInput } from '@/features/project-settings/ProjectImageInput'
 
 type CreateProjectDialogProps = {
@@ -84,10 +84,11 @@ export function CreateProjectDialog({
           </DialogHeader>
 
           <div className="space-y-2">
-            <Label htmlFor="project-name">{t('ui:projectName')}</Label>
+            <Label htmlFor="project-name" required>{t('ui:projectName')}</Label>
             <Input
               id="project-name"
               value={name}
+              required
               readOnly={pending}
               onChange={(event) => {
                 setName(event.target.value)
@@ -99,7 +100,8 @@ export function CreateProjectDialog({
           </div>
 
           <fieldset disabled={pending}><ProjectImageInput defaultValue={null} /></fieldset>
-          <p className="text-xs text-muted-foreground">{t('ui:optionalUploadAPNGJPEGOrWebPUpTo5MBOrUseAnAutomaticallyGeneratedImage')}</p>
+          <p className="text-xs text-muted-foreground">{t('ui:optionalUploadAPNGOrJPEGUpTo5MBOrUseAnAutomaticallyGeneratedImage')}</p>
+          <RequiredFieldsHint />
 
           {failed && <p role="alert" className="text-sm text-destructive">{t('feedback.projectCreateFailed')}</p>}
           <DialogFooter>

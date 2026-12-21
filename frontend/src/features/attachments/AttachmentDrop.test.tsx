@@ -1,10 +1,11 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
-import { createMockAttachments } from '../../api/mocks/mockAttachments'
-import { createMockItemApi } from '../../api/mocks/mockItemApi'
+import { createMockAttachments } from '../../test/mocks/mockAttachments'
+import { createMockItemApi } from '../../test/mocks/mockItemApi'
 import { setupDockedWorkspace } from '../../test/dockedWorkspace'
 import { renderApp } from '../../test/renderApp'
-import { fileError } from './attachmentValidation'
+import { validateAttachment } from '../../api/attachmentValidation'
+import { openTree } from '../../test/openTree'
 
 setupDockedWorkspace()
 const page = '/projects/headlamp/assets/a-01'
@@ -22,6 +23,7 @@ describe('attachment file drops', () => {
   it.each(['tree', 'page', 'attachments'])('attaches files to the %s target and consumes the drop once', async (surface) => {
     const services = api()
     renderApp(page, services)
+    if (surface === 'tree') await openTree()
     const asset = await screen.findByRole('link', { name: 'AS-2 Body control ECU firmware' })
     const target = surface === 'tree' ? asset.closest('[data-filetree-row]')!
       : surface === 'page' ? screen.getByRole('main').querySelector('[data-file-drop-zone]')!
@@ -70,8 +72,8 @@ describe('attachment file drops', () => {
     expect(screen.queryByRole('region', { name: 'File uploads' })).not.toBeInTheDocument()
   })
   it('rejects oversized and unsupported files but permits plain text without a MIME type', () => {
-    expect(fileError(new File([new Uint8Array(10 * 1024 * 1024 + 1)], 'big.pdf', { type: 'application/pdf' }))).toBe('ui:fileDrop.tooLarge')
-    expect(fileError(new File(['x'], 'script.js', { type: 'text/javascript' }))).toBe('ui:fileDrop.invalidType')
-    expect(fileError(new File(['x'], 'notes.txt'))).toBeUndefined()
+    expect(validateAttachment(new File([new Uint8Array(10 * 1024 * 1024 + 1)], 'big.pdf', { type: 'application/pdf' }))).toBe('tooLarge')
+    expect(validateAttachment(new File(['x'], 'script.js', { type: 'text/javascript' }))).toBe('invalidType')
+    expect(validateAttachment(new File(['x'], 'notes.txt'))).toBeUndefined()
   })
 })

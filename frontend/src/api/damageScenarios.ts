@@ -8,12 +8,10 @@ import type { CiaProperty, ItemAsset } from './models/asset'
 import type { DamageScenario, DamageScenarioRelations, ImpactRating } from './models/damageScenario'
 import type { DamageScenarioService } from './services/damageScenarios'
 import type { ItemService } from './services/items'
-import { isExampleProject } from './mocks/data/headlamp'
 import { unwrap } from './unwrap'
 import { readAllPages, type PageRequest } from './pagination'
-import { withParents, type EntityRef } from './models/tree'
+import type { EntityRef } from './models/tree'
 import { createThreatLinks } from './threatLinks'
-import type { LoadTreePart } from './treeCache'
 
 type Schemas = components['schemas']
 const collection = '/api/v1/item-definitions/{item_definition_id}/damage-scenarios'
@@ -61,13 +59,11 @@ export interface DamageScenarioThreats {
   pruneTargets(itemId: string): Promise<void>
 }
 
-/** Real API scoped through the project's items; the Headlamp example stays in its own mock store. */
+/** Real API scoped through the project’s items. */
 export function createDamageScenarioApi(
   client: ApiClient,
   items: ItemService,
-  example: DamageScenarioService,
   threatScenarios: DamageScenarioThreats,
-  loadTreePart: LoadTreePart,
   queryClient = new QueryClient(),
 ) {
   const scope = createScenarioScope(client, items)
@@ -264,36 +260,18 @@ export function createDamageScenarioApi(
       return relations(projectId, id, itemId)
     },
   }
-  const target = (projectId: string) => (isExampleProject(projectId) ? example : real)
-  const service: DamageScenarioService = {
-    create: (p, body) => target(p).create(p, body),
-    get: (p, id, hint) => target(p).get(p, id, hint),
-    update: (p, id, body, hint) => target(p).update(p, id, body, hint),
-    delete: (p, id, version, hint) => target(p).delete(p, id, version, hint),
-    impactRatings: (p, id, hint) => target(p).impactRatings(p, id, hint),
-    updateImpactRatings: (p, id, body, hint) => target(p).updateImpactRatings(p, id, body, hint),
-    relations: (p, id, hint) => target(p).relations(p, id, hint),
-    linkAsset: (p, id, assetId, properties, hint) => target(p).linkAsset(p, id, assetId, properties, hint),
-    unlinkAsset: (p, id, assetId, hint) => target(p).unlinkAsset(p, id, assetId, hint),
-    linkThreatScenario: (p, id, threatId, hint) => target(p).linkThreatScenario(p, id, threatId, hint),
-    unlinkThreatScenario: (p, id, threatId, hint) => target(p).unlinkThreatScenario(p, id, threatId, hint),
+  /** The damage scenarios of an item with the assets whose properties they are linked to, e.g. for the tree. */
+  async function listWithAssets(projectId: string, itemId: string) {
+    const [rows, propertyLinks] = await Promise.all([
+      list(projectId, itemId),
+      readAllPages((query) => unwrap(client.GET(links, pageInItem(itemId, query))).then((page) => page ?? [])),
+    ])
+    return rows.map((row) => ({
+      id: row.id,
+      code: row.code,
+      name: row.title,
+      assetIds: propertyLinks.filter((link) => link.damage_scenario_id === row.id).map((link) => link.asset_id),
+    }))
   }
-  const tree = (projectId: string, itemId: string) =>
-    loadTreePart(projectId, itemId, 'damage-tree', async () => {
-      const [rows, propertyLinks] = await Promise.all([
-        list(projectId, itemId),
-        readAllPages((query) => unwrap(client.GET(links, pageInItem(itemId, query))).then((page) => page ?? [])),
-      ])
-      // The links name the property only, so the assets are read for their properties, if there is a link at all.
-      const declared = propertyLinks.length ? await assets(projectId, itemId) : []
-      const nodes = rows.map((row) => {
-        const linked = new Set(propertyLinks.filter((link) => link.damage_scenario_id === row.id).map((link) => link.asset_cybersecurity_property_id))
-        return withParents({ type: 'damage-scenarios', id: row.id, name: row.title, code: row.code },
-          declared.filter(({ properties }) => properties.some((p) => linked.has(p.id))).map(({ asset }) => asset.id))
-      })
-      // By the links, not the parents: the assets are cached, so a property added meanwhile may be missing there.
-      const hasLink = (id: string) => propertyLinks.some((link) => link.damage_scenario_id === id)
-      return { children: nodes.filter((node) => hasLink(node.id)), unassigned: nodes.filter((node) => !hasLink(node.id)) }
-    })
-  return { service, list, tree, assets: assetViews }
+  return { service: real, list, listWithAssets, assets: assetViews }
 }

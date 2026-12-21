@@ -2,10 +2,9 @@ import { showToast } from '@/components/toast/showToast'
 import { useTranslation } from 'react-i18next'
 import { useId, useState, type FormEvent } from 'react'
 import { useParams } from 'react-router-dom'
-import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
+import { Label, RequiredFieldsHint } from '@/components/ui/label'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { cn } from '@/lib/utils'
 import type { AnalysisApproach, AttackPath, AttackStep } from '../../api/models/attackPath'
@@ -13,6 +12,9 @@ import { useAttackPath, useUpdateAttackPath } from '../../api/queries/items'
 import { useProjectAccess } from '../../api/queries/projects'
 import { isVersionConflict } from './writeErrors'
 import { AttackStepsField, type StepDraft } from './AttackStepsField'
+import { entityPath } from '../workspace/entities'
+import { WorkspaceFormActions } from '../workspace/WorkspaceFormActions'
+import { WorkspaceFormSection } from '../workspace/WorkspaceFormSection'
 
 const APPROACHES: { value: AnalysisApproach; label: string }[] = [
   { value: 'TOP_DOWN', label: 'ui:topDown' },
@@ -57,7 +59,7 @@ function DefinitionForm({ projectId, path }: { projectId: string; path: AttackPa
   const [saved, setSaved] = useState(path)
   const [titleError, setTitleError] = useState<string>()
   const update = useUpdateAttackPath(projectId, path.id, saved.version)
-  const { canEdit } = useProjectAccess(projectId)
+  const { canEdit, archived } = useProjectAccess(projectId)
   const dirty =
     values.title.trim() !== saved.title ||
     (values.analysis_approach || null) !== saved.analysis_approach ||
@@ -73,6 +75,7 @@ function DefinitionForm({ projectId, path }: { projectId: string; path: AttackPa
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (!canEdit || !dirty || update.isPending) return
     const title = values.title.trim()
     if (!title) {
       setTitleError('ui:nameRequired')
@@ -104,43 +107,43 @@ function DefinitionForm({ projectId, path }: { projectId: string; path: AttackPa
   )
 
   return (
-    <form onSubmit={handleSubmit} noValidate className="grid max-w-3xl gap-4">
-      {/* Read-only projects show the fields and steps disabled and no Save. */}
+    <form id={id} onSubmit={handleSubmit} noValidate className="@container grid max-w-4xl gap-4">
       <fieldset disabled={!canEdit} className="contents">
-        <p className="text-xs text-muted-foreground">{t('ui:requiredFields')}</p>
-        <div className="grid gap-2">
-          <Label htmlFor={`${id}-title`}>{t('ui:requiredName')}</Label>
-          <Input
-            id={`${id}-title`}
-            value={values.title}
-            required
-            onChange={(event) => change({ title: event.target.value })}
-            aria-invalid={Boolean(titleError)}
-            aria-describedby={titleError ? `${id}-title-error` : undefined}
-          />
-          {titleError && (
-            <p id={`${id}-title-error`} role="alert" className="text-sm text-destructive">
-              {t(titleError)}
-            </p>
-          )}
-        </div>
-        <div className="grid gap-2">
-          <Label htmlFor={`${id}-approach`}>{t('ui:analysisApproach')}</Label>
-          <NativeSelect
-            id={`${id}-approach`}
-            value={values.analysis_approach}
-            onChange={(event) => change({ analysis_approach: event.target.value as FormValues['analysis_approach'] })}
-            className={cn('w-full', !values.analysis_approach && 'text-muted-foreground')}
-          >
-            <NativeSelectOption value="">{t('ui:select')}</NativeSelectOption>
-            {APPROACHES.map((approach) => (
-              <NativeSelectOption key={approach.value} value={approach.value}>
-                {t(approach.label)}
-              </NativeSelectOption>
-            ))}
-          </NativeSelect>
-        </div>
-        <hr className="border-border" />
+        <RequiredFieldsHint />
+        <WorkspaceFormSection title={t('navigation.details')} className="@lg:grid-cols-2">
+          <div className="grid min-w-0 content-start gap-2">
+            <Label htmlFor={`${id}-title`} required>{t('ui:name')}</Label>
+            <Input
+              id={`${id}-title`}
+              value={values.title}
+              required
+              onChange={(event) => change({ title: event.target.value })}
+              aria-invalid={Boolean(titleError)}
+              aria-describedby={titleError ? `${id}-title-error` : undefined}
+            />
+            {titleError && (
+              <p id={`${id}-title-error`} role="alert" className="text-sm text-destructive">
+                {t(titleError)}
+              </p>
+            )}
+          </div>
+          <div className="grid min-w-0 content-start gap-2">
+            <Label htmlFor={`${id}-approach`}>{t('ui:analysisApproach')}</Label>
+            <NativeSelect
+              id={`${id}-approach`}
+              value={values.analysis_approach}
+              onChange={(event) => change({ analysis_approach: event.target.value as FormValues['analysis_approach'] })}
+              className={cn('w-full', !values.analysis_approach && 'text-muted-foreground')}
+            >
+              <NativeSelectOption value="">{t('ui:select')}</NativeSelectOption>
+              {APPROACHES.map((approach) => (
+                <NativeSelectOption key={approach.value} value={approach.value}>
+                  {t(approach.label)}
+                </NativeSelectOption>
+              ))}
+            </NativeSelect>
+          </div>
+        </WorkspaceFormSection>
         {saved.unsupported_steps ? (
           <div className="grid gap-2">
             {partialCheckbox}
@@ -157,14 +160,14 @@ function DefinitionForm({ projectId, path }: { projectId: string; path: AttackPa
           />
         )}
       </fieldset>
-      {canEdit && (
-        <div className="flex items-center gap-3">
-          <Button type="submit" disabled={!dirty || update.isPending}>{t('ui:save')}</Button>
-          {update.isError && (
-            <p role="alert" className="text-sm text-destructive">{t(isVersionConflict(update.error) ? 'ui:attackPathApi.conflict' : 'ui:theAttackPathCouldNotBeSavedPleaseTryAgain')}</p>
-          )}
-        </div>
-      )}
+      <WorkspaceFormActions
+        formId={id}
+        access={{ canEdit, archived }}
+        dirty={dirty}
+        saving={update.isPending}
+        next={{ path: `${entityPath(projectId, 'attack-paths', path.id)}/rating`, label: t('navigation.tabs.rating') }}
+        saveError={update.isError ? t(isVersionConflict(update.error) ? 'ui:attackPathApi.conflict' : 'ui:theAttackPathCouldNotBeSavedPleaseTryAgain') : undefined}
+      />
     </form>
   )
 }

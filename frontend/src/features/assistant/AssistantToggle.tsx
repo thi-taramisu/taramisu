@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 
 /** Toggle the assistant panel independently of global search. */
-export function AssistantToggle({ open, onToggle }: { open: boolean; onToggle: () => void }) {
+export function AssistantToggle({ open, onToggle }: { open: boolean; onToggle: React.MouseEventHandler<HTMLButtonElement> }) {
   const { t } = useTranslation()
   return (
     <Button

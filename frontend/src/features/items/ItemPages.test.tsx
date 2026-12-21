@@ -1,9 +1,12 @@
 import { setupDockedWorkspace } from '../../test/dockedWorkspace'
+import { createMockAttachments } from '@/test/mocks/mockAttachments'
+import { deferred } from '@/test/deferred'
 import { notifications } from '@/test/notifications'
-import { screen, waitFor, within } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { act, screen, waitFor, within } from '@testing-library/react'
+import { describe, expect, it, vi } from 'vitest'
+import { openTree } from '../../test/openTree'
 import { renderApp } from '../../test/renderApp'
-import { createMockItemApi } from '../../api/mocks/mockItemApi'
+import { createMockItemApi } from '@/test/mocks/mockItemApi'
 import { i18n } from '../../i18n'
 import { ApiError } from '../../api/errors'
 
@@ -15,7 +18,7 @@ const location = () => screen.getByTestId('location')
 async function openNewItemDialog(user: ReturnType<typeof renderApp>['user']) {
   await user.click(await within(tree()).findByRole('button', { name: 'New' }))
   await user.click(screen.getByRole('menuitem', { name: 'Item' }))
-  return screen.getByRole('dialog', { name: 'New Item' })
+  return screen.getByRole('dialog', { name: 'New item' })
 }
 
 describe('sidebar tree', () => {
@@ -26,6 +29,7 @@ describe('sidebar tree', () => {
 
     expect(await within(tree()).findByRole('link', { name: /Extra item/ })).toHaveAttribute('href', `${project}/items/${extra.id}`)
     expect(within(tree()).getByRole('link', { name: 'Headlamp system' })).toHaveAttribute('href', `${project}/items/i-01`)
+    await openTree()
     expect(within(tree()).getByRole('link', { name: 'AP-2 Malicious device on the OBD-II connector' })).toBeInTheDocument()
   })
 
@@ -53,9 +57,16 @@ describe('create item', () => {
 
     await user.click(await within(tree()).findByRole('button', { name: 'New' }))
 
-    for (const name of ['Item', 'Asset', 'Damage Scenario', 'Threat Scenario', 'Attack Path']) {
-      expect(screen.getByRole('menuitem', { name })).not.toHaveAttribute('aria-disabled')
+    for (const name of ['Item', 'Asset', 'Damage scenario', 'Threat scenario', 'Attack path']) {
+      const entry = screen.getByRole('menuitem', { name })
+      expect(entry).not.toHaveAttribute('aria-disabled')
+      expect(entry).toHaveAccessibleDescription(/.+\.$/)
     }
+    expect(screen.getByRole('menuitem', { name: 'Asset' })).toHaveAccessibleDescription('Object of value with cybersecurity properties to protect.')
+
+    // The dialog explains the chosen type in more detail.
+    await user.keyboard('a{Enter}')
+    expect(await screen.findByRole('dialog', { name: 'New asset' })).toHaveAccessibleDescription(/^Object that has value or contributes to value\..*damage scenario\.$/)
   })
 
   it('requires a name', async () => {
@@ -191,6 +202,52 @@ describe('delete item', () => {
 })
 
 describe('item page', () => {
+  it('saves the same form from the header and keeps both controls in sync', async () => {
+    const api = createMockItemApi()
+    const originalUpdate = api.items.update
+    const response = deferred()
+    const update = vi.spyOn(api.items, 'update').mockImplementation(async (...args) => {
+      await response.promise
+      return originalUpdate(...args)
+    })
+    const { user } = renderApp(`${project}/items/i-01`, api)
+
+    const header = await screen.findByRole('button', { name: 'Changes saved' })
+    expect(header).toBeDisabled()
+    expect(header).toHaveAccessibleDescription('There are no unsaved changes.')
+    expect(screen.getByRole('button', { name: 'Saved' })).toBeDisabled()
+
+    const name = screen.getByRole('textbox', { name: 'Name' })
+    await user.type(name, ' v2')
+    const footer = screen.getByRole('button', { name: 'Save' })
+    expect(footer).toBeEnabled()
+    await user.click(screen.getByRole('button', { name: 'Save changes' }))
+    expect(update).toHaveBeenCalledOnce()
+    expect(screen.getByRole('button', { name: 'Saving changes…' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Saving…' })).toBeDisabled()
+
+    await act(() => response.release())
+    expect(await screen.findByRole('button', { name: 'Changes saved' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Saved' })).toBeDisabled()
+    expect((await api.items.get('headlamp', 'i-01')).name).toBe('Headlamp system v2')
+  })
+
+  it('focuses a save conflict after submitting from the header and preserves the draft', async () => {
+    const api = createMockItemApi()
+    api.items.update = async () => { throw new ApiError(412, 'Conflict') }
+    const { user } = renderApp(`${project}/items/i-01`, api)
+
+    const name = await screen.findByRole('textbox', { name: 'Name' })
+    await user.type(name, ' draft')
+    await user.click(screen.getByRole('button', { name: 'Save changes' }))
+
+    const error = await screen.findByRole('alert')
+    expect(error).toHaveTextContent(/record has changed/i)
+    await waitFor(() => expect(error).toHaveFocus())
+    expect(name).toHaveValue('Headlamp system draft')
+    expect(screen.getByRole('button', { name: 'Next: Assets' })).toBeDisabled()
+  })
+
   it('shows the type label and name in the header', async () => {
     renderApp(`${project}/items/i-01`)
 
@@ -212,8 +269,8 @@ describe('item page', () => {
     const boundary = await screen.findByLabelText(/Boundary/)
     expect(screen.getByLabelText(/Name/)).toHaveValue('Headlamp system')
     expect(screen.getByLabelText(/Functions/)).toHaveDisplayValue(/high beam/)
-    expect(screen.getByLabelText(/Operational Environment/)).toHaveDisplayValue(/OBD-II/)
-    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
+    expect(screen.getByLabelText(/Operational environment/)).toHaveDisplayValue(/OBD-II/)
+    expect(screen.getByRole('button', { name: 'Saved' })).toBeDisabled()
 
     await user.clear(boundary)
     await user.type(boundary, 'Lamps only')
@@ -249,7 +306,7 @@ describe('item page', () => {
     const specs = await screen.findByLabelText('Cybersecurity specifications (WP-10-01)')
     const unstructured = screen.getByLabelText('Item definition (unstructured, WP-09-01)')
     expect(screen.getByLabelText('Architectural design')).toHaveValue('')
-    expect(screen.getByLabelText('Boundary *')).toBeInTheDocument()
+    expect(screen.getByLabelText('Boundary')).toBeInTheDocument()
 
     await user.type(unstructured, 'Imported definition')
     await user.type(specs, 'Lamp ECU specification v2')
@@ -293,13 +350,15 @@ describe('item page', () => {
     expect((await api.items.get('headlamp', 'i-01')).name).toBe('Headlamp system')
   })
 
-  it('saves a definition with fields marked * left empty and explains the *', async () => {
+  it('saves a draft without completeness fields and explains their purpose', async () => {
     const { user, api } = renderApp(`${project}/items/i-01`)
 
-    await user.clear(await screen.findByLabelText('Boundary *'))
+    await user.clear(await screen.findByLabelText('Boundary'))
     await user.click(screen.getByRole('button', { name: 'Save' }))
 
-    expect(screen.getByText('* Required for a complete item definition.')).toBeInTheDocument()
+    expect(screen.getByLabelText('Boundary')).not.toBeRequired()
+    expect(screen.getByLabelText('Boundary')).toHaveAccessibleDescription('For a complete definition')
+    expect(screen.getByLabelText('Name')).toBeRequired()
     expect((await notifications().findAllByText(/^Item .+ saved$/)).at(-1)).toBeInTheDocument()
     expect((await api.items.get('headlamp', 'i-01')).boundary).toBeNull()
   })
@@ -307,7 +366,7 @@ describe('item page', () => {
   describe('attachments in the docked sidebar', () => {
     setupDockedWorkspace()
     it('moves supporting files from the definition into the Attachments tab', async () => {
-      renderApp(`${project}/items/i-01`)
+      renderApp(`${project}/items/i-01`, { ...createMockItemApi(), attachments: createMockAttachments() })
       const files = await screen.findByRole('region', { name: 'Attachments' })
       expect(await within(files).findByText('item-scope.txt')).toBeInTheDocument()
       expect(screen.queryByRole('region', { name: /Supporting files/ })).not.toBeInTheDocument()
@@ -318,7 +377,7 @@ describe('item page', () => {
     const { user } = renderApp(`${project}/items/i-01/assets`)
 
     const tabs = await screen.findByRole('navigation', { name: 'Item tabs' })
-    expect(await within(tabs).findByRole('link', { name: 'Assets (4)' })).toHaveAttribute('aria-current', 'page')
+    expect(await within(tabs).findByRole('link', { name: 'Assets 4' })).toHaveAttribute('aria-current', 'page')
     const section = await screen.findByRole('region', { name: 'Assets' })
     const row = (await within(section).findByRole('link', { name: 'Headlamp on/off command' })).closest('li')!
     expect(within(row).getByText('AS-1')).toBeInTheDocument()
@@ -349,7 +408,7 @@ describe('item page', () => {
     await user.click(await screen.findByRole('link', { name: 'Risks' }))
 
     expect(await screen.findByText(/No risks yet/)).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Assets (0)' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Assets 0' })).toBeInTheDocument()
   })
 
   it('keeps the review tab as a placeholder', async () => {
@@ -390,7 +449,7 @@ describe('review findings', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Create & open' }))
     await user.keyboard('{Escape}')
 
-    expect(screen.getByRole('dialog', { name: 'New Item' })).toBeInTheDocument()
+    expect(screen.getByRole('dialog', { name: 'New item' })).toBeInTheDocument()
     expect(within(dialog).getByRole('button', { name: 'Cancel' })).toBeDisabled()
   })
 
@@ -423,7 +482,7 @@ describe('review findings', () => {
     await user.click(screen.getByRole('button', { name: 'Save' }))
 
     expect((await notifications().findAllByText(/^Item .+ saved$/)).at(-1)).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Saved' })).toBeDisabled()
     expect((await api.items.get('headlamp', 'i-01')).name).toBe('Front lighting')
   })
 
@@ -447,7 +506,7 @@ describe('review findings', () => {
     api.content.addAsset = () => Promise.reject(new Error('network'))
     const { user } = renderApp(`${project}/items/i-01/assets`, api)
 
-    await user.click(await screen.findByRole('button', { name: 'Add Asset' }))
+    await user.click(await screen.findByRole('button', { name: 'Add asset' }))
     const dialog = screen.getByRole('dialog')
     await user.type(within(dialog).getByLabelText(/Name/), 'LED driver')
     await user.click(within(dialog).getByRole('button', { name: 'Create & open' }))
@@ -488,7 +547,10 @@ describe('project from the backend', () => {
 
     expect(await within(tree()).findByRole('link', { name: 'Battery ECU' })).toHaveAttribute('href', `${battery}/items/${item.id}`)
     await user.click(within(tree()).getByRole('button', { name: 'New' }))
-    expect(screen.getAllByRole('menuitem').map((entry) => entry.textContent)).toEqual(['Item', 'Asset', 'Damage Scenario', 'Threat Scenario', 'Attack Path'])
+    const names = ['Item', 'Asset', 'Damage scenario', 'Threat scenario', 'Attack path']
+    const entries = screen.getAllByRole('menuitem')
+    expect(entries).toHaveLength(names.length)
+    entries.forEach((entry, index) => expect(entry).toHaveAccessibleName(names[index]))
   })
 
   it('names what is deleted with the item, since the frontend loads every element type of the project', async () => {
@@ -509,16 +571,16 @@ describe('project from the backend', () => {
     const api = createMockItemApi()
     const item = await api.items.create('battery-security', { name: 'Battery ECU', scope_type: 'ITEM' })
     await api.content.addAsset('battery-security', item.id, { name: 'Cell voltages', properties: ['I'] })
-    const { user } = renderApp(`${battery}/items/${item.id}/assets`, api)
+    const { user } = renderApp(`${battery}/items/${item.id}/assets`, { ...api, content: { ...api.content, risks: undefined } })
 
     const section = within(await screen.findByRole('region', { name: 'Assets' }))
     const row = (await section.findByRole('link', { name: 'Cell voltages' })).closest('li')!
     expect(within(row).getByLabelText('Properties I')).toBeInTheDocument()
-    expect(row).toHaveTextContent(/Damage Scenarios\s*0/)
-    expect(row).toHaveTextContent(/Threat Scenarios\s*0/)
+    expect(row).toHaveTextContent(/Damage scenarios\s*0/)
+    expect(row).toHaveTextContent(/Threat scenarios\s*0/)
     expect(within(row).queryByText('Component / interface')).not.toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Assets (1)' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Add Asset' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Assets 1' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Add asset' })).toBeInTheDocument()
     await user.click(screen.getByRole('link', { name: 'Risks' }))
     expect(await screen.findByText('Risks: not implemented yet')).toBeInTheDocument()
   })
