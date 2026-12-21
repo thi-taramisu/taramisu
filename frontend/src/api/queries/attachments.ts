@@ -3,7 +3,8 @@ import { useApi } from '../ApiProvider'
 import type { Attachment, AttachmentOwner } from '../models/attachment'
 import { useSessionMutation } from './session'
 
-export const attachmentKey = (projectId: string) => ['projects', projectId, 'attachments'] as const
+// Element mutations wait for the project queries. Attachment retries must not delay those saves.
+export const attachmentKey = (projectId: string) => ['attachments', projectId] as const
 export function useAttachments(projectId: string, owners: AttachmentOwner[]) {
   const { attachments } = useApi()
   return useQuery({
