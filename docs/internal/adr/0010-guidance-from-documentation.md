@@ -1,4 +1,4 @@
-# ADR 0009 — Build contextual guidance from documentation Markdown
+# ADR 0010 — Build contextual guidance from documentation Markdown
 
 **Proposed for [#503](https://github.com/thi-taramisu/taramisu/issues/503).**
 
