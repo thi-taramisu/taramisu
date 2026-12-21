@@ -1,3 +1,4 @@
+import { Lock } from 'lucide-react'
 import type { ReactNode } from 'react'
 
 interface ChoiceCardProps {
@@ -12,10 +13,14 @@ interface ChoiceCardProps {
   /** One sentence that explains the choice, read as the description of the control. */
   hint: string
   hintId: string
+  /** Shows a lock beside the control: the choice cannot be changed at the moment. */
+  locked?: boolean
+  /** Tooltip of the lock, e.g. why the choice is locked. */
+  lockTitle?: string
 }
 
 /** A choice as a card: a click anywhere on the card changes the control, and the explanation is part of the choice. */
-export function ChoiceCard({ control, controlId, title, reference, badge, hint, hintId }: ChoiceCardProps) {
+export function ChoiceCard({ control, controlId, title, reference, badge, hint, hintId, locked = false, lockTitle }: ChoiceCardProps) {
   // Its click area covers the whole card.
   const titleLabel = (
     <label htmlFor={controlId} className="flex cursor-pointer flex-wrap items-baseline gap-x-2 text-sm font-medium after:absolute after:inset-0 after:rounded-lg">
@@ -39,7 +44,10 @@ export function ChoiceCard({ control, controlId, title, reference, badge, hint, 
           titleLabel
         )}
         {/* Above the click area of the card, so the control itself also takes clicks directly. */}
-        <span className="relative z-10 flex">{control}</span>
+        <span className="relative z-10 flex items-center gap-1.5">
+          {locked && <Lock aria-hidden="true" className="size-3.5 text-muted-foreground">{lockTitle && <title>{lockTitle}</title>}</Lock>}
+          {control}
+        </span>
       </div>
       {badge && titleLabel}
       <p id={hintId} className="text-xs text-muted-foreground">

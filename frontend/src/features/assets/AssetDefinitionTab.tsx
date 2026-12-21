@@ -181,7 +181,6 @@ function DefinitionForm({ projectId, asset, relations }: { projectId: string; as
           value={values.properties}
           onChange={(property: CiaProperty, value) => change({ properties: { ...values.properties, [property]: value } })}
           relations={relations}
-          relationsPath={`${path}/relations`}
           showUsage={hasScenarios(projectId)}
         />
       </fieldset>
