@@ -23,8 +23,8 @@ test('creates, edits and deletes an item of a project from the backend', async (
   const dialog = page.getByRole('dialog', { name: 'New item' })
   await dialog.getByLabel(/Name/).fill('Brake controller')
   await dialog.getByRole('button', { name: 'Create & open' }).click()
-  await expect(page.getByRole('heading', { name: 'Brake controller' })).toBeVisible()
-  await expect(tree.getByRole('link', { name: 'Brake controller' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: /^Brake controller\s*, Item IT-1$/ })).toBeVisible()
+  await expect(tree.getByRole('link', { name: 'IT-1 Brake controller' })).toBeVisible()
 
   await page.getByLabel(/Boundary/).fill('Brake ECU and its CAN interface')
   await page.getByLabel(/Functions/).fill('Braking on driver request')
@@ -44,5 +44,5 @@ test('creates, edits and deletes an item of a project from the backend', async (
 
   await page.getByRole('button', { name: 'Delete item' }).click()
   await page.getByRole('alertdialog').getByRole('button', { name: 'Delete item' }).click()
-  await expect(tree.getByRole('link', { name: 'Brake controller' })).toHaveCount(0)
+  await expect(tree.getByRole('link', { name: 'IT-1 Brake controller' })).toHaveCount(0)
 })

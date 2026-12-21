@@ -99,7 +99,7 @@ describe('create threat scenario', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Create & open' }))
 
     expect(await screen.findByRole('heading', { name: /^Forged dimming command, Threat scenario/ })).toBeInTheDocument()
-    const unassigned = within(await within(tree()).findByRole('list', { name: 'Threat scenarios in Headlamp system' }))
+    const unassigned = within(await within(tree()).findByRole('list', { name: 'Threat scenarios in IT-1 Headlamp system' }))
     expect(unassigned.getByRole('link', { name: /Forged dimming command/ })).toHaveAttribute('aria-current', 'page')
     expect(await api.content.threatScenarios('headlamp', 'i-01')).toHaveLength(4)
   })

@@ -25,12 +25,13 @@ describe('element header', () => {
     expect(screen.queryByText('Asset AS-2')).not.toBeInTheDocument()
   })
 
-  it('shows no ID for items, which have none', async () => {
+  it('uses the item display ID in the heading and tree', async () => {
     renderApp(`${project}/items/i-01`)
 
-    const heading = await screen.findByRole('heading', { name: 'Headlamp system' })
-    // The header, not the scope type of the Definition tab, which is also called "Item".
-    expect(within(heading.parentElement!).getByText('Item')).toBeInTheDocument()
-    expect(screen.queryByText(/^Item #/)).not.toBeInTheDocument()
+    await screen.findByRole('heading', { name: 'Headlamp system, Item IT-1' })
+    expect(screen.getByText('Item IT-1')).toBeInTheDocument()
+    const tree = screen.getByRole('navigation', { name: 'Project elements' })
+    const link = await within(tree).findByRole('link', { name: 'IT-1 Headlamp system' })
+    expect(within(link).getByText('IT-1')).not.toHaveClass('sr-only')
   })
 })
