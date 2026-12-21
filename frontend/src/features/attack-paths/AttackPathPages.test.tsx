@@ -316,7 +316,7 @@ describe('attack path relations', () => {
     await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Remove link' }))
 
     expect(await section('Threat scenarios').findByText('No threat scenarios linked yet.')).toBeInTheDocument()
-    expect(await within(within(tree()).getByRole('list', { name: 'Attack paths in Headlamp system' })).findByRole('link', { name: /AP-1/ })).toBeInTheDocument()
+    expect(await within(within(tree()).getByRole('list', { name: 'Attack paths in IT-1 Headlamp system' })).findByRole('link', { name: /AP-1/ })).toBeInTheDocument()
     expect(within(tree()).getAllByRole('link', { name: /AP-1/ })).toHaveLength(1)
     expect(await api.content.attackPaths('headlamp', 'i-01')).toContainEqual(expect.objectContaining({ code: 'AP-1' }))
   })

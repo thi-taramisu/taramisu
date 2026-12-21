@@ -68,7 +68,7 @@ function renderDraggable(props: FiletreeDragProps) {
 afterEach(() => vi.unstubAllGlobals())
 
 describe('Filetree', () => {
-  it('hides element IDs visually but keeps them in accessible names', () => {
+  it('shows compact element IDs and keeps them in accessible names', () => {
     const allTypes: TreeNode[] = [{
       type: 'items', id: 'i-10', code: 'IT-10', name: 'Gateway', children: [{
         type: 'assets', id: 'a-12', code: 'AS-12', name: 'CAN bus', children: [{
@@ -84,16 +84,17 @@ describe('Filetree', () => {
 
     const tree = screen.getByRole('navigation', { name: 'Project elements' })
     const anyCode = /\b[A-Z]{1,2}-\d+\b/
-    // Codes appear only in screen-reader text; the visible labels and tooltips show names only.
     const codes = within(tree).getAllByText(anyCode)
     expect(codes.map((code) => code.textContent?.trim())).toEqual(['IT-10', 'AS-12', 'DS-11', 'TS-14', 'AP-15'])
-    for (const code of codes) expect(code).toHaveClass('sr-only')
+    for (const code of codes) {
+      expect(code).not.toHaveClass('sr-only')
+      expect(code).toHaveClass('shrink-0')
+    }
     const links = within(tree).getAllByRole('link')
-    for (const link of links) expect(link.title).not.toMatch(anyCode)
     expect(links.map((link) => link.title)).toEqual([
-      'Project: Vehicle lighting', 'Item: Gateway', 'Asset: CAN bus', 'Damage scenario: Bus flooding', 'Threat scenario: Spoofed frames', 'Attack path: Compromised ECU',
+      'Project: Vehicle lighting', 'Item: IT-10 Gateway', 'Asset: AS-12 CAN bus', 'Damage scenario: DS-11 Bus flooding', 'Threat scenario: TS-14 Spoofed frames', 'Attack path: AP-15 Compromised ECU',
     ])
-    expect(within(tree).getByRole('link', { name: 'AS-12 CAN bus' })).toHaveAttribute('title', 'Asset: CAN bus')
+    expect(within(tree).getByRole('link', { name: 'AS-12 CAN bus' })).toHaveAttribute('title', 'Asset: AS-12 CAN bus')
     expect(within(tree).getByRole('button', { name: 'Collapse TS-14 Spoofed frames' })).toBeInTheDocument()
   })
 
@@ -133,6 +134,15 @@ describe('Filetree', () => {
       expect(screen.getByRole('button', { name: `Collapse ${open}` })).toBeInTheDocument()
       expect(screen.getByRole('button', { name: `Expand ${closed}` })).toBeInTheDocument()
       expect(screen.getByRole('link', { name: 'DS-1 Loss of light' })).toHaveAttribute('aria-current', 'page')
+    })
+
+    it('uses the same visible code at both occurrences without merging their paths', () => {
+      renderTree(project, sharedTree)
+
+      const links = screen.getAllByRole('link', { name: 'DS-1 Loss of light' })
+      expect(links).toHaveLength(2)
+      for (const link of links) expect(within(link).getByText('DS-1')).not.toHaveClass('sr-only')
+      expect(links[0]).not.toHaveAttribute('href', links[1].getAttribute('href'))
     })
 
     it('opens only the selected path when navigating to it', async () => {
@@ -595,6 +605,6 @@ describe('Filetree', () => {
 
     await user.hover(link)
     expect(animate).not.toHaveBeenCalled()
-    expect(link).toHaveAttribute('title', 'Asset: Long asset name')
+    expect(link).toHaveAttribute('title', 'Asset: AS-1 Long asset name')
   })
 })

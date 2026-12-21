@@ -22,7 +22,7 @@ export const ENTITY_TYPES: Record<EntityType, { label: string; tabs: EntityTab[]
   'attack-paths': { label: 'Attack path', tabs: tabs('Definition', 'Rating', 'Relations') },
 }
 
-/** Code and name for the hierarchy's accessible names, e.g. "AS-1 Firmware"; the visible tree label shows the name only. */
+/** Code and name for hierarchy labels, e.g. "AS-1 Firmware". */
 export function entityTitle({ code, name }: Pick<TreeNode, 'code' | 'name'>) {
   return code ? `${formatEntityId(code)} ${name}` : name
 }

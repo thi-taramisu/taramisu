@@ -2,13 +2,13 @@ import { useTranslation } from 'react-i18next'
 import { useEffect, useRef, type ComponentType, type KeyboardEventHandler } from 'react'
 import { Link, type To } from 'react-router-dom'
 import type { TreeNode } from '../../api/models/tree'
-import { entityPath, formatEntityId } from './entities'
+import { entityPath, entityTitle, formatEntityId } from './entities'
 
 interface RowLinkProps {
   to: To
   title: string
   name: string
-  /** Display ID, only in the accessible name. */
+  /** Display ID, shown small before the name. */
   code?: string
   selected: boolean
   icon: ComponentType<{ className?: string; 'aria-hidden'?: boolean }>
@@ -33,7 +33,7 @@ export function FiletreeLink({ node, projectId, search, itemId, ...link }: Filet
   return (
     <FiletreeRowLink
       to={{ pathname: entityPath(projectId, node.type, node.id), search: params.toString() }}
-      title={`${t(`entities.${node.type}`)}: ${node.name}`}
+      title={`${t(`entities.${node.type}`)}: ${entityTitle(node)}`}
       name={node.name}
       code={formatEntityId(node.code)}
       {...link}
@@ -93,8 +93,7 @@ export function FiletreeRowLink({ to, title, name, code, selected, icon: Icon, o
       className={`group/filetree-link flex min-w-0 flex-1 items-center gap-1.5 rounded-md px-1.5 py-[5px] text-[13px] leading-[18px] outline-none hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring ${selected ? 'bg-sidebar-accent font-semibold text-sidebar-accent-foreground' : ''}`}
     >
       <Icon aria-hidden={true} className="size-3.5 shrink-0 text-muted-foreground" />
-      {/* The space sits outside the span so the accessible name reads "AS-1 Firmware"; flex layout does not render it. */}
-      {code && <><span className="sr-only">{code}</span>{' '}</>}
+      {code && <><span className="shrink-0 whitespace-nowrap text-xs tabular-nums text-muted-foreground">{code}</span>{' '}</>}
       <span className="min-w-0 truncate motion-safe:group-hover/filetree-link:text-clip motion-safe:group-focus/filetree-link:text-clip">
         <span ref={label} className="motion-safe:group-hover/filetree-link:inline-block motion-safe:group-focus/filetree-link:inline-block">
           {name}

@@ -121,7 +121,8 @@ tab of the threat scenario, where they are made, is still a placeholder (#356).
 Items (#250): projects from the backend show their items from `/api/v1/projects/{project_id}/item-definitions` in the tree. The Definition
 tab edits every field of the item: name, boundary, functions and operational environment (labelled as needed for a complete item
 definition), scope type, lifecycle phase, and the optional unstructured item definition [WP-09-01], cybersecurity specifications
-[WP-10-01] and architectural design.
+[WP-10-01] and architectural design. The create dialog and the Definition tab show the scope types as cards with a short explanation
+and explain the selected lifecycle phase below its field (#570).
 
 Element forms show **Save** beside the view controls and at the end of the form. Both submit the same edits and share the saving,
 saved and read-only states.

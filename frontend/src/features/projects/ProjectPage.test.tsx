@@ -16,7 +16,7 @@ describe('project page', () => {
     expect(await screen.findByRole('heading', { name, level: 1 })).toBeInTheDocument()
     expect(screen.getByTestId('location')).toHaveTextContent(/^\/projects\/headlamp$/)
     expect(await tree().findByRole('link', { name })).toHaveAttribute('aria-current', 'page')
-    expect(tree().getByRole('link', { name: 'Headlamp system' })).not.toHaveAttribute('aria-current')
+    expect(tree().getByRole('link', { name: 'IT-1 Headlamp system' })).not.toHaveAttribute('aria-current')
     expect(tabs().getByRole('link', { name: 'Coverage' })).toHaveAttribute('aria-current', 'page')
     expect(steps()).toEqual([name])
     expect(await screen.findByRole('region', { name: 'Coverage' })).toBeInTheDocument()
@@ -45,13 +45,13 @@ describe('project page', () => {
     const dialog = within(await screen.findByRole('dialog', { name: 'New item' }))
     await user.type(dialog.getByLabelText(/Name/), 'Battery ECU')
     await user.click(dialog.getByRole('button', { name: 'Create & open' }))
-    expect(await screen.findByRole('heading', { name: 'Battery ECU' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: /^Battery ECU, Item IT-\d+$/ })).toBeInTheDocument()
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
   it('is reached from an element through the breadcrumbs', async () => {
     const { user } = renderApp(`${project}/items/i-01`)
-    await screen.findByRole('heading', { name: 'Headlamp system' })
+    await screen.findByRole('heading', { name: 'Headlamp system, Item IT-1' })
 
     await user.click(await within(screen.getByRole('navigation', { name: 'Breadcrumbs' })).findByRole('link', { name }))
     expect(screen.getByRole('heading', { name, level: 1 })).toBeInTheDocument()

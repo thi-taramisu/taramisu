@@ -159,7 +159,7 @@ test('opens the project tree on a phone and returns the full width to the editor
   await page.goto('/projects/headlamp')
   await page.getByRole('button', { name: 'Expand sidebar' }).click()
   const tree = page.getByRole('navigation', { name: 'Project elements' })
-  await tree.getByRole('link', { name: 'Headlamp system', exact: true }).click()
+  await tree.getByRole('link', { name: 'IT-1 Headlamp system', exact: true }).click()
   await expect(page.getByRole('button', { name: 'Expand sidebar' })).toHaveAttribute('aria-expanded', 'false')
   await expect(tree).toBeHidden()
   expect((await page.getByRole('main').boundingBox())?.width).toBe(360)

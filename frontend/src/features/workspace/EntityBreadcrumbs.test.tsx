@@ -40,18 +40,18 @@ function renderPage(path: string, api = createMockItemApi(), showTree = false) {
 const breadcrumbs = () => within(screen.getByRole('navigation', { name: 'Breadcrumbs' }))
 
 describe('Entity breadcrumbs', () => {
-  it('shows a newly created item by name while keeping its UUID in parent navigation', async () => {
+  it('shows a newly created item by code and name while keeping its UUID in parent navigation', async () => {
     const api = createMockItemApi()
     const item = await api.items.create('headlamp', { name: 'New headlamp', scope_type: 'ITEM' })
     const asset = await api.content.addAsset('headlamp', item.id, { name: 'Firmware', properties: ['I'] })
     const user = userEvent.setup()
     renderPage(`assets/${asset.id}`, api)
     await breadcrumbs().findByText(`${formatEntityId(asset.code)} Firmware`)
-    const parent = breadcrumbs().getByRole('link', { name: 'New headlamp' })
+    const parent = breadcrumbs().getByRole('link', { name: `${item.display_id} New headlamp` })
     expect(parent).toHaveAttribute('href', `/projects/headlamp/items/${item.id}`)
     expect(screen.getByRole('navigation', { name: 'Breadcrumbs' })).not.toHaveTextContent(item.id)
     await user.click(parent)
-    expect(breadcrumbs().getByText('New headlamp')).toHaveAttribute('aria-current', 'page')
+    expect(breadcrumbs().getByText(`${item.display_id} New headlamp`)).toHaveAttribute('aria-current', 'page')
     expect(screen.getByRole('navigation', { name: 'Breadcrumbs' })).not.toHaveTextContent(item.id)
   })
 
@@ -62,13 +62,13 @@ describe('Entity breadcrumbs', () => {
     expect(current).toHaveAttribute('aria-current', 'page')
     expect(breadcrumbs().queryByRole('link', { name: /AP-1/ })).not.toBeInTheDocument()
     expect(breadcrumbs().getAllByRole('listitem')).toHaveLength(6)
-    expect(breadcrumbs().getByRole('link', { name: 'Headlamp system' })).toHaveAttribute('href', '/projects/headlamp/items/i-01?view=graph&filter=open')
+    expect(breadcrumbs().getByRole('link', { name: 'IT-1 Headlamp system' })).toHaveAttribute('href', '/projects/headlamp/items/i-01?view=graph&filter=open')
     const parent = breadcrumbs().getByRole('link', { name: /TS-1/ })
     await user.click(parent)
     expect(breadcrumbs().getByText('TS-1 Spoofed headlamp command on the CAN bus')).toHaveAttribute('aria-current', 'page')
     expect(breadcrumbs().queryByText(/AP-1/)).not.toBeInTheDocument()
-    await user.click(breadcrumbs().getByRole('link', { name: 'Headlamp system' }))
-    expect(breadcrumbs().getByText('Headlamp system')).toHaveAttribute('aria-current', 'page')
+    await user.click(breadcrumbs().getByRole('link', { name: 'IT-1 Headlamp system' }))
+    expect(breadcrumbs().getByText('IT-1 Headlamp system')).toHaveAttribute('aria-current', 'page')
     expect(breadcrumbs().getAllByRole('link').map((link) => link.textContent)).toEqual(['Headlamp System'])
   })
 
@@ -92,7 +92,7 @@ describe('Entity breadcrumbs', () => {
     renderPage('threat-scenarios/ts-02')
     await breadcrumbs().findByText('TS-2 Replayed headlamp command on the CAN bus')
     const steps = breadcrumbs().getAllByRole('listitem')
-    expect(steps.map((step) => step.textContent)).toEqual(['Headlamp System', '/Headlamp system', '/Unassigned', '/TS-2 Replayed headlamp command on the CAN bus'])
+    expect(steps.map((step) => step.textContent)).toEqual(['Headlamp System', '/IT-1 Headlamp system', '/Unassigned', '/TS-2 Replayed headlamp command on the CAN bus'])
     expect(within(steps[2]).queryByRole('link')).not.toBeInTheDocument()
     expect(breadcrumbs().getAllByRole('link')).toHaveLength(2)
   })
@@ -103,7 +103,7 @@ describe('Entity breadcrumbs', () => {
     const queryClient = renderPage('threat-scenarios/ts-01', api)
     await breadcrumbs().findByText('Unassigned')
     expect(breadcrumbs().getAllByRole('listitem').map((step) => step.textContent)).toEqual([
-      'Headlamp System', '/Headlamp system', '/Unassigned', '/DS-1 Headlamp turns off while driving at night', '/TS-1 Spoofed headlamp command on the CAN bus',
+      'Headlamp System', '/IT-1 Headlamp system', '/Unassigned', '/DS-1 Headlamp turns off while driving at night', '/TS-1 Spoofed headlamp command on the CAN bus',
     ])
 
     await api.damageScenarios.linkAsset('headlamp', 'ds-01', 'a-01', ['I'])
@@ -148,7 +148,7 @@ describe('Entity breadcrumbs', () => {
     children.mockRestore()
     await refresh()
     expect(await breadcrumbs().findByText('AS-1 Headlamp on/off command')).toHaveAttribute('aria-current', 'page')
-    expect(breadcrumbs().getByRole('link', { name: 'Headlamp system' })).toBeInTheDocument()
+    expect(breadcrumbs().getByRole('link', { name: 'IT-1 Headlamp system' })).toBeInTheDocument()
   })
 
   it.each(['missing', 'error', 'missing parent', 'empty'] as const)('keeps the page usable with a clear fallback (%s)', async (failure) => {
