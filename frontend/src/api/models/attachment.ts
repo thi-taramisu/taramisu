@@ -1,6 +1,6 @@
 import type { EntityType } from './tree'
 
-export interface AttachmentOwner { type: EntityType; id: string }
+export interface AttachmentOwner { type: EntityType | 'projects'; id: string }
 export interface Attachment {
   id: string
   projectId: string
@@ -12,8 +12,8 @@ export interface Attachment {
   uploadedAt: string
 }
 export interface AttachmentService {
-  list(projectId: string): Promise<Attachment[]>
-  upload(projectId: string, owner: AttachmentOwner, file: File, uploadedBy: string): Promise<Attachment>
-  download(projectId: string, id: string): Promise<Blob>
-  delete(projectId: string, id: string): Promise<void>
+  list(projectId: string, owner?: AttachmentOwner): Promise<Attachment[]>
+  upload(projectId: string, owner: AttachmentOwner, file: File, uploadedBy: string, onProgress?: (percent: number) => void): Promise<Attachment>
+  download(projectId: string, id: string, owner?: AttachmentOwner): Promise<Blob>
+  delete(projectId: string, id: string, owner?: AttachmentOwner): Promise<void>
 }

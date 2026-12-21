@@ -1,6 +1,7 @@
 import { defineConfig, devices } from '@playwright/test'
 
-const PORT = 4173
+const PORT = 4174
+const TEST_BUILD = 'node_modules/.cache/taramisu-e2e'
 const STACK_URL = process.env.AUTHENTIK_THEME_TEST_URL
 const BASE_URL = STACK_URL ?? `http://127.0.0.1:${PORT}`
 
@@ -27,9 +28,9 @@ export default defineConfig({
     }] : []),
   ],
   webServer: STACK_URL ? undefined : {
-    command: `npm run preview -- --host 127.0.0.1 --port ${PORT} --strictPort`,
+    command: `npm exec -- vite build --mode e2e --outDir ${TEST_BUILD} && npm run preview -- --outDir ${TEST_BUILD} --host 127.0.0.1 --port ${PORT} --strictPort`,
     url: BASE_URL,
     reuseExistingServer: !process.env.CI,
-    timeout: 30_000,
+    timeout: 60_000,
   },
 })

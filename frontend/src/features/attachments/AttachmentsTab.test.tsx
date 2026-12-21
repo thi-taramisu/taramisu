@@ -1,7 +1,7 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
-import { createMockAttachments } from '../../api/mocks/mockAttachments'
-import { createMockItemApi } from '../../api/mocks/mockItemApi'
+import { createMockAttachments } from '../../test/mocks/mockAttachments'
+import { createMockItemApi } from '../../test/mocks/mockItemApi'
 import { setupDockedWorkspace } from '../../test/dockedWorkspace'
 import { renderApp } from '../../test/renderApp'
 

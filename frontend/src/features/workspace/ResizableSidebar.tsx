@@ -21,8 +21,8 @@ export function ResizableSidebar({ label, resizeLabel, reservedWidth, className,
 
   return (
     <>
-      {/* relative keeps absolutely positioned content such as sr-only text inside the scroll area; it would extend the page otherwise. */}
-      <nav id={id} aria-label={label} style={{ width }} className={cn('relative shrink-0 overflow-y-auto border-r', className)}>
+      {/* The sidebar does not scroll itself: its content chooses the part that scrolls, so a footer can stay outside the scrollbar. */}
+      <nav id={id} aria-label={label} style={{ width }} className={cn('relative shrink-0 overflow-hidden border-r', className)}>
         {children}
       </nav>
       <SidebarResizeHandle

@@ -2,37 +2,35 @@ import { showToast } from '@/components/toast/showToast'
 import { useTranslation } from 'react-i18next'
 import { useId, useState, type FormEvent } from 'react'
 import { useParams } from 'react-router-dom'
-import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
+import { Label, RequiredFieldsHint } from '@/components/ui/label'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { Textarea } from '@/components/ui/textarea'
-import { ItemDefinitionDiagram } from '../item-definition/ItemDefinitionDiagram'
 import { ITEM_NAME_MAX_LENGTH, type ItemDefinition, type PatchItemDefinitionBody, type ScopeType } from '../../api/models/item'
-import { useItem, useUpdateItem } from '../../api/queries/items'
+import { useItem, useItemAssets, useUpdateItem } from '../../api/queries/items'
 import { useProjectAccess } from '../../api/queries/projects'
 import { LIFECYCLE_PHASES, SCOPE_TYPES } from './itemOptions'
 import { isVersionConflict } from '../../api/versions'
-
-// The React Flow diagram only exists for the headlamp example so far.
-const EXAMPLE_DIAGRAM_ITEM = 'i-01'
+import { entityPath } from '../workspace/entities'
+import { WorkspaceFormActions } from '../workspace/WorkspaceFormActions'
+import { WorkspaceFormSection } from '../workspace/WorkspaceFormSection'
 
 interface TextFieldDefinition {
   /** A text field of the item that PATCH can change. */
   key: keyof PatchItemDefinitionBody & keyof ItemDefinition
   label: string
   placeholder: string
-  required: boolean
+  forCompleteness: boolean
 }
 
-// Required fields are marked * (needed before the item definition is complete), the others are optional.
+// These fields matter for completeness, but the definition can be saved as a draft without them.
 const TEXT_FIELDS = [
-  { key: 'boundary', label: 'ui:boundary', placeholder: 'ui:boundaryPlaceholder', required: true },
-  { key: 'functions', label: 'ui:functions', placeholder: 'ui:functionsPlaceholder', required: true },
-  { key: 'operational_environment', label: 'ui:operationalEnvironment', placeholder: 'ui:environmentPlaceholder', required: true },
-  { key: 'item_definition_wp_09_01', label: 'ui:itemDefinitionText', placeholder: 'ui:itemDefinitionTextPlaceholder', required: false },
-  { key: 'cybersecurity_specs_wp_10_01', label: 'ui:cybersecuritySpecs', placeholder: 'ui:cybersecuritySpecsPlaceholder', required: false },
-  { key: 'architectural_design', label: 'ui:architecturalDesign', placeholder: 'ui:architecturalDesignPlaceholder', required: false },
+  { key: 'boundary', label: 'ui:boundary', placeholder: 'ui:boundaryPlaceholder', forCompleteness: true },
+  { key: 'functions', label: 'ui:functions', placeholder: 'ui:functionsPlaceholder', forCompleteness: true },
+  { key: 'operational_environment', label: 'ui:operationalEnvironment', placeholder: 'ui:environmentPlaceholder', forCompleteness: true },
+  { key: 'item_definition_wp_09_01', label: 'ui:itemDefinitionText', placeholder: 'ui:itemDefinitionTextPlaceholder', forCompleteness: false },
+  { key: 'cybersecurity_specs_wp_10_01', label: 'ui:cybersecuritySpecs', placeholder: 'ui:cybersecuritySpecsPlaceholder', forCompleteness: false },
+  { key: 'architectural_design', label: 'ui:architecturalDesign', placeholder: 'ui:architecturalDesignPlaceholder', forCompleteness: false },
 ] as const satisfies readonly TextFieldDefinition[]
 
 type TextField = (typeof TEXT_FIELDS)[number]['key']
@@ -50,7 +48,7 @@ function toValues(item: ItemDefinition): FormValues {
 
 /**
  * Definition tab of an item (interactive wireframe): name, scope type, lifecycle phase, boundary, functions, environment, the
- * unstructured item definition, cybersecurity specifications, architectural design and files.
+ * unstructured item definition, cybersecurity specifications and architectural design.
  */
 export function ItemDefinitionTab() {
   const { projectId = '', entityId = '' } = useParams()
@@ -69,7 +67,8 @@ function DefinitionForm({ item }: { item: ItemDefinition }) {
   const [version, setVersion] = useState(item.version)
   const [nameError, setNameError] = useState<string>()
   const update = useUpdateItem(item.tara_project_id, item.id)
-  const { canEdit } = useProjectAccess(item.tara_project_id)
+  const { data: assets } = useItemAssets(item.tara_project_id, item.id)
+  const { canEdit, archived } = useProjectAccess(item.tara_project_id)
   // A phase from elsewhere (e.g. an import) stays selectable, so saving other fields does not change it.
   const phases = LIFECYCLE_PHASES.map((phase) => ({ value: phase.value, label: t(phase.label) }))
   if (saved.lifecycle_phase && !phases.some((phase) => phase.value === saved.lifecycle_phase)) {
@@ -88,6 +87,7 @@ function DefinitionForm({ item }: { item: ItemDefinition }) {
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (!canEdit || !dirty || update.isPending) return
     const name = values.name.trim()
     if (!name) {
       setNameError('ui:nameRequired')
@@ -115,90 +115,99 @@ function DefinitionForm({ item }: { item: ItemDefinition }) {
   }
 
   return (
-    <div className="max-w-3xl space-y-6">
-      <form onSubmit={handleSubmit} noValidate className="grid gap-4">
-        {/* Read-only projects show the fields disabled and no Save. */}
+    <div className="max-w-[44rem] space-y-6">
+      <form id={id} onSubmit={handleSubmit} noValidate className="@container grid gap-4">
         <fieldset disabled={!canEdit} className="contents">
-          <p className="text-xs text-muted-foreground">{t('ui:itemRequiredFields')}</p>
-          <div className="grid gap-2">
-            <Label htmlFor={`${id}-name`}>{t('ui:requiredName')}</Label>
-            <Input
-              id={`${id}-name`}
-              value={values.name}
-              required
-              maxLength={ITEM_NAME_MAX_LENGTH}
-              onChange={(event) => change('name', event.target.value)}
-              aria-invalid={Boolean(nameError)}
-              aria-describedby={nameError ? `${id}-name-error` : undefined}
-            />
-            {nameError && (
-              <p id={`${id}-name-error`} role="alert" className="text-sm text-destructive">
-                {t(nameError)}
-              </p>
-            )}
-          </div>
-          <div className="grid gap-4 sm:grid-cols-2">
+          <RequiredFieldsHint />
+          <WorkspaceFormSection title={t('navigation.general')}>
             <div className="grid gap-2">
-              <Label htmlFor={`${id}-scope`}>{t('ui:scopeType')}</Label>
-              <NativeSelect
-                id={`${id}-scope`}
-                value={values.scope_type}
-                onChange={(event) => change('scope_type', event.target.value as ScopeType)}
-                className="w-full"
-              >
-                {SCOPE_TYPES.map((scope) => (
-                  <NativeSelectOption key={scope.value} value={scope.value}>
-                    {t(scope.label)}
-                  </NativeSelectOption>
-                ))}
-              </NativeSelect>
-            </div>
-            <div className="grid gap-2">
-              <Label htmlFor={`${id}-phase`}>{t('ui:lifecyclePhase')}</Label>
-              <NativeSelect
-                id={`${id}-phase`}
-                value={values.lifecycle_phase}
-                onChange={(event) => change('lifecycle_phase', event.target.value)}
-                className="w-full"
-              >
-                <NativeSelectOption value="">{t('ui:notSet')}</NativeSelectOption>
-                {phases.map((phase) => (
-                  <NativeSelectOption key={phase.value} value={phase.value}>
-                    {phase.label}
-                  </NativeSelectOption>
-                ))}
-              </NativeSelect>
-            </div>
-          </div>
-          {TEXT_FIELDS.map((field) => (
-            <div key={field.key} className="grid gap-2">
-              <Label htmlFor={`${id}-${field.key}`}>{t(field.label)}{field.required && ' *'}</Label>
-              <Textarea
-                id={`${id}-${field.key}`}
-                value={values[field.key]}
-                placeholder={t(field.placeholder)}
-                onChange={(event) => change(field.key, event.target.value)}
+              <Label htmlFor={`${id}-name`} required>{t('ui:name')}</Label>
+              <Input
+                id={`${id}-name`}
+                value={values.name}
+                required
+                maxLength={ITEM_NAME_MAX_LENGTH}
+                onChange={(event) => change('name', event.target.value)}
+                aria-invalid={Boolean(nameError)}
+                aria-describedby={nameError ? `${id}-name-error` : undefined}
               />
+              {nameError && (
+                <p id={`${id}-name-error`} role="alert" className="text-sm text-destructive">
+                  {t(nameError)}
+                </p>
+              )}
             </div>
+            <div className="grid gap-4 @lg:grid-cols-2">
+              <div className="grid gap-2">
+                <Label htmlFor={`${id}-scope`} required>{t('ui:scopeType')}</Label>
+                <NativeSelect
+                  id={`${id}-scope`}
+                  value={values.scope_type}
+                  required
+                  onChange={(event) => change('scope_type', event.target.value as ScopeType)}
+                  className="w-full"
+                >
+                  {SCOPE_TYPES.map((scope) => (
+                    <NativeSelectOption key={scope.value} value={scope.value}>
+                      {t(scope.label)}
+                    </NativeSelectOption>
+                  ))}
+                </NativeSelect>
+              </div>
+              <div className="grid gap-2">
+                <Label htmlFor={`${id}-phase`}>{t('ui:lifecyclePhase')}</Label>
+                <NativeSelect
+                  id={`${id}-phase`}
+                  value={values.lifecycle_phase}
+                  onChange={(event) => change('lifecycle_phase', event.target.value)}
+                  className="w-full"
+                >
+                  <NativeSelectOption value="">{t('ui:notSet')}</NativeSelectOption>
+                  {phases.map((phase) => (
+                    <NativeSelectOption key={phase.value} value={phase.value}>
+                      {phase.label}
+                    </NativeSelectOption>
+                  ))}
+                </NativeSelect>
+              </div>
+            </div>
+          </WorkspaceFormSection>
+          {[true, false].map((forCompleteness) => (
+            <WorkspaceFormSection
+              key={String(forCompleteness)}
+              title={t(forCompleteness ? 'ui:systemScope' : 'ui:technicalReferences')}
+              className="@2xl:grid-cols-2"
+            >
+              {TEXT_FIELDS.filter((field) => field.forCompleteness === forCompleteness).map((field) => (
+                <div key={field.key} className="grid min-w-0 content-start gap-2 @2xl:first:col-span-2">
+                  <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+                    <Label htmlFor={`${id}-${field.key}`}>{t(field.label)}</Label>
+                    {field.forCompleteness && (
+                      <span id={`${id}-${field.key}-completeness`} className="text-xs text-muted-foreground">{t('ui:itemCompletenessField')}</span>
+                    )}
+                  </div>
+                  <Textarea
+                    id={`${id}-${field.key}`}
+                    value={values[field.key]}
+                    placeholder={t(field.placeholder)}
+                    aria-describedby={field.forCompleteness ? `${id}-${field.key}-completeness` : undefined}
+                    onChange={(event) => change(field.key, event.target.value)}
+                  />
+                </div>
+              ))}
+            </WorkspaceFormSection>
           ))}
         </fieldset>
-        {canEdit && (
-          <div className="flex items-center gap-3">
-            <Button type="submit" disabled={!dirty || update.isPending}>{t('ui:save')}</Button>
-            {update.isError && (
-              <p role="alert" className="text-sm text-destructive">
-                {t(isVersionConflict(update.error) ? 'ui:recordVersionConflict' : 'ui:saveItemError')}
-              </p>
-            )}
-          </div>
-        )}
+        <WorkspaceFormActions
+          formId={id}
+          access={{ canEdit, archived }}
+          dirty={dirty}
+          saving={update.isPending}
+          next={{ path: `${entityPath(item.tara_project_id, 'items', item.id)}/assets`, label: t('navigation.tabs.assets') }}
+          hint={assets?.length === 0 ? t('ui:addFirstAssetHint') : undefined}
+          saveError={update.isError ? t(isVersionConflict(update.error) ? 'ui:recordVersionConflict' : 'ui:saveItemError') : undefined}
+        />
       </form>
-
-      {item.id === EXAMPLE_DIAGRAM_ITEM && (
-        <section aria-label={t('ui:itemDiagram')} className="h-[480px] overflow-hidden rounded-lg border">
-          <ItemDefinitionDiagram />
-        </section>
-      )}
     </div>
   )
 }

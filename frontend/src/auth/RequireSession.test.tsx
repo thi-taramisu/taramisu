@@ -8,7 +8,7 @@ import { markBrowserSession } from './sharedLogin'
 import { SessionData } from '@/api/SessionData'
 import { useApi } from '@/api/ApiProvider'
 import { AuthCallbackPage } from '@/pages/AuthCallbackPage'
-import { createMockProjectApi } from '@/api/mocks/mockProjectApi'
+import { createMockProjectApi } from '@/test/mocks/mockProjectApi'
 import { deferred } from '@/test/deferred'
 import { renderApp } from '@/test/renderApp'
 import { buildAuthorizationUrl, getOidcConfig, TOKEN_REQUEST_TIMEOUT_MS } from './oidc'
@@ -289,7 +289,7 @@ describe('application session guard', () => {
     // Older stored sessions receive a login ID when first read.
     localStorage.setItem('taramisu.oidc.login', JSON.stringify({ id: 'stored-login', tokens }))
     const { user } = renderApp('/projects', undefined, undefined, { initialTokens: undefined })
-    await user.click(await screen.findByRole('button', { name: 'Create Project' }))
+    await user.click(await screen.findByRole('button', { name: 'Create project' }))
     const input = screen.getByLabelText('Project name')
     await user.type(input, 'Unsubmitted draft')
     const stored = JSON.parse(localStorage.getItem('taramisu.oidc.login')!)
@@ -309,7 +309,7 @@ describe('application session guard', () => {
     })
     localStorage.setItem('taramisu.oidc.login', JSON.stringify({ id: 'stored-login', tokens: { ...tokens, refreshToken: 'refresh' } }))
     const { user } = renderApp('/projects', undefined, undefined, { initialTokens: undefined, fetchImpl })
-    await user.click(await screen.findByRole('button', { name: 'Create Project' }))
+    await user.click(await screen.findByRole('button', { name: 'Create project' }))
     await user.type(screen.getByLabelText('Project name'), 'Unsubmitted draft')
     vi.spyOn(Date, 'now').mockReturnValue(tokens.expiresAt + 1)
     await act(async () => { restorePage() })

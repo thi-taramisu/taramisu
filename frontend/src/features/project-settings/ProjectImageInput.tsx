@@ -5,22 +5,26 @@ import { AspectRatio } from '@/components/ui/aspect-ratio'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { MAX_IMAGE_SIZE, IMAGE_TYPES, type ImageError, validateImage } from '@/lib/imageUpload'
+import { isProjectImageSource } from '@/features/projects/projectImageSource'
 
-/** File input for the project image with a local preview; the file is not uploaded yet. */
+/**
+ * File input for the project image with a local preview. The form that contains it uploads the file (`image`) or removes
+ * the saved image (`removeImage`). `defaultValue` is the saved image, which can arrive after the first render.
+ */
 export function ProjectImageInput({ defaultValue, generatedImage }: { defaultValue: string | null; generatedImage?: string }) {
   const { t } = useTranslation()
   const inputRef = useRef<HTMLInputElement>(null)
-  const [preview, setPreview] = useState(defaultValue)
+  // The object URL of the chosen file; without one, the preview shows the saved image unless it was removed.
+  const [chosen, setChosen] = useState<string | null>(null)
   const [removed, setRemoved] = useState(false)
   const [error, setError] = useState<ImageError | null>(null)
-  // Without a chosen file, the preview shows the saved image unless it was removed.
-  const fallback = removed ? null : defaultValue
+  const preview = chosen ?? (removed ? null : defaultValue)
 
   // Object URLs keep the file in memory until they are revoked.
   useEffect(() => {
-    if (!preview?.startsWith('blob:')) return
-    return () => URL.revokeObjectURL(preview)
-  }, [preview])
+    if (!chosen) return
+    return () => URL.revokeObjectURL(chosen)
+  }, [chosen])
 
   function handleChange(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0]
@@ -29,21 +33,21 @@ export function ProjectImageInput({ defaultValue, generatedImage }: { defaultVal
     // Invalid files are cleared, so the preview always matches what the form submits.
     if (!file || fileError) {
       event.target.value = ''
-      setPreview(fallback)
+      setChosen(null)
       return
     }
-    setPreview(encodeURI(URL.createObjectURL(file)))
+    setChosen(encodeURI(URL.createObjectURL(file)))
   }
 
   function remove() {
     if (inputRef.current) inputRef.current.value = ''
     setError(null)
     setRemoved(true)
-    setPreview(null)
+    setChosen(null)
   }
 
   // Treat saved and locally selected image sources as URLs, never as markup.
-  const imageSource = preview && /^(https?:\/\/|blob:|\/)/i.test(preview) && !/[<>"']/.test(preview)
+  const imageSource = preview && (/^(https?:\/\/|blob:|\/)/i.test(preview) || isProjectImageSource(preview)) && !/[<>"']/.test(preview)
     ? preview
     : null
 

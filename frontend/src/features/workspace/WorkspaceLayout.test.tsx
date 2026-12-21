@@ -7,8 +7,8 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { ApiProvider } from '../../api/ApiProvider'
 import { createApiClient } from '../../api/client'
-import { createMockItemApi } from '../../api/mocks/mockItemApi'
-import { setupDockedWorkspace } from '../../test/dockedWorkspace'
+import { createMockItemApi } from '@/test/mocks/mockItemApi'
+import { setupDockedWorkspace } from '@/test/dockedWorkspace'
 import { AuthContext, defaultAuthContext, type AuthContextValue } from '../../auth/useAuth'
 import { AssistantProvider } from '../assistant/AssistantProvider'
 import { WorkspaceLayout } from './WorkspaceLayout'
@@ -71,6 +71,25 @@ describe('WorkspaceLayout assistant', () => {
     expect(screen.getByRole('tab', { name: 'Guidance' })).toHaveAttribute('aria-selected', 'true')
   })
 
+  it('opens AI from Ask whether element details are open or collapsed', async () => {
+    server.use(http.get(statusUrl, () => HttpResponse.json({ enabled: true })))
+    renderWorkspace()
+    const user = userEvent.setup()
+    const ask = await screen.findByRole('button', { name: 'Ask the assistant' })
+    const details = screen.getByRole('button', { name: 'Element details' })
+
+    await user.click(ask)
+    expect(screen.getByRole('tab', { name: 'AI' })).toHaveAttribute('aria-selected', 'true')
+    expect(ask).toHaveAttribute('aria-pressed', 'true')
+    await user.click(screen.getByRole('tab', { name: 'Guidance' }))
+    expect(ask).toHaveAttribute('aria-pressed', 'false')
+    await user.click(details)
+    await user.click(ask)
+    expect(screen.getByRole('tab', { name: 'AI' })).toHaveAttribute('aria-selected', 'true')
+    await user.click(ask)
+    expect(details).toHaveAttribute('aria-expanded', 'false')
+  })
+
   it('hides the assistant when the API reports it as disabled, even if the panel was left open', async () => {
     localStorage.setItem('taramisu.workspace.sidebar.open', '1')
     let asked = false
@@ -85,6 +104,7 @@ describe('WorkspaceLayout assistant', () => {
     expect(screen.getByRole('tab', { name: 'Attachments' })).toBeVisible()
     expect(screen.getByRole('tab', { name: 'Guidance' })).toBeVisible()
     expect(screen.queryByRole('tab', { name: 'AI' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Ask the assistant' })).not.toBeInTheDocument()
     expect(screen.queryByRole('complementary', { name: 'Assistant' })).not.toBeInTheDocument()
   })
 

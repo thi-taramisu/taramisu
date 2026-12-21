@@ -10,7 +10,8 @@ import { LIFECYCLE_PHASES, SCOPE_TYPES } from './itemOptions'
 
 interface CreateItemDialogProps {
   projectId: string
-  projectName: string
+  /** Shown where the page does not name the project, i.e. in the project list. */
+  projectName?: string
   open: boolean
   onOpenChange: (open: boolean) => void
   returnFocusTo?: HTMLButtonElement | null
@@ -34,8 +35,9 @@ export function CreateItemDialog({ projectId, projectName, open, onOpenChange, r
 
   return (
     <CreateElementDialog
+      type="items"
       title={t('ui:newItem')}
-      description={t('ui:itemContext', { name: projectName })}
+      projectName={projectName}
       open={open}
       onOpenChange={onOpenChange}
       returnFocusTo={returnFocusTo}
@@ -47,8 +49,8 @@ export function CreateItemDialog({ projectId, projectName, open, onOpenChange, r
     >
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="grid gap-2">
-          <Label htmlFor={`${id}-scope`}>{t('ui:scopeType')}</Label>
-          <NativeSelect id={`${id}-scope`} name="scope_type" defaultValue="ITEM" className="w-full">
+          <Label htmlFor={`${id}-scope`} required>{t('ui:scopeType')}</Label>
+          <NativeSelect id={`${id}-scope`} name="scope_type" defaultValue="ITEM" required className="w-full">
             {SCOPE_TYPES.map((scope) => (
               <NativeSelectOption key={scope.value} value={scope.value}>
                 {t(scope.label)}
