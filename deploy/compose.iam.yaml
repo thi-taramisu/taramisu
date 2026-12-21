@@ -12,7 +12,7 @@ x-authentik-environment: &authentik-environment
   AUTHENTIK_DISABLE_UPDATE_CHECK: "true"
 
 x-authentik: &authentik
-  image: ghcr.io/goauthentik/server:2026.11.0
+  image: ghcr.io/goauthentik/server:2026.11.1
   environment: *authentik-environment
   depends_on:
     authentik-db:
