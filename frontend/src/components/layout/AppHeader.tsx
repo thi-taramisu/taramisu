@@ -21,11 +21,12 @@ type AppLayoutProps = {
   projectId?: string
   projectContext?: ReactNode
   detailsToggle?: ReactNode
+  workspaceAsk?: ReactNode
   notice?: ReactNode
   children: ReactNode
 }
 
-export function AppLayout({ sidebar, projectId, projectContext, detailsToggle, notice, children }: AppLayoutProps) {
+export function AppLayout({ sidebar, projectId, projectContext, detailsToggle, workspaceAsk, notice, children }: AppLayoutProps) {
   const assistantEnabled = useAssistantEnabled()
   const enabled = assistantEnabled && !detailsToggle
   const [open, setOpen] = usePanelOpen('taramisu.assistant.open', false)
@@ -35,7 +36,8 @@ export function AppLayout({ sidebar, projectId, projectContext, detailsToggle, n
       <AppHeader
         sidebar={sidebar}
         projectContext={projectContext}
-        ask={detailsToggle ?? (enabled && <AssistantToggle open={open} onToggle={() => setOpen(!open)} />)}
+        detailsToggle={detailsToggle}
+        ask={workspaceAsk ?? (enabled && <AssistantToggle open={open} onToggle={() => setOpen(!open)} />)}
       />
       {projectId && <ArchivedProjectBanner projectId={projectId} />}
       {notice}
@@ -77,18 +79,22 @@ function SidebarToggle({ sidebar }: { sidebar: Sidebar }) {
 }
 
 type AppHeaderProps = {
+  detailsToggle?: ReactNode
   ask?: ReactNode
   projectContext?: ReactNode
   sidebar?: Sidebar
 }
 
-export function AppHeader({ sidebar, projectContext, ask }: AppHeaderProps) {
+export function AppHeader({ sidebar, projectContext, detailsToggle, ask }: AppHeaderProps) {
   const { t } = useTranslation()
   const { user, signOut } = useAuth()
 
   return (
     <header className="grid min-h-15 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 border-b bg-header px-3 py-2 sm:grid-cols-[1fr_min(36vw,28rem)_minmax(max-content,1fr)] sm:px-5">
-      <div className="col-span-full flex min-w-0 items-center gap-2 sm:col-span-1 sm:min-w-[min(33rem,calc(64vw-7rem))] sm:gap-3">
+      <div className={cn(
+        'col-span-full flex min-w-0 items-center gap-2 sm:col-span-1 sm:gap-3',
+        detailsToggle ? 'sm:min-w-[min(26rem,calc(64vw-11rem))]' : 'sm:min-w-[min(33rem,calc(64vw-7rem))]',
+      )}>
         <Logo className="h-2.5 w-auto shrink-0 sm:h-3" />
         {sidebar && <SidebarToggle sidebar={sidebar} />}
         <span aria-hidden="true" className="h-5 w-px shrink-0 bg-border" />
@@ -101,10 +107,14 @@ export function AppHeader({ sidebar, projectContext, ask }: AppHeaderProps) {
           {ask}
         </>}
       </div>
-      <div className="col-start-2 row-start-2 flex justify-end sm:col-start-3 sm:row-start-1">
+      <div className="col-start-2 row-start-2 flex items-center justify-end gap-2 sm:gap-3 sm:col-start-3 sm:row-start-1">
         {user && (
           <AccountMenu name={user.name} email={user.email} onSignOut={() => void signOut()} />
         )}
+        {detailsToggle && <>
+          {user && <span aria-hidden="true" className="h-5 w-px shrink-0 bg-border" />}
+          {detailsToggle}
+        </>}
       </div>
     </header>
   )

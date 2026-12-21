@@ -1,4 +1,4 @@
-import { FolderOpen, ListTree, Plus } from 'lucide-react'
+import { FolderOpen, ListTree, PanelRightClose, PanelRightOpen, Plus } from 'lucide-react'
 import { useRef, useState, useSyncExternalStore } from 'react'
 import { matchPath, Outlet, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { EntityPageSkeleton, ListSkeleton } from '@/components/loading/ContentSkeletons'
@@ -7,7 +7,8 @@ import { AppSidebar } from '@/components/layout/AppSidebar'
 import { useSidebar } from '@/components/layout/useSidebar'
 import { Button } from '@/components/ui/button'
 import { NotFoundPage } from '../../pages/NotFoundPage'
-import { PanelRight } from 'lucide-react'
+import { useAssistantEnabled } from '../../api/queries/assistant'
+import { AssistantToggle } from '../assistant/AssistantToggle'
 import { MetaSidebar } from './MetaSidebar'
 import { usePanelOpen } from './usePanelOpen'
 import { isNotFound } from '../../api/errors'
@@ -46,6 +47,12 @@ export function WorkspaceLayout() {
   const sidebarOpen = docked ? dockedOpen : overlayOpen
   const setSidebarOpen = docked ? setDockedOpen : setOverlayOpen
   const toggle = useRef<HTMLButtonElement>(null)
+  const opener = useRef<HTMLButtonElement>(null)
+  const assistantEnabled = useAssistantEnabled()
+  const [selected, setSelected] = useState('attachments')
+  const active = selected === 'ai' && !assistantEnabled ? 'attachments' : selected
+  const asking = sidebarOpen && active === 'ai'
+  const DetailsIcon = sidebarOpen ? PanelRightClose : PanelRightOpen
   const project = useProject(projectId)
   const tree = useProjectTree(projectId, { enabled: Boolean(project.data) })
   const { canEdit } = useProjectAccess(projectId)
@@ -117,10 +124,22 @@ export function WorkspaceLayout() {
         projectId={projectId}
         projectContext={<ProjectHeader project={project.data} />}
         notice={loadError}
+        workspaceAsk={assistantEnabled && (
+          <AssistantToggle open={asking} onToggle={event => {
+            opener.current = event.currentTarget
+            setSelected('ai')
+            setSidebarOpen(!asking)
+          }} />
+        )}
         detailsToggle={(
-          <Button ref={toggle} size="icon-sm" variant="ghost" aria-label={t('metaSidebar.title')} title={t('metaSidebar.title')}
-            aria-expanded={sidebarOpen} aria-controls={sidebarOpen ? "meta-sidebar" : undefined} onClick={() => setSidebarOpen(!sidebarOpen)}>
-            <PanelRight />
+          <Button ref={toggle} size="icon" variant="ghost" aria-label={t('metaSidebar.title')} title={t('metaSidebar.title')}
+            className="text-muted-foreground aria-expanded:bg-primary/10 aria-expanded:text-primary"
+            aria-expanded={sidebarOpen} aria-controls={sidebarOpen ? 'meta-sidebar' : undefined}
+            onClick={event => {
+              opener.current = event.currentTarget
+              setSidebarOpen(!sidebarOpen)
+            }}>
+            <DetailsIcon />
           </Button>
         )}
       >
@@ -153,10 +172,13 @@ export function WorkspaceLayout() {
             </div>
           )}
         </main>
-        <MetaSidebar projectId={projectId} open={sidebarOpen} overlay={!docked} onClose={() => {
-          setSidebarOpen(false)
-          requestAnimationFrame(() => toggle.current?.focus())
-        }} />
+        <MetaSidebar projectId={projectId} open={sidebarOpen} overlay={!docked}
+          assistantEnabled={assistantEnabled} active={active} onTabChange={setSelected}
+          onClose={() => {
+            setSidebarOpen(false)
+            requestAnimationFrame(() => (opener.current?.isConnected ? opener.current : toggle.current)?.focus())
+          }}
+        />
       </AppLayout>
       {firstItemButton && project.data && (
         <CreateItemDialog projectId={projectId} open

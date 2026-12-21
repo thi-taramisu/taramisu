@@ -27,6 +27,24 @@ test.describe('Workspace layout', () => {
     await expect(dialog).toHaveCount(0)
   })
 
+  test('keeps Ask and element details accessible across header sizes', async ({ page }) => {
+    await page.route('**/api/v1/assistant', route => route.fulfill({ json: { enabled: true } }))
+    await page.goto('/projects/headlamp')
+    const header = page.getByRole('banner')
+    const ask = header.getByRole('button', { name: 'Ask the assistant' })
+    const details = header.getByRole('button', { name: 'Element details' })
+    for (const width of [1440, 1280, 768, 640, 360]) {
+      await page.setViewportSize({ width, height: 800 })
+      await expect(ask).toBeInViewport({ ratio: 1 })
+      await expect(details).toBeInViewport({ ratio: 1 })
+      await expect(header.getByRole('button', { name: 'Search projects and elements' })).toBeInViewport({ ratio: 1 })
+    }
+    await ask.click()
+    await expect(page.getByRole('tab', { name: 'AI' })).toHaveAttribute('aria-selected', 'true')
+    await page.keyboard.press('Escape')
+    await expect(ask).toBeFocused()
+  })
+
   test('keeps the docked preference separate from the temporary overlay', async ({ page }) => {
     await page.setViewportSize({ width: 1400, height: 900 })
     await page.goto('/projects/headlamp')
