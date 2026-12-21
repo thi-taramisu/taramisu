@@ -126,7 +126,7 @@ describe('create damage scenario', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Create & open' }))
 
     expect(await screen.findByRole('heading', { name: 'Manipulated firmware, Damage scenario DS-2' })).toBeInTheDocument()
-    const unassigned = within(await within(tree()).findByRole('list', { name: 'Damage scenarios in Headlamp system' }))
+    const unassigned = within(await within(tree()).findByRole('list', { name: 'Damage scenarios in IT-1 Headlamp system' }))
     expect(unassigned.getByRole('link', { name: 'DS-2 Manipulated firmware' })).toHaveAttribute('aria-current', 'page')
     expect((await api.content.unassigned('headlamp', 'i-01'))[0]).toMatchObject({ code: 'DS-2' })
   })

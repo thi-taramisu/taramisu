@@ -352,9 +352,9 @@ use the owning element's route. Uploads send multipart data and show transfer pr
 PNG, JPEG, GIF, WebP or plain text. Viewers can download and cannot upload or delete.
 
 Project and item routes are available independently of #523, which provides the remaining element routes. The API currently
-returns the uploader ID without a display name. The test fixture retains session-local example files and uploads.
+returns only an uploader ID, so the uploader line is hidden unless a display name is available. The test fixture retains
+session-local example files and uploads.
 
 Files can also be dropped on a hierarchy row, the selected element page or the Attachments tab for a project or element (#501).
-The highlighted target names the destination. A shared upload queue shows each file's progress and error independently;
-PDF, PNG, JPEG, GIF, WebP and plain text up to 10 MiB are accepted. Viewers and archived projects cannot drop files.
-Internal tree dragging still creates or moves links; only external file drags enter the upload queue.
+The file picker and drop targets use the same file validation. The highlighted target names the destination, and the upload
+list shows each dropped file's progress and error independently. Internal tree dragging still creates or moves links.

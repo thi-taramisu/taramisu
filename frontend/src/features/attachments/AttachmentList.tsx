@@ -15,7 +15,7 @@ export function AttachmentList({ files, canEdit, busy, onDownload, onDelete }: {
         <div className="min-w-0 flex-1">
           <p className="wrap-anywhere text-sm font-medium">{file.name}</p>
           <p className="wrap-anywhere text-xs text-muted-foreground">{file.type} · {new Intl.NumberFormat(i18n.language, { style: 'unit', unit: file.size < 1024 ? 'byte' : 'kilobyte', maximumFractionDigits: 1 }).format(file.size < 1024 ? file.size : file.size / 1024)}</p>
-          <p className="mt-1 wrap-anywhere text-xs text-muted-foreground">{t('ui:attachments.uploadedBy', { name: file.uploadedBy })}</p>
+          {file.uploadedBy && <p className="mt-1 wrap-anywhere text-xs text-muted-foreground">{t('ui:attachments.uploadedBy', { name: file.uploadedBy })}</p>}
           <time dateTime={file.uploadedAt} className="text-xs text-muted-foreground">{new Intl.DateTimeFormat(i18n.language, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(file.uploadedAt))}</time>
         </div>
       </div>

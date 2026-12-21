@@ -19,16 +19,26 @@ import { ENTITY_TYPES, entityTitle, findNode, nodesBelow } from '../workspace/en
 import { AttachmentList } from './AttachmentList'
 
 export function AttachmentsTab({ projectId }: { projectId: string }) {
+  const route = useMatch('/projects/:projectId/:type/:entityId/*')?.params
+  const [all, setAll] = useState(false)
+  const ownerKey = route ? `${route.type}/${route.entityId}` : projectId
+  return <OwnerAttachments key={ownerKey} projectId={projectId} route={route} all={all} setAll={setAll} />
+}
+
+function OwnerAttachments({ projectId, route, all, setAll }: {
+  projectId: string
+  route?: { type?: string; entityId?: string }
+  all: boolean
+  setAll: (all: boolean) => void
+}) {
   const { t } = useTranslation()
   const id = useId()
   const { attachments } = useApi()
   const { user } = useAuth()
-  const route = useMatch('/projects/:projectId/:type/:entityId/*')?.params
   const tree = useProjectTree(projectId)
   const { canEdit } = useProjectAccess(projectId)
   const [progress, setProgress] = useState<number>()
   const [validation, setValidation] = useState<string>()
-  const [all, setAll] = useState(false)
   const [deleting, setDeleting] = useState<Attachment>()
   const upload = useUploadAttachment(projectId)
   const remove = useDeleteAttachment(projectId)
@@ -86,7 +96,7 @@ export function AttachmentsTab({ projectId }: { projectId: string }) {
   const branches = all ? (tree.data ?? []).map(branch).filter(Boolean) : []
   const projectFiles = files.data?.filter((file) => file.owner.type === 'projects') ?? []
   const status = upload.error instanceof ApiError ? upload.error.status : undefined
-  const uploadError = status === 413 ? 'tooLarge' : status === 415 ? 'invalidType' : status === 403 || status === 401 ? 'permissionError' : 'uploadError'
+  const uploadError = status === 413 ? 'tooLarge' : status === 415 ? 'invalidType' : status === 403 ? 'permissionError' : 'uploadError'
 
   return <AttachmentDropZone target={owner ? { ...owner, name: selected ? entityTitle(selected) : t('ui:attachments.projectFiles') } : undefined}><section aria-label={t('metaSidebar.attachments')} className="space-y-4">
     <fieldset className="flex flex-wrap gap-2"><legend className="sr-only">{t('ui:attachments.view')}</legend>

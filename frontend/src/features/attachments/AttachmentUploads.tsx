@@ -40,7 +40,7 @@ export function AttachmentUploads({ projectId, children }: { projectId: string; 
     },
     onError: (error, task) => {
       const status = error instanceof ApiError ? error.status : undefined
-      const message = status === 413 ? 'fileDrop.tooLarge' : status === 415 ? 'fileDrop.invalidType' : status === 401 || status === 403 ? 'attachments.permissionError' : 'attachments.uploadError'
+      const message = status === 413 ? 'fileDrop.tooLarge' : status === 415 ? 'fileDrop.invalidType' : status === 403 ? 'attachments.permissionError' : 'attachments.uploadError'
       update(task.id, { status: 'error', error: `ui:${message}` })
     },
   })
@@ -56,7 +56,7 @@ export function AttachmentUploads({ projectId, children }: { projectId: string; 
   }
   return <AttachmentUploadContext.Provider value={{ canEdit, enqueue }}>
     {children}
-    {tasks.length > 0 && <section aria-label={t('ui:fileDrop.uploads')} className="fixed right-3 bottom-3 z-50 max-h-[45dvh] w-80 max-w-[calc(100vw-1.5rem)] overflow-y-auto rounded-lg border bg-background p-3 shadow-lg">
+    {tasks.length > 0 && <section aria-label={t('ui:fileDrop.uploads')} className="fixed top-16 left-1/2 z-50 -translate-x-1/2 max-h-[45dvh] w-80 max-w-[calc(100vw-1.5rem)] overflow-y-auto rounded-lg border bg-background p-3 shadow-lg">
       <div className="mb-2 flex items-center justify-between gap-2"><h2 className="text-sm font-semibold">{t('ui:fileDrop.uploads')}</h2><Button size="icon-sm" variant="ghost" aria-label={t('ui:fileDrop.dismiss')} disabled={tasks.some((task) => task.status === 'queued' || task.status === 'uploading')} onClick={() => setTasks([])}><X aria-hidden="true" /></Button></div>
       <ul className="space-y-3">{tasks.map((task) => <li key={task.id} className="min-w-0 text-xs">
         <p className="wrap-anywhere font-medium">{task.file.name}</p>
