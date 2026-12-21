@@ -2,9 +2,9 @@ import { useTranslation } from 'react-i18next'
 import { useId, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Checkbox } from '@/components/ui/checkbox'
-import { Label } from '@/components/ui/label'
 import type { CiaProperty } from '../../api/models/asset'
 import { useCreateAsset, useItemAssets, useProjectTree } from '../../api/queries/items'
+import { ChoiceCard } from '../workspace/ChoiceCard'
 import { CreateElementDialog } from '../workspace/CreateElementDialog'
 import { entityPath, formatEntityId } from '../workspace/entities'
 import { ItemSelectField } from '../workspace/ItemSelectField'
@@ -84,23 +84,31 @@ export function CreateAssetDialog({ projectId, open, onOpenChange, returnFocusTo
         </p>
       )}
       <ItemSelectField projectId={projectId} value={itemId} locked={Boolean(lockedItemId)} onChange={setChosenItemId} error={itemError} />
-      <fieldset className="grid gap-2">
+      <fieldset aria-describedby={`${id}-properties-hint`} className="grid gap-2">
         <legend className="mb-2 text-sm font-medium">{t('ui:cybersecurityProperties')}</legend>
-        <div className="flex flex-wrap gap-x-6 gap-y-2">
-          {CIA_PROPERTIES.map(({ value, label }) => (
-            <div key={value} className="flex items-center gap-2">
-              <Checkbox
-                id={`${id}-${value}`}
-                checked={properties.includes(value)}
-                onCheckedChange={(checked) => setProperties((prev) => (checked === true ? [...prev, value] : prev.filter((p) => p !== value)))}
-              />
-              <Label htmlFor={`${id}-${value}`} className="font-normal">
-                {t(label)}
-              </Label>
-            </div>
+        <p id={`${id}-properties-hint`} className="text-xs text-muted-foreground">
+          {t('ui:assetPage.propertiesExplanation')}
+        </p>
+        <div className="grid gap-3 sm:grid-cols-3">
+          {CIA_PROPERTIES.map(({ value, label, hint }) => (
+            <ChoiceCard
+              key={value}
+              controlId={`${id}-${value}`}
+              badge={value}
+              title={t(label)}
+              hint={t(hint)}
+              hintId={`${id}-${value}-hint`}
+              control={
+                <Checkbox
+                  id={`${id}-${value}`}
+                  checked={properties.includes(value)}
+                  aria-describedby={`${id}-${value}-hint`}
+                  onCheckedChange={(checked) => setProperties((prev) => (checked === true ? [...prev, value] : prev.filter((p) => p !== value)))}
+                />
+              }
+            />
           ))}
         </div>
-        <p className="text-xs text-muted-foreground">{t('ui:assetPage.propertiesLinkHint')}</p>
       </fieldset>
     </CreateElementDialog>
   )

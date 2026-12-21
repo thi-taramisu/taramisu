@@ -70,6 +70,40 @@ describe('create asset', () => {
     expect(properties.getByRole('checkbox', { name: /Integrity/ })).not.toBeChecked()
   })
 
+  it('explains the properties and lets a keyboard user select a single one', async () => {
+    const { user, api } = renderApp(project)
+    const dialog = await openNewAssetDialog(user)
+
+    const group = within(dialog).getByRole('group', { name: 'Cybersecurity properties' })
+    expect(group).toHaveAccessibleDescription(/whose compromise could lead to a damage scenario.*later linked through them/)
+    const confidentiality = within(group).getByRole('checkbox', { name: 'Confidentiality' })
+    const integrity = within(group).getByRole('checkbox', { name: 'Integrity' })
+    const availability = within(group).getByRole('checkbox', { name: 'Availability' })
+    expect(confidentiality).toHaveAccessibleDescription('The asset is not disclosed to unauthorised persons, systems or processes.')
+    expect(integrity).toHaveAccessibleDescription('The asset stays accurate and complete.')
+    expect(availability).toHaveAccessibleDescription('Authorised persons and systems can access and use the asset on demand.')
+
+    // Each card is one stop in the tab order; Space ticks only the focused one.
+    await user.type(within(dialog).getByLabelText(/Name/), 'Diagnostic log')
+    for (let presses = 0; presses < 5 && document.activeElement !== confidentiality; presses++) await user.tab()
+    expect(confidentiality).toHaveFocus()
+    await user.tab()
+    expect(integrity).toHaveFocus()
+    await user.keyboard(' ')
+    await user.tab()
+    expect(availability).toHaveFocus()
+    expect(confidentiality).not.toBeChecked()
+    expect(availability).not.toBeChecked()
+
+    // A click on the card title ticks it as well.
+    await user.click(within(group).getByText('Availability'))
+    expect(availability).toBeChecked()
+    await user.click(within(dialog).getByRole('button', { name: 'Create & open' }))
+
+    await screen.findByRole('heading', { name: 'Diagnostic log, Asset AS-5' })
+    expect((await api.content.assets('headlamp', 'i-01')).at(-1)!.properties).toEqual(['I', 'A'])
+  })
+
   it('requires a name', async () => {
     const { user, api } = renderApp(project)
     const dialog = await openNewAssetDialog(user)
