@@ -355,7 +355,7 @@ describe('asset risks', () => {
     expect(await within(row).findByText('Medium')).toBeInTheDocument()
     expect(within(row).getByText('via AP-2')).toBeInTheDocument()
     expect(within(row).getByText('Risk 4')).toBeInTheDocument()
-    expect(screen.getByText('Highest risk 4')).toBeInTheDocument()
+    expect(screen.getByText('Highest assessed risk 4')).toBeInTheDocument()
   })
 
   it('shows the risk as loading, not as not rated, while the risks of the threat scenario are pending', async () => {

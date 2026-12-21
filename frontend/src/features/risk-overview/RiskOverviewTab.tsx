@@ -49,6 +49,7 @@ export function RiskOverviewTab() {
             openOnly={openOnly}
             onOpenOnly={setOpenSelected}
           />
+          <p className="text-sm text-muted-foreground">{t('ui:riskAssessment.basis')} {t('ui:riskAssessment.noResidual')}</p>
           <RiskList projectId={projectId} items={shown} />
         </>
       ) : (

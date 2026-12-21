@@ -22,7 +22,7 @@ export function RiskList({ projectId, items }: { projectId: string; items: ItemR
       <Table className="min-w-120 table-fixed">
         <TableHeader>
           <TableRow className="hover:bg-transparent">
-            <TableHead scope="col" className={cn(heading, 'w-20 pl-5')}>{t('ui:risk')}</TableHead>
+            <TableHead scope="col" className={cn(heading, 'w-28 pl-5')}>{t('ui:riskAssessment.assessed')}</TableHead>
             <TableHead scope="col" className={heading}>{t('entities.threat-scenarios')}</TableHead>
             <TableHead scope="col" className={cn(heading, 'w-28')}>{t('ui:category')}</TableHead>
             <TableHead scope="col" className={cn(heading, 'w-28')}>{t('navigation.tabs.treatment')}</TableHead>
@@ -81,9 +81,15 @@ function ThreatRow({ projectId, row }: { projectId: string; row: RatedThreat }) 
         </TableCell>
         <TableCell className="truncate">{row.categories.map((category) => t(categoryLabel(category) ?? '')).join(', ')}</TableCell>
         <TableCell className={row.treatment.open ? 'font-medium' : 'text-muted-foreground'}>
-          {row.treatment.open
-            ? t(row.treatment.options.length ? 'ui:riskSummary.partlyOpen' : 'ui:open')
-            : row.treatment.options.map((option) => t(`ui:treatmentOptions.${option}`)).join(', ')}
+          <Link
+            to={`${entityPath(projectId, 'threat-scenarios', row.threat.id)}/treatment`}
+            aria-label={t('ui:riskAssessment.treatmentFor', { name: entityTitle(row.threat) })}
+            className="underline underline-offset-2"
+          >
+            {row.treatment.open
+              ? t(row.treatment.options.length ? 'ui:riskSummary.partlyOpen' : 'ui:open')
+              : row.treatment.options.map((option) => t(`ui:treatmentOptions.${option}`)).join(', ')}
+          </Link>
         </TableCell>
         <TableCell><RowToggle open={open} name={entityTitle(row.threat)} /></TableCell>
       </TableRow>

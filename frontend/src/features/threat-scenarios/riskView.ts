@@ -36,6 +36,7 @@ export interface RiskRow {
   state: CategoryState
   impact: RatedImpact | null
   risk: number | null
+  riskValueId?: string
 }
 
 /** A row with a risk value: its impact is rated and the threat scenario has a feasibility. */
@@ -80,13 +81,15 @@ export function riskView(risks: ThreatScenarioRisks): RiskResult {
       const rating = impactRatings.find((r) => r.impact_category === category)
       const value = rating?.rating_value ?? null
       const impact = value && value !== 'OMITTED' ? value : null
+      const assessed = impact ? risks.riskValues.find((riskValue) => riskValue.impact_rating_id === rating?.id) : undefined
       return {
         key: `${damageScenario.id}:${category}`,
         damageScenario,
         category,
         state: impact ? 'RATED' : value === 'OMITTED' ? 'OMITTED' : 'NOT_RATED',
         impact,
-        risk: (impact && risks.riskValues.find((riskValue) => riskValue.impact_rating_id === rating?.id)?.risk_score) ?? null,
+        risk: assessed?.risk_score ?? null,
+        riskValueId: assessed?.id,
       }
     })
     return { damageScenario, targetedCauses, rows, max: maxOf(rows.map((row) => row.risk)) }

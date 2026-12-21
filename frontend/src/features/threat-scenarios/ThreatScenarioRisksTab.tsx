@@ -69,7 +69,7 @@ function RiskValues({ projectId, threatScenarioId, result }: { projectId: string
           <div className="grid gap-2 px-4 py-3">
             {/* The same dot as on the rows with this value, so the overview explains it. */}
             <dt className="flex items-center gap-1.5 text-[11px] font-medium tracking-wide text-muted-foreground uppercase">
-              {top && highest !== null && <HighestDot risk={top.risk} />}{t('ui:highestRisk')}</dt>
+              {top && highest !== null && <HighestDot risk={top.risk} />}{t('ui:riskAssessment.highest')}</dt>
             <dd className="flex flex-wrap items-center gap-2 text-sm">
               {top ? (
                 <>
@@ -84,6 +84,12 @@ function RiskValues({ projectId, threatScenarioId, result }: { projectId: string
             </dd>
           </div>
         </dl>
+        <div className="space-y-1 border-t px-4 py-3 text-sm text-muted-foreground">
+          <p>{t('ui:riskAssessment.basis')} {t('ui:riskAssessment.noResidual')}</p>
+          <Link className="inline-block text-foreground underline" to={`${entityPath(projectId, 'threat-scenarios', threatScenarioId)}/treatment`}>
+            {t('ui:riskAssessment.viewTreatment')}
+          </Link>
+        </div>
         <RiskNotes projectId={projectId} result={result} />
       </section>
       {result.groups.map((group) => (
@@ -147,7 +153,7 @@ function DamageScenarioRisks({ projectId, threatScenarioId, group, feasibility, 
         <caption className="sr-only">{t('ui:riskValuesPerImpactCategory')}</caption>
         <TableHeader>
           <TableRow className="hover:bg-transparent">
-            {['ui:category', 'ui:impactHeading', 'ui:feasibility', 'ui:risk'].map((label) => (
+            {['ui:category', 'ui:impactHeading', 'ui:feasibility', 'ui:riskAssessment.assessed'].map((label) => (
               <TableHead key={label} scope="col" className={cn('h-8 w-32 text-[11px] tracking-wide text-muted-foreground uppercase', label === 'ui:category' && 'pl-4')}>
                 {t(label)}
               </TableHead>
@@ -196,6 +202,15 @@ function DamageScenarioRisks({ projectId, threatScenarioId, group, feasibility, 
                       </span>
                     )}
                   </span>
+                  {row.riskValueId && (
+                    <Link
+                      to={`${entityPath(projectId, 'threat-scenarios', threatScenarioId)}/treatment?${new URLSearchParams({ risk: row.riskValueId })}`}
+                      aria-label={t('ui:riskAssessment.treatmentFor', { name: `${formatEntityId(row.damageScenario.code) || row.damageScenario.name} · ${category}` })}
+                      className="text-xs underline"
+                    >
+                      {t('navigation.tabs.treatment')}
+                    </Link>
+                  )}
                 </TableCell>
               </TableRow>
             )
@@ -212,6 +227,15 @@ function DamageScenarioRisks({ projectId, threatScenarioId, group, feasibility, 
                   <span className="flex items-center gap-2">
                     <span aria-hidden="true" className="size-2 shrink-0 rounded-full border border-dashed border-muted-foreground" />{t('ui:notRated')}<EditLink to={impactPath} label={t('ui:rateTheCategoryImpactOnTheImpactTabOfCode', { category, code: formatEntityId(row.damageScenario.code) })} />
                   </span>
+                  {row.riskValueId && (
+                    <Link
+                      to={`${entityPath(projectId, 'threat-scenarios', threatScenarioId)}/treatment?${new URLSearchParams({ risk: row.riskValueId })}`}
+                      aria-label={t('ui:riskAssessment.treatmentFor', { name: `${formatEntityId(row.damageScenario.code) || row.damageScenario.name} · ${category}` })}
+                      className="text-xs underline"
+                    >
+                      {t('navigation.tabs.treatment')}
+                    </Link>
+                  )}
                 </TableCell>
               </TableRow>
             )
@@ -331,6 +355,9 @@ function Blocked({ projectId, threatScenarioId, missing, risks }: BlockedProps) 
   return (
     <div className="max-w-3xl space-y-2 rounded-lg border border-dashed p-6 text-sm">
       <p className="font-medium">{t('ui:noRiskValuesYet')}</p>
+      <Link to={`${entityPath(projectId, 'threat-scenarios', threatScenarioId)}/treatment`} className="inline-block underline">
+        {t('ui:riskAssessment.viewTreatment')}
+      </Link>
       <ul aria-label={t('ui:missingForRiskValues')} className="grid gap-1">
         {missing.map((item) => (
           <li key={item}>{t(MISSING_MESSAGES[item])}</li>

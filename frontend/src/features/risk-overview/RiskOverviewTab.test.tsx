@@ -23,6 +23,8 @@ describe('risk overview', () => {
     expect(cells(/^TS-1 /)).toEqual(['4', 'TS-1 Spoofed headlamp command on the CAN bus', 'Safety', 'Reduce'])
     expect(cells(/^TS-4 /)).toEqual(['5', 'TS-4 Manipulated firmware update', 'Safety', 'Open'])
     expect(main().getByRole('link', { name: /^TS-4 / })).toHaveAttribute('href', '/projects/headlamp/threat-scenarios/ts-04/risks')
+    expect(main().getByRole('columnheader', { name: 'Assessed risk' })).toBeVisible()
+    expect(main().getByRole('link', { name: 'View treatment for TS-4 Manipulated firmware update' })).toHaveAttribute('href', '/projects/headlamp/threat-scenarios/ts-04/treatment')
   })
 
   it('counts the threat scenarios per field of the matrix and per risk value', async () => {
@@ -108,7 +110,7 @@ describe('risk overview', () => {
     await ready()
 
     const row = (name: RegExp) => within(main().getByRole('link', { name }).closest('tr')!)
-    const marked = main().getAllByRole('button', { name: 'Risk can still change' }).map((mark) => within(mark.closest('tr')!).getByRole('link').textContent?.split(' ')[0])
+    const marked = main().getAllByRole('button', { name: 'Risk can still change' }).map((mark) => within(mark.closest('tr')!).getByRole('link', { name: /^TS-/ }).textContent?.split(' ')[0])
     expect(marked).toEqual(['TS-11', 'TS-9', 'TS-10'])
 
     await user.hover(row(/^TS-9 /).getByRole('button', { name: 'Risk can still change' }))
