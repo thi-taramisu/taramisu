@@ -32,6 +32,7 @@
     "entityTabs": "{{type}} tabs",
     "expandElement": "Expand {{name}}",
     "collapseElement": "Collapse {{name}}",
+    "dragElement": "Drag {{name}}",
     "dropToDelete": "Delete",
     "tabs": {
       "definition": "Definition",
@@ -204,6 +205,7 @@
     "notifications": "Notifications",
     "projectCreated": "Project “{{name}}” created",
     "projectCreateFailed": "Could not create the project. Your entries are still here; please try again.",
+    "projectImageUploadFailed": "“{{name}}” was created, but its image could not be uploaded. You can add it in the project settings.",
     "projectSaved": "Project “{{name}}” saved",
     "projectArchived": "Project “{{name}}” archived",
     "projectRestored": "Project “{{name}}” restored",

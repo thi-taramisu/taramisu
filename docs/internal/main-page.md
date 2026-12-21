@@ -12,7 +12,7 @@ The Main Page provides the initial project overview and basic
 project management interactions for TARAmisu.
 
 The implementation is based on the Main Page wireframe
-and currently uses local mock data.
+and uses the project API of the backend.
 
 ## Implemented features
 
@@ -24,7 +24,7 @@ and currently uses local mock data.
 - Favorite management
 - Project deletion with confirmation
 - Project archiving and restoration
-- Navigation to the Headlamp example workspace
+- Navigation to the project workspaces
 
 ## Implementation structure
 
@@ -38,7 +38,7 @@ The relevant components are located in the frontend:
 | `src/features/projects/ProjectCard.tsx` | Project card display |
 | `src/features/projects/CreateProjectDialog.tsx` | Project creation |
 | `src/features/projects/DeleteProjectDialog.tsx` | Deletion confirmation |
-| `src/api/mocks/data/projects.ts` | Temporary project data (mock) |
+| `src/api/projects.ts` | Project data from the backend |
 | `src/components/ui/dropdown-menu.tsx` | Project action menu |
 
 The implementation uses React, TypeScript, Tailwind CSS,
@@ -46,15 +46,13 @@ and shadcn/ui components.
 
 ## State management
 
-Project data comes from the mock project API (`src/api/mocks/mockProjectApi.ts`)
+Project data comes from the backend (`src/api/projects.ts`)
 through the hooks in `src/api/queries/projects.ts`. The project list and the
 project settings share it, so archiving or deleting in one place shows up in
 the other.
 
-Creating, deleting, favoriting, archiving, and restoring projects changes the
-in-memory mock. Changes last until reload.
-
-Every project, including the Headlamp example, can be archived and deleted.
+Creating, deleting, favoriting, archiving, and restoring projects is saved in
+the backend. Owners can archive and delete their projects.
 
 An archived project is read-only until an owner restores it. Its workspace
 and general settings show a banner and the forms disabled; the workspace
@@ -67,12 +65,10 @@ The workspace and settings of a deleted project show "Page not found".
 
 The project overview is available at `/projects`.
 
-The Headlamp example provides navigation to the existing workspace.
+Each project links to its workspace at `/projects/:projectId`.
 
 The Projects and Archive views are managed within the Main Page.
 The Archive view currently has no dedicated URL.
-
-Other mock projects do not provide functional workspace navigation.
 
 ## Accessibility
 

@@ -6,7 +6,7 @@ import { AuthContext, defaultAuthContext, type AuthContextValue } from '@/auth/u
 import { deferred } from '@/test/deferred'
 import { SessionData } from '../SessionData'
 import { ApiError } from '../errors'
-import { createMockProjectApi } from '../mocks/mockProjectApi'
+import { createMockProjectApi } from '@/test/mocks/mockProjectApi'
 import { useProject, useProjects, useSetFavorite, useUpdateProject } from './projects'
 
 const signedIn: AuthContextValue = {

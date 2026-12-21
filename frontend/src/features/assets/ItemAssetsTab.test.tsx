@@ -1,7 +1,8 @@
 import { act, screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
-import { createMockItemApi } from '../../api/mocks/mockItemApi'
+import { createMockItemApi } from '@/test/mocks/mockItemApi'
 import { deferred } from '../../test/deferred'
+import { openTree } from '../../test/openTree'
 import { renderApp } from '../../test/renderApp'
 
 const renderAssets = (api = createMockItemApi()) => renderApp('/projects/headlamp/items/i-01/assets', api)
@@ -44,6 +45,7 @@ describe('ItemAssetsTab', () => {
     expect(within(row).getByText('AS-5')).toBeInTheDocument()
     expect(within(row).getByLabelText('Properties I')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Assets 5' })).toBeInTheDocument()
+    await openTree()
     expect(within(screen.getByRole('navigation', { name: 'Project elements' })).getByRole('link', { name: 'AS-5 LED driver config' })).toBeInTheDocument()
     expect(await api.content.assets('headlamp', 'i-01')).toHaveLength(5)
   })

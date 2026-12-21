@@ -32,6 +32,7 @@
     "entityTabs": "Registerkarten: {{type}}",
     "expandElement": "{{name}} ausklappen",
     "collapseElement": "{{name}} einklappen",
+    "dragElement": "{{name}} ziehen",
     "dropToDelete": "Löschen",
     "tabs": {
       "definition": "Definition",
@@ -204,6 +205,7 @@
     "notifications": "Benachrichtigungen",
     "projectCreated": "Projekt „{{name}}“ erstellt",
     "projectCreateFailed": "Das Projekt konnte nicht erstellt werden. Deine Eingaben bleiben erhalten; bitte versuche es erneut.",
+    "projectImageUploadFailed": "„{{name}}“ wurde erstellt, das Bild konnte aber nicht hochgeladen werden. Du kannst es in den Projekteinstellungen hinzufügen.",
     "projectSaved": "Projekt „{{name}}“ gespeichert",
     "projectArchived": "Projekt „{{name}}“ archiviert",
     "projectRestored": "Projekt „{{name}}“ wiederhergestellt",

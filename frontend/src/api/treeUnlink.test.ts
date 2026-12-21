@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { createMockItemApi } from './mocks/mockItemApi'
+import { createMockItemApi } from '@/test/mocks/mockItemApi'
 import { unlinkInTree } from './treeUnlink'
 
 const project = 'headlamp'

@@ -36,7 +36,7 @@ test('creates, edits and deletes a threat scenario of a project from the backend
   await page.getByLabel(/Name/).fill('Forged brake pressure signal')
   await page.getByLabel('Cause of compromise').fill('Spoofing of CAN messages')
   await page.getByLabel('Elicitation').selectOption('STRIDE')
-  await page.getByRole('button', { name: 'Save' }).click()
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
   await expect(page.getByText(/^Threat scenario .+ saved$/)).toBeVisible()
 
   // The values come back from the (stubbed) backend after a reload.
@@ -58,7 +58,7 @@ test('creates, edits and deletes a threat scenario of a project from the backend
   }, [itemId, scenarioId])
   expect(changedElsewhere).toBe(200)
   await page.getByLabel('Technical notes').fill('Needs access to the CAN bus')
-  await page.getByRole('button', { name: 'Save' }).click()
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
   await expect(page.getByRole('alert')).toHaveText(/This record has changed/)
 
   await page.reload()

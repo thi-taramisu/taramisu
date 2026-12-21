@@ -151,7 +151,7 @@ export function CreateLinkedElementDialog<T extends CreatedEntity>({
       }}
     >
       <ItemSelectField
-        items={items}
+        projectId={projectId}
         value={itemId}
         locked={Boolean(lockedItemId)}
         onChange={(next) => {
@@ -164,6 +164,9 @@ export function CreateLinkedElementDialog<T extends CreatedEntity>({
         elementLabel={link.label}
         linked={linked.map((element) => ({ element }))}
         candidates={candidates?.filter((candidate) => !linkIds.includes(candidate.id)) ?? []}
+        disabled={!itemId}
+        loading={itemId && itemScenarios.isPending ? texts.linksLoading : undefined}
+        loadError={itemScenarios.isError ? texts.linksLoadError : undefined}
         onAdd={(element) => changeLinks([...linkIds, element.id])}
         onRemove={(element) => changeLinks(linkIds.filter((id) => id !== element.id))}
         error={linkError ?? loadError}
