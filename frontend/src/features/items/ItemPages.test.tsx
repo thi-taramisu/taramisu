@@ -109,8 +109,10 @@ describe('create item', () => {
     const phase = within(dialog).getByLabelText('Lifecycle phase')
     expect(phase).toHaveAccessibleDescription(/being defined/)
 
-    // The scope types are one stop in the tab order and chosen with the arrow keys; the phase follows.
+    // The example comes first, then the scope types are one stop in the tab order and chosen with the arrow keys; the phase follows.
     await user.click(within(dialog).getByLabelText(/Name/))
+    await user.tab()
+    expect(within(dialog).getByRole('button', { name: 'Example of item and component' })).toHaveFocus()
     await user.tab()
     expect(item).toHaveFocus()
     // Held like a real key press: the radio group selects the item that gets the focus while an arrow key is down.
@@ -128,6 +130,18 @@ describe('create item', () => {
     expect(within(dialog).getByLabelText('Lifecycle phase')).toHaveValue('Concept')
     expect(within(dialog).getByLabelText('Lifecycle phase')).toHaveAccessibleDescription(/being defined/)
     expect(within(dialog).getByRole('radio', { name: 'Item WP-09-01' })).toBeChecked()
+  })
+
+  it('shows an example of item and component next to the scope type and closes it without the dialog', async () => {
+    const { user } = renderApp(project)
+    const dialog = await openNewItemDialog(user)
+
+    await user.click(within(dialog).getByRole('button', { name: 'Example of item and component' }))
+    expect(await screen.findByText('The headlamp system with its control unit, switch and lamps is assessed as a whole.')).toBeVisible()
+    expect(screen.getByText('Only the headlamp control unit is assessed on its own.')).toBeVisible()
+    await user.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByText(/^The headlamp system/)).not.toBeInTheDocument())
+    expect(screen.getByRole('dialog', { name: 'New item' })).toBeInTheDocument()
   })
 
   it('keeps the dialog open with "Create & add another"', async () => {
