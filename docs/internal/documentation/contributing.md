@@ -80,8 +80,7 @@ Each item names the general rule it changes. **Instead** replaces that rule for 
   damage scenario and impact rating, distinguish them in one sentence at their first use on a page and link to the
   glossary. This is the only allowed restatement of a fact.
 - **Negative scoping** ([general][general-write]). Instead of "unless readers demonstrably confuse the two", only two
-  exceptions: the term distinction above, and what Taramisu does not do where readers would otherwise rely on it, such
-  as demonstrating ISO/SAE 21434 conformity.
+  exceptions: the term distinction above, and what Taramisu does not do where readers would otherwise rely on it.
 - **Link and stop** ([general][general-write]). Instead: give at most one sentence per link on why to follow it, for
   example "To decide which risks need treatment, see Risk and treatment." Do not summarise the linked page.
 - **Changelogs** ([general][general-write]). Instead: only the release notes contain change history. Add entries, but
