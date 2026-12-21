@@ -120,6 +120,20 @@ func TestAccountSyncPostgres(t *testing.T) {
 		t.Fatalf("sync with a foreign list: %v, want ErrNoKnownAccounts", err)
 	}
 
+	call := func(subject, method, path, body string) *httptest.ResponseRecorder {
+		t.Helper()
+		req := httptest.NewRequest(method, path, strings.NewReader(body))
+		req.Header.Set("Authorization", "Bearer "+fixture.Token(t, map[string]any{"sub": subject}))
+		req.Header.Set("Content-Type", "application/json")
+		rr := httptest.NewRecorder()
+		handler.ServeHTTP(rr, req)
+		return rr
+	}
+	// bob uses Taramisu before his account is deleted.
+	if rr := call("sync-bob", http.MethodGet, "/api/v1/projects", ""); rr.Code != http.StatusOK {
+		t.Fatalf("bob lists projects = %d %s", rr.Code, rr.Body.String())
+	}
+
 	// bob is deleted in Authentik; carol is only deactivated, so Authentik still lists her. The first
 	// run only notes bob as missing.
 	if got := sync(listed("sync-alice", "sync-carol"), early); len(got.Deleted) != 0 || got.Marked != 1 {
@@ -156,12 +170,21 @@ func TestAccountSyncPostgres(t *testing.T) {
 		t.Fatalf("members = %d %s, want carol and not bob", rr.Code, rr.Body.String())
 	}
 
+	// If bob's account still existed after all, for example after a gap in two lists, he can sign in
+	// again and write as a new user, also right after his old user was deleted.
+	if rr := call("sync-bob", http.MethodPost, "/api/v1/projects", `{"name":"Bob again"}`); rr.Code != http.StatusCreated {
+		t.Fatalf("bob creates a project after his user was deleted = %d %s", rr.Code, rr.Body.String())
+	}
+	if n := count(`SELECT count(*) FROM iam_user WHERE external_iam_sub = 'sync-bob' AND id <> $1`, bob); n != 1 {
+		t.Fatalf("bob's new users: %d, want 1", n)
+	}
+
 	// A gap in one list only marks carol; she is listed again before the next run and stays.
-	sync(listed("sync-alice"), early)
-	if got := sync(listed("sync-alice", "sync-carol"), later); len(got.Deleted) != 0 || got.Cleared != 1 {
+	sync(listed("sync-alice", "sync-bob"), early)
+	if got := sync(listed("sync-alice", "sync-bob", "sync-carol"), later); len(got.Deleted) != 0 || got.Cleared != 1 {
 		t.Fatalf("run after the gap = %+v, want carol's mark cleared and nobody deleted", got)
 	}
-	sync(listed("sync-alice", "sync-carol"), later)
+	sync(listed("sync-alice", "sync-bob", "sync-carol"), later)
 	if !exists(carol) {
 		t.Fatal("carol was deleted after a gap in a single list")
 	}
