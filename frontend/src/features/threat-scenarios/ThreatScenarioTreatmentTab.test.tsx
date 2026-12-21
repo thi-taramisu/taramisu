@@ -244,6 +244,32 @@ describe('treatment in the example project', () => {
     expect(decisions.map((decision) => decision.risk_value_id).toSorted()).toEqual(riskValues.map(({ id }) => id).toSorted())
   })
 
+  it('updates the decision whose response got lost when the rationale is edited before trying again', async () => {
+    const api = await undecidedApi()
+    const create = api.threatScenarios.createTreatmentDecision
+    const { riskValues } = await api.threatScenarios.risks('headlamp', 'ts-01')
+    let calls = 0
+    api.threatScenarios.createTreatmentDecision = async (...args) => {
+      const decision = await create(...args)
+      if (++calls === 1) throw new Error('connection lost')
+      return decision
+    }
+    const { user } = renderApp(`${page}/treatment`, api)
+    await user.click(await screen.findByRole('button', { name: /^Decide all/ }))
+    const dialog = await dialogNamed('Decide risk treatment')
+    await user.click(dialog.getByRole('radio', { name: 'Reduce' }))
+    await user.type(dialog.getByRole('textbox'), 'Limit the exposure')
+    await user.click(dialog.getByRole('button', { name: /^Save/ }))
+    expect(await dialog.findByRole('alert')).toHaveTextContent('could not be saved')
+    await user.type(dialog.getByRole('textbox'), ' further')
+    await user.click(dialog.getByRole('button', { name: /^Save/ }))
+
+    expect(await screen.findByText('All risks decided')).toBeInTheDocument()
+    const decisions = await api.threatScenarios.treatmentDecisions('headlamp', 'ts-01')
+    expect(decisions.map((decision) => decision.risk_value_id).toSorted()).toEqual(riskValues.map(({ id }) => id).toSorted())
+    expect(decisions.every((decision) => decision.treatment_option === 'REDUCING' && decision.decision_rationale === 'Limit the exposure further')).toBe(true)
+  })
+
   it('assigns a decision without a risk to one', async () => {
     const api = await undecidedApi()
     await api.threatScenarios.createTreatmentDecision('headlamp', 'ts-01', { treatment_option: 'REDUCING', decision_rationale: 'For all of it' })

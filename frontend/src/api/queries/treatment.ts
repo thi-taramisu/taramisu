@@ -21,6 +21,11 @@ function useRefresh(projectId: string, threatScenarioId: string) {
   }
 }
 
+function isSame(stored: TreatmentDecision, body: TreatmentDecisionBody) {
+  return (stored.decision_rationale ?? null) === (body.decision_rationale ?? null)
+    && Boolean(stored.is_cybersecurity_claim) === Boolean(body.is_cybersecurity_claim)
+}
+
 interface RisksToDecide extends Omit<TreatmentDecisionBody, 'risk_value_id'> {
   riskValueIds: string[]
   /** Set after a failed attempt: its last decision may be stored although the response got lost. */
@@ -35,11 +40,12 @@ export function useDecideRisks(projectId: string, threatScenarioId: string) {
     mutationFn: async ({ riskValueIds, isRetry, onDecided, ...body }: RisksToDecide) => {
       const stored = isRetry ? await api.threatScenarios.treatmentDecisions(projectId, threatScenarioId) : []
       for (const riskValueId of riskValueIds) {
-        const isStored = stored.some((decision) =>
-          decision.risk_value_id === riskValueId
-          && decision.treatment_option === body.treatment_option
-          && (decision.decision_rationale ?? null) === (body.decision_rationale ?? null))
-        if (!isStored) await api.threatScenarios.createTreatmentDecision(projectId, threatScenarioId, { ...body, risk_value_id: riskValueId })
+        const decision = { ...body, risk_value_id: riskValueId }
+        // The dialog offers no option twice for a risk, so a stored one with this option comes from the attempt whose response got lost.
+        const lost = stored.find((other) => other.risk_value_id === riskValueId && other.treatment_option === body.treatment_option)
+        if (!lost) await api.threatScenarios.createTreatmentDecision(projectId, threatScenarioId, decision)
+        // The rationale may have been edited before trying again: the stored decision takes it instead of a second one.
+        else if (!isSame(lost, decision)) await api.threatScenarios.updateTreatmentDecision(projectId, lost, decision)
         onDecided(riskValueId)
       }
     },
