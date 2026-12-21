@@ -16,7 +16,7 @@ export function GraphCanvas({ nodes: initialNodes, edges, onMove, onClearSelecti
 }) {
   const { t } = useTranslation()
   const [nodes, setNodes, onNodesChange] = useNodesState(initialNodes)
-  // Changes from navigation, display mode, or mock data update labels and saved positions.
+  // Changes from navigation, display mode, or relation data update labels and saved positions.
   // Pointer movement only uses onNodesChange and does not rebuild the parent graph.
   useEffect(() => setNodes(initialNodes), [initialNodes, setNodes])
 

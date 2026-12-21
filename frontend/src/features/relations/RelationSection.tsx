@@ -136,7 +136,7 @@ export function RelationSection({ projectId, type, direction, title, pluralLabel
       {rows.length === 0 ? (
         <p className="px-4 py-3 text-sm text-muted-foreground">{emptyText ?? t('ui:noLinkedElements', { elements: pluralLabel })}</p>
       ) : (
-        <ul className="divide-y">
+        <ul className="striped-rows divide-y">
           {rows.map((row) => (
             <li key={row.id} className="px-4 py-2">
               <div className="flex items-center gap-3">

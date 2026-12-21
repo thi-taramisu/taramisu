@@ -3,9 +3,6 @@ import { useQueryClient } from '@tanstack/react-query'
 import { createApiClient, type ApiClient } from './client'
 import { createItemApi } from './items'
 import { createSearchApi } from './search'
-import { createMockItemApi } from './mocks/mockItemApi'
-import { createExampleProjectApi } from './mocks/mockProjectApi'
-import { createMockProjectExtras } from './mocks/mockProjectExtras'
 import { createProjectApi } from './projects'
 import type { AssetService } from './services/assets'
 import type { AttackPathService } from './services/attackPaths'
@@ -17,8 +14,7 @@ import type { ThreatScenarioService } from './services/threatScenarios'
 import { useAuth } from '@/auth/useAuth'
 
 /**
- * App services for projects, items, assets, damage scenarios and attack paths. The example
- * project stays mocked. Tests pass mocks through `api`.
+ * App services for the backend. Tests can pass fixture services through `api`.
  */
 export interface Api {
   client: ApiClient
@@ -34,7 +30,6 @@ export interface Api {
 
 const ApiContext = createContext<Api | null>(null)
 
-
 export function ApiProvider({
   api,
   children,
@@ -42,15 +37,8 @@ export function ApiProvider({
   api?: Partial<Api>
   children: ReactNode
 }) {
-  const { getAccessToken, recoverSession, status } = useAuth()
+  const { getAccessToken, recoverSession } = useAuth()
   const queryClient = useQueryClient()
-  // Created once, so the mocked parts of the projects survive a new client.
-  const defaultMocks = useMemo(() => createMockItemApi(createExampleProjectApi()), [])
-  const projectMocks = useMemo(
-    () => ({ extras: createMockProjectExtras(), example: defaultMocks.projects }),
-    [defaultMocks],
-  )
-
   const client = useMemo(
     () =>
       api?.client ??
@@ -67,16 +55,9 @@ export function ApiProvider({
       }),
     [api?.client, getAccessToken, queryClient, recoverSession],
   )
-  const defaultProjects = useMemo(() => createProjectApi(client, projectMocks), [client, projectMocks])
-  const defaultItems = useMemo(() => createItemApi(client, defaultMocks, queryClient), [client, defaultMocks, queryClient])
-
-  const projects = api?.projects ?? defaultProjects
-  const search = useMemo(
-    () => api?.search ?? (status === 'authenticated'
-      ? createSearchApi(client)
-      : defaultMocks.searchWith(api?.projects ?? projectMocks.example)),
-    [api?.projects, api?.search, client, defaultMocks, projectMocks, status],
-  )
+  const projects = useMemo(() => api?.projects ?? createProjectApi(client), [api?.projects, client])
+  const defaultItems = useMemo(() => createItemApi(client, queryClient), [client, queryClient])
+  const search = useMemo(() => api?.search ?? createSearchApi(client), [api?.search, client])
 
   const value = useMemo<Api>(
     () => ({

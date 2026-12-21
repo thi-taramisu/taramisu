@@ -1,6 +1,6 @@
+import { ENTITY_ICONS } from '@/lib/entityIcons'
 import { cn } from '@/lib/utils'
 import type { EntityType } from '../../api/models/tree'
-import { ENTITY_ICONS } from './entityIcons'
 
 /** Icon of an element type in a box, as in the "+ New" menu and its dialogs. */
 export function EntityIconTile({ type, className }: { type: EntityType; className?: string }) {

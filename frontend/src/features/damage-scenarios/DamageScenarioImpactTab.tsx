@@ -7,11 +7,14 @@ import { ChevronDown, Eraser, MessageSquareText } from 'lucide-react'
 import { useParams } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
+import { RequiredMark } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { cn } from '@/lib/utils'
 import type { ImpactCategory, ImpactRating, ImpactRatingValue } from '../../api/models/damageScenario'
 import { useImpactRatings, useUpdateImpactRatings } from '../../api/queries/items'
 import { useProjectAccess } from '../../api/queries/projects'
+import { entityPath } from '../workspace/entities'
+import { WorkspaceFormActions } from '../workspace/WorkspaceFormActions'
 import { IMPACT_CATEGORIES, IMPACT_CLASSES, IMPACT_SCALE } from './impactScale'
 
 interface RatingOption {
@@ -84,12 +87,13 @@ export function DamageScenarioImpactTab() {
 
 function ImpactForm({ projectId, damageScenarioId, ratings }: { projectId: string; damageScenarioId: string; ratings: ImpactRating[] }) {
   const { t } = useTranslation()
+  const id = useId()
   const [values, setValues] = useState(() => toValues(ratings))
   // Last saved state; kept here so a failed refetch cannot make the form dirty again.
   const [saved, setSaved] = useState(values)
   const [errors, setErrors] = useState<FormErrors>({})
   const update = useUpdateImpactRatings(projectId, damageScenarioId)
-  const { canEdit } = useProjectAccess(projectId)
+  const { canEdit, archived } = useProjectAccess(projectId)
   const [recovered, setRecovered] = useState<{ ratings: ImpactRating[]; error: Error }>()
   if (update.isError && !(isVersionConflict(update.error))
     && (recovered?.ratings !== ratings || recovered.error !== update.error)) {
@@ -105,6 +109,7 @@ function ImpactForm({ projectId, damageScenarioId, ratings }: { projectId: strin
   const dirty = IMPACT_CATEGORIES.some(({ value }) =>
     (Object.keys(values[value]) as (keyof CategoryValues)[]).some((key) => values[value][key] !== saved[value][key]),
   )
+  const rated = Object.values(saved).some(({ rating }) => rating && rating !== 'OMITTED')
 
   function change(category: ImpactCategory, patch: Partial<CategoryValues>) {
     setValues((prev) => ({ ...prev, [category]: { ...prev[category], ...patch } }))
@@ -116,6 +121,7 @@ function ImpactForm({ projectId, damageScenarioId, ratings }: { projectId: strin
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (!canEdit || !dirty || update.isPending) return
     const nextErrors = omissionErrors(values)
     setErrors(nextErrors)
     if (Object.keys(nextErrors).length) return
@@ -144,8 +150,8 @@ function ImpactForm({ projectId, damageScenarioId, ratings }: { projectId: strin
 
   // Container, so the rows lay out by the width of the form, not of the window.
   return (
-    <form onSubmit={handleSubmit} noValidate className="@container grid max-w-3xl gap-4">
-      <div className="divide-y justify-self-start rounded-lg border px-4">
+    <form id={id} onSubmit={handleSubmit} noValidate className="@container grid max-w-3xl gap-4">
+      <div className="striped-rows divide-y overflow-hidden rounded-lg border">
         {IMPACT_CATEGORIES.map((category) => (
           <ImpactCategoryRow
             key={category.value}
@@ -157,14 +163,20 @@ function ImpactForm({ projectId, damageScenarioId, ratings }: { projectId: strin
           />
         ))}
       </div>
-      {canEdit && (
-        <div className="flex items-center gap-3">
-          <Button type="submit" disabled={!dirty || update.isPending}>{t('ui:save')}</Button>
-          {update.isError && (
-            <p role="alert" className="text-sm text-destructive">{t(isVersionConflict(update.error) ? 'ui:concurrentChange' : 'ui:partialRatingsError')}</p>
-          )}
-        </div>
-      )}
+      <WorkspaceFormActions
+        formId={id}
+        access={{ canEdit, archived }}
+        dirty={dirty}
+        saving={update.isPending}
+        persisted={Object.values(saved).some(({ rating }) => rating)}
+        next={{
+          path: `${entityPath(projectId, 'damage-scenarios', damageScenarioId)}/relations`,
+          label: t('navigation.tabs.relations'),
+          disabledReason: rated ? undefined : t('ui:rateImpactToContinue'),
+        }}
+        hint={rated ? t('ui:damageThreatNextHint') : undefined}
+        saveError={update.isError ? t(isVersionConflict(update.error) ? 'ui:concurrentChange' : 'ui:partialRatingsError') : undefined}
+      />
     </form>
   )
 }
@@ -184,7 +196,7 @@ function RatingSegment({ name, option, checked, disabled, onSelect, className }:
   return (
     <label
       className={cn(
-        'relative flex h-8 min-w-0 cursor-pointer items-center justify-center border text-sm transition-colors has-[:disabled]:cursor-default',
+        'relative flex min-h-8 min-w-0 cursor-pointer items-center justify-center border py-1 text-center text-sm transition-colors has-[:disabled]:cursor-default',
         'has-[:focus-visible]:z-20 has-[:focus-visible]:ring-3 has-[:focus-visible]:ring-ring/50',
         checked
           ? `z-10 font-medium ${IMPACT_CLASSES[option.value]}`
@@ -194,7 +206,7 @@ function RatingSegment({ name, option, checked, disabled, onSelect, className }:
     >
       {/* Disabled ratings keep their colours, so a read-only project still shows them clearly. */}
       <input type="radio" name={name} value={option.value} checked={checked} disabled={disabled} onChange={onSelect} className="sr-only" />
-      <span className="truncate px-1">{t(option.label)}</span>
+      <span className="px-1 text-xs leading-tight wrap-anywhere @md:text-sm">{t(option.label)}</span>
     </label>
   )
 }
@@ -230,7 +242,7 @@ function ImpactCategoryRow({ category, values, error, readOnly, onChange }: Impa
   }
 
   return (
-    <div className="grid items-center gap-x-4 gap-y-1 py-3 @xl:grid-cols-[7rem_1fr]">
+    <div className="grid items-center gap-x-4 gap-y-1 px-4 py-3 @xl:grid-cols-[7rem_1fr]">
       <span id={`${id}-label`} className="text-sm font-medium">
         {t(category.label)}
       </span>
@@ -279,6 +291,7 @@ function ImpactCategoryRow({ category, values, error, readOnly, onChange }: Impa
             <Button type="button" variant="ghost" size="sm" className="relative -ml-1.5">
               <MessageSquareText aria-hidden="true" data-icon="inline-start" />
               <span className="sr-only">{t(category.label)}</span> {t('ui:rationale')}
+              {rating === 'OMITTED' && <RequiredMark />}
               <ChevronDown aria-hidden="true" data-icon="inline-end" className={cn('transition-transform', expanded && 'rotate-180')} />
             </Button>
           </CollapsibleTrigger>
@@ -288,6 +301,7 @@ function ImpactCategoryRow({ category, values, error, readOnly, onChange }: Impa
           <Textarea
             aria-label={t('ui:categoryRationale', { category: t(category.label) })}
             value={rationale}
+            aria-required={rating === 'OMITTED' || undefined}
             disabled={readOnly}
             onChange={(event) => onChange({ rationale: event.target.value })}
             aria-invalid={Boolean(error)}
