@@ -1,3 +1,4 @@
+import { setupDockedWorkspace } from '@/test/dockedWorkspace'
 import { act, screen, within } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
 import { setupServer } from 'msw/node'
@@ -8,6 +9,7 @@ import { renderApp } from '@/test/renderApp'
 const assistantUrl = 'http://api.test/api/v1/assistant'
 const server = setupServer(http.get(assistantUrl, () => HttpResponse.json({ enabled: true })))
 
+setupDockedWorkspace()
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
 afterEach(() => {
   server.resetHandlers()
@@ -51,7 +53,7 @@ it.each([
 ])('translates project suggestions and the %i error while keeping the failed question', async (status, de, en) => {
   server.use(http.post(assistantUrl, () => HttpResponse.json({ status, detail: 'from server' }, { status })))
   const { user } = renderApp('/projects/headlamp')
-  await user.click(await screen.findByRole('button', { name: 'Ask the assistant' }))
+  await user.click(await screen.findByRole('tab', { name: 'AI' }))
   await act(() => i18n.changeLanguage('de'))
   await user.click(screen.getByRole('button', { name: 'Worum geht es in diesem Projekt?' }))
   expect(await screen.findByRole('alert')).toHaveTextContent(de)
