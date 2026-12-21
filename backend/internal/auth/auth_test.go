@@ -200,10 +200,15 @@ func TestStatelessJWTAuthenticationAndSubjectCache(t *testing.T) {
 		t.Fatalf("expected 1 database upsert call, got %d", f.users.callCount())
 	}
 
-	// Second request with valid JWT resolves UserID from the per-replica TTL cache without hitting the database again.
+	// The account sync deleted the user, and the next sign-in created a new one. The next request
+	// resolves the subject again and carries the new ID, not the deleted one.
+	const recreatedID = "018f5031-7016-750a-a08b-20c2a25b1820"
+	f.users.mu.Lock()
+	f.users.bySub = map[string]string{aliceSub: recreatedID}
+	f.users.mu.Unlock()
 	w = f.requestWithAuth("bearer " + token)
-	if w.Code != http.StatusOK || f.users.callCount() != 1 {
-		t.Fatalf("expected cached user resolution (calls=1), got status=%d calls=%d", w.Code, f.users.callCount())
+	if err := json.Unmarshal(w.Body.Bytes(), &user); err != nil || w.Code != http.StatusOK || user.ID != recreatedID {
+		t.Fatalf("after the user was recreated: status=%d user=%+v err=%v, want ID %s", w.Code, user, err, recreatedID)
 	}
 }
 
