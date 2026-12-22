@@ -38,7 +38,11 @@ CREATE TABLE iam_user (
 
 CREATE TABLE iam_group (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-    external_iam_group_id text NOT NULL UNIQUE
+    external_iam_group_id text NOT NULL UNIQUE,
+    -- When the account sync first found the group missing in Authentik. The sync deletes the group,
+    -- with its role assignments, once it is still missing in a later run
+    -- (docs/internal/architecture/iam/project-roles.md#deleted-accounts).
+    missing_since timestamptz
 );
 
 CREATE TABLE project_title_image (

@@ -261,6 +261,26 @@ func (d *DirectoryResolver) ResolveGroup(ctx context.Context, groupID string) (G
 	return meta, nil
 }
 
+// ListGroupIDs returns the IDs of every Authentik group, assignable or not, for the account sync
+// (docs/internal/architecture/iam/project-roles.md#deleted-accounts). Like ListUserSubjects, it
+// reads the full list, refreshes the cached display metadata with it, and fails instead of
+// returning a partial list.
+func (d *DirectoryResolver) ListGroupIDs(ctx context.Context) ([]string, error) {
+	groups, err := listAll[authentikGroup](ctx, d, "/api/v3/core/groups/", url.Values{"include_users": {"false"}})
+	if err != nil {
+		return nil, err
+	}
+	ids := make([]string, 0, len(groups))
+	for _, group := range groups {
+		if group.PK == "" {
+			continue
+		}
+		d.groups.set(group.PK, group.metadata())
+		ids = append(ids, group.PK)
+	}
+	return ids, nil
+}
+
 // ListAssignableGroups returns all Authentik groups with the taramisu_assignable attribute set to true.
 func (d *DirectoryResolver) ListAssignableGroups(ctx context.Context) ([]GroupMetadata, error) {
 	filter := url.Values{"attributes": {`{"` + AssignableGroupAttribute + `": true}`}}
