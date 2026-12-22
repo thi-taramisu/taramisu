@@ -105,6 +105,7 @@ attack paths (`threat-damage-links`, `threat-attack-path-links`) and the Risks t
 "Delete threat scenario", which returns to the item.
 
 The "+ New" menu briefly explains each element type. The create dialogs give more detail (#571).
+The Definition tab of an attack path explains the partial status next to its checkbox, in the words of the attack path guide (#624).
 
 Item pages (#94) include the "+ New → Item" dialog, delete confirmation and Definition, Assets and Risks tabs.
 The local graph prototype (#184) adds a relation view for every element via `?view=graph`, with
