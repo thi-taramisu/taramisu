@@ -83,6 +83,8 @@ function DefinitionForm({ projectId, asset, relations }: { projectId: string; as
   const [seen, setSeen] = useState(asset)
   const [nameError, setNameError] = useState<string>()
   const update = useUpdateAsset(projectId, asset.id)
+  // Set once a part is saved, so a later failure does not say nothing was saved.
+  const [partlySaved, setPartlySaved] = useState(false)
   const { canEdit, archived } = useProjectAccess(projectId)
   const dirty = !isSame(values, saved)
   const hasProperties = seen.properties.length > 0
@@ -90,6 +92,11 @@ function DefinitionForm({ projectId, asset, relations }: { projectId: string; as
   const removesProperty = seen.properties.some(({ property }) => !values.properties[property].declared)
   const hasDamageScenarios = relations.damageScenarios.length > 0
   const inConflict = update.error instanceof ApiError && update.error.status === 409
+  const saveError = isVersionConflict(update.error) || (inConflict && !removesProperty)
+    ? 'ui:recordVersionConflict'
+    : inConflict
+      ? 'ui:assetPage.propertyInUseError'
+      : partlySaved ? 'ui:assetPage.remainingSaveError' : 'ui:assetPage.saveError'
   const path = entityPath(projectId, 'assets', asset.id)
 
   function change(next: Partial<FormValues>) {
@@ -105,6 +112,7 @@ function DefinitionForm({ projectId, asset, relations }: { projectId: string; as
       setNameError(t('ui:nameRequired'))
       return false
     }
+    setPartlySaved(false)
     return update.mutateAsync(
       {
         seen,
@@ -112,6 +120,7 @@ function DefinitionForm({ projectId, asset, relations }: { projectId: string; as
         onSaved: (stored) => {
           setSaved(toValues(stored))
           setSeen(stored)
+          setPartlySaved(true)
         },
         body: {
           name,
@@ -209,11 +218,7 @@ function DefinitionForm({ projectId, asset, relations }: { projectId: string; as
           disabledReason: hasProperties ? undefined : t('ui:assetPropertyNextHint'),
         } : undefined}
         hint={hasProperties && !hasDamageScenarios ? t('ui:assetDamageNextHint') : undefined}
-        saveError={update.isError ? t(isVersionConflict(update.error) || (inConflict && !removesProperty)
-          ? 'ui:recordVersionConflict'
-          : inConflict
-            ? 'ui:assetPage.propertyInUseError'
-            : 'ui:assetPage.saveError') : undefined}
+        saveError={update.isError ? [partlySaved && t('ui:assetPage.partlySaved'), t(saveError)].filter(Boolean).join(' ') : undefined}
       />
     </form>
   )

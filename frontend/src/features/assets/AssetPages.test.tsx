@@ -342,7 +342,7 @@ describe('asset definition', () => {
 })
 
 /** As the real service: the name is saved with a new version, then declaring a property fails once. */
-function failingOnce() {
+function failingOnce(status = 503) {
   const api = withVersion(createMockItemApi(), 7)
   const update = api.assets.update
   const seenVersions: (number | undefined)[] = []
@@ -351,7 +351,7 @@ function failingOnce() {
     if (seenVersions.length > 1) return { ...await update(projectId, assetId, body), version: 9 }
     const saved = await update(projectId, assetId, { name: body.name })
     onSaved?.({ ...saved, version: 8 })
-    throw new ApiError(503, 'Unavailable')
+    throw new ApiError(status, 'Failed')
   }
   return { api, seenVersions }
 }
@@ -366,13 +366,23 @@ describe('asset save that fails halfway', () => {
     await user.click(screen.getByRole('checkbox', { name: /Confidentiality/ }))
     await user.click(screen.getByRole('button', { name: 'Save' }))
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('The asset could not be saved. Please try again.')
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Some changes were saved. The remaining changes could not be saved. Please try again.',
+    )
     expect(screen.getByRole('checkbox', { name: /Confidentiality/ })).toBeChecked()
 
     await user.click(screen.getByRole('button', { name: 'Save' }))
     expect(await screen.findByRole('button', { name: 'Saved' })).toBeDisabled()
     expect(seenVersions).toEqual([7, 8])
     expect((await api.assets.get('headlamp', 'a-01')).properties.map((p) => p.property)).toContain('C')
+  })
+
+  it('names what was saved before a conflict', async () => {
+    const { user } = renderApp(page, failingOnce(412).api)
+    await user.type(await screen.findByLabelText(/Name/), ' v2')
+    await user.click(screen.getByRole('checkbox', { name: /Confidentiality/ }))
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(/^Some changes were saved\. This record has changed\./)
   })
 
   it('does not blame a removed property for a conflict when none was removed', async () => {

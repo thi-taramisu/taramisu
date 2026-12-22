@@ -262,7 +262,7 @@ describe('item page', () => {
 
     const header = await screen.findByRole('button', { name: 'Changes saved' })
     expect(header).toBeDisabled()
-    expect(header).toHaveAccessibleDescription('There are no unsaved changes.')
+    expect(header).toHaveAccessibleDescription('No unsaved changes')
     expect(screen.getByRole('button', { name: 'Saved' })).toBeDisabled()
 
     const name = screen.getByRole('textbox', { name: 'Name' })
