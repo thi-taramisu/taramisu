@@ -8,6 +8,7 @@ import { renderApp } from '../../test/renderApp'
 
 const project = '/projects/headlamp'
 const page = `${project}/assets/a-01`
+const location = () => screen.getByTestId('location')
 
 const tree = () => screen.getByRole('navigation', { name: 'Project elements' })
 const section = (name: string) => within(screen.getByRole('region', { name }))
@@ -158,11 +159,13 @@ async function renderRealAsset(path = '') {
 }
 
 describe('asset of a project from the backend', () => {
-  it('shows what the properties lead to, as in the example project', async () => {
+  it('says nothing about the use of a property that leads to no damage scenario yet', async () => {
     await renderRealAsset()
 
-    expect(await screen.findByRole('checkbox', { name: /Integrity/ })).toBeChecked()
-    expect(await screen.findByText('Leads to no damage scenario yet.')).toBeInTheDocument()
+    const integrity = await screen.findByRole('checkbox', { name: /Integrity/ })
+    expect(integrity).toBeChecked()
+    await waitFor(() => expect(integrity).toHaveAccessibleDescription('The asset stays accurate and complete.'))
+    expect(screen.queryByText(/^Leads to/)).not.toBeInTheDocument()
   })
 
   it('shows Relations with their number and the Risks tab instead of placeholders', async () => {
@@ -185,9 +188,11 @@ describe('asset definition', () => {
     expect(screen.getByLabelText('Description')).toHaveDisplayValue('CAN message from the body control ECU that switches the low beam on and off.')
 
     const properties = within(screen.getByRole('group', { name: 'Cybersecurity properties' }))
+    expect(screen.getByRole('group', { name: 'Cybersecurity properties' })).toHaveAccessibleDescription(/whose compromise could lead to a damage scenario/)
     expect(properties.getByRole('checkbox', { name: /Confidentiality/ })).not.toBeChecked()
+    expect(properties.getByRole('checkbox', { name: /Confidentiality/ })).toHaveAccessibleDescription('The asset is not disclosed to unauthorised persons, systems or processes.')
     expect(properties.getByRole('checkbox', { name: /Integrity/ })).toBeChecked()
-    expect(properties.getByRole('checkbox', { name: /Integrity/ })).toHaveAccessibleDescription(/Leads to DS-1 · targeted by TS-1/)
+    expect(properties.getByRole('checkbox', { name: /Integrity/ })).toHaveAccessibleDescription(/complete\. Leads to DS-1 · targeted by TS-1/)
     expect(properties.getByRole('checkbox', { name: /Availability/ })).toHaveAccessibleDescription(/Leads to DS-1\./)
     expect(properties.getByLabelText('Integrity description')).toHaveDisplayValue('A forged command switches the headlamp off.')
     expect(properties.queryByLabelText('Confidentiality description')).not.toBeInTheDocument()
@@ -259,12 +264,34 @@ describe('asset definition', () => {
     const { user } = renderApp(page)
     const integrity = await screen.findByRole('checkbox', { name: /Integrity/ })
 
+    // Only a lock shows it; screen readers get the reason as the description.
+    expect(integrity).toHaveAccessibleDescription(/Leads to DS-1/)
+
     await user.click(integrity)
 
     expect(integrity).toBeChecked()
     expect(integrity).toHaveAttribute('aria-disabled', 'true')
     expect(screen.getByRole('button', { name: 'Saved' })).toBeDisabled()
-    expect(screen.getAllByRole('link', { name: 'Remove its links on the Relations tab to remove the property.' })[0]).toHaveAttribute('href', `${page}/relations`)
+  })
+
+  it('explains a locked property when it is clicked and leads to the Relations tab', async () => {
+    const { user } = renderApp(page)
+
+    // Trying to deselect it opens the explanation, as does the lock itself.
+    await user.click(await screen.findByRole('checkbox', { name: /Integrity/ }))
+    expect(await screen.findByText('Linked to damage scenarios')).toBeVisible()
+    expect(screen.getByText(/^Leads to DS-1/, { selector: '[data-slot="popover-content"] p' })).toBeVisible()
+    await user.click(screen.getByRole('link', { name: 'Open Relations' }))
+
+    expect(location()).toHaveTextContent(`${page}/relations`)
+  })
+
+  it('opens the same explanation from the lock', async () => {
+    const { user } = renderApp(page)
+
+    await user.click(await screen.findByRole('button', { name: 'Why Integrity is locked' }))
+    expect(await screen.findByText('Linked to damage scenarios')).toBeVisible()
+    expect(screen.getByRole('checkbox', { name: /Integrity/ })).toBeChecked()
   })
 
   it('shows an error when saving fails', async () => {

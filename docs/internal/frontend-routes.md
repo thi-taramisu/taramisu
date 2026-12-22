@@ -78,7 +78,8 @@ Items (#250): projects from the backend show their items from `/api/v1/projects/
 stays a placeholder; it is not part of #254. The Definition tab edits every field
 of the item: name, boundary, functions and operational environment (labelled as needed for a complete item definition), scope type,
 lifecycle phase, and the optional unstructured item definition [WP-09-01], cybersecurity specifications [WP-10-01] and architectural
-design.
+design. The create dialog and the Definition tab show the scope types as cards with a short explanation and explain
+the selected lifecycle phase below its field (#570).
 
 Element forms show **Save** beside the view controls and at the end of the form. Both submit the same edits and share the saving,
 saved and read-only states.
@@ -92,7 +93,8 @@ Assets (#251): projects from the backend create, show, edit and delete their ass
 `/api/v1/item-definitions/{item_definition_id}/assets` and the C / I / A properties through its `cybersecurity-properties`. "+ New"
 offers items and assets. The asset table of an item shows the scenario counts but no highest risk and no component column,
 and the asset's Risks and Relations tabs are derived from the scenario links (#254). The asset page has "Delete asset", which
-returns to the item. Real assets have no display ID yet; it follows with `display_id` from the backend.
+returns to the item. Real assets have no display ID yet; it follows with `display_id` from the backend. The create dialog and the
+Definition tab show the C / I / A properties as cards with a short explanation (#573).
 
 Threat scenarios (#254): projects from the backend create, show, edit and delete their threat scenarios through
 `/api/v1/item-definitions/{item_definition_id}/threat-scenarios`; saving and deleting send the version that was shown (`If-Match`), so a

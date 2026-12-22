@@ -89,7 +89,7 @@ test('persists a real-project damage scenario and impact ratings across reloads,
   await page.getByRole('button', { name: 'Delete damage scenario', exact: true }).click()
   await page.screenshot({ path: testInfo.outputPath('03-delete-confirmation.png'), fullPage: true, animations: 'disabled' })
   await page.getByRole('alertdialog').getByRole('button', { name: 'Delete damage scenario' }).click()
-  await expect(page.getByRole('heading', { name: 'Battery pack', exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: /^Battery pack\s*, Item IT-1$/ })).toBeVisible()
   await expect(tree.getByRole('link', { name: /Thermal runaway/ })).toHaveCount(0)
   await page.screenshot({ path: testInfo.outputPath('04-deleted.png'), fullPage: true, animations: 'disabled' })
 })

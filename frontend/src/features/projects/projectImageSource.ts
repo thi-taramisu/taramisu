@@ -12,3 +12,8 @@ const style = new Style({ ...slice, canvas: { ...slice.canvas, elements: [tint, 
 export function generatedProjectImage(projectId: string) {
   return new Avatar(style, { seed: projectId, backgroundColor: [] }).toDataUri()
 }
+
+/** Only data URLs of the image types the backend stores are shown; `readImage` creates them. */
+export function isProjectImageSource(source: string | undefined): source is string {
+  return source !== undefined && /^data:image\/(png|jpeg);base64,[A-Za-z0-9+/]*={0,2}$/.test(source)
+}

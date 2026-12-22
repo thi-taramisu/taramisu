@@ -1,16 +1,29 @@
-import { render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
-import { ProjectImage } from './ProjectImage'
-import { generatedProjectImage } from './projectImageSource'
+import { generatedProjectImage, isProjectImageSource } from './projectImageSource'
 
 function tint(src: string) {
   const svg = new DOMParser().parseFromString(decodeURIComponent(src.split(',')[1]), 'image/svg+xml')
   return svg.querySelector('rect[opacity]')?.getAttribute('fill')
 }
 
-it('uses the generated cover as a decorative image', () => {
-  render(<ProjectImage projectId="project-1" />)
-  expect(screen.getByAltText('')).toHaveAttribute('src', generatedProjectImage('project-1'))
+describe('isProjectImageSource', () => {
+  it.each(['data:image/png;base64,iVBORw==', 'data:image/jpeg;base64,/9j/4A=='])('accepts a loaded title image: %s', (source) => {
+    expect(isProjectImageSource(source)).toBe(true)
+  })
+
+  it.each([
+    undefined,
+    '',
+    'blob:http://localhost/1234-5678',
+    'javascript:alert(1)',
+    'data:text/html,<script>alert(1)</script>',
+    'data:image/svg+xml;base64,PHN2Zy8+',
+    'data:image/png;base64,iVBORw=="><img src=x onerror=alert(1)>',
+    'https://example.com/tracker.png',
+    '//example.com/tracker.png',
+  ])('rejects anything else: %s', (source) => {
+    expect(isProjectImageSource(source)).toBe(false)
+  })
 })
 
 describe('generatedProjectImage', () => {

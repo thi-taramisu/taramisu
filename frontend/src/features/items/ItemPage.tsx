@@ -39,6 +39,7 @@ export function ItemPage() {
     <EntityPage
       type="items"
       name={item.data.name}
+      code={item.data.display_id}
       actions={
         <>
           {/* A failed refetch keeps the loaded item, so unsaved edits in the tabs survive. */}
