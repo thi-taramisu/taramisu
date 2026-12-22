@@ -1,12 +1,10 @@
-import { CircleQuestionMark } from 'lucide-react'
 import { Fragment } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Button } from '@/components/ui/button'
 import { RequiredMark } from '@/components/ui/label'
-import { Popover, PopoverContent, PopoverHeader, PopoverTitle, PopoverTrigger } from '@/components/ui/popover'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import type { ScopeType } from '../../api/models/item'
 import { ChoiceCard } from '../workspace/ChoiceCard'
+import { HelpPopover } from '../workspace/HelpPopover'
 import { LIFECYCLE_PHASES, SCOPE_TYPES } from './itemOptions'
 
 // Shared by the create dialog and the Definition tab, so both explain the choices in the same words.
@@ -31,27 +29,17 @@ export function ScopeTypeField({ idPrefix, name, value, onChange }: ScopeTypeFie
           <RequiredMark />
         </span>
         {/* Outside the label, so the group's name stays "Scope type". One example for both, as it shows the difference. */}
-        <Popover>
-          <PopoverTrigger asChild>
-            <Button type="button" variant="ghost" size="icon-xs" aria-label={t('ui:scopeExampleLabel')} className="text-muted-foreground">
-              <CircleQuestionMark aria-hidden="true" />
-            </Button>
-          </PopoverTrigger>
-          <PopoverContent align="start" className="w-80">
-            <PopoverHeader>
-              <PopoverTitle>{t('ui:scopeExampleTitle')}</PopoverTitle>
-            </PopoverHeader>
-            {/* The same names as on the cards, so the example reads as one of each. */}
-            <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1.5 text-xs">
-              {SCOPE_TYPES.map((scope) => (
-                <Fragment key={scope.value}>
-                  <dt className="font-medium">{t(scope.label)}</dt>
-                  <dd className="text-muted-foreground">{t(scope.example)}</dd>
-                </Fragment>
-              ))}
-            </dl>
-          </PopoverContent>
-        </Popover>
+        <HelpPopover label={t('ui:scopeExampleLabel')} title={t('ui:scopeExampleTitle')}>
+          {/* The same names as on the cards, so the example reads as one of each. */}
+          <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1.5 text-xs">
+            {SCOPE_TYPES.map((scope) => (
+              <Fragment key={scope.value}>
+                <dt className="font-medium">{t(scope.label)}</dt>
+                <dd className="text-muted-foreground">{t(scope.example)}</dd>
+              </Fragment>
+            ))}
+          </dl>
+        </HelpPopover>
       </div>
       <RadioGroup
         name={name}
