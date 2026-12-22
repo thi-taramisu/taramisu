@@ -26,6 +26,10 @@ Tool rounds (the model calls of a question) and failed tool calls come from Lang
 (deploy/README.md): the trace of a question has the ID of its request, the X-Request-ID response header.
 Without Langfuse the run works and leaves these two numbers out.
 
+After a run over all questions the runner names the tools of tools.json that no answer used: the test set says
+nothing about a tool until a question needs it. A tool counts as used when one of its calls returned data. The
+report changes no verdict, and a run with --only leaves it out.
+
 --rescore scores the answers of an earlier run again with the questions.json of today and asks nothing. Use it
 after changing the denials or what a question expects, so that earlier runs stay comparable with new ones.
 
@@ -54,6 +58,9 @@ import seed
 
 HERE = Path(__file__).resolve().parent
 QUESTIONS = HERE / "questions.json"
+# The names of the assistant's tools. A test of the backend fails when this file and the tools in
+# backend/internal/httpapi/handlers/assistant.go differ.
+TOOLS = HERE / "tools.json"
 RESULTS_DIR = HERE / "results"
 
 CATEGORIES = ("single_project", "cross_project", "nonexistent_reference", "refused_project", "unanswerable")
@@ -208,6 +215,30 @@ def retry_after(headers: Any) -> int | None:
     """Returns the seconds of a Retry-After header, or None without a valid one."""
     value = (headers.get("Retry-After") or "").strip()
     return int(value) if value.isdigit() and int(value) > 0 else None
+
+
+def assistant_tools() -> set[str]:
+    """Returns the names of the assistant's tools."""
+    return set(json.loads(TOOLS.read_text(encoding="utf-8")))
+
+
+def unused_tools(records: list[dict[str, Any]], only: list[str] | None) -> list[str] | None:
+    """Returns the assistant's tools that no answer used; None for a run with --only, which asks only some questions."""
+    if only:
+        return None
+    used = {tool for r in records for tool in r.get("tools_used", [])}
+    return sorted(assistant_tools() - used)
+
+
+def unused_tools_warning(unused: list[str] | None, records: list[dict[str, Any]]) -> str:
+    """Returns the warning about tools that no answer used; empty without such tools."""
+    if not unused:
+        return ""
+    warning = f"No answer used: {', '.join(unused)}. Add seed data and questions that need these tools."
+    without_answer = sum("answer" not in r for r in records)
+    if without_answer:
+        warning += f" {without_answer} of {len(records)} questions got no answer, so the list may be too long."
+    return warning
 
 
 def ask(stack: seed.Stack, text: str) -> dict[str, Any]:
@@ -458,6 +489,9 @@ def main() -> int:
     print_totals(summary, records)
     if note:
         print(note)
+    unused = unused_tools(records, args.only)
+    if warning := unused_tools_warning(unused, records):
+        print(warning)
     git = subprocess.run(["git", "describe", "--always", "--dirty"], cwd=HERE, capture_output=True, text=True)
     RESULTS_DIR.mkdir(exist_ok=True)
     out = RESULTS_DIR / f"{started:%Y-%m-%dT%H-%M-%S}.json"
@@ -468,6 +502,8 @@ def main() -> int:
         "checkout": git.stdout.strip(),
         "model": stack.env.get("LLM_MODEL", ""),
         "note": note,
+        # The assistant's tools that no answer used; null for a run with --only.
+        "unused_tools": unused,
         # The IDs of this run, so that --rescore still knows them after the projects were seeded again.
         "ids": {"paths": paths, "readable": sorted(readable_ids)},
         "totals": summary,
