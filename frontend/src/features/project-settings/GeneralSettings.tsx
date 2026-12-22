@@ -7,21 +7,31 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
+import { generatedProjectImage } from '../projects/projectImageSource'
 import { ApiError, isNotFound } from '../../api/errors'
 import { isVersionConflict } from '../../api/versions'
 import type { Project } from '../../api/models/project'
-import { resetFailed, useProject, useProjectAccess, useUpdateProject } from '../../api/queries/projects'
+import { ProjectImageError, resetFailed, useProject, useProjectAccess, useProjectImage, useUpdateProject } from '../../api/queries/projects'
+import { ProjectImageInput } from './ProjectImageInput'
 import { ExportProjectFile } from '../projects/ExportProjectFile'
 import { ProjectLifecycleSettings } from './ProjectLifecycleSettings'
 
 /** Translation key of the message for a failed save. */
 function saveError(error: unknown) {
+  if (error instanceof ProjectImageError) return 'ui:theProjectImageCouldNotBeSaved'
   if (isVersionConflict(error)) return 'ui:recordVersionConflict'
   if (error instanceof ApiError && error.status === 403) return 'ui:onlyOwnersCanChangeTheProject'
   return 'ui:theProjectCouldNotBeSavedPleaseTryAgain'
 }
 
-/** Name and description are edited separately from project lifecycle actions. */
+/** The image the form submits: a new file, `null` to remove the saved one, `undefined` to keep it. */
+function imageChange(form: HTMLFormElement, hasImage: boolean) {
+  const file = (form.elements.namedItem('image') as HTMLInputElement | null)?.files?.[0]
+  if (file) return file
+  return hasImage && new FormData(form).get('removeImage') === 'true' ? null : undefined
+}
+
+/** Name, description and image; Save sends all three. */
 function DetailsForm({ project }: { project: Project }) {
   const { t } = useTranslation()
   // The backend lets only owners change the project settings (`update-tara-project`).
@@ -29,6 +39,9 @@ function DetailsForm({ project }: { project: Project }) {
   const updateProject = useUpdateProject()
   // Keep the version that the uncontrolled fields were populated from, including during a background refetch.
   const [version, setVersion] = useState(project.version)
+  const image = useProjectImage(project)
+  // Remounts the image input after a save, so it shows the saved image and does not submit the file again.
+  const [imageInput, setImageInput] = useState(0)
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -39,10 +52,16 @@ function DetailsForm({ project }: { project: Project }) {
       version,
       name: String(form.get('name') ?? ''),
       description: String(form.get('description') ?? ''),
+      image: imageChange(event.currentTarget, project.hasImage),
     }, {
       onSuccess: (saved) => {
         setVersion(saved.version)
+        setImageInput((key) => key + 1)
         showToast({ tone: 'success', title: t('feedback.projectSaved', { name: saved.name }) })
+      },
+      onError: (error) => {
+        // The name and description were saved and raised the version; the image can be saved again.
+        if (error instanceof ProjectImageError) setVersion(error.project.version)
       },
     })
   }
@@ -67,6 +86,7 @@ function DetailsForm({ project }: { project: Project }) {
           <Label htmlFor="project-description">{t('ui:description')}</Label>
           <Textarea id="project-description" name="description" defaultValue={project.description} className="min-h-32" />
         </div>
+        <ProjectImageInput key={imageInput} defaultValue={image.data ?? null} generatedImage={generatedProjectImage(project.id)} />
       </fieldset>
       {updateProject.isError && (
         <p role="alert" className="text-sm text-destructive">

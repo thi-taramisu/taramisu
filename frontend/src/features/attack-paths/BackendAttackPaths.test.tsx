@@ -180,7 +180,7 @@ describe('backend attack path workspace', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Delete attack path' }))
     expect(await within(dialog).findByRole('alert')).toHaveTextContent('could not be deleted')
     await user.click(within(dialog).getByRole('button', { name: 'Delete attack path' }))
-    expect(await screen.findByRole('heading', { name: item.name })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: `${item.name}, Item ${item.display_id}` })).toBeInTheDocument()
     expect(screen.getByTestId('location')).toHaveTextContent(`/projects/${project.id}/items/${item.id}`)
     expect(screen.queryByRole('link', { name: /AP-100 Diagnostic exploit/ })).not.toBeInTheDocument()
   })

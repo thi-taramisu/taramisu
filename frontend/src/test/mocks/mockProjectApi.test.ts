@@ -10,6 +10,7 @@ const owned: Project = {
   role: 'OWNER',
   favorite: true,
   archived: false,
+  hasImage: false,
   updatedAt: '2026-11-01',
 }
 const shared: Project = { ...owned, id: 'shared', name: 'Shared', role: 'EDITOR' }
@@ -72,6 +73,28 @@ describe('createMockProjectApi', () => {
     expect(await rejection(api.update('owned', { name: '  ', description: '' }))).toBe(422)
     expect(await rejection(api.update('shared', { name: 'Shared', description: '' }))).toBe(403)
     expect(await rejection(api.update('missing', { name: 'Missing', description: '' }))).toBe(404)
+  })
+
+  it('stores, replaces and removes the title image of an owned project', async () => {
+    const api = createMockProjectApi([owned])
+
+    await api.setImage('owned', new File(['a'], 'a.png', { type: 'image/png' }))
+    expect(await api.get('owned')).toMatchObject({ hasImage: true })
+    expect(await api.image('owned')).toBe('data:image/png;base64,YQ==')
+
+    await api.setImage('owned', new File(['b'], 'b.jpg', { type: 'image/jpeg' }))
+    expect(await api.image('owned')).toBe('data:image/jpeg;base64,Yg==')
+
+    await api.removeImage('owned')
+    expect(await api.get('owned')).toMatchObject({ hasImage: false })
+    expect((await api.image('owned').catch((error: unknown) => error))).toMatchObject({ status: 404 })
+  })
+
+  it('rejects title images of other types and of projects the user does not own', async () => {
+    const api = createMockProjectApi([owned, { ...owned, id: 'shared', role: 'EDITOR' }])
+
+    await expect(api.setImage('owned', new File(['a'], 'a.webp', { type: 'image/webp' }))).rejects.toMatchObject({ status: 415 })
+    await expect(api.setImage('shared', new File(['a'], 'a.png', { type: 'image/png' }))).rejects.toMatchObject({ status: 403 })
   })
 
   it('returns copies, so callers cannot change the stored projects', async () => {

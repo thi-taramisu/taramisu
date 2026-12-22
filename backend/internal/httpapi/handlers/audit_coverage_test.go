@@ -34,6 +34,8 @@ var auditedOperations = []string{
 // auditedOperations when its changes are recorded; new operations must go into one of the lists.
 var notAuditedYet = []string{
 	"upload-attachment", "delete-attachment", "upload-item-attachment", "delete-item-attachment",
+	"upload-asset-attachment", "delete-asset-attachment", "upload-damage-scenario-attachment", "delete-damage-scenario-attachment",
+	"upload-threat-scenario-attachment", "delete-threat-scenario-attachment", "upload-attack-path-attachment", "delete-attack-path-attachment",
 	"replace-project-title-image", "delete-project-title-image",
 }
 

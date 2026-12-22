@@ -1,4 +1,15 @@
 {
+  "metaSidebar": {
+    "title": "Elementdetails",
+    "attachments": "Anhänge",
+    "guidance": "Hilfestellung",
+    "ai": "KI",
+    "emptyAttachments": "Noch keine Anhänge.",
+    "emptyAttachmentsHint": "Dateien zu diesem Element erscheinen hier.",
+    "emptyGuidance": "Noch keine Hilfestellung verfügbar.",
+    "emptyGuidanceHint": "Hilfe zu diesem Element erscheint hier.",
+    "close": "Seitenleiste schließen"
+  },
   "language": "Sprache",
   "navigation": {
     "projects": "Projekte",
@@ -204,6 +215,7 @@
     "notifications": "Benachrichtigungen",
     "projectCreated": "Projekt „{{name}}“ erstellt",
     "projectCreateFailed": "Das Projekt konnte nicht erstellt werden. Deine Eingaben bleiben erhalten; bitte versuche es erneut.",
+    "projectImageUploadFailed": "„{{name}}“ wurde erstellt, das Bild konnte aber nicht hochgeladen werden. Du kannst es in den Projekteinstellungen hinzufügen.",
     "projectSaved": "Projekt „{{name}}“ gespeichert",
     "projectArchived": "Projekt „{{name}}“ archiviert",
     "projectRestored": "Projekt „{{name}}“ wiederhergestellt",

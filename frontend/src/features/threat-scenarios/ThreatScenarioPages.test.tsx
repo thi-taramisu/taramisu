@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { ApiError } from '../../api/errors'
 import { createMockItemApi } from '@/test/mocks/mockItemApi'
 import { holdRequest } from '../../test/holdRequest'
+import { openTree } from '../../test/openTree'
 import { renderApp } from '../../test/renderApp'
 import { formatEntityId } from '../workspace/entities'
 
@@ -509,6 +510,7 @@ describe('threat scenario relations', () => {
     await user.click(within(await screen.findByRole('dialog', { name: 'Add attack path' })).getByRole('button', { name: /AP-3/ }))
 
     expect(await section('Attack paths').findByRole('link', { name: 'Manipulated firmware update in the workshop' })).toBeInTheDocument()
+    await openTree()
     expect(await within(tree()).findByRole('link', { name: /AP-3/ })).toBeInTheDocument()
     expect(await screen.findByRole('link', { name: 'Relations 4' })).toBeInTheDocument()
   })
@@ -519,7 +521,8 @@ describe('threat scenario relations', () => {
     await removeLink(user, 'Attack paths', 'AP-1 Compromised navigation ECU via cellular')
 
     await waitFor(() => expect(section('Attack paths').getAllByRole('listitem')).toHaveLength(1))
-    expect(await within(within(tree()).getByRole('list', { name: 'Attack paths in Headlamp system' })).findByRole('link', { name: /AP-1/ })).toBeInTheDocument()
+    await openTree()
+    expect(await within(within(tree()).getByRole('list', { name: 'Attack paths in IT-1 Headlamp system' })).findByRole('link', { name: /AP-1/ })).toBeInTheDocument()
     expect(within(tree()).getAllByRole('link', { name: /AP-1/ })).toHaveLength(1)
     expect(await api.content.attackPaths('headlamp', 'i-01')).toContainEqual(expect.objectContaining({ code: 'AP-1' }))
   })

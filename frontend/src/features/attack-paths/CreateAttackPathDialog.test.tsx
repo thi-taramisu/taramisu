@@ -111,7 +111,7 @@ describe('create attack path', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Create & open' }))
 
     expect(await screen.findByRole('heading', { name: /^Replay via the OBD port, Attack path/ })).toBeInTheDocument()
-    const unassigned = within(await within(tree()).findByRole('list', { name: 'Attack paths in Headlamp system' }))
+    const unassigned = within(await within(tree()).findByRole('list', { name: 'Attack paths in IT-1 Headlamp system' }))
     expect(unassigned.getByRole('link', { name: /Replay via the OBD port/ })).toHaveAttribute('aria-current', 'page')
     expect(await api.content.unassigned('headlamp', 'i-01')).toContainEqual(expect.objectContaining({ name: 'Replay via the OBD port' }))
   })
