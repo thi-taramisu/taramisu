@@ -359,6 +359,7 @@
     "saveFor": "Für {{count}} Risiken speichern",
     "saveError": "Die Entscheidung konnte nicht gespeichert werden. Bitte versuche es erneut.",
     "conflict": "Diese Entscheidung wurde inzwischen geändert. Schließe den Dialog und prüfe den aktuellen Stand.",
+    "storedMeanwhile": "Diese Entscheidung war bereits mit anderen Angaben gespeichert, die hier angezeigt werden. Speichere, um sie zu ändern.",
     "delete": "Löschen",
     "deleteTitle": "Behandlungsentscheidung löschen?",
     "deleteDescription": "Ohne weitere Entscheidung ist ihr Risiko wieder offen.",

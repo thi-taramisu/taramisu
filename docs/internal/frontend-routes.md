@@ -150,7 +150,8 @@ The Treatment tab lists every risk of the threat scenario from the highest down,
 from and how it is treated. A decision is made for one risk or for several open ones at once; the backend stores one per risk value
 (`/api/v1/threat-scenarios/{threat_scenario_id}/risk-treatment-decisions`), so if saving fails halfway, the risks saved before stay
 decided. Trying again first reloads the decisions and does not create those again that were stored although their response got lost;
-if the rationale was edited meanwhile, the stored decision is updated. A risk can have several options. For sharing and retaining the
+if the draft or the stored decision changed meanwhile, the dialog shows the stored one for editing instead of overwriting it, so a change
+by another reviewer is kept. A risk can have several options. For sharing and retaining the
 rationale is required and recorded as the cybersecurity claim. Decisions without a risk value, made for the whole threat scenario or left
 when their risk value disappeared, are listed separately and can be assigned to a risk.
 

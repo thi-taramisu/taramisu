@@ -30,9 +30,12 @@ interface TreatmentDialogProps extends TreatmentTask {
 }
 
 /** Decides how risks are treated: for which of them, with which option and why. */
-export function TreatmentDialog({ projectId, threatScenarioId, decision, risks: initialRisks, selected: initialSelected, onClose, returnFocus }: TreatmentDialogProps) {
+export function TreatmentDialog({ projectId, threatScenarioId, decision: initialDecision, risks: initialRisks, selected: initialSelected, onClose, returnFocus }: TreatmentDialogProps) {
   const { t } = useTranslation()
   const id = useId()
+  // Becomes the stored decision when a retry finds it with other values than the draft.
+  const [decision, setDecision] = useState(initialDecision)
+  const [storedMeanwhile, setStoredMeanwhile] = useState(false)
   const [risks, setRisks] = useState(initialRisks)
   const [selected, setSelected] = useState(initialSelected)
   const [option, setOption] = useState<TreatmentOption | undefined>(decision?.treatment_option)
@@ -60,6 +63,17 @@ export function TreatmentDialog({ projectId, threatScenarioId, decision, risks: 
     onClose()
   }
 
+  /** Shows a decision that was stored with other values, to be changed only by saving it explicitly. */
+  function edit(stored: TreatmentDecision) {
+    setDecision(stored)
+    setRisks((current) => current.filter((risk) => risk.id === stored.risk_value_id))
+    setSelected(stored.risk_value_id ? [stored.risk_value_id] : [])
+    setOption(stored.treatment_option)
+    setRationale(stored.decision_rationale ?? '')
+    setSubmitted(false)
+    setStoredMeanwhile(true)
+  }
+
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setSubmitted(true)
@@ -78,7 +92,11 @@ export function TreatmentDialog({ projectId, threatScenarioId, decision, risks: 
       isRetry: decide.isError,
       onDecided: (riskId) => decided.add(riskId),
     }, {
-      onSuccess: finish,
+      onSuccess: (differing) => {
+        if (differing.length === 0) return finish()
+        decide.reset()
+        edit(differing[0])
+      },
       // Trying again must not decide the risks twice that were saved before the failure.
       onError: () => {
         setSelected((current) => current.filter((riskId) => !decided.has(riskId)))
@@ -156,6 +174,7 @@ export function TreatmentDialog({ projectId, threatScenarioId, decision, risks: 
               </div>
             </div>
           </fieldset>
+          {storedMeanwhile && !error && <output className="block text-sm text-muted-foreground">{t('ui:treatment.storedMeanwhile')}</output>}
           {error && <p role="alert" className="text-sm text-destructive">{t(isVersionConflict(error) ? 'ui:treatment.conflict' : 'ui:treatment.saveError')}</p>}
           <DialogFooter>
             <Button type="button" variant="outline" disabled={pending} onClick={onClose}>{t('ui:cancel')}</Button>

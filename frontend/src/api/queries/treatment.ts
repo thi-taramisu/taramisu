@@ -33,21 +33,29 @@ interface RisksToDecide extends Omit<TreatmentDecisionBody, 'risk_value_id'> {
   onDecided: (riskValueId: string) => void
 }
 
-/** Decides several risks the same way. The backend stores one decision per risk value, so a failure can leave the first ones decided. */
+/**
+ * Decides several risks the same way. The backend stores one decision per risk value, so a failure can leave the first ones decided.
+ * Returns the stored decisions of a retry that differ from the draft, so they can be shown for editing instead of being overwritten.
+ */
 export function useDecideRisks(projectId: string, threatScenarioId: string) {
   const api = useApi()
   return useSessionMutation({
     mutationFn: async ({ riskValueIds, isRetry, onDecided, ...body }: RisksToDecide) => {
       const stored = isRetry ? await api.threatScenarios.treatmentDecisions(projectId, threatScenarioId) : []
+      const differing: TreatmentDecision[] = []
       for (const riskValueId of riskValueIds) {
         const decision = { ...body, risk_value_id: riskValueId }
         // The dialog offers no option twice for a risk, so a stored one with this option comes from the attempt whose response got lost.
         const lost = stored.find((other) => other.risk_value_id === riskValueId && other.treatment_option === body.treatment_option)
         if (!lost) await api.threatScenarios.createTreatmentDecision(projectId, threatScenarioId, decision)
-        // The rationale may have been edited before trying again: the stored decision takes it instead of a second one.
-        else if (!isSame(lost, decision)) await api.threatScenarios.updateTreatmentDecision(projectId, lost, decision)
+        // The draft or the stored decision may have changed since, also by another reviewer: only an explicit edit may replace it.
+        else if (!isSame(lost, decision)) {
+          differing.push(lost)
+          continue
+        }
         onDecided(riskValueId)
       }
+      return differing
     },
     onSettled: useRefresh(projectId, threatScenarioId),
   })

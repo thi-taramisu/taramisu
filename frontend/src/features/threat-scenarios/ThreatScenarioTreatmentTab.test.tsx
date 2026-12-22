@@ -244,10 +244,10 @@ describe('treatment in the example project', () => {
     expect(decisions.map((decision) => decision.risk_value_id).toSorted()).toEqual(riskValues.map(({ id }) => id).toSorted())
   })
 
-  it('updates the decision whose response got lost when the rationale is edited before trying again', async () => {
+  /** Makes the first decision get stored although its response is lost, and leaves the dialog with the failure. */
+  async function loseFirstResponse() {
     const api = await undecidedApi()
     const create = api.threatScenarios.createTreatmentDecision
-    const { riskValues } = await api.threatScenarios.risks('headlamp', 'ts-01')
     let calls = 0
     api.threatScenarios.createTreatmentDecision = async (...args) => {
       const decision = await create(...args)
@@ -261,13 +261,41 @@ describe('treatment in the example project', () => {
     await user.type(dialog.getByRole('textbox'), 'Limit the exposure')
     await user.click(dialog.getByRole('button', { name: /^Save/ }))
     expect(await dialog.findByRole('alert')).toHaveTextContent('could not be saved')
+    const [lost] = await api.threatScenarios.treatmentDecisions('headlamp', 'ts-01')
+    return { api, user, dialog, lost }
+  }
+
+  it('shows the decision whose response got lost for editing when the rationale is edited before trying again', async () => {
+    const { api, user, dialog, lost } = await loseFirstResponse()
     await user.type(dialog.getByRole('textbox'), ' further')
     await user.click(dialog.getByRole('button', { name: /^Save/ }))
 
-    expect(await screen.findByText('All risks decided')).toBeInTheDocument()
+    const edit = await dialogNamed('Edit risk treatment')
+    expect(edit.getByRole('status')).toHaveTextContent('already saved with other details')
+    expect(edit.getByRole('textbox')).toHaveValue('Limit the exposure')
     const decisions = await api.threatScenarios.treatmentDecisions('headlamp', 'ts-01')
-    expect(decisions.map((decision) => decision.risk_value_id).toSorted()).toEqual(riskValues.map(({ id }) => id).toSorted())
-    expect(decisions.every((decision) => decision.treatment_option === 'REDUCING' && decision.decision_rationale === 'Limit the exposure further')).toBe(true)
+    expect(decisions.find(({ id }) => id === lost.id)?.decision_rationale).toBe('Limit the exposure')
+    expect(decisions.filter(({ id }) => id !== lost.id).every(({ decision_rationale }) => decision_rationale === 'Limit the exposure further')).toBe(true)
+
+    await user.type(edit.getByRole('textbox'), ' further')
+    await user.click(edit.getByRole('button', { name: 'Save' }))
+    expect(await screen.findByText('All risks decided')).toBeInTheDocument()
+    expect((await api.threatScenarios.treatmentDecisions('headlamp', 'ts-01')).every(({ decision_rationale }) => decision_rationale === 'Limit the exposure further')).toBe(true)
+  })
+
+  it('keeps the change of another reviewer to the decision whose response got lost when trying again', async () => {
+    const { api, user, dialog, lost } = await loseFirstResponse()
+    await api.threatScenarios.updateTreatmentDecision('headlamp', lost, {
+      treatment_option: 'REDUCING', risk_value_id: lost.risk_value_id, decision_rationale: 'Changed by another reviewer', is_cybersecurity_claim: false,
+    })
+    await user.click(dialog.getByRole('button', { name: /^Save/ }))
+
+    const edit = await dialogNamed('Edit risk treatment')
+    expect(edit.getByRole('textbox')).toHaveValue('Changed by another reviewer')
+    const decisions = await api.threatScenarios.treatmentDecisions('headlamp', 'ts-01')
+    expect(decisions.find(({ id }) => id === lost.id)?.decision_rationale).toBe('Changed by another reviewer')
+    await user.click(edit.getByRole('button', { name: 'Cancel' }))
+    expect((await api.threatScenarios.treatmentDecisions('headlamp', 'ts-01')).find(({ id }) => id === lost.id)?.decision_rationale).toBe('Changed by another reviewer')
   })
 
   it('assigns a decision without a risk to one', async () => {
