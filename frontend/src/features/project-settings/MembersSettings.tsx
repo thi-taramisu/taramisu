@@ -7,6 +7,7 @@ import { CircleX } from 'lucide-react'
 import { useProjectMembers } from '@/api/queries/projectMembers'
 import { memberLabel, type Member } from '@/api/projectMembers'
 import { useProject } from '@/api/queries/projects'
+import { Badge } from '@/components/ui/badge'
 import { ApiError, isNotFound } from '@/api/errors'
 import { Button } from '@/components/ui/button'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
@@ -14,6 +15,12 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { PROJECT_ROLES, type ProjectMemberRole } from './roles'
 import { AddMemberDialog } from './AddMemberDialog'
 import { RemoveMemberDialog } from './RemoveMemberDialog'
+
+const statusLabels = {
+  deleted: 'ui:memberDeleted',
+  deactivated: 'ui:memberDeactivated',
+  unassignable: 'ui:memberUnassignable',
+} as const
 
 export interface MembershipAccessCheck {
   checkingRemoval: boolean
@@ -110,7 +117,16 @@ function MemberList({ projectId, owner }: { projectId: string; owner: boolean })
         <TableBody>
           {members.map((member) => (
             <TableRow key={member.id}>
-              <TableCell className="font-medium">{assignmentLabel(member)}</TableCell>
+              <TableCell className="font-medium">
+                <span className="inline-flex flex-wrap items-center gap-2">
+                  <span>{assignmentLabel(member)}</span>
+                  {member.directory_status && (
+                    <Badge variant={member.directory_status === 'deleted' ? 'destructive' : 'secondary'}>
+                      {t(statusLabels[member.directory_status])}
+                    </Badge>
+                  )}
+                </span>
+              </TableCell>
               <TableCell>
                 <NativeSelect
                   aria-label={t('ui:memberRole', { email: assignmentLabel(member) })}
