@@ -196,7 +196,8 @@ Deleting a project only marks it and hides it from all members. At start and onc
 that were marked more than `PROJECT_DELETE_GRACE_PERIOD` ago (default `720h`, 30 days), and the audit history of a deleted
 project after `AUDIT_RETENTION_AFTER_DELETE` (default `8760h`, one year). In the Compose stack, set both in `iam/.env`.
 Until the grace period ends, operators can restore a project with `cmd/restore-project`
-([deployment guide](../deploy/README.md#restoring-a-deleted-project)).
+([deployment guide](../deploy/README.md#restoring-a-deleted-project)). When no Owner of a project can act any more,
+operators make a user Owner with `cmd/assign-project-owner` ([deployment guide](../deploy/README.md#giving-a-project-a-new-owner)).
 
 Changes of a record can send its version as `If-Match`; an outdated one is rejected with `412`. With `REQUIRE_IF_MATCH=true`
 (default `false`; in the Compose stack in `iam/.env`), a change without it is rejected with `428`
@@ -326,6 +327,7 @@ fails. Missing or empty domain coverage fails the check. The raw profile still c
 cmd/api/                       entrypoint
 cmd/openapi/                   offline OpenAPI JSON export (stdout)
 cmd/restore-project/           operator command: restore a deleted project
+cmd/assign-project-owner/      operator command: make a user Owner of a project
 db/                            schema, Atlas migrations, sqlc queries
 internal/db/                   sqlc-generated query code
 internal/httpapi/              router, OpenAPI

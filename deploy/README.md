@@ -453,6 +453,34 @@ docker compose --env-file iam/.env -f deploy/compose.yaml run --rm --no-deps --e
   ([Audit and logging](../docs/internal/architecture/audit.md#who-may-read-the-history)).
 - The operator is your own name or user name (letters, digits, `.`, `_`, `@`, `-`). The event records it, because the
   actor alone does not show who ran the restore.
+- If no Owner of the restored project can act any more, [give it a new Owner](#giving-a-project-a-new-owner).
+
+## Giving a project a new Owner
+
+A project can lose every Owner who can act, for example when an Authentik administrator deletes or deactivates the account
+of its only Owner ([ownership](../docs/internal/architecture/iam/project-roles.md#ownership)). If the account was only
+deactivated, reactivating it is enough. Otherwise, at the request of the project's members, an operator makes a user Owner.
+The command is part of the API image since this feature; run it like the [restore command](#restoring-a-deleted-project):
+
+```bash
+docker compose --env-file iam/.env -f deploy/compose.yaml run --rm --no-deps --entrypoint /assign-project-owner api \
+  -project <project id> -email <email of the new Owner> -operator <your name>
+```
+
+- The new Owner needs an active Authentik account with this email address. A member keeps their assignment, raised to Owner;
+  anyone else is added as Owner and sees the project in their project list.
+- A project marked as deleted must be [restored](#restoring-a-deleted-project) first.
+- The audit history records the change with the new Owner as the actor and your name as the operator, like a restore.
+
+To find the project by name, with the Authentik `uid` of its current user Owners (empty if it has none; projects marked as
+deleted are left out):
+
+```sql
+SELECT p.id, p.name, u.external_iam_sub AS owner_uid FROM tara_project p
+LEFT JOIN project_role_assignment a ON a.tara_project_id = p.id AND a.project_role = 'OWNER' AND a.user_id IS NOT NULL
+LEFT JOIN iam_user u ON u.id = a.user_id
+WHERE p.deleted_at IS NULL AND p.name ILIKE '%<name>%';
+```
 
 ## Database password mismatch
 
