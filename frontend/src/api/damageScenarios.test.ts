@@ -205,6 +205,18 @@ describe('damage scenario backend integration', () => {
     ).rejects.toMatchObject({ status: 500 })
     expect(scenarios).toEqual([])
   })
+  it('links a property that was declared after the assets were read', async () => {
+    const service = api().damageScenarios
+    scenarios = [scenario]
+    let declared: { id: string; asset_id: string; property_type: string }[] = []
+    server.use(http.get(`${base}/assets/asset-real/cybersecurity-properties`, () => HttpResponse.json(declared)))
+    await service.relations(projectId, scenario.id)
+    // Declared elsewhere, e.g. in another tab, so nothing invalidates the cache of this one.
+    declared = [{ id: 'property-real', asset_id: 'asset-real', property_type: 'INTEGRITY' }]
+
+    await service.create(projectId, { title: 'Fire', item_definition_id: itemId, asset_properties: [{ asset_id: 'asset-real', property: 'I' }] })
+    expect(propertyLinks).toEqual([expect.objectContaining({ asset_cybersecurity_property_id: 'property-real' })])
+  })
   it('loads all pages of damage scenarios', async () => {
     const service = api()
     const rows = Array.from({ length: 101 }, (_, index) => ({ ...scenario, id: `damage-${index}` }))

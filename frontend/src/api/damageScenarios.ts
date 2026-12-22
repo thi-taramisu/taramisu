@@ -1,11 +1,11 @@
-import { QueryClient } from '@tanstack/react-query'
+import { QueryClient, queryOptions } from '@tanstack/react-query'
 import { createScenarioScope, metadata, type RecordMetadata } from './damageScenarioScope'
 import { requireVersion } from './versions'
 import type { ApiClient } from './client'
 import { ApiError } from './errors'
 import type { components } from './schema'
 import type { CiaProperty, ItemAsset } from './models/asset'
-import type { DamageScenario, DamageScenarioRelations, ImpactRating } from './models/damageScenario'
+import type { DamageScenario, DamageScenarioBody, DamageScenarioRelations, ImpactRating } from './models/damageScenario'
 import type { DamageScenarioService } from './services/damageScenarios'
 import type { ItemService } from './services/items'
 import { unwrap } from './unwrap'
@@ -87,10 +87,21 @@ export function createDamageScenarioApi(
       }),
     )
   }
-  const assets = (projectId: string, itemId: string) => queryClient.fetchQuery({
+  const assetsQuery = (projectId: string, itemId: string) => queryOptions({
     queryKey: ['projects', projectId, 'damage-asset-metadata', itemId],
     queryFn: () => loadAssets(projectId, itemId), staleTime: 30_000,
   })
+  const assets = (projectId: string, itemId: string) => queryClient.fetchQuery(assetsQuery(projectId, itemId))
+  /** The assets of the item; read again if a wanted property is missing, as it can be declared elsewhere since the last read. */
+  async function assetsDeclaring(projectId: string, itemId: string, wanted: DamageScenarioBody['asset_properties']) {
+    const declares = (entries: Awaited<ReturnType<typeof loadAssets>>) => wanted.every((link) => entries.some(({ asset, properties }) =>
+      asset.id === link.asset_id && properties.some((p) => propertyNames[p.property_type] === link.property)))
+    const known = await assets(projectId, itemId)
+    if (declares(known)) return known
+    const current = await queryClient.fetchQuery({ ...assetsQuery(projectId, itemId), staleTime: 0 })
+    if (!declares(current)) throw new ApiError(422, 'Invalid asset property.')
+    return current
+  }
   async function assetViews(projectId: string, itemId: string): Promise<ItemAsset[]> {
     return (await assets(projectId, itemId)).map(({ asset, properties }) => ({
       id: asset.id,
@@ -167,18 +178,7 @@ export function createDamageScenarioApi(
   const real: DamageScenarioService = {
     create: async (projectId, body) => {
       await scope.checkItem(projectId, body.item_definition_id)
-      if (body.asset_properties.length) {
-        const available = await assets(projectId, body.item_definition_id)
-        for (const link of body.asset_properties) {
-          if (
-            !available.some(
-              ({ asset, properties }) =>
-                asset.id === link.asset_id && properties.some((p) => propertyNames[p.property_type] === link.property),
-            )
-          )
-            throw new ApiError(422, 'Invalid asset property.')
-        }
-      }
+      if (body.asset_properties.length) await assetsDeclaring(projectId, body.item_definition_id, body.asset_properties)
       const row = await unwrap(
         client.POST(collection, { ...inItem(body.item_definition_id), body: { title: body.title.trim() } }),
       )
