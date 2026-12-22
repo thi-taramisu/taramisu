@@ -216,12 +216,18 @@ export function useAsset(projectId: string, assetId: string) {
   return useQuery({ queryKey: keys.asset(projectId, assetId), queryFn: () => api.assets.get(projectId, assetId) })
 }
 
-/** Refreshes the views after a failure too: the backend saves the fields and each property separately, so part can be saved. */
+/**
+ * Refreshes the views after a failure too: the backend saves the fields and each property separately, so part can be
+ * saved; `onSaved` gets the asset after each of them. Keeps the saved asset even if the refetch fails.
+ */
 export function useUpdateAsset(projectId: string, assetId: string) {
   const api = useApi()
+  const queryClient = useQueryClient()
   const invalidate = useInvalidateProject(projectId)
   return useSessionMutation({
-    mutationFn: ({ body, seen }: { body: PatchAssetBody; seen?: Asset }) => api.assets.update(projectId, assetId, body, seen),
+    mutationFn: ({ body, seen, onSaved }: { body: PatchAssetBody; seen?: Asset; onSaved?: (saved: Asset) => void }) =>
+      api.assets.update(projectId, assetId, body, seen, onSaved),
+    onSuccess: (saved) => { queryClient.setQueryData(keys.asset(projectId, assetId), saved) },
     onSettled: invalidate,
   })
 }

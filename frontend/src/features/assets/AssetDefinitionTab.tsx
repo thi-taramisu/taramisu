@@ -86,7 +86,10 @@ function DefinitionForm({ projectId, asset, relations }: { projectId: string; as
   const { canEdit, archived } = useProjectAccess(projectId)
   const dirty = !isSame(values, saved)
   const hasProperties = seen.properties.length > 0
+  // The backend also rejects other conflicts with 409, e.g. a property that someone else declared meanwhile.
+  const removesProperty = seen.properties.some(({ property }) => !values.properties[property].declared)
   const hasDamageScenarios = relations.damageScenarios.length > 0
+  const inConflict = update.error instanceof ApiError && update.error.status === 409
   const path = entityPath(projectId, 'assets', asset.id)
 
   function change(next: Partial<FormValues>) {
@@ -106,6 +109,11 @@ function DefinitionForm({ projectId, asset, relations }: { projectId: string; as
     update.mutate(
       {
         seen,
+        // If a later request fails, trying again starts from what is stored by then.
+        onSaved: (stored) => {
+          setSaved(toValues(stored))
+          setSeen(stored)
+        },
         body: {
           name,
           description: values.description || null,
@@ -196,9 +204,9 @@ function DefinitionForm({ projectId, asset, relations }: { projectId: string; as
           disabledReason: hasProperties ? undefined : t('ui:assetPropertyNextHint'),
         } : undefined}
         hint={hasProperties && !hasDamageScenarios ? t('ui:assetDamageNextHint') : undefined}
-        saveError={update.isError ? t(isVersionConflict(update.error)
+        saveError={update.isError ? t(isVersionConflict(update.error) || (inConflict && !removesProperty)
           ? 'ui:recordVersionConflict'
-          : update.error instanceof ApiError && update.error.status === 409
+          : inConflict
             ? 'ui:assetPage.propertyInUseError'
             : 'ui:assetPage.saveError') : undefined}
       />
