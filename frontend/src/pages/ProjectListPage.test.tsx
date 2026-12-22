@@ -1,6 +1,7 @@
 import { QueryClient } from '@tanstack/react-query'
 import { cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { toast } from 'sonner'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ApiError, retryTransient } from '@/api/errors'
 import { createMockItemApi } from '@/test/mocks/mockItemApi'
@@ -179,6 +180,33 @@ describe('Main Page project management', () => {
     expect(within(row!).getByAltText('')).toHaveAttribute('src', expect.stringMatching(/^data:image\/svg\+xml[;,]/))
   })
 
+  it('keeps the new project link in both views and separates it from the management menu', async () => {
+    const { user, projects } = renderApp('/projects')
+    await user.click(await screen.findByRole('button', { name: 'Create project' }))
+    const dialog = within(screen.getByRole('dialog'))
+    await user.type(dialog.getByLabelText('Project name'), 'Battery Security II')
+    await user.click(dialog.getByRole('button', { name: 'Create' }))
+    await notifications().findByRole('button', { name: 'Open project' })
+    toast.dismiss()
+    await waitFor(() => expect(notifications().queryByRole('button', { name: 'Open project' })).toBeNull())
+
+    const created = (await projects.list()).find(project => project.name === 'Battery Security II')!
+    const main = within(screen.getByRole('main'))
+    const link = () => main.getByRole('link', { name: 'Open project – Battery Security II' })
+    expect(link()).toHaveAttribute('href', `/projects/${created.id}`)
+    expect(screen.getAllByText('Open project')).toHaveLength(1)
+    await user.click(screen.getByRole('button', { name: 'Grid view' }))
+    const card = within(link().closest<HTMLElement>('[data-slot=card]')!)
+    expect(card.getByRole('button', { name: 'Define the first item' })).toBeVisible()
+    await user.click(card.getByRole('button', { name: 'Actions for Battery Security II' }))
+    expect(await screen.findByRole('menuitem', { name: 'Archive project' })).toBeVisible()
+    await user.keyboard('{Escape}')
+    expect(screen.getByTestId('location').textContent).toBe('/projects')
+    link().focus()
+    await user.keyboard('{Enter}')
+    expect(screen.getByTestId('location').textContent).toBe(`/projects/${created.id}`)
+  })
+
   it('uploads the chosen image after creating the project', async () => {
     vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:image')
     const { user } = renderApp('/projects')
@@ -252,10 +280,15 @@ describe('Main Page project management', () => {
     expect(await dialog.findByRole('alert')).toHaveTextContent('Could not create the project')
     expect(dialog.getByLabelText('Project name')).toHaveValue('Retry project')
 
+    expect(screen.queryByText('Open project')).not.toBeInTheDocument()
+
     projects.create = create
     await user.click(dialog.getByRole('button', { name: 'Create' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     expect(await notifications().findByText('Project “Retry project” created')).toBeVisible()
+    const created = (await projects.list()).find(project => project.name === 'Retry project')!
+    await user.click(notifications().getByRole('button', { name: 'Open project' }))
+    expect(screen.getByTestId('location')).toHaveTextContent(`/projects/${created.id}`)
   })
 
   it('adds and removes a project from favorites', async () => {
