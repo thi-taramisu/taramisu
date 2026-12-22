@@ -82,7 +82,8 @@ design. The create dialog and the Definition tab show the scope types as cards w
 the selected lifecycle phase below its field (#570).
 
 Element forms show **Save** beside the view controls and at the end of the form. Both submit the same edits and share the saving,
-saved and read-only states.
+saved and read-only states. The line below the buttons always says whether the form has unsaved changes, is saving, is saved or failed to
+save (#562). It announces edits and a running save only, as the toast announces a success and the alert a failure.
 
 Leaving an element form with unsaved edits asks first (#563): cancel, discard or save. This covers tabs, the tree, the graph,
 links, the search and browser Back; a reload shows the browser's own question. While a save runs, the page leaves once it succeeded; a
