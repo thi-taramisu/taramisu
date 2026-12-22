@@ -67,7 +67,7 @@ export function RiskSummary({ threats, filter, onFilter, open, openOnly, onOpenO
       <div className="min-w-52 flex-1 space-y-1">
         {/* A fixed height, so nothing moves when a filter is set. */}
         <div className="flex h-6 items-center justify-between px-2">
-          <h2 className="text-[10px] font-medium tracking-wide text-muted-foreground uppercase">{t('ui:risk')}</h2>
+          <h2 className="text-[10px] font-medium tracking-wide text-muted-foreground uppercase">{t('ui:riskAssessment.assessed')}</h2>
           {(filter || openOnly) && (
             <Button type="button" variant="ghost" size="xs" className="-mr-2 text-muted-foreground" onClick={() => { onFilter(null); onOpenOnly(false) }}>{t('ui:riskSummary.showAll')}</Button>
           )}

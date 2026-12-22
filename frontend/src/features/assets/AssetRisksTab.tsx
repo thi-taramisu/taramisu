@@ -53,9 +53,9 @@ export function AssetRisksTab() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-3">
         <p className="flex-1 text-sm text-muted-foreground">
-          {t('ui:assetPage.risksDescription')}
+          {t('ui:assetPage.risksDescription')} {t('ui:riskAssessment.noResidual')}
         </p>
-        {maxRisk && <RiskBadge value={maxRisk} prefix={t('ui:maxRisk')} size="lg" />}
+        {maxRisk && <RiskBadge value={maxRisk} prefix={t('ui:riskAssessment.highest')} size="lg" />}
       </div>
       {failed && (
         <p role="alert" className="text-sm text-destructive">
@@ -69,7 +69,8 @@ export function AssetRisksTab() {
             <TableHead>{t('entities.damage-scenarios')}</TableHead>
             <TableHead>{t('entities.threat-scenarios')}</TableHead>
             <TableHead>{t('ui:feasibility')}</TableHead>
-            <TableHead>{t('ui:risk')}</TableHead>
+            <TableHead>{t('ui:riskAssessment.assessed')}</TableHead>
+            <TableHead>{t('navigation.tabs.treatment')}</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -104,6 +105,9 @@ export function AssetRisksTab() {
                   )}
                 </TableCell>
                 <TableCell>{loading ? <span className="text-muted-foreground">{t('ui:loading')}</span> : <RiskBadge value={row.risk} />}</TableCell>
+                <TableCell>
+                  {row.threatScenario && <Link className="underline" to={`${entityPath(projectId, 'threat-scenarios', row.threatScenario.id)}/treatment`}>{t('ui:riskAssessment.viewTreatment')}</Link>}
+                </TableCell>
               </TableRow>
             )
           })}

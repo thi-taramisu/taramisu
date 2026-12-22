@@ -315,6 +315,15 @@
   "graphView": "Graphansicht",
   "targetedRelation": "direkt betroffen",
   "viaDamageRelation": "über Schadensszenario",
+  "riskAssessment": {
+    "assessed": "Bewertetes Risiko",
+    "highest": "Höchstes bewertetes Risiko",
+    "basis": "Berechnet aus den aktuellen Auswirkungsbewertungen und der Machbarkeit des am leichtesten umsetzbaren bewerteten Angriffspfads.",
+    "noResidual": "Eine separate Restrisikobewertung liegt nicht vor.",
+    "decisionMeaning": "Eine dokumentierte Entscheidung hält die gewählte Risikobehandlung fest. Umsetzung und Überprüfung sind separate Schritte.",
+    "viewTreatment": "Behandlungsentscheidungen ansehen",
+    "treatmentFor": "Risikobehandlung für {{name}} ansehen"
+  },
   "treatment": {
     "heading": "Risikobehandlung",
     "explanation": "Für jede Auswirkungskategorie eines verknüpften Schadensszenarios entsteht ein Risiko. Lege für jedes fest, wie es behandelt wird.",

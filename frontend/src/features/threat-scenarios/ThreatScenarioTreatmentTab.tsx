@@ -1,7 +1,7 @@
-import { useRef, useState, type MouseEvent, type ReactNode } from 'react'
+import { useCallback, useRef, useState, type MouseEvent, type ReactNode } from 'react'
 import { CircleCheck, Pencil, Plus, Trash2, TriangleAlert } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { TableSkeleton } from '@/components/loading/ContentSkeletons'
 import { Button } from '@/components/ui/button'
 import type { TreatmentDecision } from '../../api/models/threatScenario'
@@ -39,6 +39,9 @@ export function ThreatScenarioTreatmentTab() {
 function Treatment({ projectId, threatScenarioId, risks, unassigned }: { projectId: string; threatScenarioId: string } & ReturnType<typeof treatmentView>) {
   const { t } = useTranslation()
   const { canEdit } = useProjectAccess(projectId)
+  const [params] = useSearchParams()
+  const selectedRisk = params.get('risk')
+  const focusSelectedRisk = useCallback((element: HTMLLIElement | null) => element?.focus(), [])
   const [action, setAction] = useState<Action>()
   const heading = useRef<HTMLHeadingElement>(null)
   const opener = useRef<HTMLElement | null>(null)
@@ -74,7 +77,7 @@ function Treatment({ projectId, threatScenarioId, risks, unassigned }: { project
                 ? <span className="rounded-full border bg-background px-2 py-0.5 text-xs font-medium tabular-nums">{t('ui:treatment.openOf', { open: open.length, total: risks.length })}</span>
                 : <span className="flex items-center gap-1 text-xs text-muted-foreground"><CircleCheck aria-hidden="true" className="size-3.5 text-primary" />{t('ui:treatment.allDecided')}</span>)}
             </div>
-            <p className="mt-0.5 text-xs text-muted-foreground">{t('ui:treatment.explanation')}</p>
+            <p className="mt-0.5 text-xs text-muted-foreground">{t('ui:treatment.explanation')} {t('ui:riskAssessment.decisionMeaning')} {t('ui:riskAssessment.noResidual')}</p>
           </div>
           {canEdit && open.length > 1 && (
             <Button type="button" size="sm" onClick={start({ kind: 'decide', risks: open, selected: open.map((risk) => risk.id) })}>
@@ -90,7 +93,12 @@ function Treatment({ projectId, threatScenarioId, risks, unassigned }: { project
         ) : (
           <ul className="divide-y">
             {risks.map((risk) => (
-              <li key={risk.id} className="grid gap-x-6 gap-y-3 px-4 py-3 @2xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+              <li
+                key={risk.id}
+                ref={risk.id === selectedRisk ? focusSelectedRisk : undefined}
+                tabIndex={risk.id === selectedRisk ? -1 : undefined}
+                className="grid scroll-my-4 gap-x-6 gap-y-3 px-4 py-3 focus:bg-muted/50 focus:outline-none @2xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]"
+              >
                 <TreatedRisk risk={risk} />
                 {risk.decisions.length > 0 ? (
                   <div className="grid gap-3">

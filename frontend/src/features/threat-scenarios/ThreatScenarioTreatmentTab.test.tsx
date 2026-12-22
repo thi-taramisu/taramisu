@@ -68,6 +68,20 @@ const findRisk = async (name: RegExp) => {
 }
 
 describe('treatment in a project from the backend', () => {
+  it('opens the matching assessed risk from its risk row and shows the recorded rationale', async () => {
+    server.use(http.get(decisionsUrl, () => HttpResponse.json([{
+      id: 'decision-id', threat_scenario_id: scenarioId, risk_value_id: riskId,
+      treatment_option: 'REDUCING', decision_rationale: 'Limit the exposure', version: 1,
+    }])))
+    const { user } = renderProject('VIEWER', false, `/threat-scenarios/${scenarioId}/risks`)
+
+    await user.click(await screen.findByRole('link', { name: 'View treatment for DS-1 · Financial' }))
+    const rationale = await screen.findByText('Limit the exposure')
+    expect(rationale.closest('li')).toHaveFocus()
+    expect(screen.getByText(/Implementation and verification are separate steps/)).toBeVisible()
+    expect(screen.getByText(/No separate residual risk assessment is available/)).toBeVisible()
+  })
+
   it('creates, edits and deletes the decision on a risk', async () => {
     let saved: TreatmentDecision | undefined
     const decisionId = '50000000-0000-4000-8000-000000000005'

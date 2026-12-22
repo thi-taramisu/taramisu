@@ -315,6 +315,15 @@
   "graphView": "Graph view",
   "targetedRelation": "targeted",
   "viaDamageRelation": "via damage",
+  "riskAssessment": {
+    "assessed": "Assessed risk",
+    "highest": "Highest assessed risk",
+    "basis": "Calculated from the current impact ratings and the feasibility of the most feasible rated attack path.",
+    "noResidual": "No separate residual risk assessment is available.",
+    "decisionMeaning": "A recorded decision documents the chosen treatment. Implementation and verification are separate steps.",
+    "viewTreatment": "View treatment decisions",
+    "treatmentFor": "View treatment for {{name}}"
+  },
   "treatment": {
     "heading": "Risk treatment",
     "explanation": "A risk arises for each impact category of a linked damage scenario. Decide for each how it is treated.",

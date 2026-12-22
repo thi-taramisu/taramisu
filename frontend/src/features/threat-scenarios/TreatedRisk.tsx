@@ -9,7 +9,7 @@ export function TreatedRisk({ risk }: { risk: RiskToTreat }) {
   const { t } = useTranslation()
   return (
     <span className="flex min-w-0 items-start gap-3 text-sm">
-      <span className="flex min-h-6 shrink-0 items-center"><RiskBadge value={risk.score} /></span>{' '}
+      <span className="flex min-h-6 shrink-0 items-center"><RiskBadge value={risk.score} prefix={t('ui:riskAssessment.assessed')} /></span>{' '}
       <span className="min-w-0">
         <span className="flex min-h-6 flex-wrap items-center gap-x-1.5">
           <span className="font-medium">{t(categoryLabel(risk.category) ?? '')}</span>{' '}
