@@ -27,7 +27,7 @@ describe('create asset', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(screen.getByTestId('location')).toHaveTextContent(/^\/projects\/headlamp\/assets\/.+$/)
     expect(within(screen.getByRole('navigation', { name: 'Asset tabs' })).getByRole('link', { name: 'Definition' })).toHaveAttribute('aria-current', 'page')
-    expect(within(tree()).getByRole('link', { name: 'AS-5 Low beam relay' })).toBeInTheDocument()
+    expect(within(tree()).getByRole('link', { name: 'AS-5 Low beam relay, Asset' })).toBeInTheDocument()
     const created = (await api.content.assets('headlamp', 'i-01')).at(-1)!
     expect(created).toMatchObject({ code: 'AS-5', name: 'Low beam relay', component: '', properties: [] })
     expect(await api.assets.get('headlamp', created.id)).toMatchObject({ description: null, identification_source: null, properties: [] })
@@ -51,7 +51,7 @@ describe('create asset', () => {
     expect(await within(dialog).findByRole('alert')).toBeInTheDocument()
     await user.click(within(dialog).getByRole('button', { name: 'Cancel' }))
     await openTree()
-    expect(await within(tree()).findByRole('link', { name: 'AS-5 Low beam relay' })).toBeInTheDocument()
+    expect(await within(tree()).findByRole('link', { name: 'AS-5 Low beam relay, Asset' })).toBeInTheDocument()
   })
 
   it('creates the declared properties in C / I / A order', async () => {

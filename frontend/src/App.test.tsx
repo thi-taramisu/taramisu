@@ -19,12 +19,12 @@ describe('routing', () => {
     renderAt(project)
 
     const tree = screen.getByRole('navigation', { name: 'Project elements' })
-    expect(await within(tree).findByRole('link', { name: 'IT-1 Headlamp system' })).toHaveAttribute(
+    expect(await within(tree).findByRole('link', { name: 'IT-1 Headlamp system, Item' })).toHaveAttribute(
       'href',
       `${project}/items/i-01`,
     )
     await openTree()
-    expect(within(tree).getByRole('link', { name: 'AP-2 Malicious device on the OBD-II connector' })).toHaveAttribute('href', `${project}/attack-paths/ap-02`)
+    expect(within(tree).getByRole('link', { name: 'AP-2 Malicious device on the OBD-II connector, Attack path' })).toHaveAttribute('href', `${project}/attack-paths/ap-02`)
     expect(await screen.findByRole('region', { name: 'Coverage' })).toBeVisible()
   })
 
@@ -70,7 +70,7 @@ describe('routing', () => {
     expect(await screen.findByRole('region', { name: 'Relation graph' })).toBeInTheDocument()
     expect(screen.queryByRole('navigation', { name: 'Damage scenario tabs' })).not.toBeInTheDocument()
     const tree = screen.getByRole('navigation', { name: 'Project elements' })
-    expect(within(tree).getByRole('link', { name: 'AS-1 Headlamp on/off command' })).toHaveAttribute('href', `${project}/assets/a-01?view=graph`)
+    expect(within(tree).getByRole('link', { name: 'AS-1 Headlamp on/off command, Asset' })).toHaveAttribute('href', `${project}/assets/a-01?view=graph`)
   })
 
   it('toggles the graph view with the view switch', async () => {

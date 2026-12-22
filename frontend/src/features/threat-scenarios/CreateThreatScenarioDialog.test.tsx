@@ -68,7 +68,7 @@ describe('create threat scenario', () => {
 
     expect(await screen.findByRole('heading', { name: 'Forged dimming command, Threat scenario TS-4' })).toBeInTheDocument()
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-    expect(within(tree()).getByRole('link', { name: 'TS-4 Forged dimming command' })).toHaveAttribute('aria-current', 'page')
+    expect(within(tree()).getByRole('link', { name: 'TS-4 Forged dimming command, Threat scenario' })).toHaveAttribute('aria-current', 'page')
     const id = location().textContent!.split('/').at(-1)!
     expect((await api.threatScenarios.relations('headlamp', id)).damageScenarios.map((ds) => ds.code)).toEqual(['DS-1'])
   })
