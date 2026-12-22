@@ -22,6 +22,24 @@ describe('Guidance tab', () => {
     expect(within(screen.getByRole('article')).getByRole('heading', { name: label })).toBeVisible()
   })
 
+  it('switches from scope cards to lifecycle phase guidance', async () => {
+    const { user } = renderApp('/projects/headlamp/items/i-01')
+    await user.click(await screen.findByRole('radio', { name: 'Component WP-10-01' }))
+    await user.click(screen.getByRole('tab', { name: 'Guidance' }))
+    expect(screen.getByRole('heading', { name: 'Scope type' })).toBeVisible()
+    await user.click(screen.getByLabelText('Lifecycle phase'))
+    expect(screen.getByRole('heading', { name: 'Lifecycle phase' })).toBeVisible()
+  })
+
+  it('follows the property card and the focused rationale independently', async () => {
+    const { user } = renderApp('/projects/headlamp/assets/a-01')
+    await user.click(await screen.findByRole('checkbox', { name: /Confidentiality/ }))
+    await user.click(screen.getByRole('tab', { name: 'Guidance' }))
+    expect(screen.getByRole('heading', { name: 'Confidentiality (C)' })).toBeVisible()
+    await user.click(screen.getByLabelText('Integrity description'))
+    expect(screen.getByRole('heading', { name: 'Integrity (I)' })).toBeVisible()
+  })
+
   it('keeps the focused field while reading and resets guidance on navigation', async () => {
     const { user } = renderApp(scenario)
     const harm = await screen.findByRole('textbox', { name: /harm to road user/i })

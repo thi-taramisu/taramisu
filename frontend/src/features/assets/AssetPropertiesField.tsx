@@ -1,11 +1,13 @@
+import { Fragment, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import { Checkbox } from '@/components/ui/checkbox'
-import { Input } from '@/components/ui/input'
+import { Textarea } from '@/components/ui/textarea'
 import type { AssetRelations, CiaProperty } from '../../api/models/asset'
 import type { EntityRef } from '../../api/models/tree'
+import { ChoiceCard } from '../workspace/ChoiceCard'
 import { formatEntityId } from '../workspace/entities'
-import { CIA_PROPERTIES } from './ciaProperties'
+import { CIA_PROPERTIES, propertyExample } from './ciaProperties'
 
 const propertyGuidance = { C: 'confidentiality', I: 'integrity', A: 'availability' }
 
@@ -22,6 +24,7 @@ interface AssetPropertiesFieldProps {
   value: PropertyValues
   onChange: (property: CiaProperty, value: PropertyValue) => void
   relations: AssetRelations
+  /** The asset's Relations tab, where the links of a locked property are removed. */
   relationsPath: string
   /** Whether the damage scenarios a property leads to are known; without the scenarios no usage is shown. */
   showUsage?: boolean
@@ -31,78 +34,120 @@ function codes(entities: EntityRef[]) {
   return entities.map((entity) => formatEntityId(entity.code)).join(', ')
 }
 
-/** Part of the Definition form ("Asset Definition" wireframe): the declared cybersecurity properties [RQ-15-02, WP-15-02]. */
+/**
+ * Part of the Definition form ("Asset Definition" wireframe): the declared cybersecurity properties [RQ-15-02, WP-15-02].
+ * First the choice as cards, as in the create dialog; below, one full-width row per declared property for its reason.
+ */
 export function AssetPropertiesField({ idPrefix, value, onChange, relations, relationsPath, showUsage = true }: AssetPropertiesFieldProps) {
   const { t } = useTranslation()
+  // A try to deselect a locked property opens its explanation, so nobody has to find the lock first.
+  const [explained, setExplained] = useState<CiaProperty>()
+  const properties = CIA_PROPERTIES.map((property) => {
+    const damageScenarios = relations.damageScenarios.filter((ds) => ds.linkedProperties.includes(property.value))
+    const id = `${idPrefix}-${property.value}`
+    return {
+      ...property,
+      current: value[property.value],
+      damageScenarios,
+      threats: relations.threatScenarios.filter((ts) => ts.targetedProperties.includes(property.value)),
+      // Removing a property would remove its links, so they are removed on the Relations tab first.
+      locked: value[property.value].declared && damageScenarios.length > 0,
+      id,
+      hintId: `${id}-hint`,
+      usageId: `${id}-usage`,
+    }
+  })
+  const declared = properties.filter(({ current }) => current.declared)
   return (
-    <fieldset className="overflow-hidden rounded-lg border">
+    // Looks like the other sections of the form (WorkspaceFormSection), but stays a fieldset that names the checkboxes.
+    <fieldset aria-describedby={`${idPrefix}-properties-hint`} className="min-w-0 rounded-xl border bg-card text-card-foreground">
       <legend className="sr-only">{t('ui:cybersecurityProperties')}</legend>
-      <div aria-hidden="true" className="flex flex-wrap items-baseline gap-x-2 border-b bg-muted/50 px-4 py-2">
-        <span className="text-sm font-medium">{t('ui:cybersecurityProperties')}</span>
-        <span className="text-xs text-muted-foreground">{t('ui:assetPage.propertiesHint')}</span>
+      <div className="grid gap-1 border-b px-4 py-3">
+        <p aria-hidden="true" className="text-sm font-semibold">{t('ui:cybersecurityProperties')}</p>
+        <p id={`${idPrefix}-properties-hint`} className="text-xs text-muted-foreground">
+          {t('ui:assetPage.propertiesExplanation')}
+        </p>
       </div>
-      <ul className="striped-rows divide-y">
-        {CIA_PROPERTIES.map(({ value: property, label }) => {
-          const current = value[property]
-          const damageScenarios = relations.damageScenarios.filter((ds) => ds.linkedProperties.includes(property))
-          const threats = relations.threatScenarios.filter((ts) => ts.targetedProperties.includes(property))
-          // Removing a property would remove its links, so they are removed on the Relations tab first.
-          const locked = current.declared && damageScenarios.length > 0
-          const checkboxId = `${idPrefix}-${property}`
-          const usage = !current.declared || showUsage
-          const usageId = usage ? `${checkboxId}-usage` : undefined
-          return (
-            <li key={property} data-guidance={propertyGuidance[property]} className="grid gap-x-4 gap-y-2 px-4 py-3 sm:grid-cols-[10rem_minmax(0,1fr)] sm:items-center">
-              <div className="flex items-center gap-2">
-                <Checkbox
-                  id={checkboxId}
-                  checked={current.declared}
-                  aria-disabled={locked}
-                  aria-describedby={usageId}
-                  className={locked ? 'opacity-70' : undefined}
-                  onCheckedChange={(checked) => {
-                    if (!locked) onChange(property, { ...current, declared: checked === true })
-                  }}
+      <div className="grid gap-4 p-4">
+        <div className="grid gap-3 @2xl:grid-cols-3">
+          {properties.map(({ value: property, label, hint, example, current, locked, damageScenarios, threats, id, hintId, usageId }) => {
+            // Explains why a linked property cannot be removed; nothing to say about one without links.
+            const usage = showUsage && damageScenarios.length > 0
+            const usageText = threats.length > 0
+              ? t('ui:assetPage.leadsToTargeted', { codes: codes(damageScenarios), threats: codes(threats) })
+              : t('ui:assetPage.leadsTo', { codes: codes(damageScenarios) })
+            return (
+              <Fragment key={property}>
+                <ChoiceCard
+                  controlId={id}
+                  badge={property}
+                  title={t(label)}
+                  hint={t(hint)}
+                  hintId={hintId}
+                  help={propertyExample(t, label, example)}
+                  lock={locked ? {
+                    label: t('ui:assetPage.lockedLabel', { property: t(label) }),
+                    title: t('ui:assetPage.lockedTitle'),
+                    open: explained === property,
+                    onOpenChange: (open) => setExplained(open ? property : undefined),
+                    content: (
+                      <div className="grid gap-1.5 text-xs">
+                        {usage && <p>{usageText}</p>}
+                        <p className="text-muted-foreground">{t('ui:assetPage.unlockHint')}</p>
+                        <Link to={relationsPath} className="w-fit font-medium underline underline-offset-2">{t('ui:assetPage.openRelations')}</Link>
+                      </div>
+                    ),
+                  } : undefined}
+                  control={
+                    <Checkbox
+                      data-guidance={propertyGuidance[property]}
+                      id={id}
+                      checked={current.declared}
+                      aria-disabled={locked}
+                      aria-describedby={usage ? `${hintId} ${usageId}` : hintId}
+                      className={locked ? 'opacity-70' : undefined}
+                      onCheckedChange={(checked) => {
+                        if (locked) setExplained(property)
+                        else onChange(property, { ...current, declared: checked === true })
+                      }}
+                    />
+                  }
                 />
-                <label htmlFor={checkboxId} className="text-sm font-medium">
-                  <span aria-hidden="true" className="mr-1.5 font-mono text-muted-foreground">
-                    {property}
-                  </span>
+                {usage && (
+                  // Not on the card, the lock opens it; screen readers also get it as the description of the checkbox.
+                  <p id={usageId} className="sr-only">
+                    {usageText}
+                  </p>
+                )}
+              </Fragment>
+            )
+          })}
+        </div>
+        {declared.length > 0 && (
+          <div className="grid gap-3 border-t pt-4">
+            <p className="text-sm font-medium">{t('ui:rationale')}</p>
+            {declared.map(({ value: property, label, current }) => (
+              <div key={property} className="grid gap-x-4 gap-y-1.5 @lg:grid-cols-[10rem_minmax(0,1fr)]">
+                <p aria-hidden="true" className="flex items-center gap-2 text-sm font-medium @lg:pt-1.5">
+                  <span className="flex size-7 items-center justify-center rounded-md bg-primary/15 font-mono text-xs text-primary">{property}</span>
                   {t(label)}
-                </label>
-              </div>
-              <div className="grid gap-1">
-                {current.declared && (
-                  <Input
+                </p>
+                <div className="grid gap-1.5">
+                  <Textarea
+                    data-guidance={propertyGuidance[property]}
+                    rows={2}
+                    className="min-h-0"
                     aria-label={t('ui:assetPage.propertyDescription', { property: t(label) })}
                     value={current.description}
                     placeholder={t('ui:assetPage.propertyDescriptionPlaceholder')}
                     onChange={(event) => onChange(property, { ...current, description: event.target.value })}
                   />
-                )}
-                {usage && (
-                  <p id={usageId} className="text-xs text-muted-foreground">
-                    {!current.declared ? (
-                      t('ui:assetPage.notDeclared')
-                    ) : damageScenarios.length === 0 ? (
-                      t('ui:assetPage.leadsToNothing')
-                    ) : (
-                      <>
-                        {threats.length > 0
-                          ? t('ui:assetPage.leadsToTargeted', { codes: codes(damageScenarios), threats: codes(threats) })
-                          : t('ui:assetPage.leadsTo', { codes: codes(damageScenarios) })}{' '}
-                        <Link to={relationsPath} className="underline">
-                          {t('ui:assetPage.removeLinksFirst')}
-                        </Link>
-                      </>
-                    )}
-                  </p>
-                )}
+                </div>
               </div>
-            </li>
-          )
-        })}
-      </ul>
+            ))}
+          </div>
+        )}
+      </div>
     </fieldset>
   )
 }

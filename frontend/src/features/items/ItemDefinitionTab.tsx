@@ -6,10 +6,11 @@ import { Input } from '@/components/ui/input'
 import { Label, RequiredFieldsHint } from '@/components/ui/label'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { Textarea } from '@/components/ui/textarea'
-import { ITEM_NAME_MAX_LENGTH, type ItemDefinition, type PatchItemDefinitionBody, type ScopeType } from '../../api/models/item'
+import { ITEM_NAME_MAX_LENGTH, type ItemDefinition, type PatchItemDefinitionBody } from '../../api/models/item'
 import { useItem, useItemAssets, useUpdateItem } from '../../api/queries/items'
 import { useProjectAccess } from '../../api/queries/projects'
-import { LIFECYCLE_PHASES, SCOPE_TYPES } from './itemOptions'
+import { LifecyclePhaseHint, ScopeTypeField } from './ItemFields'
+import { LIFECYCLE_PHASES } from './itemOptions'
 import { isVersionConflict } from '../../api/versions'
 import { entityPath } from '../workspace/entities'
 import { WorkspaceFormActions } from '../workspace/WorkspaceFormActions'
@@ -138,39 +139,24 @@ function DefinitionForm({ item }: { item: ItemDefinition }) {
                 </p>
               )}
             </div>
-            <div className="grid gap-4 @lg:grid-cols-2">
-              <div className="grid gap-2">
-                <Label htmlFor={`${id}-scope`} required>{t('ui:scopeType')}</Label>
-                <NativeSelect
-                  id={`${id}-scope`} data-guidance="scope-type"
-                  value={values.scope_type}
-                  required
-                  onChange={(event) => change('scope_type', event.target.value as ScopeType)}
-                  className="w-full"
-                >
-                  {SCOPE_TYPES.map((scope) => (
-                    <NativeSelectOption key={scope.value} value={scope.value}>
-                      {t(scope.label)}
-                    </NativeSelectOption>
-                  ))}
-                </NativeSelect>
-              </div>
-              <div className="grid gap-2">
-                <Label htmlFor={`${id}-phase`}>{t('ui:lifecyclePhase')}</Label>
-                <NativeSelect
-                  id={`${id}-phase`} data-guidance="lifecycle-phase"
-                  value={values.lifecycle_phase}
-                  onChange={(event) => change('lifecycle_phase', event.target.value)}
-                  className="w-full"
-                >
-                  <NativeSelectOption value="">{t('ui:notSet')}</NativeSelectOption>
-                  {phases.map((phase) => (
-                    <NativeSelectOption key={phase.value} value={phase.value}>
-                      {phase.label}
-                    </NativeSelectOption>
-                  ))}
-                </NativeSelect>
-              </div>
+            <ScopeTypeField idPrefix={id} name={`${id}-scope`} value={values.scope_type} onChange={(scope) => change('scope_type', scope)} />
+            <div className="grid gap-2">
+              <Label htmlFor={`${id}-phase`}>{t('ui:lifecyclePhase')}</Label>
+              <NativeSelect
+                id={`${id}-phase`} data-guidance="lifecycle-phase"
+                value={values.lifecycle_phase}
+                onChange={(event) => change('lifecycle_phase', event.target.value)}
+                aria-describedby={`${id}-phase-hint`}
+                className="w-full"
+              >
+                <NativeSelectOption value="">{t('ui:notSet')}</NativeSelectOption>
+                {phases.map((phase) => (
+                  <NativeSelectOption key={phase.value} value={phase.value}>
+                    {phase.label}
+                  </NativeSelectOption>
+                ))}
+              </NativeSelect>
+              <LifecyclePhaseHint id={`${id}-phase-hint`} phase={values.lifecycle_phase} />
             </div>
           </WorkspaceFormSection>
           {[true, false].map((forCompleteness) => (

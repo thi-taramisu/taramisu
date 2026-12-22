@@ -179,7 +179,7 @@ describe('damage scenario relations', () => {
 
     expect(await section('Assets').findByText('No assets linked yet.')).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Headlamp turns off while driving at night, Damage scenario DS-1' })).toBeInTheDocument()
-    const unassigned = within(await within(tree()).findByRole('list', { name: 'Damage scenarios in Headlamp system' }))
+    const unassigned = within(await within(tree()).findByRole('list', { name: 'Damage scenarios in IT-1 Headlamp system' }))
     expect(unassigned.getByRole('link', { name: /DS-1/ })).toHaveAttribute('aria-current', 'page')
     openBranches()
     expect(unassigned.getByRole('link', { name: /TS-1/ })).toBeInTheDocument()
