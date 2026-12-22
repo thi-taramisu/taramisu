@@ -6,7 +6,7 @@ import { linkOnce } from './linkOnce'
 import { useSessionMutation } from './session'
 import { isNotFound } from '../errors'
 import type { Asset, CiaProperty, NewAsset, PatchAssetBody } from '../models/asset'
-import type { DamageScenarioBody, ImpactRatingBody, PatchDamageScenarioBody } from '../models/damageScenario'
+import type { DamageScenario, DamageScenarioBody, ImpactRatingBody, PatchDamageScenarioBody } from '../models/damageScenario'
 import type { ItemDefinitionBody, PatchItemDefinitionBody } from '../models/item'
 import type { PatchThreatScenarioBody, ThreatScenarioBody, ThreatTarget } from '../models/threatScenario'
 import type { EntityRef, TreeNode } from '../models/tree'
@@ -303,6 +303,33 @@ export function useCreateDamageScenario(projectId: string) {
   const api = useApi()
   const invalidate = useInvalidateProject(projectId)
   return useSessionMutation({ mutationFn: (body: DamageScenarioBody) => api.damageScenarios.create(projectId, body), onSuccess: invalidate, onError: invalidate })
+}
+
+/**
+ * Saves the asset links of a damage scenario that was created without them; only missing links are added, so others are kept.
+ * Resolves to false if the scenario is gone, as its removal can succeed although the response was lost.
+ */
+export function useLinkCreatedDamageScenario(projectId: string) {
+  const api = useApi()
+  const invalidate = useInvalidateProject(projectId)
+  return useSessionMutation({
+    mutationFn: async ({ scenario, links }: { scenario: DamageScenario; links: DamageScenarioBody['asset_properties'] }) => {
+      try {
+        for (const assetId of new Set(links.map((link) => link.asset_id))) {
+          const properties = links.filter((link) => link.asset_id === assetId).map((link) => link.property)
+          await api.damageScenarios.addAssetLinks(projectId, scenario.id, assetId, properties, scenario.item_definition_id)
+        }
+        return true
+      } catch (error) {
+        // A missing asset or property fails the same way, so only the scenario itself tells whether it is gone.
+        if (!isNotFound(error)) throw error
+        const gone = await api.damageScenarios.get(projectId, scenario.id, scenario.item_definition_id).then(() => false, isNotFound)
+        if (!gone) throw error
+        return false
+      }
+    },
+    onSettled: invalidate,
+  })
 }
 
 export function useDeleteDamageScenario(projectId: string, damageScenarioId: string, expectedVersion?: number) {

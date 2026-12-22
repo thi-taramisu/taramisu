@@ -129,7 +129,9 @@ the five factors, total and feasibility) and the Relations tab (threat scenarios
 The asset page (#196) has the Definition tab (name, identification source, description and the C / I / A properties with their
 description), the Risks tab (one row per damage scenario × threat scenario of the asset, with the risk calculated as on the threat
 scenario's Risks tab) and the Relations tab (damage scenarios with their properties; threat scenarios that target the asset or reach it
-only via damage, both read-only). The fields follow the data model: the wireframe's
+only via damage, both read-only). Creating a damage scenario there fixes the item and starts with all declared properties of the asset. The
+tab explains a missing property or edit permission. If the new scenario could not be linked and still exists, trying again only repeats the
+link (#622). The fields follow the data model: the wireframe's
 "Group" is not in the data model, so it is left out. A property that leads to a damage scenario can only be removed after its links are
 removed. The Risks tab has no treatment column yet, as treatment decisions are still a placeholder.
 

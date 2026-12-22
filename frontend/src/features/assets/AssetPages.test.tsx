@@ -1,7 +1,7 @@
 import { notifications } from '@/test/notifications'
 import { act, screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
-import { ApiError } from '../../api/errors'
+import { ApiError, CreatedWithoutLinksError } from '../../api/errors'
 import { createMockItemApi } from '@/test/mocks/mockItemApi'
 import { holdRequest } from '../../test/holdRequest'
 import { renderApp } from '../../test/renderApp'
@@ -67,6 +67,30 @@ describe('asset page', () => {
     expect(await screen.findByRole('link', { name: 'Next: Risks' })).toBeVisible()
     expect((await api.assets.relations('headlamp', asset.id)).damageScenarios).toEqual([
       expect.objectContaining({ name: 'Light sensor stops responding', linkedProperties: ['I'] }),
+    ])
+  })
+
+  it('offers the declared property for a new damage scenario when the item asset list could not be refreshed', async () => {
+    const api = createMockItemApi()
+    const asset = await api.content.addAsset('headlamp', 'i-01', { name: 'Light sensor', properties: [] })
+    const { user } = renderApp(`${project}/items/i-01/assets`, api)
+    // The list is cached without the property, and refreshing it after the save fails.
+    await user.click(await within(screen.getByRole('main')).findByRole('link', { name: 'Light sensor' }))
+    api.content.assets = fail
+    await user.click(await screen.findByRole('checkbox', { name: /Integrity/ }))
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    await user.click(await screen.findByRole('link', { name: 'Next: Relations' }))
+
+    await user.click((await findSection('Damage scenarios')).getByRole('button', { name: 'Add damage scenario' }))
+    await user.type(await screen.findByRole('textbox', { name: 'Search by name, ID, or type a new name' }), 'Sensor fails')
+    await user.click(screen.getByRole('button', { name: /Create "Sensor fails"/ }))
+    const create = within(await screen.findByRole('dialog', { name: 'New damage scenario' }))
+    expect(create.getByRole('button', { name: `${asset.code} Integrity` })).toHaveAttribute('aria-pressed', 'true')
+    await user.click(create.getByRole('button', { name: 'Create & open' }))
+
+    expect(await screen.findByRole('heading', { name: /Sensor fails, Damage scenario/ })).toBeVisible()
+    expect((await api.assets.relations('headlamp', asset.id)).damageScenarios).toEqual([
+      expect.objectContaining({ name: 'Sensor fails', linkedProperties: ['I'] }),
     ])
   })
 
@@ -458,7 +482,133 @@ describe('asset relations', () => {
 
     await user.click((await findSection('Damage scenarios')).getByRole('button', { name: 'Add damage scenario' }))
 
-    expect(within(await screen.findByRole('dialog')).getByRole('alert')).toHaveTextContent('Declare a cybersecurity property on the Definition tab first.')
+    const dialog = within(await screen.findByRole('dialog'))
+    const reason = 'Declare a cybersecurity property on the Definition tab first. Damage scenarios can only be linked or created for a declared property.'
+    expect(dialog.getByRole('alert')).toHaveTextContent(reason)
+    const create = dialog.getByRole('button', { name: 'Create new damage scenario…' })
+    expect(create).toBeDisabled()
+    expect(create).toHaveAccessibleDescription(reason)
+  })
+
+  it('explains the missing permission instead of offering changes', async () => {
+    const api = createMockItemApi()
+    const get = api.projects.get
+    api.projects.get = async (id) => ({ ...await get(id), role: 'VIEWER' })
+    renderApp(`${page}/relations`, api)
+
+    const damage = await findSection('Damage scenarios')
+    expect(await screen.findByText('You need edit access to create or link damage scenarios.')).toBeVisible()
+    expect(damage.queryByRole('button', { name: 'Add damage scenario' })).not.toBeInTheDocument()
+    expect(damage.getByRole('button', { name: 'DS-1 Integrity', pressed: true })).toBeDisabled()
+  })
+
+  it('only repeats the link when a created damage scenario could not be linked', async () => {
+    const api = createMockItemApi()
+    const { create, addAssetLinks } = api.damageScenarios
+    const titles: string[] = []
+    api.damageScenarios.create = async (projectId, body) => {
+      titles.push(body.title)
+      throw new CreatedWithoutLinksError(await create(projectId, { ...body, asset_properties: [] }), new ApiError(500, 'Server error'))
+    }
+    api.damageScenarios.addAssetLinks = fail
+    const { user } = renderApp(`${page}/relations`, api)
+
+    await user.click((await findSection('Damage scenarios')).getByRole('button', { name: 'Add damage scenario' }))
+    await user.type(await screen.findByRole('textbox', { name: 'Search by name, ID, or type a new name' }), 'Light flickers')
+    await user.click(screen.getByRole('button', { name: /Create "Light flickers"/ }))
+    const dialog = within(await screen.findByRole('dialog', { name: 'New damage scenario' }))
+    await user.click(dialog.getByRole('button', { name: 'Create & open' }))
+    const message = /^DS-\d+ was created, but it could not be linked\. Please try again to link it\.$/
+    expect(await dialog.findByRole('alert')).toHaveTextContent(message)
+
+    // A failed retry keeps the error and the chance to try again.
+    await user.click(dialog.getByRole('button', { name: 'Create & open' }))
+    expect(await dialog.findByRole('alert')).toHaveTextContent(message)
+
+    api.damageScenarios.addAssetLinks = addAssetLinks
+    await user.click(dialog.getByRole('button', { name: 'Create & open' }))
+    expect(await screen.findByRole('heading', { name: /Light flickers, Damage scenario/ })).toBeVisible()
+    expect(titles).toEqual(['Light flickers'])
+    expect((await api.assets.relations('headlamp', 'a-01')).damageScenarios).toContainEqual(
+      expect.objectContaining({ name: 'Light flickers', linkedProperties: ['I', 'A'] }),
+    )
+  })
+
+  it('keeps a property link that someone else added before the link is retried', async () => {
+    const api = createMockItemApi()
+    const { create } = api.damageScenarios
+    api.damageScenarios.create = async (projectId, body) => {
+      const created = await create(projectId, { ...body, asset_properties: [] })
+      await api.damageScenarios.linkAsset(projectId, created.id, 'a-01', ['A'])
+      throw new CreatedWithoutLinksError(created, new ApiError(500, 'Server error'))
+    }
+    const { user } = renderApp(`${page}/relations`, api)
+
+    await user.click((await findSection('Damage scenarios')).getByRole('button', { name: 'Add damage scenario' }))
+    await user.type(await screen.findByRole('textbox', { name: 'Search by name, ID, or type a new name' }), 'Light flickers')
+    await user.click(screen.getByRole('button', { name: /Create "Light flickers"/ }))
+    const dialog = within(await screen.findByRole('dialog', { name: 'New damage scenario' }))
+    await user.click(dialog.getByRole('button', { name: /Availability/ }))
+    await user.click(dialog.getByRole('button', { name: 'Create & open' }))
+    await dialog.findByRole('alert')
+
+    await user.click(dialog.getByRole('button', { name: 'Create & open' }))
+    expect(await screen.findByRole('heading', { name: /Light flickers, Damage scenario/ })).toBeVisible()
+    expect((await api.assets.relations('headlamp', 'a-01')).damageScenarios).toContainEqual(
+      expect.objectContaining({ name: 'Light flickers', linkedProperties: ['I', 'A'] }),
+    )
+  })
+
+  it('creates the damage scenario again when the unlinked one was removed after all', async () => {
+    const api = createMockItemApi()
+    const { create } = api.damageScenarios
+    api.damageScenarios.create = async (projectId, body) => {
+      // The removal reached the backend, but its response was lost.
+      const removed = await create(projectId, { ...body, asset_properties: [] })
+      await api.damageScenarios.delete(projectId, removed.id)
+      api.damageScenarios.create = create
+      throw new CreatedWithoutLinksError(removed, new ApiError(500, 'Server error'))
+    }
+    const { user } = renderApp(`${page}/relations`, api)
+
+    await user.click((await findSection('Damage scenarios')).getByRole('button', { name: 'Add damage scenario' }))
+    await user.type(await screen.findByRole('textbox', { name: 'Search by name, ID, or type a new name' }), 'Light flickers')
+    await user.click(screen.getByRole('button', { name: /Create "Light flickers"/ }))
+    const dialog = within(await screen.findByRole('dialog', { name: 'New damage scenario' }))
+    await user.click(dialog.getByRole('button', { name: 'Create & open' }))
+    expect(await dialog.findByRole('alert')).toHaveTextContent(/was created, but it could not be linked/)
+
+    await user.click(dialog.getByRole('button', { name: 'Create & open' }))
+    expect(await screen.findByRole('heading', { name: /Light flickers, Damage scenario/ })).toBeVisible()
+    const named = (await api.content.damageScenarios('headlamp', 'i-01')).filter(({ name }) => name === 'Light flickers')
+    expect(named).toHaveLength(1)
+    expect((await api.assets.relations('headlamp', 'a-01')).damageScenarios).toContainEqual(
+      expect.objectContaining({ id: named[0].id, linkedProperties: ['I', 'A'] }),
+    )
+  })
+
+  it('keeps retrying the link while the created damage scenario exists', async () => {
+    const api = createMockItemApi()
+    const { create } = api.damageScenarios
+    let creations = 0
+    api.damageScenarios.create = async (projectId, body) => {
+      creations += 1
+      throw new CreatedWithoutLinksError(await create(projectId, { ...body, asset_properties: [] }), new ApiError(500, 'Server error'))
+    }
+    // For example, the linked property was removed elsewhere.
+    api.damageScenarios.addAssetLinks = () => Promise.reject(new ApiError(404, 'Not found'))
+    const { user } = renderApp(`${page}/relations`, api)
+
+    await user.click((await findSection('Damage scenarios')).getByRole('button', { name: 'Add damage scenario' }))
+    await user.type(await screen.findByRole('textbox', { name: 'Search by name, ID, or type a new name' }), 'Light flickers')
+    await user.click(screen.getByRole('button', { name: /Create "Light flickers"/ }))
+    const dialog = within(await screen.findByRole('dialog', { name: 'New damage scenario' }))
+    await user.click(dialog.getByRole('button', { name: 'Create & open' }))
+    await dialog.findByRole('alert')
+    await user.click(dialog.getByRole('button', { name: 'Create & open' }))
+
+    expect(await dialog.findByRole('alert')).toHaveTextContent(/was created, but it could not be linked/)
+    expect(creations).toBe(1)
   })
 
   it('shows an error when a link cannot be changed', async () => {

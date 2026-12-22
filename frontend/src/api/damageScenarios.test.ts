@@ -174,6 +174,21 @@ describe('damage scenario backend integration', () => {
     expect(related.assets[0].linkedProperties).toEqual(['I'])
     expect((await service.unlinkAsset(projectId, scenario.id, 'asset-real')).assets).toEqual([])
   })
+  it('adds only missing links and keeps one that was added in the meantime', async () => {
+    const service = api().damageScenarios
+    scenarios = [scenario]
+    server.use(http.get(`${base}/assets/asset-real/cybersecurity-properties`, () => HttpResponse.json([
+      { id: 'property-real', asset_id: 'asset-real', property_type: 'INTEGRITY' },
+      { id: 'property-other', asset_id: 'asset-real', property_type: 'AVAILABILITY' },
+    ])))
+    const other = { id: 'link-other', damage_scenario_id: scenario.id, asset_cybersecurity_property_id: 'property-other', version: 1 }
+    propertyLinks = [other]
+
+    await service.addAssetLinks(projectId, scenario.id, 'asset-real', ['I'])
+    const related = await service.addAssetLinks(projectId, scenario.id, 'asset-real', ['I'])
+    expect(propertyLinks).toEqual([other, expect.objectContaining({ asset_cybersecurity_property_id: 'property-real' })])
+    expect(related.assets[0].linkedProperties).toEqual(['I', 'A'])
+  })
   it('rejects a scenario outside the accessible project', async () => {
     const service = api().damageScenarios
     scenarios = [scenario]
@@ -204,6 +219,38 @@ describe('damage scenario backend integration', () => {
       }),
     ).rejects.toMatchObject({ status: 500 })
     expect(scenarios).toEqual([])
+  })
+  it('reports the created scenario if it can neither be linked nor removed again', async () => {
+    const service = api().damageScenarios
+    server.use(
+      http.post(`${base}/damage-scenario-asset-properties`, () => HttpResponse.json({ title: 'Failed' }, { status: 500 })),
+      http.delete(`${base}/damage-scenarios/${scenario.id}`, () => HttpResponse.json({ title: 'Failed' }, { status: 503 })),
+    )
+    await expect(service.create(projectId, {
+      title: 'Fire', item_definition_id: itemId, asset_properties: [{ asset_id: 'asset-real', property: 'I' }],
+    })).rejects.toMatchObject({ name: 'CreatedWithoutLinksError', status: 500, created: { id: scenario.id, code: 'DS-1' } })
+  })
+  it('reports the original failure if the created scenario is already gone', async () => {
+    const service = api().damageScenarios
+    server.use(
+      http.post(`${base}/damage-scenario-asset-properties`, () => HttpResponse.json({ title: 'Failed' }, { status: 500 })),
+      http.delete(`${base}/damage-scenarios/${scenario.id}`, () => HttpResponse.json({ title: 'Not found' }, { status: 404 })),
+    )
+    await expect(service.create(projectId, {
+      title: 'Fire', item_definition_id: itemId, asset_properties: [{ asset_id: 'asset-real', property: 'I' }],
+    })).rejects.toMatchObject({ name: 'ApiError', status: 500 })
+  })
+  it('links a property that was declared after the assets were read', async () => {
+    const service = api().damageScenarios
+    scenarios = [scenario]
+    let declared: { id: string; asset_id: string; property_type: string }[] = []
+    server.use(http.get(`${base}/assets/asset-real/cybersecurity-properties`, () => HttpResponse.json(declared)))
+    await service.relations(projectId, scenario.id)
+    // Declared elsewhere, e.g. in another tab, so nothing invalidates the cache of this one.
+    declared = [{ id: 'property-real', asset_id: 'asset-real', property_type: 'INTEGRITY' }]
+
+    await service.create(projectId, { title: 'Fire', item_definition_id: itemId, asset_properties: [{ asset_id: 'asset-real', property: 'I' }] })
+    expect(propertyLinks).toEqual([expect.objectContaining({ asset_cybersecurity_property_id: 'property-real' })])
   })
   it('loads all pages of damage scenarios', async () => {
     const service = api()
