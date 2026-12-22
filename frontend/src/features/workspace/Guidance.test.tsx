@@ -10,6 +10,18 @@ const scenario = '/projects/headlamp/damage-scenarios/ds-01'
 describe('Guidance tab', () => {
   setupDockedWorkspace()
 
+  it.each([
+    ['items/i-01', 'Boundary'],
+    ['assets/a-01', 'Identification source'],
+    ['threat-scenarios/ts-01', 'Cause of compromise'],
+    ['attack-paths/ap-01', 'Analysis approach'],
+  ])('opens the focused field from %s', async (route, label) => {
+    const { user } = renderApp('/projects/headlamp/' + route)
+    await user.click(await screen.findByLabelText(label))
+    await user.click(screen.getByRole('tab', { name: 'Guidance' }))
+    expect(within(screen.getByRole('article')).getByRole('heading', { name: label })).toBeVisible()
+  })
+
   it('keeps the focused field while reading and resets guidance on navigation', async () => {
     const { user } = renderApp(scenario)
     const harm = await screen.findByRole('textbox', { name: /harm to road user/i })

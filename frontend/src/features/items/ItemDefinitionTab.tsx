@@ -18,6 +18,7 @@ import { WorkspaceFormSection } from '../workspace/WorkspaceFormSection'
 interface TextFieldDefinition {
   /** A text field of the item that PATCH can change. */
   key: keyof PatchItemDefinitionBody & keyof ItemDefinition
+  guidance: string
   label: string
   placeholder: string
   forCompleteness: boolean
@@ -25,12 +26,12 @@ interface TextFieldDefinition {
 
 // These fields matter for completeness, but the definition can be saved as a draft without them.
 const TEXT_FIELDS = [
-  { key: 'boundary', label: 'ui:boundary', placeholder: 'ui:boundaryPlaceholder', forCompleteness: true },
-  { key: 'functions', label: 'ui:functions', placeholder: 'ui:functionsPlaceholder', forCompleteness: true },
-  { key: 'operational_environment', label: 'ui:operationalEnvironment', placeholder: 'ui:environmentPlaceholder', forCompleteness: true },
-  { key: 'item_definition_wp_09_01', label: 'ui:itemDefinitionText', placeholder: 'ui:itemDefinitionTextPlaceholder', forCompleteness: false },
-  { key: 'cybersecurity_specs_wp_10_01', label: 'ui:cybersecuritySpecs', placeholder: 'ui:cybersecuritySpecsPlaceholder', forCompleteness: false },
-  { key: 'architectural_design', label: 'ui:architecturalDesign', placeholder: 'ui:architecturalDesignPlaceholder', forCompleteness: false },
+  { key: 'boundary', guidance: 'boundary', label: 'ui:boundary', placeholder: 'ui:boundaryPlaceholder', forCompleteness: true },
+  { key: 'functions', guidance: 'functions', label: 'ui:functions', placeholder: 'ui:functionsPlaceholder', forCompleteness: true },
+  { key: 'operational_environment', guidance: 'operational-environment', label: 'ui:operationalEnvironment', placeholder: 'ui:environmentPlaceholder', forCompleteness: true },
+  { key: 'item_definition_wp_09_01', guidance: 'unstructured-definition', label: 'ui:itemDefinitionText', placeholder: 'ui:itemDefinitionTextPlaceholder', forCompleteness: false },
+  { key: 'cybersecurity_specs_wp_10_01', guidance: 'cybersecurity-specifications', label: 'ui:cybersecuritySpecs', placeholder: 'ui:cybersecuritySpecsPlaceholder', forCompleteness: false },
+  { key: 'architectural_design', guidance: 'architectural-design', label: 'ui:architecturalDesign', placeholder: 'ui:architecturalDesignPlaceholder', forCompleteness: false },
 ] as const satisfies readonly TextFieldDefinition[]
 
 type TextField = (typeof TEXT_FIELDS)[number]['key']
@@ -123,7 +124,7 @@ function DefinitionForm({ item }: { item: ItemDefinition }) {
             <div className="grid gap-2">
               <Label htmlFor={`${id}-name`} required>{t('ui:name')}</Label>
               <Input
-                id={`${id}-name`}
+                id={`${id}-name`} data-guidance="name"
                 value={values.name}
                 required
                 maxLength={ITEM_NAME_MAX_LENGTH}
@@ -141,7 +142,7 @@ function DefinitionForm({ item }: { item: ItemDefinition }) {
               <div className="grid gap-2">
                 <Label htmlFor={`${id}-scope`} required>{t('ui:scopeType')}</Label>
                 <NativeSelect
-                  id={`${id}-scope`}
+                  id={`${id}-scope`} data-guidance="scope-type"
                   value={values.scope_type}
                   required
                   onChange={(event) => change('scope_type', event.target.value as ScopeType)}
@@ -157,7 +158,7 @@ function DefinitionForm({ item }: { item: ItemDefinition }) {
               <div className="grid gap-2">
                 <Label htmlFor={`${id}-phase`}>{t('ui:lifecyclePhase')}</Label>
                 <NativeSelect
-                  id={`${id}-phase`}
+                  id={`${id}-phase`} data-guidance="lifecycle-phase"
                   value={values.lifecycle_phase}
                   onChange={(event) => change('lifecycle_phase', event.target.value)}
                   className="w-full"
@@ -187,7 +188,7 @@ function DefinitionForm({ item }: { item: ItemDefinition }) {
                     )}
                   </div>
                   <Textarea
-                    id={`${id}-${field.key}`}
+                    id={`${id}-${field.key}`} data-guidance={field.guidance}
                     value={values[field.key]}
                     placeholder={t(field.placeholder)}
                     aria-describedby={field.forCompleteness ? `${id}-${field.key}-completeness` : undefined}

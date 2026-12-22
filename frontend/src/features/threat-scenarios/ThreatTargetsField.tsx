@@ -18,7 +18,7 @@ interface ThreatTargetsFieldProps {
 export function ThreatTargetsField({ damageScenarios, value, onChange, relationsPath }: ThreatTargetsFieldProps) {
   const { t } = useTranslation()
   return (
-    <fieldset className="grid gap-3">
+    <fieldset data-guidance="targets" className="grid gap-3">
       <legend className="mb-2 text-sm font-medium">{t('ui:targetedAssets')}</legend>
       {damageScenarios.length === 0 ? (
         <p className="text-sm text-muted-foreground">

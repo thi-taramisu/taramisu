@@ -22,6 +22,7 @@ export function ThreatDamageSection({ projectId, scenario, linked }: ThreatDamag
 
   return (
     <RelationSection
+      guidance="targets"
       projectId={projectId}
       type="damage-scenarios"
       direction="up"

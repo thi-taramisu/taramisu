@@ -135,7 +135,7 @@ function DefinitionForm({ projectId, asset, relations }: { projectId: string; as
           <div className="grid min-w-0 content-start gap-2">
             <Label htmlFor={`${id}-name`} required>{t('ui:name')}</Label>
             <Input
-              id={`${id}-name`}
+              id={`${id}-name`} data-guidance="name"
               value={values.name}
               required
               placeholder={t('ui:assetPage.namePlaceholder')}
@@ -152,7 +152,7 @@ function DefinitionForm({ projectId, asset, relations }: { projectId: string; as
           <div className="grid min-w-0 content-start gap-2">
             <Label htmlFor={`${id}-source`}>{t('ui:assetPage.identificationSource')}</Label>
             <NativeSelect
-              id={`${id}-source`}
+              id={`${id}-source`} data-guidance="identification-source"
               value={values.identification_source}
               onChange={(event) => change({ identification_source: event.target.value as FormValues['identification_source'] })}
               className={cn('w-full', !values.identification_source && 'text-muted-foreground')}
@@ -169,7 +169,7 @@ function DefinitionForm({ projectId, asset, relations }: { projectId: string; as
           <div className="grid gap-2 @lg:col-span-2">
             <Label htmlFor={`${id}-description`}>{t('ui:description')}</Label>
             <Textarea
-              id={`${id}-description`}
+              id={`${id}-description`} data-guidance="description"
               value={values.description}
               placeholder={t('ui:assetPage.descriptionPlaceholder')}
               onChange={(event) => change({ description: event.target.value })}

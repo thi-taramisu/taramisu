@@ -174,7 +174,7 @@ function DefinitionForm({ projectId, scenario, relations, withTargets }: {
           <div className="grid gap-2 @lg:col-span-2">
             <Label htmlFor={`${id}-title`} required>{t('ui:name')}</Label>
             <Input
-              id={`${id}-title`}
+              id={`${id}-title`} data-guidance="name"
               value={values.title}
               required
               onChange={(event) => change({ title: event.target.value })}
@@ -190,7 +190,7 @@ function DefinitionForm({ projectId, scenario, relations, withTargets }: {
           <div className="grid gap-2">
             <Label htmlFor={`${id}-cause`}>{t('ui:compromiseCause')}</Label>
             <Input
-              id={`${id}-cause`}
+              id={`${id}-cause`} data-guidance="cause-of-compromise"
               value={values.cause_of_compromise}
               placeholder={t('ui:compromisePlaceholder')}
               onChange={(event) => change({ cause_of_compromise: event.target.value })}
@@ -199,7 +199,7 @@ function DefinitionForm({ projectId, scenario, relations, withTargets }: {
           <div className="grid gap-2">
             <Label htmlFor={`${id}-elicitation`}>{t('ui:elicitation')}</Label>
             <NativeSelect
-              id={`${id}-elicitation`}
+              id={`${id}-elicitation`} data-guidance="elicitation-method"
               value={values.elicitation_method}
               onChange={(event) => change({ elicitation_method: event.target.value as FormValues['elicitation_method'] })}
               className={cn('w-full', !values.elicitation_method && 'text-muted-foreground')}
@@ -215,7 +215,7 @@ function DefinitionForm({ projectId, scenario, relations, withTargets }: {
           <div className="grid gap-2 @lg:col-span-2">
             <Label htmlFor={`${id}-notes`}>{t('ui:technicalNotes')}</Label>
             <Textarea
-              id={`${id}-notes`}
+              id={`${id}-notes`} data-guidance="technical-notes"
               value={values.technical_notes}
               placeholder={t('ui:technicalNotesPlaceholder')}
               onChange={(event) => change({ technical_notes: event.target.value })}

@@ -31,7 +31,7 @@ export function AttackStepsField({ steps, onChange, actions }: AttackStepsFieldP
   }
 
   return (
-    <section aria-labelledby={headingId} className="overflow-hidden rounded-lg border">
+    <section data-guidance="steps" aria-labelledby={headingId} className="overflow-hidden rounded-lg border">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b bg-muted/50 px-4 py-2">
         <h2 id={headingId} className="flex-1 text-sm font-medium">{t('ui:steps')}</h2>
         {actions}

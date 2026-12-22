@@ -7,6 +7,8 @@ import type { EntityRef } from '../../api/models/tree'
 import { formatEntityId } from '../workspace/entities'
 import { CIA_PROPERTIES } from './ciaProperties'
 
+const propertyGuidance = { C: 'confidentiality', I: 'integrity', A: 'availability' }
+
 /** One C / I / A property in the form; `description` is kept while the property is not declared. */
 export interface PropertyValue {
   declared: boolean
@@ -50,7 +52,7 @@ export function AssetPropertiesField({ idPrefix, value, onChange, relations, rel
           const usage = !current.declared || showUsage
           const usageId = usage ? `${checkboxId}-usage` : undefined
           return (
-            <li key={property} className="grid gap-x-4 gap-y-2 px-4 py-3 sm:grid-cols-[10rem_minmax(0,1fr)] sm:items-center">
+            <li key={property} data-guidance={propertyGuidance[property]} className="grid gap-x-4 gap-y-2 px-4 py-3 sm:grid-cols-[10rem_minmax(0,1fr)] sm:items-center">
               <div className="flex items-center gap-2">
                 <Checkbox
                   id={checkboxId}

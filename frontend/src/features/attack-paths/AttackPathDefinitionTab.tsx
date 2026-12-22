@@ -103,7 +103,7 @@ function DefinitionForm({ projectId, path }: { projectId: string; path: AttackPa
 
   const partialCheckbox = (
     <Label className="font-normal">
-      <Checkbox checked={values.is_partial_early_stage} onCheckedChange={(checked) => change({ is_partial_early_stage: checked === true })} />{t('ui:partialAttackPath')}</Label>
+      <Checkbox data-guidance="partial" checked={values.is_partial_early_stage} onCheckedChange={(checked) => change({ is_partial_early_stage: checked === true })} />{t('ui:partialAttackPath')}</Label>
   )
 
   return (
@@ -114,7 +114,7 @@ function DefinitionForm({ projectId, path }: { projectId: string; path: AttackPa
           <div className="grid min-w-0 content-start gap-2">
             <Label htmlFor={`${id}-title`} required>{t('ui:name')}</Label>
             <Input
-              id={`${id}-title`}
+              id={`${id}-title`} data-guidance="name"
               value={values.title}
               required
               onChange={(event) => change({ title: event.target.value })}
@@ -130,7 +130,7 @@ function DefinitionForm({ projectId, path }: { projectId: string; path: AttackPa
           <div className="grid min-w-0 content-start gap-2">
             <Label htmlFor={`${id}-approach`}>{t('ui:analysisApproach')}</Label>
             <NativeSelect
-              id={`${id}-approach`}
+              id={`${id}-approach`} data-guidance="analysis-approach"
               value={values.analysis_approach}
               onChange={(event) => change({ analysis_approach: event.target.value as FormValues['analysis_approach'] })}
               className={cn('w-full', !values.analysis_approach && 'text-muted-foreground')}
