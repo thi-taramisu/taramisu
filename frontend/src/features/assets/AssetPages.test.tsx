@@ -482,7 +482,23 @@ describe('asset relations', () => {
 
     await user.click((await findSection('Damage scenarios')).getByRole('button', { name: 'Add damage scenario' }))
 
-    expect(within(await screen.findByRole('dialog')).getByRole('alert')).toHaveTextContent('Declare a cybersecurity property on the Definition tab first.')
+    const dialog = within(await screen.findByRole('dialog'))
+    const reason = 'Declare a cybersecurity property on the Definition tab first. Damage scenarios can only be linked or created for a declared property.'
+    expect(dialog.getByRole('alert')).toHaveTextContent(reason)
+    const create = dialog.getByRole('button', { name: 'Create new damage scenario…' })
+    expect(create).toBeDisabled()
+    expect(create).toHaveAccessibleDescription(reason)
+  })
+
+  it('explains the missing permission instead of offering changes', async () => {
+    const api = createMockItemApi()
+    const get = api.projects.get
+    api.projects.get = async (id) => ({ ...await get(id), role: 'VIEWER' })
+    renderApp(`${page}/relations`, api)
+
+    const damage = await findSection('Damage scenarios')
+    expect(await screen.findByText('You need edit access to create or link damage scenarios.')).toBeVisible()
+    expect(damage.queryByRole('button', { name: 'Add damage scenario' })).not.toBeInTheDocument()
   })
 
   it('only repeats the link when a created damage scenario could not be linked', async () => {

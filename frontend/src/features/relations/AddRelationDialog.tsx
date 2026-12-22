@@ -68,7 +68,7 @@ export function AddRelationDialog({ elementLabel, pluralLabel, options, loading 
               {t('ui:linkExistingInItem')}
             </h3>
             {loadError ? (
-              <p role="alert" className="py-2 text-sm text-destructive">
+              <p id={`${id}-error`} role="alert" className="py-2 text-sm text-destructive">
                 {loadError}
               </p>
             ) : loading ? (
@@ -107,6 +107,7 @@ export function AddRelationDialog({ elementLabel, pluralLabel, options, loading 
             variant="ghost"
             size="sm"
             disabled={!onCreate}
+            aria-describedby={!onCreate && loadError ? `${id}-error` : undefined}
             onClick={() => {
               const name = search.trim()
               handleOpenChange(false)
