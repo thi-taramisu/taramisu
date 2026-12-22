@@ -30,7 +30,6 @@ type Config struct {
 	OIDCJWKSURL               string
 	AuthentikURL              string
 	AuthentikToken            string
-	IAMUserCacheTTL           time.Duration
 	AuthentikMetadataCacheTTL time.Duration
 	// AssistantEnabled turns the AI assistant on; off by default so it can ship in main unused (#393).
 	AssistantEnabled bool
@@ -100,15 +99,6 @@ func Load() (Config, error) {
 
 	authentikToken := os.Getenv("AUTHENTIK_API_TOKEN")
 
-	iamUserCacheTTL := 10 * time.Minute
-	if raw := os.Getenv("IAM_USER_CACHE_TTL"); raw != "" {
-		parsed, err := time.ParseDuration(raw)
-		if err != nil || parsed <= 0 {
-			return Config{}, fmt.Errorf("invalid IAM_USER_CACHE_TTL: must be a positive duration: %q", raw)
-		}
-		iamUserCacheTTL = parsed
-	}
-
 	authentikMetadataCacheTTL := 5 * time.Minute
 	if raw := os.Getenv("AUTHENTIK_METADATA_CACHE_TTL"); raw != "" {
 		parsed, err := time.ParseDuration(raw)
@@ -175,7 +165,6 @@ func Load() (Config, error) {
 		OIDCJWKSURL:               oidcJWKSURL,
 		AuthentikURL:              authentikURL,
 		AuthentikToken:            authentikToken,
-		IAMUserCacheTTL:           iamUserCacheTTL,
 		AuthentikMetadataCacheTTL: authentikMetadataCacheTTL,
 		AssistantEnabled:          assistantEnabled,
 		LLMURL:                    llmURL,
