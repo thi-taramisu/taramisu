@@ -145,8 +145,8 @@ export function createDamageScenarioApi(
       threatScenarios: named.filter((threat) => threatIds.includes(threat.id)),
     }
   }
-  async function setAsset(projectId: string, id: string, assetId: string, selected: CiaProperty[], itemHint?: string) {
-    const itemId = await scope.resolve(projectId, id, itemHint)
+  /** Adds the missing links to the selected properties; returns those and all links to the asset that existed before. */
+  async function addMissingLinks(projectId: string, itemId: string, id: string, assetId: string, selected: CiaProperty[]) {
     const asset = (await assets(projectId, itemId)).find((entry) => entry.asset.id === assetId)
     if (!asset) throw new ApiError(404, 'Asset not found.')
     const desired = asset.properties.filter((p) => selected.includes(propertyNames[p.property_type]))
@@ -167,6 +167,16 @@ export function createDamageScenarioApi(
         )
       }
     }
+    return { desired, existing }
+  }
+  async function addAssetLinks(projectId: string, id: string, assetId: string, selected: CiaProperty[], itemHint?: string) {
+    const itemId = await scope.resolve(projectId, id, itemHint)
+    await addMissingLinks(projectId, itemId, id, assetId, selected)
+    return relations(projectId, id, itemId)
+  }
+  async function setAsset(projectId: string, id: string, assetId: string, selected: CiaProperty[], itemHint?: string) {
+    const itemId = await scope.resolve(projectId, id, itemHint)
+    const { desired, existing } = await addMissingLinks(projectId, itemId, id, assetId, selected)
     const removed = existing.filter((link) => !desired.some((p) => p.id === link.asset_cybersecurity_property_id))
     for (const link of removed)
       await unwrap(client.DELETE(linkMember, { ...inScenario(itemId, link.id), headers: ifMatch(metadata(link).version) }))
@@ -185,7 +195,7 @@ export function createDamageScenarioApi(
       scope.remember(projectId, row.id, body.item_definition_id)
       try {
         for (const assetId of new Set(body.asset_properties.map((link) => link.asset_id))) {
-          await setAsset(
+          await addAssetLinks(
             projectId,
             row.id,
             assetId,
@@ -250,6 +260,7 @@ export function createDamageScenarioApi(
     },
     relations,
     linkAsset: setAsset,
+    addAssetLinks,
     unlinkAsset: (projectId, id, assetId, hint) => setAsset(projectId, id, assetId, [], hint),
     linkThreatScenario: async (projectId, id, threatId, itemHint) => {
       const itemId = await scope.resolve(projectId, id, itemHint)

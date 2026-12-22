@@ -341,6 +341,19 @@ export function createMockItemApi(projects: ProjectService = createMockProjectAp
           syncLinks(entry)
           return relationsOf(entry, scenario.id)
         }),
+      addAssetLinks: (projectId, damageScenarioId, assetId, properties) =>
+        run(() => {
+          const { entry, scenario } = findDamageScenario(projectId, damageScenarioId)
+          const asset = entry.assets.find((a) => a.id === assetId)
+          if (!asset) throw new ApiError(404, 'Asset not found.')
+          validateAssetProperties(asset, properties)
+          const isLinked = (property: CiaProperty) => entry.damageScenarioLinks.some((link) =>
+            link.damage_scenario_id === scenario.id && link.asset_id === asset.id && link.property === property)
+          entry.damageScenarioLinks.push(...properties.filter((property) => !isLinked(property))
+            .map((property) => ({ damage_scenario_id: scenario.id, asset_id: asset.id, property })))
+          syncLinks(entry)
+          return relationsOf(entry, scenario.id)
+        }),
       unlinkAsset: (projectId, damageScenarioId, assetId) =>
         run(() => {
           const { entry, scenario } = findDamageScenario(projectId, damageScenarioId)

@@ -306,7 +306,7 @@ export function useCreateDamageScenario(projectId: string) {
 }
 
 /**
- * Saves the asset links of a damage scenario that was created without them; links that exist already are kept.
+ * Saves the asset links of a damage scenario that was created without them; only missing links are added, so others are kept.
  * Resolves to false if the scenario is gone, as its removal can succeed although the response was lost.
  */
 export function useLinkCreatedDamageScenario(projectId: string) {
@@ -317,7 +317,7 @@ export function useLinkCreatedDamageScenario(projectId: string) {
       try {
         for (const assetId of new Set(links.map((link) => link.asset_id))) {
           const properties = links.filter((link) => link.asset_id === assetId).map((link) => link.property)
-          await api.damageScenarios.linkAsset(projectId, scenario.id, assetId, properties, scenario.item_definition_id)
+          await api.damageScenarios.addAssetLinks(projectId, scenario.id, assetId, properties, scenario.item_definition_id)
         }
         return true
       } catch (error) {

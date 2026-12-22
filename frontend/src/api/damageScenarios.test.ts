@@ -174,6 +174,21 @@ describe('damage scenario backend integration', () => {
     expect(related.assets[0].linkedProperties).toEqual(['I'])
     expect((await service.unlinkAsset(projectId, scenario.id, 'asset-real')).assets).toEqual([])
   })
+  it('adds only missing links and keeps one that was added in the meantime', async () => {
+    const service = api().damageScenarios
+    scenarios = [scenario]
+    server.use(http.get(`${base}/assets/asset-real/cybersecurity-properties`, () => HttpResponse.json([
+      { id: 'property-real', asset_id: 'asset-real', property_type: 'INTEGRITY' },
+      { id: 'property-other', asset_id: 'asset-real', property_type: 'AVAILABILITY' },
+    ])))
+    const other = { id: 'link-other', damage_scenario_id: scenario.id, asset_cybersecurity_property_id: 'property-other', version: 1 }
+    propertyLinks = [other]
+
+    await service.addAssetLinks(projectId, scenario.id, 'asset-real', ['I'])
+    const related = await service.addAssetLinks(projectId, scenario.id, 'asset-real', ['I'])
+    expect(propertyLinks).toEqual([other, expect.objectContaining({ asset_cybersecurity_property_id: 'property-real' })])
+    expect(related.assets[0].linkedProperties).toEqual(['I', 'A'])
+  })
   it('rejects a scenario outside the accessible project', async () => {
     const service = api().damageScenarios
     scenarios = [scenario]
