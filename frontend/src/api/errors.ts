@@ -9,7 +9,7 @@ export class ApiError extends Error {
   }
 }
 
-/** The element was created, but neither its links could be saved nor the element be removed again, so only linking is left to retry. */
+/** The element was created, but its links could not be saved and removing it again failed, so linking is retried before creating it again. */
 export class CreatedWithoutLinksError<T> extends ApiError {
   readonly created: T
 

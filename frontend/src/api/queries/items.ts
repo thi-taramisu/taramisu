@@ -305,15 +305,27 @@ export function useCreateDamageScenario(projectId: string) {
   return useSessionMutation({ mutationFn: (body: DamageScenarioBody) => api.damageScenarios.create(projectId, body), onSuccess: invalidate, onError: invalidate })
 }
 
-/** Saves the asset links of a damage scenario that was created without them; links that exist already are kept. */
+/**
+ * Saves the asset links of a damage scenario that was created without them; links that exist already are kept.
+ * Resolves to false if the scenario is gone, as its removal can succeed although the response was lost.
+ */
 export function useLinkCreatedDamageScenario(projectId: string) {
   const api = useApi()
   const invalidate = useInvalidateProject(projectId)
   return useSessionMutation({
     mutationFn: async ({ scenario, links }: { scenario: DamageScenario; links: DamageScenarioBody['asset_properties'] }) => {
-      for (const assetId of new Set(links.map((link) => link.asset_id))) {
-        const properties = links.filter((link) => link.asset_id === assetId).map((link) => link.property)
-        await api.damageScenarios.linkAsset(projectId, scenario.id, assetId, properties, scenario.item_definition_id)
+      try {
+        for (const assetId of new Set(links.map((link) => link.asset_id))) {
+          const properties = links.filter((link) => link.asset_id === assetId).map((link) => link.property)
+          await api.damageScenarios.linkAsset(projectId, scenario.id, assetId, properties, scenario.item_definition_id)
+        }
+        return true
+      } catch (error) {
+        // A missing asset or property fails the same way, so only the scenario itself tells whether it is gone.
+        if (!isNotFound(error)) throw error
+        const gone = await api.damageScenarios.get(projectId, scenario.id, scenario.item_definition_id).then(() => false, isNotFound)
+        if (!gone) throw error
+        return false
       }
     },
     onSettled: invalidate,

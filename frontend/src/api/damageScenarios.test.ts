@@ -215,6 +215,16 @@ describe('damage scenario backend integration', () => {
       title: 'Fire', item_definition_id: itemId, asset_properties: [{ asset_id: 'asset-real', property: 'I' }],
     })).rejects.toMatchObject({ name: 'CreatedWithoutLinksError', status: 500, created: { id: scenario.id, code: 'DS-1' } })
   })
+  it('reports the original failure if the created scenario is already gone', async () => {
+    const service = api().damageScenarios
+    server.use(
+      http.post(`${base}/damage-scenario-asset-properties`, () => HttpResponse.json({ title: 'Failed' }, { status: 500 })),
+      http.delete(`${base}/damage-scenarios/${scenario.id}`, () => HttpResponse.json({ title: 'Not found' }, { status: 404 })),
+    )
+    await expect(service.create(projectId, {
+      title: 'Fire', item_definition_id: itemId, asset_properties: [{ asset_id: 'asset-real', property: 'I' }],
+    })).rejects.toMatchObject({ name: 'ApiError', status: 500 })
+  })
   it('links a property that was declared after the assets were read', async () => {
     const service = api().damageScenarios
     scenarios = [scenario]

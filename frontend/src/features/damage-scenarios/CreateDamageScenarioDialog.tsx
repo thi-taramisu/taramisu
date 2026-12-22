@@ -104,8 +104,10 @@ export function CreateDamageScenarioDialog({ projectId, open, onOpenChange, retu
 
   async function create(name: string) {
     if (unfinished) {
-      if (unfinished.links) await linkCreated.mutateAsync({ scenario: unfinished.scenario, links: unfinished.links })
-      return finish(unfinished.scenario)
+      const exists = !unfinished.links || await linkCreated.mutateAsync({ scenario: unfinished.scenario, links: unfinished.links })
+      if (exists) return finish(unfinished.scenario)
+      // It was removed after all, so it is created again below.
+      setUnfinished(undefined)
     }
     // Without links nothing waits for the assets anymore, but the owning item still has to be known.
     if (!itemId) {
