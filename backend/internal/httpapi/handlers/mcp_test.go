@@ -86,8 +86,8 @@ func toolText(t *testing.T, result *mcp.CallToolResult) string {
 // mcpNotOffered are the GET operations without a tool (see mcpReadTools).
 var mcpNotOffered = []string{
 	"current-user", "assistant-status", "list-assignable-groups", "download-attachment", "download-item-attachment",
-	"get-project-title-image",
-	"export-tara-project",
+	"download-asset-attachment", "download-damage-scenario-attachment", "download-threat-scenario-attachment",
+	"download-attack-path-attachment", "get-project-title-image", "export-tara-project",
 }
 
 // Every GET operation under /api/ is a read-only tool, unless it is listed as not offered.
@@ -125,9 +125,9 @@ var mcpWriteNotOffered = []string{
 	"replace-damage-scenario-asset-property", "replace-impact-rating", "replace-threat-scenario",
 	"replace-threat-scenario-asset-property", "replace-attack-path", "replace-risk-treatment-decision",
 	"create-tara-project", "import-tara-project", "replace-tara-project", "update-tara-project", "archive-tara-project",
-	"unarchive-tara-project", "add-tara-project-favorite", "add-project-member", "update-project-member", "upload-attachment",
-	"upload-item-attachment", "replace-project-title-image",
-	"ask-assistant",
+	"unarchive-tara-project", "add-tara-project-favorite", "add-project-member", "update-project-member", "upload-attachment", "upload-item-attachment",
+	"upload-asset-attachment", "upload-damage-scenario-attachment", "upload-threat-scenario-attachment",
+	"upload-attack-path-attachment", "replace-project-title-image", "ask-assistant",
 }
 
 // With MCP_WRITE_ENABLED, every POST, PUT, and PATCH under /api/ is a tool too, unless it is listed as not offered.
