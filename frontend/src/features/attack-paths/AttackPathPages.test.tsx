@@ -82,9 +82,8 @@ describe('attack path definition', () => {
 
     await user.click(help)
     const explanation = within(await screen.findByRole('dialog'))
-    expect(explanation.getByText(/^Mark a path as partial if steps are missing or imprecise/)).toBeVisible()
-    expect(explanation.getByText(/If it determines the feasibility, the Risks tab of the threat scenario notes that the feasibility can still change/)).toBeVisible()
-    expect(explanation.getByText('Update the path as details become known. Clear the checkbox once it is complete.')).toBeVisible()
+    expect(explanation.getByText('Mark paths with missing or imprecise steps, e.g. while implementation details are unknown.')).toBeVisible()
+    expect(explanation.getByText('They count towards the risk like any other path. If one determines the feasibility, the Risks tab shows a note.')).toBeVisible()
 
     await user.keyboard('{Escape}')
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()

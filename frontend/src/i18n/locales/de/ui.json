@@ -419,10 +419,8 @@
   "partialAttackPath": "Partieller Angriffspfad",
   "partialAttackPathHelp": {
     "label": "Wann ist ein Angriffspfad partiell?",
-    "when": "Markiere einen Pfad als partiell, wenn Schritte fehlen oder ungenau sind, zum Beispiel weil Implementierungsdetails noch nicht bekannt sind.",
-    "effect": "Ein partieller Pfad wird bewertet und zählt für das Risiko wie jeder andere. Bestimmt er die Durchführbarkeit, weist der Tab Risiken des Bedrohungsszenarios darauf hin, dass sie sich noch ändern kann.",
-    "complete": "Ergänze den Pfad, sobald Details bekannt sind. Entferne das Häkchen, wenn er vollständig ist.",
-    "reference": "ISO/SAE 21434:2021, Abschnitt 15.6.2, Anmerkung 3"
+    "when": "Markiere Pfade mit fehlenden oder ungenauen Schritten, z. B. solange Implementierungsdetails unbekannt sind.",
+    "effect": "Sie zählen für das Risiko wie jeder andere Pfad. Bestimmt einer die Durchführbarkeit, zeigt der Tab Risiken einen Hinweis."
   },
   "theAttackPathCouldNotBeSavedPleaseTryAgain": "Der Angriffspfad konnte nicht gespeichert werden. Bitte versuchen Sie es erneut.",
   "theRatingCouldNotBeLoaded": "Die Bewertung konnte nicht geladen werden.",

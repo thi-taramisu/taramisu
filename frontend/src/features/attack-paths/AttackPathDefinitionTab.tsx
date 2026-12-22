@@ -111,8 +111,6 @@ function DefinitionForm({ projectId, path }: { projectId: string; path: AttackPa
         <div className="grid gap-1.5 text-xs text-muted-foreground">
           <p>{t('ui:partialAttackPathHelp.when')}</p>
           <p>{t('ui:partialAttackPathHelp.effect')}</p>
-          <p>{t('ui:partialAttackPathHelp.complete')}</p>
-          <p>{t('ui:partialAttackPathHelp.reference')}</p>
         </div>
       </HelpPopover>
     </div>

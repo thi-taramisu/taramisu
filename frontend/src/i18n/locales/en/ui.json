@@ -419,10 +419,8 @@
   "partialAttackPath": "Partial attack path",
   "partialAttackPathHelp": {
     "label": "When is an attack path partial?",
-    "when": "Mark a path as partial if steps are missing or imprecise, for example because implementation details are not yet known.",
-    "effect": "A partial path is rated and counts towards the risk like any other. If it determines the feasibility, the Risks tab of the threat scenario notes that the feasibility can still change.",
-    "complete": "Update the path as details become known. Clear the checkbox once it is complete.",
-    "reference": "ISO/SAE 21434:2021, clause 15.6.2, note 3"
+    "when": "Mark paths with missing or imprecise steps, e.g. while implementation details are unknown.",
+    "effect": "They count towards the risk like any other path. If one determines the feasibility, the Risks tab shows a note."
   },
   "theAttackPathCouldNotBeSavedPleaseTryAgain": "The attack path could not be saved. Please try again.",
   "theRatingCouldNotBeLoaded": "The rating could not be loaded.",

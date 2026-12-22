@@ -30,7 +30,7 @@ test('explains the partial attack path by touch and keyboard on a narrow screen'
   const help = page.getByRole('button', { name: 'When is an attack path partial?' })
   const explanation = page.getByRole('dialog')
   await help.tap()
-  await expect(explanation).toContainText('Mark a path as partial if steps are missing or imprecise')
+  await expect(explanation).toContainText('Mark paths with missing or imprecise steps')
   await expect(explanation).toBeInViewport({ ratio: 1 })
   await page.keyboard.press('Escape')
   await expect(explanation).toBeHidden()

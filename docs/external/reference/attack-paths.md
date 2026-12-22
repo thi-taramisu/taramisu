@@ -74,9 +74,9 @@ last step should compromise the target of the threat scenario. Steps without tex
 
 Are important steps still unknown?
 
-Mark a path as partial if steps are missing or imprecise, for example because implementation details are not yet known. A partial path is
-rated and counts towards the risk like any other. If it determines the feasibility, the **Risks** tab of the threat scenario notes that the
-feasibility can still change. Update the path as details become known. Clear the checkbox once it is complete.
+Mark paths with missing or imprecise steps, e.g. while implementation details are unknown. They count towards the risk like any other path.
+If one determines the feasibility, the **Risks** tab shows a note that the feasibility can still change. Clear the checkbox once the path is
+complete.
 
 **Example.** "Manipulated firmware update in the workshop" is marked as partial because the update process has not been defined yet.
 
