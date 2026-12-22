@@ -333,9 +333,6 @@ jobs:
       - name: Multi-replica & failover test
         run: make -C deploy test-stack
 
-      - name: Storage integration test
-        run: make -C deploy test-storage
-
       - name: Set up Node.js
         uses: actions/setup-node@v7
         with:
@@ -369,6 +366,23 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
+  # The storage test starts its own isolated Compose project and does not need the stack, so it runs
+  # next to the stack job instead of adding about 3.5 minutes to it.
+  storage:
+    name: Storage integration
+    needs: changes
+    if: needs.changes.outputs.stack == 'true' || github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Storage integration test
+        run: make -C deploy test-storage
+
   result:
     name: Build result
     if: always()
@@ -377,6 +391,7 @@ jobs:
       - frontend
       - backend
       - stack
+      - storage
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
@@ -391,6 +406,7 @@ jobs:
           | **Frontend** | ${{ needs.frontend.result == 'success' && '✅ Passed' || (needs.frontend.result == 'skipped' && '⏭️ Skipped' || '❌ Failed') }} | API types drift check, Typecheck, Vitest (V8 Coverage), Build & Playwright E2E |
           | **Backend** | ${{ needs.backend.result == 'success' && '✅ Passed' || (needs.backend.result == 'skipped' && '⏭️ Skipped' || '❌ Failed') }} | Go Module Verify, Build, Atlas & sqlc Drift Check, PostgreSQL Integration, Race Tests, Coverage (80%) & OpenAPI Spec |
           | **Stack Integration** | ${{ needs.stack.result == 'success' && '✅ Passed' || (needs.stack.result == 'skipped' && '⏭️ Skipped' || '❌ Failed') }} | Sentry delivery & isolation, live multi-replica & failover verification (`--scale api=2`) |
+          | **Storage Integration** | ${{ needs.storage.result == 'success' && '✅ Passed' || (needs.storage.result == 'skipped' && '⏭️ Skipped' || '❌ Failed') }} | Bucket permissions, key rotation, cold restore & localhost binding |
           EOF
 
       - name: Check job results
