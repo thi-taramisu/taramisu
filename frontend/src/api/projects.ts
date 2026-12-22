@@ -1,11 +1,15 @@
 import type { ApiClient } from './client'
 import type { Project } from './models/project'
 import type { components } from './schema'
+import { readImage } from './readImage'
 import type { ProjectService } from './services/projects'
 import { unwrap } from './unwrap'
 import { ifMatch, type Versioned } from './versions'
 
 type ProjectBody = components['schemas']['TaraProjectBody'] & Versioned
+
+const titleImage = '/api/v1/projects/{project_id}/title-image'
+const inProject = (projectId: string) => ({ params: { path: { project_id: projectId } } })
 
 function toProject(body: ProjectBody): Project {
   return {
@@ -18,10 +22,11 @@ function toProject(body: ProjectBody): Project {
     updatedAt: body.updated_at ?? body.created_at,
     archived: body.archived_at != null,
     favorite: body.is_favorite,
+    hasImage: body.title_image_url != null,
   }
 }
 
-/** Project records come from the backend. */
+/** Project records come from the backend, the title image from `/api/v1/projects/{project_id}/title-image`. */
 export function createProjectApi(client: ApiClient): ProjectService {
 
   const fetchProject = (projectId: string) =>
@@ -66,6 +71,24 @@ export function createProjectApi(client: ApiClient): ProjectService {
         params: { path: { id: projectId } },
         headers: ifMatch(version),
       }))
+    },
+    image: async (projectId) => {
+      return readImage(await unwrap(client.GET(titleImage, { ...inProject(projectId), parseAs: 'blob' })))
+    },
+    setImage: async (projectId, file) => {
+      await unwrap(client.PUT(titleImage, {
+        ...inProject(projectId),
+        // The schema types the binary field as a string; the serializer sends the file itself.
+        body: { file: '' },
+        bodySerializer: () => {
+          const form = new FormData()
+          form.append('file', file)
+          return form
+        },
+      }))
+    },
+    removeImage: async (projectId) => {
+      await unwrap(client.DELETE(titleImage, inProject(projectId)))
     },
   }
 }

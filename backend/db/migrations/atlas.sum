@@ -1,4 +1,4 @@
-h1:694f47QzWjsQtsSnvspAEIIT6SNe6w7xeCddAk6wpZM=
+h1:lVgPH/gnhyvDviGiEkeyoJkNrIxNiKZExy0ayh1j88Y=
 20261012165909_init.sql h1:koE5GXCqezciG9bFLXbsC6H5XId/Kat1zarzDqWlM8s=
 20261012170309_seed_service_status.sql h1:32ht785eU+HJ7HhWvc1FEOhUymnK8wEGal/1Z3jPZkQ=
 20261018123707_initial-schema.sql h1:ChRaZyx9EMHJqAt5BHbZG4My5VVwmaKmIR2kg40O1UU=
@@ -19,5 +19,6 @@ h1:694f47QzWjsQtsSnvspAEIIT6SNe6w7xeCddAk6wpZM=
 20261202120000_project_favorites.sql h1:jCkT7bdaemOSh9XEr2Nl47LvekARY3o3O/VbmPs7RhA=
 20261207105256_item_attachments.sql h1:h1DF1IxF0oIf2Ohettm+LSmGKToN6Blo/QMVYP50p+A=
 20261218120000_project_title_image.sql h1:V7f982RqGA0Y0tms2AjhflNXyA9AJ4dhcGaScj/a4+w=
-20261218204118_remove_deleted_accounts.sql h1:UeH02FiBU0CWgfT6ZjziylfMzLG76ue+CXtNHhj9dYc=
-20261218204853_remove_deleted_groups.sql h1:Jjx2E14zMlYiZTN3nuuvEy7CbqVWLQi4SmaV6hoNcw4=
+20261220120000_element_attachments.sql h1:YniPC7tACsv5Tp//ZjpBK1FiitaCWwDUaNdDAlxEh4I=
+20261222102555_remove_deleted_accounts.sql h1:pjJ5rguQ7k+wu3YsjnCPXLHPWDdnd0Gc74hA0cqbpyo=
+20261222103041_remove_deleted_groups.sql h1:CFf5un9+c8GLjyzOXhaXXF9gPwTi70Hde0etSYz3ADU=
