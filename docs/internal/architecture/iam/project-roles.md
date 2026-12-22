@@ -220,6 +220,11 @@ Accounts are deleted in Authentik only; Taramisu follows on its own ([#475](http
   none of the users Taramisu knows, which points to a wrong Authentik instance. A user missing from a single list is
   kept as long as a later list includes them again. Noting users as missing logs a warning with their number, so an
   operator can notice an incomplete list (for example after the API account's permission was narrowed) before the next run.
+- The check for a wrong instance only holds until the first sign-in there: that creates a user Taramisu knows, and the
+  next runs then remove every other user. After pointing the API at another Authentik, or setting Authentik up again
+  with an empty database, watch for the warning above. If it notes users as missing who still exist, stop the API before
+  the next run, and start it again only once Authentik lists them again (the right instance, or Authentik restored from
+  its backup); the first complete list clears the marks.
 - These deletions are changes of the system, so they record no audit event. The audit history keeps the user's
   internal ID; once the user is deleted, Taramisu can no longer link it to an account. Erasure requests for the audit
   history are open in [#274](https://github.com/thi-taramisu/taramisu/issues/274).
