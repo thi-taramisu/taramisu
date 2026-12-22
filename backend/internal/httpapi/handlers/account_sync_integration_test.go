@@ -53,9 +53,9 @@ func TestAccountSyncPostgres(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	// Tests of other packages create users at the same time. Hold them off until this test rolls
-	// back, so that the lists below contain every user the sync sees.
-	exec(`LOCK TABLE iam_user IN SHARE MODE`)
+	// Tests of other packages create users and groups at the same time. Hold them off until this
+	// test rolls back, so that the lists below contain everything the sync sees.
+	exec(`LOCK TABLE iam_user, iam_group IN SHARE MODE`)
 	user := func(subject string) pgtype.UUID {
 		t.Helper()
 		id, err := store.UpsertIAMUser(ctx, subject)
@@ -221,6 +221,10 @@ func TestGroupSyncPostgres(t *testing.T) {
 		}
 	}()
 	store := db.NewStore(tx)
+	// As in TestAccountSyncPostgres, hold off users and groups that other tests create meanwhile.
+	if _, err := tx.Exec(ctx, `LOCK TABLE iam_user, iam_group IN SHARE MODE`); err != nil {
+		t.Fatal(err)
+	}
 	owner, err := store.UpsertIAMUser(ctx, "group-sync-owner")
 	if err != nil {
 		t.Fatal(err)
