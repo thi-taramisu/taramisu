@@ -63,8 +63,9 @@ export function CreateDamageScenarioDialog({ projectId, open, onOpenChange, retu
     : undefined
   const assetQuery = useItemAssets(projectId, itemId, { enabled: open && Boolean(itemId) })
   const listedAssets = assetQuery.data ?? []
-  const assets: Pick<ItemAsset, 'id' | 'name' | 'code' | 'properties'>[] = sourceAsset && !listedAssets.some(({ id }) => id === sourceAsset.id)
-    ? [...listedAssets, { ...sourceAsset, properties: sourceAsset.properties.map(({ property }) => property) }]
+  // The opened asset replaces its list entry, which can still lack a property that was just declared.
+  const assets: Pick<ItemAsset, 'id' | 'name' | 'code' | 'properties'>[] = sourceAsset
+    ? [...listedAssets.filter(({ id }) => id !== sourceAsset.id), { ...sourceAsset, properties: sourceAsset.properties.map(({ property }) => property) }]
     : listedAssets
   const createDamageScenario = useCreateDamageScenario(projectId)
   // Created, but `onCreated` failed; trying again must not create a second one with the same name.

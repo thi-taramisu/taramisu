@@ -70,6 +70,30 @@ describe('asset page', () => {
     ])
   })
 
+  it('offers the declared property for a new damage scenario when the item asset list could not be refreshed', async () => {
+    const api = createMockItemApi()
+    const asset = await api.content.addAsset('headlamp', 'i-01', { name: 'Light sensor', properties: [] })
+    const { user } = renderApp(`${project}/items/i-01/assets`, api)
+    // The list is cached without the property, and refreshing it after the save fails.
+    await user.click(await within(screen.getByRole('main')).findByRole('link', { name: 'Light sensor' }))
+    api.content.assets = fail
+    await user.click(await screen.findByRole('checkbox', { name: /Integrity/ }))
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    await user.click(await screen.findByRole('link', { name: 'Next: Relations' }))
+
+    await user.click((await findSection('Damage scenarios')).getByRole('button', { name: 'Add damage scenario' }))
+    await user.type(await screen.findByRole('textbox', { name: 'Search by name, ID, or type a new name' }), 'Sensor fails')
+    await user.click(screen.getByRole('button', { name: /Create "Sensor fails"/ }))
+    const create = within(await screen.findByRole('dialog', { name: 'New damage scenario' }))
+    expect(create.getByRole('button', { name: `${asset.code} Integrity` })).toHaveAttribute('aria-pressed', 'true')
+    await user.click(create.getByRole('button', { name: 'Create & open' }))
+
+    expect(await screen.findByRole('heading', { name: /Sensor fails, Damage scenario/ })).toBeVisible()
+    expect((await api.assets.relations('headlamp', asset.id)).damageScenarios).toEqual([
+      expect.objectContaining({ name: 'Sensor fails', linkedProperties: ['I'] }),
+    ])
+  })
+
   it('shows the tabs of the wireframe with Definition as default and the number of relations', async () => {
     renderApp(page)
 
