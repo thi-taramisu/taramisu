@@ -2,6 +2,7 @@ import { screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import type { EntityType } from './api/models/tree'
 import { ENTITY_TYPES } from './features/workspace/entities'
+import { openTree } from './test/openTree'
 import { renderApp as renderAt } from './test/renderApp'
 
 const project = '/projects/headlamp'
@@ -11,19 +12,20 @@ describe('routing', () => {
     renderAt('/')
 
     expect(screen.getByRole('heading', { name: 'All projects' })).toBeInTheDocument()
-    expect(await screen.findByRole('link', { name: /headlamp system \(example\)/i })).toHaveAttribute('href', project)
+    expect(await within(screen.getByRole('main')).findByRole('link', { name: 'Headlamp System' })).toHaveAttribute('href', project)
   })
 
   it('shows the workspace with the element tree', async () => {
     renderAt(project)
 
     const tree = screen.getByRole('navigation', { name: 'Project elements' })
-    expect(await within(tree).findByRole('link', { name: 'Headlamp system' })).toHaveAttribute(
+    expect(await within(tree).findByRole('link', { name: 'IT-1 Headlamp system' })).toHaveAttribute(
       'href',
       `${project}/items/i-01`,
     )
+    await openTree()
     expect(within(tree).getByRole('link', { name: 'AP-2 Malicious device on the OBD-II connector' })).toHaveAttribute('href', `${project}/attack-paths/ap-02`)
-    expect(screen.getByText('Select an element in the tree')).toBeVisible()
+    expect(await screen.findByRole('region', { name: 'Coverage' })).toBeVisible()
   })
 
   it('offers to define the first item in an empty project', async () => {
@@ -32,12 +34,11 @@ describe('routing', () => {
     expect(await screen.findByRole('dialog', { name: 'New item' })).toBeVisible()
   })
 
-  it('shows the item definition diagram on the item route', async () => {
+  it('shows the item definition form on the item route', async () => {
     renderAt(`${project}/items/i-01`)
 
-    expect(await screen.findByRole('heading', { name: 'Headlamp system' })).toBeInTheDocument()
-    expect(await screen.findByText('Gateway ECU')).toBeInTheDocument()
-    expect(screen.getByText('Item boundary: Headlamp system')).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Headlamp system, Item IT-1' })).toBeInTheDocument()
+    expect((screen.getByRole('textbox', { name: /boundary/i }) as HTMLTextAreaElement).value).toContain('Headlamp system')
   })
 
   it.each(

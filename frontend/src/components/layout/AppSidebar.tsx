@@ -9,6 +9,7 @@ import { SIDEBAR_ITEM } from './useSidebar'
 type AppSidebarProps = {
   open: boolean
   label: string
+  reservedWidth?: number
   resizeLabel?: string
   /** Adds the link to the settings of this project. */
   projectId?: string
@@ -16,17 +17,20 @@ type AppSidebarProps = {
 }
 
 /** The one sidebar of the app: project list, workspace and settings only differ in its content. */
-export function AppSidebar({ open, label, resizeLabel, projectId, children }: AppSidebarProps) {
+export function AppSidebar({ open, label, resizeLabel, reservedWidth, projectId, children }: AppSidebarProps) {
   const { t } = useTranslation()
   return (
     <div id="main-sidebar" className={open ? 'contents' : 'hidden'}>
       <ResizableSidebar
+        reservedWidth={reservedWidth}
         label={label}
         resizeLabel={resizeLabel ?? t('navigation.resizeSidebar')}
-        className="flex flex-col bg-sidebar p-3 pt-5 text-sidebar-foreground max-sm:absolute max-sm:inset-0 max-sm:z-20 max-sm:w-full!"
+        className="flex flex-col bg-sidebar text-sidebar-foreground max-sm:absolute max-sm:inset-0 max-sm:z-20 max-sm:w-full!"
       >
-        <div className="min-w-0 flex-1">{children}</div>
-        <div className="sticky -bottom-3 -mb-3 shrink-0 bg-sidebar py-3">
+        {/* Only the content scrolls, so the scrollbar ends above the footer (#601). relative keeps absolutely positioned
+            content such as sr-only text inside the scroll area; it would extend the page otherwise. */}
+        <div className="relative min-h-0 min-w-0 flex-1 overflow-y-auto px-3 pt-5">{children}</div>
+        <div className="shrink-0 bg-sidebar px-3 py-3">
           <div className="space-y-0.5 border-t pt-2">
             {projectId && (
               <Button asChild variant="ghost" className={SIDEBAR_ITEM}>

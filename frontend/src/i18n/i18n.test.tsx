@@ -81,42 +81,39 @@ describe('language selector', () => {
 
   it('translates navigation without changing routes or entity names', async () => {
     const { user } = renderApp('/projects/headlamp/items/i-01/assets')
-    expect(await screen.findByRole('link', { name: 'Assets (4)' })).toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: 'Assets 4' })).toBeInTheDocument()
 
     await user.click(await screen.findByRole('button', { name: 'Authenticated User' }))
     await user.selectOptions(screen.getByRole('combobox', { name: 'Language' }), 'de')
     await user.keyboard('{Escape}')
     expect(screen.getByRole('navigation', { name: 'Projektelemente' })).toBeInTheDocument()
     expect(screen.getByRole('separator', { name: 'Breite der Seitenleiste ändern' })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Assets (4)' })).toHaveAttribute('aria-current', 'page')
-    expect(screen.getByRole('heading', { name: 'Headlamp system' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Headlamp system einklappen' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Assets 4' })).toHaveAttribute('aria-current', 'page')
+    expect(screen.getByRole('heading', { name: 'Headlamp system, Item IT-1' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'IT-1 Headlamp system ausklappen' })).toBeInTheDocument()
 
-    await user.click(screen.getByRole('link', { name: 'Risiken' }))
-    expect(screen.getByTestId('location')).toHaveTextContent('/projects/headlamp/items/i-01/risks')
-    expect(screen.getByRole('link', { name: 'Risiken' })).toHaveAttribute('aria-current', 'page')
+    await user.click(within(screen.getByRole('navigation', { name: 'Navigationspfad' })).getByRole('link', { name: 'Headlamp System' }))
+    await user.click(screen.getByRole('link', { name: 'Risikoübersicht' }))
+    expect(screen.getByTestId('location')).toHaveTextContent('/projects/headlamp/risk-overview')
+    expect(screen.getByRole('link', { name: 'Risikoübersicht' })).toHaveAttribute('aria-current', 'page')
     expect(await screen.findByText('Reduzieren')).toBeInTheDocument()
-    expect(screen.getAllByText('Mittel')).toHaveLength(2)
+    expect(screen.getByRole('button', { name: 'Schwerwiegend, Mittel: 1 Bedrohungsszenario mit Risiko 4' })).toBeInTheDocument()
 
     await user.click(await screen.findByRole('button', { name: 'Authenticated User' }))
     await user.selectOptions(screen.getByRole('combobox', { name: 'Sprache' }), 'en')
     await user.keyboard('{Escape}')
-    expect(screen.getByRole('link', { name: 'Risks' })).toHaveAttribute('aria-current', 'page')
+    expect(screen.getByRole('link', { name: 'Risk Overview' })).toHaveAttribute('aria-current', 'page')
   })
 })
 
 it('formats quantities when the language changes while preserving plural selection', async () => {
   await i18n.changeLanguage('en')
-  expect(i18n.t('navigation.assetsWithCount', { count: 1234 })).toBe('Assets (1,234)')
   expect(i18n.t('ui:assetCount', { count: 1 })).toBe('1 asset')
   expect(i18n.t('ui:assetCount', { count: 1234 })).toBe('1,234 assets')
-  expect(i18n.t('ui:imageSizeError', { size: 1.5 })).toBe('Images can be at most 1.5 MB.')
 
   await i18n.changeLanguage('de')
-  expect(i18n.t('navigation.assetsWithCount', { count: 1234 })).toBe('Assets (1.234)')
   expect(i18n.t('ui:assetCount', { count: 1 })).toBe('1 Asset')
   expect(i18n.t('ui:assetCount', { count: 1234 })).toBe('1.234 Assets')
-  expect(i18n.t('ui:imageSizeError', { size: 1.5 })).toBe('Bilder dürfen höchstens 1,5 MB groß sein.')
 })
 
 it.each(['en', 'de'])('uses %s throughout the create-project dialog and preserves the entered name', async (language) => {
@@ -127,7 +124,10 @@ it.each(['en', 'de'])('uses %s throughout the create-project dialog and preserve
   expect(screen.getByRole('dialog', { name: de ? 'Projekt erstellen' : 'Create project' })).toBeInTheDocument()
   expect(screen.getByRole('button', { name: de ? 'Schließen' : 'Close' })).toBeInTheDocument()
   expect(screen.getByRole('button', { name: de ? 'Abbrechen' : 'Cancel' })).toBeInTheDocument()
-  await user.type(screen.getByLabelText(de ? 'Projektname' : 'Project name'), 'Mein TARA-Projekt')
+  const name = screen.getByLabelText<HTMLInputElement>(de ? 'Projektname' : 'Project name')
+  expect(name).toBeRequired()
+  expect(name.labels?.[0]?.querySelector('[data-slot="required-mark"]')).toHaveClass('text-destructive')
+  await user.type(name, 'Mein TARA-Projekt')
   await user.click(screen.getByRole('button', { name: de ? /^Erstellen$/ : /^Create$/ }))
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   expect(screen.getByText('Mein TARA-Projekt')).toBeInTheDocument()
@@ -135,7 +135,7 @@ it.each(['en', 'de'])('uses %s throughout the create-project dialog and preserve
 
 it('switches an existing validation error without changing the form data', async () => {
   const { user } = renderApp('/projects/headlamp/items/i-01')
-  const name = await screen.findByLabelText('Name *')
+  const name = await screen.findByLabelText('Name')
   await user.clear(name)
   await user.click(screen.getByRole('button', { name: 'Save' }))
   expect(screen.getByRole('alert')).toHaveTextContent('Name is required.')
@@ -144,7 +144,7 @@ it('switches an existing validation error without changing the form data', async
   await user.keyboard('{Escape}')
   expect(screen.getByRole('alert')).toHaveTextContent('Bitte einen Namen eingeben.')
   expect(name).toHaveValue('')
-  expect((screen.getByLabelText('Systemgrenze *') as HTMLTextAreaElement).value).toContain('Headlamp system')
+  expect((screen.getByLabelText('Systemgrenze') as HTMLTextAreaElement).value).toContain('Headlamp system')
 })
 
 it('updates existing native validation messages when switching languages', async () => {
@@ -177,7 +177,7 @@ it('updates existing native validation messages when switching languages', async
 
 it('keeps the threat definition and relations translated when switching with an invalid draft', async () => {
   const { user, api } = renderApp('/projects/headlamp/threat-scenarios/ts-01')
-  const name = await screen.findByLabelText('Name *')
+  const name = await screen.findByLabelText('Name')
   await user.clear(name)
   await user.click(screen.getByRole('button', { name: 'Save' }))
   expect(screen.getByRole('alert')).toHaveTextContent('Name is required.')
@@ -205,9 +205,11 @@ it.each([
 ] as const)('uses consistent glossary labels in the %s new-element menu', async (language, button, labels) => {
   await i18n.changeLanguage(language)
   const { user } = renderApp('/projects/headlamp/items/i-01')
-  await screen.findByRole('heading', { name: 'Headlamp system' })
+  await screen.findByRole('heading', { name: 'Headlamp system, Item IT-1' })
   await user.click(screen.getByRole('button', { name: button }))
-  expect(screen.getAllByRole('menuitem').map((entry) => entry.textContent)).toEqual(labels)
+  const entries = screen.getAllByRole('menuitem')
+  expect(entries).toHaveLength(labels.length)
+  entries.forEach((entry, index) => expect(entry).toHaveAccessibleName(labels[index]))
 })
 
 it('translates the attack potential factors and keeps the selected score', async () => {

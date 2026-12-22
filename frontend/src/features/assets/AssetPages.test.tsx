@@ -2,12 +2,13 @@ import { notifications } from '@/test/notifications'
 import { act, screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { ApiError } from '../../api/errors'
-import { createMockItemApi } from '../../api/mocks/mockItemApi'
+import { createMockItemApi } from '@/test/mocks/mockItemApi'
 import { holdRequest } from '../../test/holdRequest'
 import { renderApp } from '../../test/renderApp'
 
 const project = '/projects/headlamp'
 const page = `${project}/assets/a-01`
+const location = () => screen.getByTestId('location')
 
 const tree = () => screen.getByRole('navigation', { name: 'Project elements' })
 const section = (name: string) => within(screen.getByRole('region', { name }))
@@ -34,6 +35,41 @@ async function apiWithSecondScenario() {
 }
 
 describe('asset page', () => {
+  it('links a new damage scenario to the opened asset even when the item asset list is stale', async () => {
+    const api = createMockItemApi()
+    const asset = await api.content.addAsset('headlamp', 'i-01', { name: 'Light sensor', properties: [] })
+    const listAssets = api.content.assets
+    api.content.assets = async (...args) => (await listAssets(...args)).filter(({ id }) => id !== asset.id)
+    const { user } = renderApp(`${project}/assets/${asset.id}`, api)
+
+    const next = await screen.findByRole('button', { name: 'Next: Relations' })
+    expect(next).toBeDisabled()
+    expect(next).toHaveAccessibleDescription('Select and save a cybersecurity property to add a damage scenario.')
+    await user.click(screen.getByRole('checkbox', { name: /Integrity/ }))
+    expect(screen.queryByRole('link', { name: 'Next: Relations' })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    await user.click(await screen.findByRole('link', { name: 'Next: Relations' }))
+
+    const damage = await findSection('Damage scenarios')
+    await user.click(damage.getByRole('button', { name: 'Add damage scenario' }))
+    const picker = within(await screen.findByRole('dialog', { name: 'Add damage scenario' }))
+    await user.type(picker.getByRole('textbox'), 'Light sensor stops responding')
+    await user.click(picker.getByRole('button', { name: /Create "Light sensor stops responding"/ }))
+
+    const create = within(await screen.findByRole('dialog', { name: 'New damage scenario' }))
+    expect(create.getByLabelText('Item')).toBeDisabled()
+    expect(await create.findByRole('button', { name: `${asset.code} Integrity` })).toHaveAttribute('aria-pressed', 'true')
+    await user.click(create.getByRole('button', { name: 'Create & open' }))
+
+    expect(await screen.findByRole('heading', { name: /Light sensor stops responding, Damage scenario/ })).toBeVisible()
+    expect(await screen.findByRole('link', { name: 'Next: Impact' })).toHaveAttribute('href', expect.stringContaining('?itemId=i-01'))
+    await user.click(within(tree()).getByRole('link', { name: `${asset.code} Light sensor` }))
+    expect(await screen.findByRole('link', { name: 'Next: Risks' })).toBeVisible()
+    expect((await api.assets.relations('headlamp', asset.id)).damageScenarios).toEqual([
+      expect.objectContaining({ name: 'Light sensor stops responding', linkedProperties: ['I'] }),
+    ])
+  })
+
   it('shows the tabs of the wireframe with Definition as default and the number of relations', async () => {
     renderApp(page)
 
@@ -123,11 +159,13 @@ async function renderRealAsset(path = '') {
 }
 
 describe('asset of a project from the backend', () => {
-  it('shows what the properties lead to, as in the example project', async () => {
+  it('says nothing about the use of a property that leads to no damage scenario yet', async () => {
     await renderRealAsset()
 
-    expect(await screen.findByRole('checkbox', { name: /Integrity/ })).toBeChecked()
-    expect(await screen.findByText('Leads to no damage scenario yet.')).toBeInTheDocument()
+    const integrity = await screen.findByRole('checkbox', { name: /Integrity/ })
+    expect(integrity).toBeChecked()
+    await waitFor(() => expect(integrity).toHaveAccessibleDescription('The asset stays accurate and complete.'))
+    expect(screen.queryByText(/^Leads to/)).not.toBeInTheDocument()
   })
 
   it('shows Relations with their number and the Risks tab instead of placeholders', async () => {
@@ -150,9 +188,11 @@ describe('asset definition', () => {
     expect(screen.getByLabelText('Description')).toHaveDisplayValue('CAN message from the body control ECU that switches the low beam on and off.')
 
     const properties = within(screen.getByRole('group', { name: 'Cybersecurity properties' }))
+    expect(screen.getByRole('group', { name: 'Cybersecurity properties' })).toHaveAccessibleDescription(/whose compromise could lead to a damage scenario/)
     expect(properties.getByRole('checkbox', { name: /Confidentiality/ })).not.toBeChecked()
+    expect(properties.getByRole('checkbox', { name: /Confidentiality/ })).toHaveAccessibleDescription('The asset is not disclosed to unauthorised persons, systems or processes.')
     expect(properties.getByRole('checkbox', { name: /Integrity/ })).toBeChecked()
-    expect(properties.getByRole('checkbox', { name: /Integrity/ })).toHaveAccessibleDescription(/Leads to DS-1 · targeted by TS-1/)
+    expect(properties.getByRole('checkbox', { name: /Integrity/ })).toHaveAccessibleDescription(/complete\. Leads to DS-1 · targeted by TS-1/)
     expect(properties.getByRole('checkbox', { name: /Availability/ })).toHaveAccessibleDescription(/Leads to DS-1\./)
     expect(properties.getByLabelText('Integrity description')).toHaveDisplayValue('A forged command switches the headlamp off.')
     expect(properties.queryByLabelText('Confidentiality description')).not.toBeInTheDocument()
@@ -161,7 +201,7 @@ describe('asset definition', () => {
   it('edits and saves the fields and properties and renames the asset in the tree', async () => {
     const { user, api } = renderApp(page)
     const name = await screen.findByLabelText(/Name/)
-    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Saved' })).toBeDisabled()
 
     await user.clear(name)
     await user.type(name, 'Low beam command')
@@ -171,7 +211,7 @@ describe('asset definition', () => {
     await user.click(screen.getByRole('button', { name: 'Save' }))
 
     expect((await notifications().findAllByText(/^Asset .+ saved$/)).at(-1)).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Saved' })).toBeDisabled()
     expect(await within(tree()).findByRole('link', { name: /AS-1 Low beam command/ })).toBeInTheDocument()
     expect(await api.assets.get('headlamp', 'a-01')).toMatchObject({
       name: 'Low beam command',
@@ -224,12 +264,34 @@ describe('asset definition', () => {
     const { user } = renderApp(page)
     const integrity = await screen.findByRole('checkbox', { name: /Integrity/ })
 
+    // Only a lock shows it; screen readers get the reason as the description.
+    expect(integrity).toHaveAccessibleDescription(/Leads to DS-1/)
+
     await user.click(integrity)
 
     expect(integrity).toBeChecked()
     expect(integrity).toHaveAttribute('aria-disabled', 'true')
-    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
-    expect(screen.getAllByRole('link', { name: 'Remove its links on the Relations tab to remove the property.' })[0]).toHaveAttribute('href', `${page}/relations`)
+    expect(screen.getByRole('button', { name: 'Saved' })).toBeDisabled()
+  })
+
+  it('explains a locked property when it is clicked and leads to the Relations tab', async () => {
+    const { user } = renderApp(page)
+
+    // Trying to deselect it opens the explanation, as does the lock itself.
+    await user.click(await screen.findByRole('checkbox', { name: /Integrity/ }))
+    expect(await screen.findByText('Linked to damage scenarios')).toBeVisible()
+    expect(screen.getByText(/^Leads to DS-1/, { selector: '[data-slot="popover-content"] p' })).toBeVisible()
+    await user.click(screen.getByRole('link', { name: 'Open Relations' }))
+
+    expect(location()).toHaveTextContent(`${page}/relations`)
+  })
+
+  it('opens the same explanation from the lock', async () => {
+    const { user } = renderApp(page)
+
+    await user.click(await screen.findByRole('button', { name: 'Why Integrity is locked' }))
+    expect(await screen.findByText('Linked to damage scenarios')).toBeVisible()
+    expect(screen.getByRole('checkbox', { name: /Integrity/ })).toBeChecked()
   })
 
   it('shows an error when saving fails', async () => {

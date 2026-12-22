@@ -1,6 +1,7 @@
-import { screen, within } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
-import { createMockItemApi } from '../../api/mocks/mockItemApi'
+import { screen, waitFor, within } from '@testing-library/react'
+import { describe, expect, it, vi } from 'vitest'
+import { createMockItemApi } from '@/test/mocks/mockItemApi'
+import { openTree } from '../../test/openTree'
 import { renderApp } from '../../test/renderApp'
 import { findSimilarAsset } from './similarAsset'
 
@@ -18,7 +19,7 @@ describe('create asset', () => {
     const { user, api } = renderApp(project)
     const dialog = await openNewAssetDialog(user)
 
-    expect(await within(dialog).findByLabelText('Item')).toHaveDisplayValue('Headlamp system')
+    expect(await within(dialog).findByLabelText('Item')).toHaveTextContent('Headlamp system')
     await user.type(within(dialog).getByLabelText(/Name/), '  Low beam relay  ')
     await user.click(within(dialog).getByRole('button', { name: 'Create & open' }))
 
@@ -49,6 +50,7 @@ describe('create asset', () => {
 
     expect(await within(dialog).findByRole('alert')).toBeInTheDocument()
     await user.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+    await openTree()
     expect(await within(tree()).findByRole('link', { name: 'AS-5 Low beam relay' })).toBeInTheDocument()
   })
 
@@ -68,6 +70,61 @@ describe('create asset', () => {
     expect(properties.getByRole('checkbox', { name: /Integrity/ })).not.toBeChecked()
   })
 
+  it('shows an example behind the title of each property without ticking it', async () => {
+    const { user } = renderApp(project)
+    const dialog = await openNewAssetDialog(user)
+    const group = within(dialog).getByRole('group', { name: 'Cybersecurity properties' })
+
+    await user.click(within(group).getByRole('button', { name: 'Example for Confidentiality' }))
+    expect(await screen.findByText('The diagnostic session key must stay secret.')).toBeVisible()
+    // The question mark is part of neither the name nor the hint, and a click on it leaves the card unticked.
+    expect(within(group).getByRole('checkbox', { name: 'Confidentiality' })).toHaveAccessibleDescription('The asset is not disclosed to unauthorised persons, systems or processes.')
+    expect(within(group).getByRole('checkbox', { name: 'Confidentiality' })).not.toBeChecked()
+    await user.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByText('The diagnostic session key must stay secret.')).not.toBeInTheDocument())
+    expect(dialog).toBeInTheDocument()
+
+    await user.click(within(group).getByRole('button', { name: 'Example for Availability' }))
+    expect(await screen.findByText('The camera images must be available whenever the driver assistance needs them.')).toBeVisible()
+  })
+
+  it('explains the properties and lets a keyboard user select a single one', async () => {
+    const { user, api } = renderApp(project)
+    const dialog = await openNewAssetDialog(user)
+
+    const group = within(dialog).getByRole('group', { name: 'Cybersecurity properties' })
+    expect(group).toHaveAccessibleDescription(/whose compromise could lead to a damage scenario.*later linked to them/)
+    const confidentiality = within(group).getByRole('checkbox', { name: 'Confidentiality' })
+    const integrity = within(group).getByRole('checkbox', { name: 'Integrity' })
+    const availability = within(group).getByRole('checkbox', { name: 'Availability' })
+    expect(confidentiality).toHaveAccessibleDescription('The asset is not disclosed to unauthorised persons, systems or processes.')
+    expect(integrity).toHaveAccessibleDescription('The asset stays accurate and complete.')
+    expect(availability).toHaveAccessibleDescription('Authorised persons and systems can access and use the asset on demand.')
+
+    // Each card is a checkbox followed by its example in the tab order; Space ticks only the focused checkbox.
+    await user.type(within(dialog).getByLabelText(/Name/), 'Diagnostic log')
+    for (let presses = 0; presses < 5 && document.activeElement !== confidentiality; presses++) await user.tab()
+    expect(confidentiality).toHaveFocus()
+    await user.tab()
+    expect(within(group).getByRole('button', { name: 'Example for Confidentiality' })).toHaveFocus()
+    await user.tab()
+    expect(integrity).toHaveFocus()
+    await user.keyboard(' ')
+    await user.tab()
+    await user.tab()
+    expect(availability).toHaveFocus()
+    expect(confidentiality).not.toBeChecked()
+    expect(availability).not.toBeChecked()
+
+    // A click on the card title ticks it as well.
+    await user.click(within(group).getByText('Availability'))
+    expect(availability).toBeChecked()
+    await user.click(within(dialog).getByRole('button', { name: 'Create & open' }))
+
+    await screen.findByRole('heading', { name: 'Diagnostic log, Asset AS-5' })
+    expect((await api.content.assets('headlamp', 'i-01')).at(-1)!.properties).toEqual(['I', 'A'])
+  })
+
   it('requires a name', async () => {
     const { user, api } = renderApp(project)
     const dialog = await openNewAssetDialog(user)
@@ -79,6 +136,21 @@ describe('create asset', () => {
     expect(await api.content.assets('headlamp', 'i-01')).toHaveLength(4)
   })
 
+  it('explains the required owning item before sending a create request', async () => {
+    const api = createMockItemApi()
+    await api.items.delete('headlamp', 'i-01')
+    const addAsset = vi.spyOn(api.content, 'addAsset')
+    const { user } = renderApp(project, api)
+    const dialog = within(await openNewAssetDialog(user))
+
+    await user.type(dialog.getByLabelText('Name'), 'Diagnostic log')
+    await user.click(dialog.getByRole('button', { name: 'Create & open' }))
+
+    expect(await dialog.findByRole('alert')).toHaveTextContent('Create an item first.')
+    expect(dialog.getByLabelText('Item')).toHaveAccessibleDescription('Create an item first.')
+    expect(addAsset).not.toHaveBeenCalled()
+  })
+
   it('starts with the item of the current page', async () => {
     const api = createMockItemApi()
     const second = await api.items.create('headlamp', { name: 'Charging unit', scope_type: 'COMPONENT' })
@@ -86,7 +158,7 @@ describe('create asset', () => {
 
     const dialog = await openNewAssetDialog(user)
 
-    expect(await within(dialog).findByLabelText('Item')).toHaveDisplayValue('Charging unit')
+    expect(await within(dialog).findByLabelText('Item')).toHaveTextContent('Charging unit')
     expect(within(dialog).getByLabelText('Item')).toBeEnabled()
   })
 

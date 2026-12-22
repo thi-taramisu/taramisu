@@ -556,16 +556,22 @@ type AssetCybersecurityProperty struct {
 }
 
 type Attachment struct {
-	ID            pgtype.UUID
-	ProjectID     pgtype.UUID
-	FileName      string
-	ContentType   string
-	SizeBytes     int64
-	Sha256        string
-	S3ObjectKey   pgtype.UUID
-	UploadedBy    pgtype.UUID
-	DeletePending bool
-	CreatedAt     pgtype.Timestamptz
+	ID               pgtype.UUID
+	ProjectID        pgtype.UUID
+	ItemDefinitionID pgtype.UUID
+	FileName         string
+	ContentType      string
+	SizeBytes        int64
+	Sha256           string
+	S3ObjectKey      pgtype.UUID
+	UploadedBy       pgtype.UUID
+	DeletePending    bool
+	CreatedAt        pgtype.Timestamptz
+	AssetID          pgtype.UUID
+	DamageScenarioID pgtype.UUID
+	ThreatScenarioID pgtype.UUID
+	AttackPathID     pgtype.UUID
+	ParentID         pgtype.UUID
 }
 
 type AttackFeasibilityRating struct {
@@ -694,6 +700,15 @@ type ProjectRoleAssignment struct {
 	Version       int32
 }
 
+type ProjectTitleImage struct {
+	ID          pgtype.UUID
+	ContentType string
+	SizeBytes   int64
+	Sha256      string
+	Pending     bool
+	CreatedAt   pgtype.Timestamptz
+}
+
 type RiskTreatmentDecision struct {
 	ID                   pgtype.UUID
 	ThreatScenarioID     pgtype.UUID
@@ -724,6 +739,7 @@ type TaraProject struct {
 	Description         *string
 	ArchivedAt          pgtype.Timestamptz
 	DefaultRatingMethod *string
+	TitleImageID        pgtype.UUID
 	CreatedAt           pgtype.Timestamptz
 	DeletedAt           pgtype.Timestamptz
 	Version             int32

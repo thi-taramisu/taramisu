@@ -1,7 +1,8 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { ApiError } from '../../api/errors'
-import { createMockItemApi } from '../../api/mocks/mockItemApi'
+import { createMockItemApi } from '@/test/mocks/mockItemApi'
+import { openBranches, openTree } from '../../test/openTree'
 import { renderApp } from '../../test/renderApp'
 
 const project = '/projects/headlamp'
@@ -9,25 +10,26 @@ const tree = () => screen.getByRole('navigation', { name: 'Project elements' })
 const location = () => screen.getByTestId('location')
 
 /** Drags an element from the tree onto the delete zone, which only exists during the drag. */
-async function dropOnDeleteZone(name: string) {
+async function dropOnDeleteZone(name: string, confirmationName = name) {
+  await openTree()
   const row = (await within(tree()).findByRole('link', { name })).closest('[data-filetree-row]')!
   fireEvent.dragStart(row)
   const zone = screen.getByText('Delete')
   fireEvent.dragOver(zone)
   fireEvent.drop(zone)
-  return screen.findByRole('alertdialog', { name: `Delete "${name}"?` })
+  return screen.findByRole('alertdialog', { name: `Delete "${confirmationName}"?` })
 }
 
 describe('delete zone of the tree', () => {
   it('deletes an item after the confirmation and leaves its pages', async () => {
     const { user, api } = renderApp(`${project}/damage-scenarios/ds-01`)
 
-    const dialog = await dropOnDeleteZone('Headlamp system')
+    const dialog = await dropOnDeleteZone('IT-1 Headlamp system', 'Headlamp system')
     await user.click(await within(dialog).findByRole('button', { name: 'Delete item' }))
 
     await waitFor(() => expect(location()).toHaveTextContent(/^\/projects\/headlamp$/))
     await expect(api.items.get('headlamp', 'i-01')).rejects.toMatchObject({ status: 404 })
-    await waitFor(() => expect(within(tree()).queryByRole('link', { name: 'Headlamp system' })).not.toBeInTheDocument())
+    await waitFor(() => expect(within(tree()).queryByRole('link', { name: 'IT-1 Headlamp system' })).not.toBeInTheDocument())
   })
 
   it('stays on the page of another item', async () => {
@@ -35,7 +37,7 @@ describe('delete zone of the tree', () => {
     const extra = await api.items.create('headlamp', { name: 'Extra item', scope_type: 'ITEM' })
     const { user } = renderApp(`${project}/items/${extra.id}`, api)
 
-    const dialog = await dropOnDeleteZone('Headlamp system')
+    const dialog = await dropOnDeleteZone('IT-1 Headlamp system', 'Headlamp system')
     await user.click(await within(dialog).findByRole('button', { name: 'Delete item' }))
 
     await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument())
@@ -53,7 +55,7 @@ describe('delete zone of the tree', () => {
     const { user } = renderApp(project, api)
     const { version } = await api.items.get('headlamp', 'i-01')
 
-    const dialog = await dropOnDeleteZone('Headlamp system')
+    const dialog = await dropOnDeleteZone('IT-1 Headlamp system', 'Headlamp system')
     await user.click(await within(dialog).findByRole('button', { name: 'Delete item' }))
 
     await waitFor(() => expect(versions).toEqual([version]))
@@ -71,7 +73,7 @@ describe('delete zone of the tree', () => {
     const { user, queryClient } = renderApp(project, api)
     const { version } = await api.items.get('headlamp', 'i-01')
 
-    const dialog = await dropOnDeleteZone('Headlamp system')
+    const dialog = await dropOnDeleteZone('IT-1 Headlamp system', 'Headlamp system')
     const confirm = within(dialog).getByRole('button', { name: 'Delete item' })
     await waitFor(() => expect(confirm).toBeEnabled())
     // Someone else saves the item, and a refetch brings the new version into the cache.
@@ -86,7 +88,7 @@ describe('delete zone of the tree', () => {
   it('deletes nothing when the confirmation is cancelled', async () => {
     const { user, api } = renderApp(project)
 
-    const dialog = await dropOnDeleteZone('Headlamp system')
+    const dialog = await dropOnDeleteZone('IT-1 Headlamp system', 'Headlamp system')
     await user.click(within(dialog).getByRole('button', { name: 'Cancel' }))
 
     await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument())
@@ -118,7 +120,10 @@ describe.each(elements)('deleting from the tree: $name', ({ service, page, id, n
     await waitFor(() => expect(location()).toHaveTextContent(`${project}/items/i-01`))
     expect(versions).toEqual([version])
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
-    await waitFor(() => expect(within(tree()).queryByRole('link', { name })).not.toBeInTheDocument())
+    await waitFor(() => {
+      openBranches()
+      expect(within(tree()).queryByRole('link', { name })).not.toBeInTheDocument()
+    })
     expect(within(tree()).getByRole('link', { name: stays })).toBeInTheDocument()
   })
 
@@ -220,7 +225,8 @@ describe('deleting an element below an item', () => {
     api.projects.get = async (projectId) => ({ ...await get(projectId), archived: true })
     renderApp(project, api)
 
-    await within(tree()).findByRole('link', { name: 'AS-1 Headlamp on/off command' })
+    await openTree()
+    expect(within(tree()).getByRole('link', { name: 'AS-1 Headlamp on/off command' })).toBeInTheDocument()
     expect(document.querySelectorAll('[draggable="true"]')).toHaveLength(0)
   })
 })

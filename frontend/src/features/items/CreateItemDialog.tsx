@@ -1,16 +1,18 @@
 import { useTranslation } from 'react-i18next'
-import { useId } from 'react'
+import { useId, useState } from 'react'
 import { Label } from '@/components/ui/label'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { CreateElementDialog } from '../workspace/CreateElementDialog'
 import { entityPath } from '../workspace/entities'
 import { ITEM_NAME_MAX_LENGTH, type ScopeType } from '../../api/models/item'
 import { useCreateItem } from '../../api/queries/items'
-import { LIFECYCLE_PHASES, SCOPE_TYPES } from './itemOptions'
+import { LifecyclePhaseHint, ScopeTypeField } from './ItemFields'
+import { LIFECYCLE_PHASES } from './itemOptions'
 
 interface CreateItemDialogProps {
   projectId: string
-  projectName: string
+  /** Shown where the page does not name the project, i.e. in the project list. */
+  projectName?: string
   open: boolean
   onOpenChange: (open: boolean) => void
   returnFocusTo?: HTMLButtonElement | null
@@ -34,8 +36,9 @@ export function CreateItemDialog({ projectId, projectName, open, onOpenChange, r
 
   return (
     <CreateElementDialog
+      type="items"
       title={t('ui:newItem')}
-      description={t('ui:itemContext', { name: projectName })}
+      projectName={projectName}
       open={open}
       onOpenChange={onOpenChange}
       returnFocusTo={returnFocusTo}
@@ -45,28 +48,37 @@ export function CreateItemDialog({ projectId, projectName, open, onOpenChange, r
       errorMessage={t('ui:createItemError')}
       onCreate={create}
     >
-      <div className="grid gap-4 sm:grid-cols-2">
-        <div className="grid gap-2">
-          <Label htmlFor={`${id}-scope`}>{t('ui:scopeType')}</Label>
-          <NativeSelect id={`${id}-scope`} name="scope_type" defaultValue="ITEM" className="w-full">
-            {SCOPE_TYPES.map((scope) => (
-              <NativeSelectOption key={scope.value} value={scope.value}>
-                {t(scope.label)}
-              </NativeSelectOption>
-            ))}
-          </NativeSelect>
-        </div>
-        <div className="grid gap-2">
-          <Label htmlFor={`${id}-phase`}>{t('ui:lifecyclePhase')}</Label>
-          <NativeSelect id={`${id}-phase`} name="lifecycle_phase" defaultValue="Concept" className="w-full">
-            {LIFECYCLE_PHASES.map((phase) => (
-              <NativeSelectOption key={phase.value} value={phase.value}>
-                {t(phase.label)}
-              </NativeSelectOption>
-            ))}
-          </NativeSelect>
-        </div>
-      </div>
+      <ScopeAndPhaseFields id={id} />
     </CreateElementDialog>
+  )
+}
+
+/** Keeps the choices itself, so they start with the defaults again whenever the dialog opens. */
+function ScopeAndPhaseFields({ id }: { id: string }) {
+  const { t } = useTranslation()
+  const [scope, setScope] = useState<ScopeType>('ITEM')
+  const [phase, setPhase] = useState('Concept')
+  return (
+    <div className="grid gap-4">
+      <ScopeTypeField idPrefix={id} name="scope_type" value={scope} onChange={setScope} />
+      <div className="grid content-start gap-2">
+        <Label htmlFor={`${id}-phase`}>{t('ui:lifecyclePhase')}</Label>
+        <NativeSelect
+          id={`${id}-phase`}
+          name="lifecycle_phase"
+          value={phase}
+          onChange={(event) => setPhase(event.target.value)}
+          aria-describedby={`${id}-phase-hint`}
+          className="w-full"
+        >
+          {LIFECYCLE_PHASES.map(({ value, label }) => (
+            <NativeSelectOption key={value} value={value}>
+              {t(label)}
+            </NativeSelectOption>
+          ))}
+        </NativeSelect>
+        <LifecyclePhaseHint id={`${id}-phase-hint`} phase={phase} />
+      </div>
+    </div>
   )
 }

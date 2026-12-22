@@ -8,7 +8,8 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { ApiProvider } from '../../api/ApiProvider'
 import { createApiClient } from '../../api/client'
-import { createMockItemApi } from '../../api/mocks/mockItemApi'
+import { createMockItemApi } from '@/test/mocks/mockItemApi'
+import { setupDockedWorkspace } from '@/test/dockedWorkspace'
 import { AuthContext, defaultAuthContext, type AuthContextValue } from '../../auth/useAuth'
 import { ProjectListPage } from '../../pages/ProjectListPage'
 import { WorkspaceLayout } from '../workspace/WorkspaceLayout'
@@ -373,8 +374,10 @@ function heldStream() {
   }
 }
 
-// The list page and the workspace share the panel and its open state; both show it only when enabled (#393).
+// The list page and the workspace share the conversation; both show it only when enabled (#393).
 describe('AssistantPanel on the project list', () => {
+  setupDockedWorkspace()
+
   const pages = (
     <Routes>
       <Route path="/projects" element={<ProjectListPage />} />
@@ -404,7 +407,7 @@ describe('AssistantPanel on the project list', () => {
     expect(bodies).toEqual([{ messages: [{ role: 'user', content: 'Which projects do I have?' }] }])
   })
 
-  it('stays open when a project is opened', async () => {
+  it('opens element details on Attachments when entering the workspace', async () => {
     const user = renderAt('/projects', pages, signedIn)
 
     await user.click(await screen.findByRole('button', { name: 'Ask the assistant' }))
@@ -414,8 +417,17 @@ describe('AssistantPanel on the project list', () => {
     await user.click(await within(allProjects!).findByRole('link', { name: 'Battery Security' }))
 
     expect(await screen.findByRole('navigation', { name: 'Project elements' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Ask the assistant' })).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.getByRole('complementary', { name: 'Assistant' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Element details' })).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByRole('tab', { name: 'Attachments' })).toHaveAttribute('aria-selected', 'true')
+  })
+
+  it('keeps the workspace sidebar collapsed after leaving and reopening a project', async () => {
+    const user = renderAt('/projects/headlamp', pages, signedIn)
+    await user.click(await screen.findByRole('button', { name: 'Close sidebar' }))
+    await user.click(screen.getByRole('link', { name: 'Projects' }))
+    const section = (await screen.findByRole('heading', { name: 'All projects' })).closest('section')
+    await user.click(await within(section!).findByRole('link', { name: 'Battery Security' }))
+    expect(await screen.findByRole('button', { name: 'Element details' })).toHaveAttribute('aria-expanded', 'false')
   })
 
   it('keeps the conversation and an answer that is on its way when a project is opened', async () => {
@@ -431,8 +443,8 @@ describe('AssistantPanel on the project list', () => {
     await user.click(await within(allProjects!).findByRole('link', { name: 'Battery Security' }))
     await screen.findByRole('navigation', { name: 'Project elements' })
 
-    // The workspace has a panel of its own. It shows what was asked on the project list.
-    const panel = screen.getByRole('complementary', { name: 'Assistant' })
+    await user.click(await screen.findByRole('tab', { name: 'AI' }))
+    const panel = screen.getByRole('tabpanel', { name: 'AI' })
     expect(input).not.toBeInTheDocument()
     expect(within(panel).getByText('First')).toBeInTheDocument()
     expect(within(panel).getByText('Answer 1')).toBeInTheDocument()
@@ -443,6 +455,11 @@ describe('AssistantPanel on the project list', () => {
 
     expect(await within(panel).findByText('Answer 2')).toBeInTheDocument()
     expect(bodies).toHaveLength(2)
+
+    await user.click(within(panel).getByRole('button', { name: 'New conversation' }))
+    expect(within(panel).queryByText('Answer 2')).toBeNull()
+    expect(within(panel).queryByRole('button', { name: 'New conversation' })).toBeNull()
+    expect(within(panel).getByRole('textbox', { name: 'Message to the assistant' })).toHaveFocus()
   })
 
   it('names the open project with every question in the workspace, the one open now after a switch', async () => {
@@ -535,7 +552,7 @@ describe('AssistantPanel on the project list', () => {
     )
     const user = renderAt('/projects/headlamp', pages, signedIn)
 
-    await user.click(await screen.findByRole('button', { name: 'Ask the assistant' }))
+    await user.click(await screen.findByRole('tab', { name: 'AI' }))
     await user.type(screen.getByRole('textbox', { name: 'Message to the assistant' }), 'Hi{Enter}')
     await screen.findByText('ok')
 

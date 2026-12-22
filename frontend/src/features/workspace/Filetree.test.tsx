@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Filetree } from './Filetree'
 import type { FiletreeDragProps } from './useFiletreeDrag'
 import type { TreeNode } from '../../api/models/tree'
+import { openBranches } from '../../test/openTree'
 
 const project = '/projects/test-project'
 const nodes: TreeNode[] = [
@@ -20,10 +21,11 @@ const nodes: TreeNode[] = [
   },
 ]
 
-function renderTree(path = project, tree = nodes) {
-  return render(
+/** Branches start collapsed; most tests need the whole tree, so it is opened unless `expanded` is false. */
+function renderTree(path = project, tree = nodes, { expanded = true } = {}) {
+  const view = render(
     <MemoryRouter initialEntries={[path]}>
-      <nav aria-label="Project elements"><Filetree projectId="test-project" nodes={tree} /></nav>
+      <nav aria-label="Project elements"><Filetree projectId="test-project" projectName="Vehicle lighting" nodes={tree} /></nav>
       <Link to={`${project}/damage-scenarios/ds-01/impact`}>Open impact externally</Link>
       <Link to={`${project}/assets/a-01/risks`}>Open asset risks</Link>
       <Link to={`${project}/assets/a-01/relations`}>Open asset relations</Link>
@@ -31,6 +33,8 @@ function renderTree(path = project, tree = nodes) {
       <Link to={`${project}/assets/a-01/?view=graph`}>Open asset graph</Link>
     </MemoryRouter>,
   )
+  if (expanded) openBranches()
+  return view
 }
 
 const withUnassigned: TreeNode[] = [
@@ -52,17 +56,19 @@ const row = (name: string) => screen.getByRole('link', { name }).closest('[data-
 const targets = () => Array.from(document.querySelectorAll('[data-drop="target"] a'), (link) => link.textContent)
 
 function renderDraggable(props: FiletreeDragProps) {
-  return render(
+  const view = render(
     <MemoryRouter initialEntries={[project]}>
-      <Filetree projectId="test-project" nodes={withUnassigned} {...props} />
+      <Filetree projectId="test-project" projectName="Vehicle lighting" nodes={withUnassigned} {...props} />
     </MemoryRouter>,
   )
+  openBranches()
+  return view
 }
 
 afterEach(() => vi.unstubAllGlobals())
 
 describe('Filetree', () => {
-  it('hides element IDs visually but keeps them in accessible names', () => {
+  it('shows compact element IDs and keeps them in accessible names', () => {
     const allTypes: TreeNode[] = [{
       type: 'items', id: 'i-10', code: 'IT-10', name: 'Gateway', children: [{
         type: 'assets', id: 'a-12', code: 'AS-12', name: 'CAN bus', children: [{
@@ -78,15 +84,87 @@ describe('Filetree', () => {
 
     const tree = screen.getByRole('navigation', { name: 'Project elements' })
     const anyCode = /\b[A-Z]{1,2}-\d+\b/
-    // Codes appear only in screen-reader text; the visible labels and tooltips show names only.
     const codes = within(tree).getAllByText(anyCode)
     expect(codes.map((code) => code.textContent?.trim())).toEqual(['IT-10', 'AS-12', 'DS-11', 'TS-14', 'AP-15'])
-    for (const code of codes) expect(code).toHaveClass('sr-only')
+    for (const code of codes) {
+      expect(code).not.toHaveClass('sr-only')
+      expect(code).toHaveClass('shrink-0')
+    }
     const links = within(tree).getAllByRole('link')
-    for (const link of links) expect(link.title).not.toMatch(anyCode)
-    expect(links).toHaveLength(5)
-    expect(within(tree).getByRole('link', { name: 'AS-12 CAN bus' })).toHaveAttribute('title', 'Asset: CAN bus')
+    expect(links.map((link) => link.title)).toEqual([
+      'Project: Vehicle lighting', 'Item: IT-10 Gateway', 'Asset: AS-12 CAN bus', 'Damage scenario: DS-11 Bus flooding', 'Threat scenario: TS-14 Spoofed frames', 'Attack path: AP-15 Compromised ECU',
+    ])
+    expect(within(tree).getByRole('link', { name: 'AS-12 CAN bus' })).toHaveAttribute('title', 'Asset: AS-12 CAN bus')
     expect(within(tree).getByRole('button', { name: 'Collapse TS-14 Spoofed frames' })).toBeInTheDocument()
+  })
+
+  it('starts with every branch collapsed', () => {
+    renderTree(project, withUnassigned, { expanded: false })
+
+    expect(screen.getByRole('button', { name: 'Expand IT-1 Headlamp' })).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.queryByRole('link', { name: 'AS-1 Long asset name' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'DS-2 Unsafe cell operation' })).not.toBeInTheDocument()
+  })
+
+  it('opens the path to the open element on the first render and keeps other branches collapsed', () => {
+    const second: TreeNode = { type: 'items', id: 'i-02', code: 'IT-2', name: 'Tail light', children: [{ type: 'assets', id: 'a-03', code: 'AS-3', name: 'Driver', children: [] }] }
+    renderTree(`${project}/damage-scenarios/ds-01`, [nodes[0], second], { expanded: false })
+
+    expect(screen.getByRole('link', { name: 'DS-1 Loss of light' })).toHaveAttribute('aria-current', 'page')
+    expect(screen.getByRole('button', { name: 'Collapse IT-1 Headlamp' })).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByRole('button', { name: 'Collapse AS-1 Long asset name' })).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByRole('button', { name: 'Expand IT-2 Tail light' })).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.queryByRole('link', { name: 'AS-3 Driver' })).not.toBeInTheDocument()
+  })
+
+  describe('with a scenario linked under two assets', () => {
+    const damage: TreeNode = { type: 'damage-scenarios', id: 'ds-01', code: 'DS-1', name: 'Loss of light' }
+    const sharedTree: TreeNode[] = [{ ...nodes[0], children: [
+      { type: 'assets', id: 'a-01', code: 'AS-1', name: 'Command', children: [damage] },
+      { type: 'assets', id: 'a-02', code: 'AS-2', name: 'Firmware', children: [damage] },
+    ] }]
+    const below = (asset: string) => `${project}/damage-scenarios/ds-01?hierarchy=${encodeURIComponent(JSON.stringify([['items', 'i-01'], ['assets', asset], ['damage-scenarios', 'ds-01']]))}`
+
+    it.each([
+      ['the selected path', below('a-02'), 'AS-2 Firmware', 'AS-1 Command'],
+      ['the first path without a selection', `${project}/damage-scenarios/ds-01`, 'AS-1 Command', 'AS-2 Firmware'],
+    ])('opens only %s on the first render', (_, path, open, closed) => {
+      renderTree(path, sharedTree, { expanded: false })
+
+      expect(screen.getByRole('button', { name: `Collapse ${open}` })).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: `Expand ${closed}` })).toBeInTheDocument()
+      expect(screen.getByRole('link', { name: 'DS-1 Loss of light' })).toHaveAttribute('aria-current', 'page')
+    })
+
+    it('uses the same visible code at both occurrences without merging their paths', () => {
+      renderTree(project, sharedTree)
+
+      const links = screen.getAllByRole('link', { name: 'DS-1 Loss of light' })
+      expect(links).toHaveLength(2)
+      for (const link of links) expect(within(link).getByText('DS-1')).not.toHaveClass('sr-only')
+      expect(links[0]).not.toHaveAttribute('href', links[1].getAttribute('href'))
+    })
+
+    it('opens only the selected path when navigating to it', async () => {
+      const user = userEvent.setup()
+      render(
+        <MemoryRouter initialEntries={[project]}>
+          <Filetree projectId="test-project" projectName="Vehicle lighting" nodes={sharedTree} />
+          <Link to={below('a-02')}>Open below AS-2</Link>
+        </MemoryRouter>,
+      )
+      await user.click(screen.getByRole('link', { name: 'Open below AS-2' }))
+
+      expect(screen.getByRole('button', { name: 'Collapse AS-2 Firmware' })).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Expand AS-1 Command' })).toBeInTheDocument()
+    })
+  })
+
+  it('opens the "Unassigned" section on the first render when its element is open', () => {
+    renderTree(`${project}/attack-paths/ap-01`, withUnassigned, { expanded: false })
+
+    expect(unassignedSection('IT-1 Headlamp')).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByRole('link', { name: 'AP-1 Manipulated firmware' })).toHaveAttribute('aria-current', 'page')
   })
 
   it('keeps elements with the same name distinguishable for assistive technology', () => {
@@ -100,6 +178,28 @@ describe('Filetree', () => {
     expect(screen.getByRole('link', { name: 'DS-2 Loss of light' })).toHaveAttribute('href', `${project}/damage-scenarios/ds-02`)
     expect(screen.getByRole('button', { name: 'Collapse DS-1 Loss of light' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Collapse DS-2 Loss of light' })).toBeInTheDocument()
+  })
+
+  it('starts with the project open and its items collapsed on the project page', () => {
+    renderTree(project, undefined, { expanded: false })
+
+    expect(screen.getByRole('button', { name: 'Collapse Vehicle lighting' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'IT-1 Headlamp' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Expand IT-1 Headlamp' })).toBeInTheDocument()
+  })
+
+  it('nests the items below the project and reveals them when one of their elements is opened', async () => {
+    const user = userEvent.setup()
+    renderTree(`${project}/risk-overview`)
+    const link = screen.getByRole('link', { name: 'Vehicle lighting' })
+    expect(link).toHaveAttribute('aria-current', 'page')
+    expect(within(link.closest('li')!).getByRole('link', { name: 'IT-1 Headlamp' })).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Collapse Vehicle lighting' }))
+    expect(screen.queryByRole('link', { name: 'IT-1 Headlamp' })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('link', { name: 'Open impact externally' }))
+    expect(screen.getByRole('link', { name: 'DS-1 Loss of light' })).toHaveAttribute('aria-current', 'page')
+    expect(link).not.toHaveAttribute('aria-current')
   })
 
   it('uses the supplied project and keeps the active entity on its tabs and in graph view', async () => {
@@ -121,6 +221,9 @@ describe('Filetree', () => {
     const user = userEvent.setup()
     renderTree()
 
+    // The toggle and the link of the project come first.
+    await user.tab()
+    await user.tab()
     await user.tab()
     const initialToggle = screen.getByRole('button', { name: 'Collapse IT-1 Headlamp' })
     const content = document.getElementById(initialToggle.getAttribute('aria-controls')!)
@@ -159,7 +262,13 @@ describe('Filetree', () => {
     expect(screen.getByRole('link', { name: 'AS-2 Firmware' })).toHaveFocus()
     await user.keyboard('{ArrowUp}')
     expect(screen.getByRole('link', { name: 'AS-1 Long asset name' })).toHaveFocus()
-    await user.keyboard('{Home}{ArrowLeft}{ArrowRight}{ArrowRight}')
+    await user.keyboard('{Home}')
+    expect(screen.getByRole('link', { name: 'Vehicle lighting' })).toHaveFocus()
+    await user.keyboard('{ArrowLeft}')
+    expect(screen.queryByRole('link', { name: 'IT-1 Headlamp' })).not.toBeInTheDocument()
+    await user.keyboard('{ArrowRight}{ArrowRight}')
+    expect(screen.getByRole('link', { name: 'IT-1 Headlamp' })).toHaveFocus()
+    await user.keyboard('{ArrowRight}')
     expect(screen.getByRole('link', { name: 'AS-1 Long asset name' })).toHaveFocus()
   })
 
@@ -226,10 +335,11 @@ describe('Filetree', () => {
       const user = userEvent.setup()
       render(
         <MemoryRouter initialEntries={[project]}>
-          <Filetree projectId="test-project" nodes={withUnassigned} />
+          <Filetree projectId="test-project" projectName="Vehicle lighting" nodes={withUnassigned} />
           <Link to={`${project}/attack-paths/ap-01/rating`}>Open attack path</Link>
         </MemoryRouter>,
       )
+      openBranches()
 
       await user.click(unassignedSection('IT-1 Headlamp'))
       expect(unassignedSection('IT-1 Headlamp')).toHaveAttribute('aria-expanded', 'false')
@@ -398,10 +508,16 @@ describe('Filetree', () => {
     it('drags nothing without the callbacks and every element to delete it', () => {
       const { unmount } = renderDraggable({})
       expect(document.querySelectorAll('[draggable]')).toHaveLength(0)
+      expect(screen.queryByTitle('Drag TS-2 Replayed command')).not.toBeInTheDocument()
       unmount()
 
       renderDraggable({ onDelete: vi.fn<NonNullable<FiletreeDragProps['onDelete']>>() })
-      expect(document.querySelectorAll('[draggable="true"]')).toHaveLength(document.querySelectorAll('[data-filetree-row] > a').length)
+      const rows = Array.from(document.querySelectorAll('[data-filetree-row] > a'), (link) => link.closest('[data-filetree-row]')!)
+      // The project is no element, so it stays where it is.
+      expect(rows.filter((entry) => entry.getAttribute('draggable') !== 'true')).toEqual([screen.getByRole('link', { name: 'Vehicle lighting' }).closest('[data-filetree-row]')])
+      expect(screen.getByTitle('Drag TS-2 Replayed command').closest('[data-filetree-row]')).toHaveAttribute('draggable', 'true')
+      expect(screen.queryByTitle('Drag TS-1 Firmware tampering')).not.toBeInTheDocument()
+      expect(screen.queryByTitle('Drag Rear lights')).not.toBeInTheDocument()
     })
 
     it('drags the row, not its link, so Safari shows the drag card instead of its link preview', () => {
@@ -413,10 +529,11 @@ describe('Filetree', () => {
     })
   })
 
-  it('shows an empty state without navigation controls', () => {
+  it('shows an empty state below the project', () => {
     renderTree(project, [])
     const navigation = screen.getByRole('navigation', { name: 'Project elements' })
     expect(within(navigation).getByText('No project elements yet.')).toBeInTheDocument()
+    expect(within(navigation).getByRole('link', { name: 'Vehicle lighting' })).toHaveAttribute('href', project)
     expect(within(navigation).queryByRole('button')).not.toBeInTheDocument()
   })
 
@@ -488,6 +605,6 @@ describe('Filetree', () => {
 
     await user.hover(link)
     expect(animate).not.toHaveBeenCalled()
-    expect(link).toHaveAttribute('title', 'Asset: Long asset name')
+    expect(link).toHaveAttribute('title', 'Asset: AS-1 Long asset name')
   })
 })

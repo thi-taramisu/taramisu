@@ -17,13 +17,15 @@ test('explores risk-colored paths, switches display modes and jumps to related e
   await expect(details).toContainText('Malicious device on the OBD-II connector')
   await details.getByRole('link', { name: 'Jump to' }).click()
   await expect(page).toHaveURL(/attack-paths\/ap-02\?view=graph&graphMode=minimal/)
+  const tree = page.getByRole('navigation', { name: 'Project elements' })
+  await expect(tree.getByRole('link', { name: /AP-2 Malicious/ })).toHaveAttribute('aria-current', 'page')
   await expect(graph.locator('.react-flow__node')).toHaveCount(2)
   await graph.getByRole('button', { name: /Threat scenario TS-1 Spoofed/ }).click({ position: { x: 20, y: 30 } })
   await details.getByRole('link', { name: 'Jump to' }).click()
   await expect(graph.locator('.react-flow__node')).toHaveCount(5)
   await graph.getByRole('button', { name: /Damage scenario DS-1 Headlamp/ }).click({ position: { x: 20, y: 30 } })
   await details.getByRole('link', { name: 'Edit', exact: true }).click()
-  await expect(page).toHaveURL(/damage-scenarios\/ds-01$/)
+  await expect(page).toHaveURL(/damage-scenarios\/ds-01\?itemId=i-01$/)
   await expect(page.getByLabel('Harm to road user')).toBeVisible()
 })
 
@@ -36,7 +38,7 @@ test('new mock damage scenarios appear in the graph after creation', async ({ pa
   await dialog.getByRole('button', { name: 'Create & open' }).click()
   await page.getByRole('button', { name: 'Graph', exact: true }).click()
   const graph = page.getByRole('region', { name: 'Relation graph' })
-  await expect(graph.getByRole('button', { name: /Damage scenario DS-2 Firmware disables lighting, Not rated/ })).toBeVisible()
+  await expect(graph.getByRole('button', { name: /Damage scenario DS-7 Firmware disables lighting, Not rated/ })).toBeVisible()
   await expect(graph.getByRole('button', { name: /Asset AS-2 Body control ECU firmware, Not rated/ })).toBeVisible()
 })
 
@@ -75,14 +77,18 @@ test('retains connection ports and moves smoothly when dragging past the connect
   const graph = page.getByRole('region', { name: 'Relation graph' })
   const node = graph.locator('.react-flow__node[data-id="attack-paths:ap-02"]')
   const button = node.getByRole('button')
-  const edge = graph.locator('.react-flow__edge[data-id="attack-paths:ap-02->threat-scenarios:ts-01"] .react-flow__edge-path')
+  const edgeSelector = '.react-flow__edge[data-id="attack-paths:ap-02->threat-scenarios:ts-01"] .react-flow__edge-path'
   await expect(button).toBeVisible()
   const edgeIds = await graph.locator('.react-flow__edge').evaluateAll((elements) => elements.map((element) => element.getAttribute('data-id')))
-  async function portOffset() {
-    const transform = await node.evaluate((element) => (element as unknown as { style: { transform: string } }).style.transform)
-    const position = transform.match(/translate\(([-\d.]+)px,\s*([-\d.]+)px\)/)!
-    const start = (await edge.getAttribute('d'))!.match(/^M\s*([-\d.]+)[ ,]([-\d.]+)/)!
-    return { x: Number(position[1]), offsetX: Number(start[1]) - Number(position[1]), offsetY: Number(start[2]) - Number(position[2]) }
+  function portOffset() {
+    // Read both positions in the same frame while the graph is moving.
+    return node.evaluate((element, selector) => {
+      const transform = (element as HTMLElement).style.transform
+      const position = transform.match(/translate\(([-\d.]+)px,\s*([-\d.]+)px\)/)!
+      const path = element.closest('.react-flow')!.querySelector(selector)!.getAttribute('d')!
+      const start = path.match(/^M\s*([-\d.]+)[ ,]([-\d.]+)/)!
+      return { x: Number(position[1]), offsetX: Number(start[1]) - Number(position[1]), offsetY: Number(start[2]) - Number(position[2]) }
+    }, edgeSelector)
   }
   const initial = await portOffset()
   const box = (await button.boundingBox())!
@@ -98,6 +104,8 @@ test('retains connection ports and moves smoothly when dragging past the connect
     previousX = position.x
   }
   await page.mouse.up()
+  // Drag stop commits the saved node positions and can briefly rerender its edges.
+  await expect(graph.locator(edgeSelector)).toBeAttached()
   const final = await portOffset()
   expect(final.x).toBeGreaterThan(380)
   expect(final.offsetX).toBeCloseTo(initial.offsetX, 0)
@@ -121,11 +129,14 @@ for (const [type, id, from] of [
     const link = graph.locator(`.react-flow__node[data-id="${type}:${id}"]`).getByRole('link')
     await expect(link).toBeVisible()
     if (type !== 'items') await expect(link).toHaveText(/^(AS|DS|TS|AP)-\d+$/)
-    await expect(link).toHaveAttribute('href', `/projects/headlamp/${type}/${id}?filter=open`)
+    const path = `/projects/headlamp/${type}/${id}?filter=open${type === 'damage-scenarios' ? '&itemId=i-01' : ''}`
+    await expect(link).toHaveAttribute('href', path)
     await link.focus()
     await expect(link).toBeFocused()
     await page.keyboard.press('Enter')
-    await expect(page).toHaveURL(new RegExp(`/projects/headlamp/${type}/${id}\\?filter=open$`))
+    await expect(page).toHaveURL(url => url.pathname + url.search === path)
+    const selected = page.getByRole('navigation', { name: 'Project elements' }).locator('[aria-current=page]')
+    await expect(selected).toHaveAttribute('href', new RegExp(`/projects/headlamp/${type}/${id}(?:[?]|$)`))
     await expect(graph).toHaveCount(0)
   })
 }

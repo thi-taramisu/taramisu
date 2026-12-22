@@ -8,7 +8,7 @@ type Schemas = components['schemas']
 // several asset properties can lead to a scenario. Relations resolve backend property IDs.
 
 export type DamageScenario = Omit<Schemas['DamageScenarioBody'], 'functionality_adverse_relation' | 'road_user_harm_description' | 'version' | 'display_id'> & {
-  /** Backend display_id, or the example's display code. */
+  /** Display ID assigned by the backend. */
   version?: number
   display_id?: string
   code: string

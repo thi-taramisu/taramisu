@@ -15,16 +15,25 @@ function tabs(...labels: string[]): EntityTab[] {
 }
 
 export const ENTITY_TYPES: Record<EntityType, { label: string; tabs: EntityTab[] }> = {
-  items: { label: 'Item', tabs: tabs('Definition', 'Assets', 'Risks', 'Review') },
+  items: { label: 'Item', tabs: tabs('Definition', 'Assets', 'Review') },
   assets: { label: 'Asset', tabs: tabs('Definition', 'Risks', 'Relations') },
   'damage-scenarios': { label: 'Damage scenario', tabs: tabs('Definition', 'Impact', 'Relations') },
   'threat-scenarios': { label: 'Threat scenario', tabs: tabs('Definition', 'Risks', 'Treatment', 'Relations') },
   'attack-paths': { label: 'Attack path', tabs: tabs('Definition', 'Rating', 'Relations') },
 }
 
-/** Code and name for the hierarchy's accessible names, e.g. "AS-1 Firmware"; the visible tree label shows the name only. */
+/** Code and name for hierarchy labels, e.g. "AS-1 Firmware". */
 export function entityTitle({ code, name }: Pick<TreeNode, 'code' | 'name'>) {
   return code ? `${formatEntityId(code)} ${name}` : name
+}
+
+export function filterEntities<T extends Pick<TreeNode, 'code' | 'name'>>(options: T[], query: string): T[] {
+  const terms = query.toLowerCase().trim().split(/\s+/).filter(Boolean)
+  if (!terms.length) return options
+  return options.filter((option) => {
+    const title = entityTitle(option).toLowerCase()
+    return terms.every((term) => title.includes(term))
+  })
 }
 
 /** Display IDs retain their agreed type prefix and have no padding. */
@@ -37,8 +46,19 @@ export function formatEntityId(code: string | undefined) {
   return `${match[1]}-${match[2].replace(/^0+(?=\d)/, '')}`
 }
 
+/** Display IDs of several elements for a running text, e.g. "DS-1, DS-2". */
+export const entityCodes = (entities: { code: string }[]) => entities.map(({ code }) => formatEntityId(code)).join(', ')
+
 export function entityPath(projectId: string, type: EntityType, id: string) {
   return `/projects/${projectId}/${type}/${id}`
+}
+
+/** Query of a link to the project page: the choice between hierarchy paths and the owning item only apply to elements. */
+export function projectSearch(search: string): string {
+  const params = new URLSearchParams(search)
+  params.delete('hierarchy')
+  params.delete('itemId')
+  return params.size ? `?${params}` : ''
 }
 
 /** Everything the tree shows below a node: its children and, for items, the "Unassigned" section. */

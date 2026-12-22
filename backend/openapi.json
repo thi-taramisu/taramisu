@@ -344,6 +344,14 @@
       "AttachmentMetadata": {
         "additionalProperties": false,
         "properties": {
+          "asset_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "attack_path_id": {
+            "format": "uuid",
+            "type": "string"
+          },
           "content_type": {
             "type": "string"
           },
@@ -351,10 +359,18 @@
             "format": "date-time",
             "type": "string"
           },
+          "damage_scenario_id": {
+            "format": "uuid",
+            "type": "string"
+          },
           "file_name": {
             "type": "string"
           },
           "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "item_definition_id": {
             "format": "uuid",
             "type": "string"
           },
@@ -368,6 +384,10 @@
           "size_bytes": {
             "format": "int64",
             "type": "integer"
+          },
+          "threat_scenario_id": {
+            "format": "uuid",
+            "type": "string"
           },
           "uploaded_by": {
             "format": "uuid",
@@ -3066,6 +3086,18 @@
         ],
         "type": "object"
       },
+      "ProjectTitleImageResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "url": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "url"
+        ],
+        "type": "object"
+      },
       "ReadyOutputBody": {
         "additionalProperties": false,
         "properties": {
@@ -3425,6 +3457,10 @@
           "summary": {
             "$ref": "#/components/schemas/ProjectSummary",
             "description": "Coverage and risk totals returned by the project list."
+          },
+          "title_image_url": {
+            "description": "Authenticated download endpoint for the project title image",
+            "type": "string"
           },
           "updated_at": {
             "description": "Latest recorded project activity, returned by the project list.",
@@ -13645,6 +13681,337 @@
         "x-taramisu-permission": "manage"
       }
     },
+    "/api/v1/projects/{project_id}/assets/{asset_id}/attachments": {
+      "get": {
+        "operationId": "list-asset-attachments",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "asset_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": 100,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "schema": {
+              "default": 0,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AttachmentMetadata"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Attachments (limit 1–100, offset \u003e= 0)"
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Insufficient project role"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "422": {
+            "description": "Invalid project or asset ID"
+          },
+          "503": {
+            "description": "Database unavailable"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List asset attachments",
+        "x-taramisu-allow-archived": false,
+        "x-taramisu-permission": "read"
+      },
+      "post": {
+        "operationId": "upload-asset-attachment",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "asset_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "properties": {
+                  "file": {
+                    "contentMediaType": "application/octet-stream",
+                    "format": "binary",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "file"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttachmentMetadata"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Insufficient project role"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "409": {
+            "description": "Project is archived"
+          },
+          "413": {
+            "description": "File exceeds 10 MiB"
+          },
+          "415": {
+            "description": "Unsupported file type"
+          },
+          "422": {
+            "description": "Invalid project or asset ID"
+          },
+          "500": {
+            "description": "Storage operation failed"
+          },
+          "503": {
+            "description": "Database unavailable"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Upload one multipart file (field file), up to 10 MiB; PDF, PNG, JPEG, GIF, WebP or plain text",
+        "x-taramisu-allow-archived": false,
+        "x-taramisu-permission": "edit"
+      }
+    },
+    "/api/v1/projects/{project_id}/assets/{asset_id}/attachments/{attachment_id}": {
+      "delete": {
+        "operationId": "delete-asset-attachment",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "asset_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "attachment_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Deletion accepted; attachment is hidden and cleanup will retry automatically"
+          },
+          "204": {
+            "description": "Deleted"
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Insufficient project role"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "409": {
+            "description": "Project is archived"
+          },
+          "422": {
+            "description": "Invalid project or asset ID"
+          },
+          "503": {
+            "description": "Database unavailable"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Delete an attachment",
+        "x-taramisu-allow-archived": false,
+        "x-taramisu-permission": "edit"
+      },
+      "get": {
+        "operationId": "download-asset-attachment",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "asset_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "attachment_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "If-None-Match",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "contentMediaType": "application/octet-stream",
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "File bytes; ETag is quoted SHA-256; Cache-Control: private, no-cache"
+          },
+          "304": {
+            "description": "Unchanged; authorization revalidated"
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Insufficient project role"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "422": {
+            "description": "Invalid project or asset ID"
+          },
+          "500": {
+            "description": "Storage operation failed"
+          },
+          "503": {
+            "description": "Database unavailable"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Download an attachment",
+        "x-taramisu-allow-archived": false,
+        "x-taramisu-permission": "read"
+      }
+    },
     "/api/v1/projects/{project_id}/attachments": {
       "get": {
         "operationId": "list-attachments",
@@ -13922,6 +14289,668 @@
           },
           "422": {
             "description": "Invalid project ID"
+          },
+          "500": {
+            "description": "Storage operation failed"
+          },
+          "503": {
+            "description": "Database unavailable"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Download an attachment",
+        "x-taramisu-allow-archived": false,
+        "x-taramisu-permission": "read"
+      }
+    },
+    "/api/v1/projects/{project_id}/attack-paths/{attack_path_id}/attachments": {
+      "get": {
+        "operationId": "list-attack-path-attachments",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "attack_path_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": 100,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "schema": {
+              "default": 0,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AttachmentMetadata"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Attachments (limit 1–100, offset \u003e= 0)"
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Insufficient project role"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "422": {
+            "description": "Invalid project or attack path ID"
+          },
+          "503": {
+            "description": "Database unavailable"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List attack path attachments",
+        "x-taramisu-allow-archived": false,
+        "x-taramisu-permission": "read"
+      },
+      "post": {
+        "operationId": "upload-attack-path-attachment",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "attack_path_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "properties": {
+                  "file": {
+                    "contentMediaType": "application/octet-stream",
+                    "format": "binary",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "file"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttachmentMetadata"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Insufficient project role"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "409": {
+            "description": "Project is archived"
+          },
+          "413": {
+            "description": "File exceeds 10 MiB"
+          },
+          "415": {
+            "description": "Unsupported file type"
+          },
+          "422": {
+            "description": "Invalid project or attack path ID"
+          },
+          "500": {
+            "description": "Storage operation failed"
+          },
+          "503": {
+            "description": "Database unavailable"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Upload one multipart file (field file), up to 10 MiB; PDF, PNG, JPEG, GIF, WebP or plain text",
+        "x-taramisu-allow-archived": false,
+        "x-taramisu-permission": "edit"
+      }
+    },
+    "/api/v1/projects/{project_id}/attack-paths/{attack_path_id}/attachments/{attachment_id}": {
+      "delete": {
+        "operationId": "delete-attack-path-attachment",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "attack_path_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "attachment_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Deletion accepted; attachment is hidden and cleanup will retry automatically"
+          },
+          "204": {
+            "description": "Deleted"
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Insufficient project role"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "409": {
+            "description": "Project is archived"
+          },
+          "422": {
+            "description": "Invalid project or attack path ID"
+          },
+          "503": {
+            "description": "Database unavailable"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Delete an attachment",
+        "x-taramisu-allow-archived": false,
+        "x-taramisu-permission": "edit"
+      },
+      "get": {
+        "operationId": "download-attack-path-attachment",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "attack_path_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "attachment_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "If-None-Match",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "contentMediaType": "application/octet-stream",
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "File bytes; ETag is quoted SHA-256; Cache-Control: private, no-cache"
+          },
+          "304": {
+            "description": "Unchanged; authorization revalidated"
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Insufficient project role"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "422": {
+            "description": "Invalid project or attack path ID"
+          },
+          "500": {
+            "description": "Storage operation failed"
+          },
+          "503": {
+            "description": "Database unavailable"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Download an attachment",
+        "x-taramisu-allow-archived": false,
+        "x-taramisu-permission": "read"
+      }
+    },
+    "/api/v1/projects/{project_id}/damage-scenarios/{damage_scenario_id}/attachments": {
+      "get": {
+        "operationId": "list-damage-scenario-attachments",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "damage_scenario_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": 100,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "schema": {
+              "default": 0,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AttachmentMetadata"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Attachments (limit 1–100, offset \u003e= 0)"
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Insufficient project role"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "422": {
+            "description": "Invalid project or damage scenario ID"
+          },
+          "503": {
+            "description": "Database unavailable"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List damage scenario attachments",
+        "x-taramisu-allow-archived": false,
+        "x-taramisu-permission": "read"
+      },
+      "post": {
+        "operationId": "upload-damage-scenario-attachment",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "damage_scenario_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "properties": {
+                  "file": {
+                    "contentMediaType": "application/octet-stream",
+                    "format": "binary",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "file"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttachmentMetadata"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Insufficient project role"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "409": {
+            "description": "Project is archived"
+          },
+          "413": {
+            "description": "File exceeds 10 MiB"
+          },
+          "415": {
+            "description": "Unsupported file type"
+          },
+          "422": {
+            "description": "Invalid project or damage scenario ID"
+          },
+          "500": {
+            "description": "Storage operation failed"
+          },
+          "503": {
+            "description": "Database unavailable"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Upload one multipart file (field file), up to 10 MiB; PDF, PNG, JPEG, GIF, WebP or plain text",
+        "x-taramisu-allow-archived": false,
+        "x-taramisu-permission": "edit"
+      }
+    },
+    "/api/v1/projects/{project_id}/damage-scenarios/{damage_scenario_id}/attachments/{attachment_id}": {
+      "delete": {
+        "operationId": "delete-damage-scenario-attachment",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "damage_scenario_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "attachment_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Deletion accepted; attachment is hidden and cleanup will retry automatically"
+          },
+          "204": {
+            "description": "Deleted"
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Insufficient project role"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "409": {
+            "description": "Project is archived"
+          },
+          "422": {
+            "description": "Invalid project or damage scenario ID"
+          },
+          "503": {
+            "description": "Database unavailable"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Delete an attachment",
+        "x-taramisu-allow-archived": false,
+        "x-taramisu-permission": "edit"
+      },
+      "get": {
+        "operationId": "download-damage-scenario-attachment",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "damage_scenario_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "attachment_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "If-None-Match",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "contentMediaType": "application/octet-stream",
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "File bytes; ETag is quoted SHA-256; Cache-Control: private, no-cache"
+          },
+          "304": {
+            "description": "Unchanged; authorization revalidated"
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Insufficient project role"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "422": {
+            "description": "Invalid project or damage scenario ID"
           },
           "500": {
             "description": "Storage operation failed"
@@ -14816,6 +15845,863 @@
         ],
         "x-taramisu-allow-archived": false,
         "x-taramisu-permission": "edit"
+      }
+    },
+    "/api/v1/projects/{project_id}/item-definitions/{item_id}/attachments": {
+      "get": {
+        "operationId": "list-item-attachments",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": 100,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "schema": {
+              "default": 0,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AttachmentMetadata"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Attachments (limit 1–100, offset \u003e= 0)"
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Insufficient project role"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "422": {
+            "description": "Invalid project or item ID"
+          },
+          "503": {
+            "description": "Database unavailable"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List item attachments",
+        "x-taramisu-allow-archived": false,
+        "x-taramisu-permission": "read"
+      },
+      "post": {
+        "operationId": "upload-item-attachment",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "properties": {
+                  "file": {
+                    "contentMediaType": "application/octet-stream",
+                    "format": "binary",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "file"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttachmentMetadata"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Insufficient project role"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "409": {
+            "description": "Project is archived"
+          },
+          "413": {
+            "description": "File exceeds 10 MiB"
+          },
+          "415": {
+            "description": "Unsupported file type"
+          },
+          "422": {
+            "description": "Invalid project or item ID"
+          },
+          "500": {
+            "description": "Storage operation failed"
+          },
+          "503": {
+            "description": "Database unavailable"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Upload one multipart file (field file), up to 10 MiB; PDF, PNG, JPEG, GIF, WebP or plain text",
+        "x-taramisu-allow-archived": false,
+        "x-taramisu-permission": "edit"
+      }
+    },
+    "/api/v1/projects/{project_id}/item-definitions/{item_id}/attachments/{attachment_id}": {
+      "delete": {
+        "operationId": "delete-item-attachment",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "attachment_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Deletion accepted; attachment is hidden and cleanup will retry automatically"
+          },
+          "204": {
+            "description": "Deleted"
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Insufficient project role"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "409": {
+            "description": "Project is archived"
+          },
+          "422": {
+            "description": "Invalid project or item ID"
+          },
+          "503": {
+            "description": "Database unavailable"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Delete an attachment",
+        "x-taramisu-allow-archived": false,
+        "x-taramisu-permission": "edit"
+      },
+      "get": {
+        "operationId": "download-item-attachment",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "attachment_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "If-None-Match",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "contentMediaType": "application/octet-stream",
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "File bytes; ETag is quoted SHA-256; Cache-Control: private, no-cache"
+          },
+          "304": {
+            "description": "Unchanged; authorization revalidated"
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Insufficient project role"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "422": {
+            "description": "Invalid project or item ID"
+          },
+          "500": {
+            "description": "Storage operation failed"
+          },
+          "503": {
+            "description": "Database unavailable"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Download an attachment",
+        "x-taramisu-allow-archived": false,
+        "x-taramisu-permission": "read"
+      }
+    },
+    "/api/v1/projects/{project_id}/threat-scenarios/{threat_scenario_id}/attachments": {
+      "get": {
+        "operationId": "list-threat-scenario-attachments",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "threat_scenario_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": 100,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "schema": {
+              "default": 0,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AttachmentMetadata"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Attachments (limit 1–100, offset \u003e= 0)"
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Insufficient project role"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "422": {
+            "description": "Invalid project or threat scenario ID"
+          },
+          "503": {
+            "description": "Database unavailable"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List threat scenario attachments",
+        "x-taramisu-allow-archived": false,
+        "x-taramisu-permission": "read"
+      },
+      "post": {
+        "operationId": "upload-threat-scenario-attachment",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "threat_scenario_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "properties": {
+                  "file": {
+                    "contentMediaType": "application/octet-stream",
+                    "format": "binary",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "file"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttachmentMetadata"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Insufficient project role"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "409": {
+            "description": "Project is archived"
+          },
+          "413": {
+            "description": "File exceeds 10 MiB"
+          },
+          "415": {
+            "description": "Unsupported file type"
+          },
+          "422": {
+            "description": "Invalid project or threat scenario ID"
+          },
+          "500": {
+            "description": "Storage operation failed"
+          },
+          "503": {
+            "description": "Database unavailable"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Upload one multipart file (field file), up to 10 MiB; PDF, PNG, JPEG, GIF, WebP or plain text",
+        "x-taramisu-allow-archived": false,
+        "x-taramisu-permission": "edit"
+      }
+    },
+    "/api/v1/projects/{project_id}/threat-scenarios/{threat_scenario_id}/attachments/{attachment_id}": {
+      "delete": {
+        "operationId": "delete-threat-scenario-attachment",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "threat_scenario_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "attachment_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Deletion accepted; attachment is hidden and cleanup will retry automatically"
+          },
+          "204": {
+            "description": "Deleted"
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Insufficient project role"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "409": {
+            "description": "Project is archived"
+          },
+          "422": {
+            "description": "Invalid project or threat scenario ID"
+          },
+          "503": {
+            "description": "Database unavailable"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Delete an attachment",
+        "x-taramisu-allow-archived": false,
+        "x-taramisu-permission": "edit"
+      },
+      "get": {
+        "operationId": "download-threat-scenario-attachment",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "threat_scenario_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "attachment_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "If-None-Match",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "contentMediaType": "application/octet-stream",
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "File bytes; ETag is quoted SHA-256; Cache-Control: private, no-cache"
+          },
+          "304": {
+            "description": "Unchanged; authorization revalidated"
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Insufficient project role"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "422": {
+            "description": "Invalid project or threat scenario ID"
+          },
+          "500": {
+            "description": "Storage operation failed"
+          },
+          "503": {
+            "description": "Database unavailable"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Download an attachment",
+        "x-taramisu-allow-archived": false,
+        "x-taramisu-permission": "read"
+      }
+    },
+    "/api/v1/projects/{project_id}/title-image": {
+      "delete": {
+        "operationId": "delete-project-title-image",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Image removed; object cleanup is retried automatically"
+          },
+          "400": {
+            "description": "Invalid multipart file"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Owner role required for writes"
+          },
+          "404": {
+            "description": "Project or image not found"
+          },
+          "422": {
+            "description": "Invalid project ID"
+          },
+          "503": {
+            "description": "Storage or database unavailable"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Project title image (PNG or JPEG, up to 5 MiB and 20 million pixels)",
+        "tags": [
+          "Tara Project"
+        ],
+        "x-taramisu-allow-archived": false,
+        "x-taramisu-permission": "manage"
+      },
+      "get": {
+        "operationId": "get-project-title-image",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "image/jpeg": {
+                "schema": {
+                  "contentMediaType": "application/octet-stream",
+                  "format": "binary",
+                  "type": "string"
+                }
+              },
+              "image/png": {
+                "schema": {
+                  "contentMediaType": "application/octet-stream",
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Image bytes; authenticated project read access required"
+          },
+          "400": {
+            "description": "Invalid multipart file"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Owner role required for writes"
+          },
+          "404": {
+            "description": "Project or image not found"
+          },
+          "422": {
+            "description": "Invalid project ID"
+          },
+          "503": {
+            "description": "Storage or database unavailable"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Project title image (PNG or JPEG, up to 5 MiB and 20 million pixels)",
+        "tags": [
+          "Tara Project"
+        ],
+        "x-taramisu-allow-archived": false,
+        "x-taramisu-permission": "read"
+      },
+      "put": {
+        "operationId": "replace-project-title-image",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "properties": {
+                  "file": {
+                    "contentMediaType": "application/octet-stream",
+                    "format": "binary",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "file"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectTitleImageResponse"
+                }
+              }
+            },
+            "description": "Image replaced; old object cleanup is retried automatically"
+          },
+          "400": {
+            "description": "Invalid multipart file"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Owner role required for writes"
+          },
+          "404": {
+            "description": "Project or image not found"
+          },
+          "413": {
+            "description": "Image exceeds size or pixel limit"
+          },
+          "415": {
+            "description": "Not a valid PNG or JPEG image"
+          },
+          "422": {
+            "description": "Invalid project ID"
+          },
+          "503": {
+            "description": "Storage or database unavailable"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Project title image (PNG or JPEG, up to 5 MiB and 20 million pixels)",
+        "tags": [
+          "Tara Project"
+        ],
+        "x-taramisu-allow-archived": false,
+        "x-taramisu-permission": "manage"
       }
     },
     "/api/v1/search": {

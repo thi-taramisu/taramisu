@@ -15,7 +15,7 @@ const completeAttachmentUpload = `-- name: CompleteAttachmentUpload :one
 UPDATE attachment SET delete_pending = false
 WHERE id = $1 AND project_id = $2 AND delete_pending
   AND created_at > now() - interval '10 minutes'
-RETURNING id, project_id, file_name, content_type, size_bytes, sha256, s3_object_key, uploaded_by, delete_pending, created_at
+RETURNING id, project_id, item_definition_id, file_name, content_type, size_bytes, sha256, s3_object_key, uploaded_by, delete_pending, created_at, asset_id, damage_scenario_id, threat_scenario_id, attack_path_id, parent_id
 `
 
 type CompleteAttachmentUploadParams struct {
@@ -29,6 +29,7 @@ func (q *Queries) CompleteAttachmentUpload(ctx context.Context, arg CompleteAtta
 	err := row.Scan(
 		&i.ID,
 		&i.ProjectID,
+		&i.ItemDefinitionID,
 		&i.FileName,
 		&i.ContentType,
 		&i.SizeBytes,
@@ -37,28 +38,47 @@ func (q *Queries) CompleteAttachmentUpload(ctx context.Context, arg CompleteAtta
 		&i.UploadedBy,
 		&i.DeletePending,
 		&i.CreatedAt,
+		&i.AssetID,
+		&i.DamageScenarioID,
+		&i.ThreatScenarioID,
+		&i.AttackPathID,
+		&i.ParentID,
 	)
 	return i, err
 }
 
 const createAttachment = `-- name: CreateAttachment :one
-INSERT INTO attachment (project_id, file_name, content_type, size_bytes, sha256, s3_object_key, uploaded_by, delete_pending)
-VALUES ($1, $2, $3, $4, $5, $6, $7, true) RETURNING id, project_id, file_name, content_type, size_bytes, sha256, s3_object_key, uploaded_by, delete_pending, created_at
+INSERT INTO attachment (project_id, item_definition_id, asset_id, damage_scenario_id, threat_scenario_id, attack_path_id,
+                        file_name, content_type, size_bytes, sha256, s3_object_key, uploaded_by, delete_pending)
+VALUES ($1, $2, $3, $4,
+        $5, $6, $7, $8,
+        $9, $10, $11, $12, true)
+RETURNING id, project_id, item_definition_id, file_name, content_type, size_bytes, sha256, s3_object_key, uploaded_by, delete_pending, created_at, asset_id, damage_scenario_id, threat_scenario_id, attack_path_id, parent_id
 `
 
 type CreateAttachmentParams struct {
-	ProjectID   pgtype.UUID
-	FileName    string
-	ContentType string
-	SizeBytes   int64
-	Sha256      string
-	S3ObjectKey pgtype.UUID
-	UploadedBy  pgtype.UUID
+	ProjectID        pgtype.UUID
+	ItemDefinitionID pgtype.UUID
+	AssetID          pgtype.UUID
+	DamageScenarioID pgtype.UUID
+	ThreatScenarioID pgtype.UUID
+	AttackPathID     pgtype.UUID
+	FileName         string
+	ContentType      string
+	SizeBytes        int64
+	Sha256           string
+	S3ObjectKey      pgtype.UUID
+	UploadedBy       pgtype.UUID
 }
 
 func (q *Queries) CreateAttachment(ctx context.Context, arg CreateAttachmentParams) (Attachment, error) {
 	row := q.db.QueryRow(ctx, createAttachment,
 		arg.ProjectID,
+		arg.ItemDefinitionID,
+		arg.AssetID,
+		arg.DamageScenarioID,
+		arg.ThreatScenarioID,
+		arg.AttackPathID,
 		arg.FileName,
 		arg.ContentType,
 		arg.SizeBytes,
@@ -70,6 +90,7 @@ func (q *Queries) CreateAttachment(ctx context.Context, arg CreateAttachmentPara
 	err := row.Scan(
 		&i.ID,
 		&i.ProjectID,
+		&i.ItemDefinitionID,
 		&i.FileName,
 		&i.ContentType,
 		&i.SizeBytes,
@@ -78,6 +99,11 @@ func (q *Queries) CreateAttachment(ctx context.Context, arg CreateAttachmentPara
 		&i.UploadedBy,
 		&i.DeletePending,
 		&i.CreatedAt,
+		&i.AssetID,
+		&i.DamageScenarioID,
+		&i.ThreatScenarioID,
+		&i.AttackPathID,
+		&i.ParentID,
 	)
 	return i, err
 }
@@ -92,20 +118,24 @@ func (q *Queries) DeleteAttachment(ctx context.Context, id pgtype.UUID) error {
 }
 
 const getAttachment = `-- name: GetAttachment :one
-SELECT id, project_id, file_name, content_type, size_bytes, sha256, s3_object_key, uploaded_by, delete_pending, created_at FROM attachment WHERE project_id = $1 AND id = $2
+SELECT id, project_id, item_definition_id, file_name, content_type, size_bytes, sha256, s3_object_key, uploaded_by, delete_pending, created_at, asset_id, damage_scenario_id, threat_scenario_id, attack_path_id, parent_id FROM attachment
+WHERE project_id = $1 AND id = $2
+  AND parent_id IS NOT DISTINCT FROM $3::uuid
 `
 
 type GetAttachmentParams struct {
 	ProjectID pgtype.UUID
 	ID        pgtype.UUID
+	ParentID  pgtype.UUID
 }
 
 func (q *Queries) GetAttachment(ctx context.Context, arg GetAttachmentParams) (Attachment, error) {
-	row := q.db.QueryRow(ctx, getAttachment, arg.ProjectID, arg.ID)
+	row := q.db.QueryRow(ctx, getAttachment, arg.ProjectID, arg.ID, arg.ParentID)
 	var i Attachment
 	err := row.Scan(
 		&i.ID,
 		&i.ProjectID,
+		&i.ItemDefinitionID,
 		&i.FileName,
 		&i.ContentType,
 		&i.SizeBytes,
@@ -114,22 +144,37 @@ func (q *Queries) GetAttachment(ctx context.Context, arg GetAttachmentParams) (A
 		&i.UploadedBy,
 		&i.DeletePending,
 		&i.CreatedAt,
+		&i.AssetID,
+		&i.DamageScenarioID,
+		&i.ThreatScenarioID,
+		&i.AttackPathID,
+		&i.ParentID,
 	)
 	return i, err
 }
 
 const listAttachments = `-- name: ListAttachments :many
-SELECT id, project_id, file_name, content_type, size_bytes, sha256, s3_object_key, uploaded_by, delete_pending, created_at FROM attachment WHERE project_id = $1 AND NOT delete_pending ORDER BY created_at, id LIMIT $2 OFFSET $3
+SELECT id, project_id, item_definition_id, file_name, content_type, size_bytes, sha256, s3_object_key, uploaded_by, delete_pending, created_at, asset_id, damage_scenario_id, threat_scenario_id, attack_path_id, parent_id FROM attachment
+WHERE project_id = $1
+  AND parent_id IS NOT DISTINCT FROM $2::uuid
+  AND NOT delete_pending
+ORDER BY created_at, id LIMIT $4 OFFSET $3
 `
 
 type ListAttachmentsParams struct {
 	ProjectID pgtype.UUID
-	Limit     int32
+	ParentID  pgtype.UUID
 	Offset    int32
+	Limit     int32
 }
 
 func (q *Queries) ListAttachments(ctx context.Context, arg ListAttachmentsParams) ([]Attachment, error) {
-	rows, err := q.db.Query(ctx, listAttachments, arg.ProjectID, arg.Limit, arg.Offset)
+	rows, err := q.db.Query(ctx, listAttachments,
+		arg.ProjectID,
+		arg.ParentID,
+		arg.Offset,
+		arg.Limit,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -140,6 +185,7 @@ func (q *Queries) ListAttachments(ctx context.Context, arg ListAttachmentsParams
 		if err := rows.Scan(
 			&i.ID,
 			&i.ProjectID,
+			&i.ItemDefinitionID,
 			&i.FileName,
 			&i.ContentType,
 			&i.SizeBytes,
@@ -148,6 +194,11 @@ func (q *Queries) ListAttachments(ctx context.Context, arg ListAttachmentsParams
 			&i.UploadedBy,
 			&i.DeletePending,
 			&i.CreatedAt,
+			&i.AssetID,
+			&i.DamageScenarioID,
+			&i.ThreatScenarioID,
+			&i.AttackPathID,
+			&i.ParentID,
 		); err != nil {
 			return nil, err
 		}
@@ -160,7 +211,7 @@ func (q *Queries) ListAttachments(ctx context.Context, arg ListAttachmentsParams
 }
 
 const listPendingAttachmentDeletions = `-- name: ListPendingAttachmentDeletions :many
-SELECT id, project_id, file_name, content_type, size_bytes, sha256, s3_object_key, uploaded_by, delete_pending, created_at FROM attachment WHERE (delete_pending OR project_id IS NULL) AND created_at < now() - interval '10 minutes' AND id > $1 ORDER BY id LIMIT 100
+SELECT id, project_id, item_definition_id, file_name, content_type, size_bytes, sha256, s3_object_key, uploaded_by, delete_pending, created_at, asset_id, damage_scenario_id, threat_scenario_id, attack_path_id, parent_id FROM attachment WHERE (delete_pending OR project_id IS NULL) AND created_at < now() - interval '10 minutes' AND id > $1 ORDER BY id LIMIT 100
 `
 
 func (q *Queries) ListPendingAttachmentDeletions(ctx context.Context, id pgtype.UUID) ([]Attachment, error) {
@@ -175,6 +226,7 @@ func (q *Queries) ListPendingAttachmentDeletions(ctx context.Context, id pgtype.
 		if err := rows.Scan(
 			&i.ID,
 			&i.ProjectID,
+			&i.ItemDefinitionID,
 			&i.FileName,
 			&i.ContentType,
 			&i.SizeBytes,
@@ -183,6 +235,11 @@ func (q *Queries) ListPendingAttachmentDeletions(ctx context.Context, id pgtype.
 			&i.UploadedBy,
 			&i.DeletePending,
 			&i.CreatedAt,
+			&i.AssetID,
+			&i.DamageScenarioID,
+			&i.ThreatScenarioID,
+			&i.AttackPathID,
+			&i.ParentID,
 		); err != nil {
 			return nil, err
 		}
@@ -195,18 +252,56 @@ func (q *Queries) ListPendingAttachmentDeletions(ctx context.Context, id pgtype.
 }
 
 const markAttachmentDeleting = `-- name: MarkAttachmentDeleting :execrows
-UPDATE attachment SET delete_pending = true WHERE project_id = $1 AND id = $2
+UPDATE attachment SET delete_pending = true
+WHERE project_id = $1 AND id = $2
+  AND parent_id IS NOT DISTINCT FROM $3::uuid
 `
 
 type MarkAttachmentDeletingParams struct {
 	ProjectID pgtype.UUID
 	ID        pgtype.UUID
+	ParentID  pgtype.UUID
 }
 
 func (q *Queries) MarkAttachmentDeleting(ctx context.Context, arg MarkAttachmentDeletingParams) (int64, error) {
-	result, err := q.db.Exec(ctx, markAttachmentDeleting, arg.ProjectID, arg.ID)
+	result, err := q.db.Exec(ctx, markAttachmentDeleting, arg.ProjectID, arg.ID, arg.ParentID)
 	if err != nil {
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const projectIDForAsset = `-- name: ProjectIDForAsset :one
+
+SELECT tara_project_id FROM asset WHERE id = $1
+`
+
+// Projects of elements with attachments; item definitions and threat scenarios are in project_access.sql.
+func (q *Queries) ProjectIDForAsset(ctx context.Context, id pgtype.UUID) (pgtype.UUID, error) {
+	row := q.db.QueryRow(ctx, projectIDForAsset, id)
+	var tara_project_id pgtype.UUID
+	err := row.Scan(&tara_project_id)
+	return tara_project_id, err
+}
+
+const projectIDForAttackPath = `-- name: ProjectIDForAttackPath :one
+SELECT tara_project_id FROM attack_path WHERE id = $1
+`
+
+func (q *Queries) ProjectIDForAttackPath(ctx context.Context, id pgtype.UUID) (pgtype.UUID, error) {
+	row := q.db.QueryRow(ctx, projectIDForAttackPath, id)
+	var tara_project_id pgtype.UUID
+	err := row.Scan(&tara_project_id)
+	return tara_project_id, err
+}
+
+const projectIDForDamageScenario = `-- name: ProjectIDForDamageScenario :one
+SELECT tara_project_id FROM damage_scenario WHERE id = $1
+`
+
+func (q *Queries) ProjectIDForDamageScenario(ctx context.Context, id pgtype.UUID) (pgtype.UUID, error) {
+	row := q.db.QueryRow(ctx, projectIDForDamageScenario, id)
+	var tara_project_id pgtype.UUID
+	err := row.Scan(&tara_project_id)
+	return tara_project_id, err
 }

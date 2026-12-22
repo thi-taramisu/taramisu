@@ -1,6 +1,6 @@
 import { act, screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
-import { createMockItemApi } from '../../api/mocks/mockItemApi'
+import { createMockItemApi } from '@/test/mocks/mockItemApi'
 import type { SearchPage } from '../../api/models/search'
 import { renderApp } from '../../test/renderApp'
 
@@ -31,7 +31,7 @@ describe('Spotlight search', () => {
     await waitForSearch(dialog)
     await user.click(await resultList(dialog).findByRole('option', { name: /Spotlight project/ }))
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-    expect(await screen.findByText('Spotlight project')).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Spotlight project' })).toBeInTheDocument()
     await user.click(screen.getByRole('link', { name: 'Projects' }))
     expect(await screen.findByRole('button', { name: 'Actions for Spotlight project' })).toBeInTheDocument()
   })
@@ -222,7 +222,7 @@ describe('Spotlight search', () => {
     await user.click(await resultList(dialog).findByRole('option', { name: /Battery Security/ }))
     expect(screen.getByTestId('location')).toHaveTextContent('/projects/battery-security')
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-    expect(await screen.findByText('Battery Security')).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Battery Security' })).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Page not found' })).not.toBeInTheDocument()
     // Every project has its settings, not only the example project.
     expect(screen.getByRole('link', { name: 'Settings' })).toHaveAttribute('href', '/projects/battery-security/settings')
@@ -322,7 +322,9 @@ describe('Spotlight search', () => {
   it('does not override another open modal with the global shortcut', async () => {
     const { user } = renderApp('/projects')
     await user.click(screen.getByRole('button', { name: 'Create project' }))
-    await user.keyboard('{Control>}k{/Control}')
+    const shortcut = new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, cancelable: true })
+    window.dispatchEvent(shortcut)
+    expect(shortcut.defaultPrevented).toBe(true)
     expect(screen.getByRole('dialog', { name: 'Create project' })).toBeInTheDocument()
     expect(screen.queryByRole('dialog', { name: dialogName })).not.toBeInTheDocument()
   })

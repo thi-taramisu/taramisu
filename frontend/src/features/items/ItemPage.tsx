@@ -39,6 +39,7 @@ export function ItemPage() {
     <EntityPage
       type="items"
       name={item.data.name}
+      code={item.data.display_id}
       actions={
         <>
           {/* A failed refetch keeps the loaded item, so unsaved edits in the tabs survive. */}
@@ -50,7 +51,7 @@ export function ItemPage() {
           {canEdit && <DeleteItemDialog projectId={projectId} item={item.data} />}
         </>
       }
-      tabLabels={assets.data ? { assets: t('navigation.assetsWithCount', { count: assets.data.length }) } : undefined}
+      tabCounts={assets.data ? { assets: assets.data.length } : undefined}
     />
   )
 }

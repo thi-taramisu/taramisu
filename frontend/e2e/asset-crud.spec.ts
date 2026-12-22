@@ -22,7 +22,7 @@ test('creates, edits and deletes an asset of a project from the backend', async 
   await page.getByRole('dialog', { name: 'New item' }).getByLabel(/Name/).fill('Brake controller')
   await page.getByRole('dialog', { name: 'New item' }).getByRole('button', { name: 'Create & open' }).click()
 
-  await page.getByRole('link', { name: 'Assets (0)' }).click()
+  await page.getByRole('link', { name: 'Assets 0' }).click()
   await page.getByRole('button', { name: 'Add asset' }).click()
   const dialog = page.getByRole('dialog', { name: 'New asset' })
   await dialog.getByLabel(/Name/).fill('Brake pressure signal')
@@ -35,7 +35,7 @@ test('creates, edits and deletes an asset of a project from the backend', async 
   await page.getByLabel('Identification source').selectOption('CATALOGUE')
   await page.getByRole('checkbox', { name: /Availability/ }).check()
   await page.getByLabel('Availability description').fill('No braking without the signal')
-  await page.getByRole('button', { name: 'Save' }).click()
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
   await expect(page.getByText(/^Asset .+ saved$/)).toBeVisible()
 
   // The values come back from the (stubbed) backend after a reload.
@@ -49,6 +49,6 @@ test('creates, edits and deletes an asset of a project from the backend', async 
 
   await page.getByRole('button', { name: 'Delete asset' }).click()
   await page.getByRole('alertdialog').getByRole('button', { name: 'Delete asset' }).click()
-  await expect(page.getByRole('link', { name: 'Assets (0)' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Assets 0' })).toBeVisible()
   await expect(tree.getByRole('link', { name: 'Brake pressure' })).toHaveCount(0)
 })

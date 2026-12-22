@@ -3,7 +3,6 @@ import { setupServer } from 'msw/node'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { createApiClient } from './client'
 import { createItemApi } from './items'
-import { createMockItemApi } from './mocks/mockItemApi'
 import type { AttackFeasibilityRatingBody } from './models/attackPath'
 import type { components } from './schema'
 
@@ -19,7 +18,7 @@ const ratingBody: AttackFeasibilityRatingBody = {
   ap_equipment: 0, ap_total_score: 4, feasibility_rating: 'HIGH', rationale: null,
 }
 const server = setupServer()
-const createApi = () => createItemApi(createApiClient({ baseUrl, getToken: () => 'test-token' }), createMockItemApi())
+const createApi = () => createItemApi(createApiClient({ baseUrl, getToken: () => 'test-token' }))
 
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
 beforeEach(() => server.use(
@@ -209,16 +208,6 @@ describe('real attack paths', () => {
     expect(patches).toEqual([{ title: 'Renamed' }])
   })
 
-  it('keeps example mutations in memory, including cascade deletion', async () => {
-    const api = createApi()
-    expect(await api.attackPaths.list('headlamp', 'i-01')).not.toHaveLength(0)
-    await api.attackPaths.updateRating('headlamp', 'ap-01', ratingBody)
-    await api.attackPaths.deleteRating('headlamp', 'ap-01')
-    expect(await api.attackPaths.rating('headlamp', 'ap-01')).toBeNull()
-    await api.attackPaths.delete('headlamp', 'ap-01')
-    await expect(api.attackPaths.get('headlamp', 'ap-01')).rejects.toMatchObject({ status: 404 })
-    expect((await api.content.children('headlamp', 'i-01')).flatMap((node) => JSON.stringify(node)).join()).not.toContain('ap-01')
-  })
 })
 
 describe('real feasibility ratings', () => {

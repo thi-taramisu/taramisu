@@ -1,8 +1,8 @@
 import { act, screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { ApiError } from '@/api/errors'
-import { createMockItemApi } from '@/api/mocks/mockItemApi'
-import { createMockProjectApi } from '@/api/mocks/mockProjectApi'
+import { createMockItemApi } from '@/test/mocks/mockItemApi'
+import { createMockProjectApi } from '@/test/mocks/mockProjectApi'
 import { holdRequest } from '@/test/holdRequest'
 import { renderApp } from '@/test/renderApp'
 
@@ -29,11 +29,11 @@ describe('initial loading states', () => {
     renderApp('/projects/headlamp', api)
     const tree = within(screen.getByRole('navigation', { name: 'Project elements' }))
     expect(await tree.findByRole('status', { name: 'Loading project elements…' })).toBeInTheDocument()
-    expect(tree.queryByRole('link', { name: 'Headlamp system' })).not.toBeInTheDocument()
+    expect(tree.queryByRole('link', { name: 'IT-1 Headlamp system' })).not.toBeInTheDocument()
     await waitFor(() => expect(request.calls).toBeGreaterThan(0))
 
     await act(request.release)
-    expect(await tree.findByRole('link', { name: 'Headlamp system' })).toBeVisible()
+    expect(await tree.findByRole('link', { name: 'IT-1 Headlamp system' })).toBeVisible()
     expect(tree.queryByRole('status', { name: 'Loading project elements…' })).not.toBeInTheDocument()
   })
 

@@ -22,6 +22,9 @@ the planned features are already available or that conformity has been demonstra
 | --- | --- |
 | Access the prototype | [Access and first project](getting-started/access.md) |
 | Understand the intended workflow | [Project workflow](user-guide/project-workflow.md) |
+| Describe the system you assess | [Define an item](user-guide/define-item.md) |
+| Identify what needs protection | [Identify assets](user-guide/identify-assets.md) |
+| See a worked assessment | [Headlamp example](examples/headlamp-item-and-assets.md) |
 | Share a project | [Sharing and permissions](user-guide/sharing.md) |
 | Transfer project data | [Import and export](user-guide/import-export.md) |
 | Understand the terminology | [TARA context](concepts/tara.md) and [glossary](reference/glossary.md) |

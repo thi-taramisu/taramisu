@@ -48,7 +48,7 @@ services:
         condition: service_healthy
 
   migrate:
-    image: arigaio/atlas:1.4.4
+    image: arigaio/atlas:1.4.6
     networks: [app-db]
     working_dir: /app
     volumes:

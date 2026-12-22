@@ -47,8 +47,7 @@ function RiskValues({ projectId, threatScenarioId, result }: { projectId: string
   const { t } = useTranslation()
   const { feasibility } = result
   const { decisive } = feasibility
-  // Only damage scenarios that a target leads to count for the risk of the threat scenario.
-  const rated = result.groups.filter((group) => group.counts).flatMap((group) => group.rows).filter(isRated)
+  const rated = result.groups.flatMap((group) => group.rows).filter(isRated)
   const tops = rated.filter((row) => row.risk === result.max)
   const top = tops[0]
   // The rows with the highest value are only marked while it stands out from lower ones.
@@ -94,7 +93,7 @@ function RiskValues({ projectId, threatScenarioId, result }: { projectId: string
           threatScenarioId={threatScenarioId}
           group={group}
           feasibility={feasibility}
-          highest={group.counts ? highest : null}
+          highest={highest}
         />
       ))}
     </div>
@@ -138,7 +137,7 @@ function DamageScenarioRisks({ projectId, threatScenarioId, group, feasibility, 
       {group.targetedCauses.length === 0 && (
         <p className="flex items-center gap-2 border-b bg-muted/30 px-4 py-2 text-sm text-muted-foreground">
           <TriangleAlert aria-hidden="true" className="size-3.5 shrink-0" />
-          <span>{t('ui:noneOfTheTargetsOfThisThreatScenarioLeadsToThisDamageScenarioSoItsRiskValuesDoNotCountForTheThreatScenario')}{' '}
+          <span>{t('ui:noTargetLeadsToThisDamageScenario')}{' '}
             <Link to={entityPath(projectId, 'threat-scenarios', threatScenarioId)} className="underline">{t('ui:checkTheTargets')}</Link>
           </span>
         </p>

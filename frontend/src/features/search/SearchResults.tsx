@@ -1,10 +1,9 @@
-import { ArrowUpRight, Box, FileText, Folder, GitBranch, Shield, TriangleAlert } from 'lucide-react'
+import { ArrowUpRight } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import { ENTITY_ICONS } from '@/lib/entityIcons'
 import { cn } from '@/lib/utils'
-import type { SearchResult, SearchType } from '../../api/models/search'
+import type { SearchResult } from '../../api/models/search'
 import { searchResultKey } from './search'
-
-const ICONS = { projects: Folder, items: Box, assets: Shield, 'damage-scenarios': TriangleAlert, 'threat-scenarios': FileText, 'attack-paths': GitBranch } satisfies Record<SearchType, typeof Folder>
 
 export function SearchResults({ results, activeKey, listId, disabled, onActiveChange, onChoose }: {
   results: SearchResult[]
@@ -20,7 +19,7 @@ export function SearchResults({ results, activeKey, listId, disabled, onActiveCh
     <div id={listId} role="listbox" aria-label={t('search.results')} className="space-y-1 p-2">
       {results.map((result, index) => {
         const key = searchResultKey(result)
-        const Icon = ICONS[result.type]
+        const Icon = ENTITY_ICONS[result.type]
         return (
           <button
             type="button"

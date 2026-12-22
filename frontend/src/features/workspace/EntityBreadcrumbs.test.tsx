@@ -5,7 +5,8 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
 import { ApiProvider } from '../../api/ApiProvider'
 import { createApiClient } from '../../api/client'
-import { createMockItemApi } from '../../api/mocks/mockItemApi'
+import { createMockItemApi } from '@/test/mocks/mockItemApi'
+import { openTree } from '../../test/openTree'
 import type { EntityType, TreeNode } from '../../api/models/tree'
 import { EntityPage } from './EntityPage'
 import { formatEntityId, hierarchySearch } from './entities'
@@ -14,7 +15,7 @@ import { useProjectTree } from '../../api/queries/items'
 
 function TestTree() {
   const { data = [] } = useProjectTree('headlamp')
-  return <nav aria-label="Test hierarchy"><Filetree projectId="headlamp" nodes={data} /></nav>
+  return <nav aria-label="Test hierarchy"><Filetree projectId="headlamp" projectName="Headlamp System" nodes={data} /></nav>
 }
 
 function renderPage(path: string, api = createMockItemApi(), showTree = false) {
@@ -39,18 +40,18 @@ function renderPage(path: string, api = createMockItemApi(), showTree = false) {
 const breadcrumbs = () => within(screen.getByRole('navigation', { name: 'Breadcrumbs' }))
 
 describe('Entity breadcrumbs', () => {
-  it('shows a newly created item by name while keeping its UUID in parent navigation', async () => {
+  it('shows a newly created item by code and name while keeping its UUID in parent navigation', async () => {
     const api = createMockItemApi()
     const item = await api.items.create('headlamp', { name: 'New headlamp', scope_type: 'ITEM' })
     const asset = await api.content.addAsset('headlamp', item.id, { name: 'Firmware', properties: ['I'] })
     const user = userEvent.setup()
     renderPage(`assets/${asset.id}`, api)
     await breadcrumbs().findByText(`${formatEntityId(asset.code)} Firmware`)
-    const parent = breadcrumbs().getByRole('link', { name: 'New headlamp' })
+    const parent = breadcrumbs().getByRole('link', { name: `${item.display_id} New headlamp` })
     expect(parent).toHaveAttribute('href', `/projects/headlamp/items/${item.id}`)
     expect(screen.getByRole('navigation', { name: 'Breadcrumbs' })).not.toHaveTextContent(item.id)
     await user.click(parent)
-    expect(breadcrumbs().getByText('New headlamp')).toHaveAttribute('aria-current', 'page')
+    expect(breadcrumbs().getByText(`${item.display_id} New headlamp`)).toHaveAttribute('aria-current', 'page')
     expect(screen.getByRole('navigation', { name: 'Breadcrumbs' })).not.toHaveTextContent(item.id)
   })
 
@@ -60,15 +61,15 @@ describe('Entity breadcrumbs', () => {
     const current = await breadcrumbs().findByText('AP-1 Compromised navigation ECU via cellular')
     expect(current).toHaveAttribute('aria-current', 'page')
     expect(breadcrumbs().queryByRole('link', { name: /AP-1/ })).not.toBeInTheDocument()
-    expect(breadcrumbs().getAllByRole('listitem')).toHaveLength(5)
-    expect(breadcrumbs().getByRole('link', { name: 'Headlamp system' })).toHaveAttribute('href', '/projects/headlamp/items/i-01?view=graph&filter=open')
+    expect(breadcrumbs().getAllByRole('listitem')).toHaveLength(6)
+    expect(breadcrumbs().getByRole('link', { name: 'IT-1 Headlamp system' })).toHaveAttribute('href', '/projects/headlamp/items/i-01?view=graph&filter=open')
     const parent = breadcrumbs().getByRole('link', { name: /TS-1/ })
     await user.click(parent)
     expect(breadcrumbs().getByText('TS-1 Spoofed headlamp command on the CAN bus')).toHaveAttribute('aria-current', 'page')
     expect(breadcrumbs().queryByText(/AP-1/)).not.toBeInTheDocument()
-    await user.click(breadcrumbs().getByRole('link', { name: 'Headlamp system' }))
-    expect(breadcrumbs().getByText('Headlamp system')).toHaveAttribute('aria-current', 'page')
-    expect(breadcrumbs().queryByRole('link')).not.toBeInTheDocument()
+    await user.click(breadcrumbs().getByRole('link', { name: 'IT-1 Headlamp system' }))
+    expect(breadcrumbs().getByText('IT-1 Headlamp system')).toHaveAttribute('aria-current', 'page')
+    expect(breadcrumbs().getAllByRole('link').map((link) => link.textContent)).toEqual(['Headlamp System'])
   })
 
   it('updates names and relation paths when the shared tree refreshes, choosing the first shared occurrence', async () => {
@@ -84,16 +85,16 @@ describe('Entity breadcrumbs', () => {
     await act(async () => { await queryClient.invalidateQueries({ queryKey: ['projects', 'headlamp'] }) })
     expect(await breadcrumbs().findByText(`AS-1 ${longName.trim()}`)).toHaveAttribute('aria-current', 'page')
     expect(breadcrumbs().getByRole('link', { name: 'AS-2 New parent' })).toBeInTheDocument()
-    expect(breadcrumbs().getAllByRole('listitem')).toHaveLength(3)
+    expect(breadcrumbs().getAllByRole('listitem')).toHaveLength(4)
   })
 
   it('shows the "Unassigned" section of the item as a step without a link', async () => {
     renderPage('threat-scenarios/ts-02')
     await breadcrumbs().findByText('TS-2 Replayed headlamp command on the CAN bus')
     const steps = breadcrumbs().getAllByRole('listitem')
-    expect(steps.map((step) => step.textContent)).toEqual(['Headlamp system', '/Unassigned', '/TS-2 Replayed headlamp command on the CAN bus'])
-    expect(within(steps[1]).queryByRole('link')).not.toBeInTheDocument()
-    expect(breadcrumbs().getAllByRole('link')).toHaveLength(1)
+    expect(steps.map((step) => step.textContent)).toEqual(['Headlamp System', '/IT-1 Headlamp system', '/Unassigned', '/TS-2 Replayed headlamp command on the CAN bus'])
+    expect(within(steps[2]).queryByRole('link')).not.toBeInTheDocument()
+    expect(breadcrumbs().getAllByRole('link')).toHaveLength(2)
   })
 
   it('keeps the "Unassigned" step for elements below an unassigned one and drops it once that is linked', async () => {
@@ -102,7 +103,7 @@ describe('Entity breadcrumbs', () => {
     const queryClient = renderPage('threat-scenarios/ts-01', api)
     await breadcrumbs().findByText('Unassigned')
     expect(breadcrumbs().getAllByRole('listitem').map((step) => step.textContent)).toEqual([
-      'Headlamp system', '/Unassigned', '/DS-1 Headlamp turns off while driving at night', '/TS-1 Spoofed headlamp command on the CAN bus',
+      'Headlamp System', '/IT-1 Headlamp system', '/Unassigned', '/DS-1 Headlamp turns off while driving at night', '/TS-1 Spoofed headlamp command on the CAN bus',
     ])
 
     await api.damageScenarios.linkAsset('headlamp', 'ds-01', 'a-01', ['I'])
@@ -120,6 +121,8 @@ describe('Entity breadcrumbs', () => {
     expect(parents[0]).toHaveFocus()
     await user.tab()
     expect(parents[1]).toHaveFocus()
+    await user.tab()
+    expect(parents[2]).toHaveFocus()
     for (const separator of breadcrumbs().getAllByText('/')) {
       expect(separator).toHaveAttribute('aria-hidden', 'true')
     }
@@ -145,7 +148,7 @@ describe('Entity breadcrumbs', () => {
     children.mockRestore()
     await refresh()
     expect(await breadcrumbs().findByText('AS-1 Headlamp on/off command')).toHaveAttribute('aria-current', 'page')
-    expect(breadcrumbs().getByRole('link', { name: 'Headlamp system' })).toBeInTheDocument()
+    expect(breadcrumbs().getByRole('link', { name: 'IT-1 Headlamp system' })).toBeInTheDocument()
   })
 
   it.each(['missing', 'error', 'missing parent', 'empty'] as const)('keeps the page usable with a clear fallback (%s)', async (failure) => {
@@ -194,7 +197,8 @@ describe('shared hierarchy paths', () => {
     const user = userEvent.setup()
     renderPage('damage-scenarios/ds-01', api, true)
     const tree = within(screen.getByRole('navigation', { name: 'Test hierarchy' }))
-    const links = await tree.findAllByRole('link', { name: /^DS-1 / })
+    await openTree()
+    const links = tree.getAllByRole('link', { name: /^DS-1 / })
     await user.click(links[1])
     expect(breadcrumbs().getByRole('link', { name: /AS-2/ })).toBeInTheDocument()
     expect(links[1]).toHaveAttribute('aria-current', 'page')
@@ -212,6 +216,13 @@ describe('shared hierarchy paths', () => {
     await act(async () => { await queryClient.invalidateQueries({ queryKey: ['projects', 'headlamp'] }) })
     expect(await breadcrumbs().findByRole('link', { name: /AS-1/ })).toBeInTheDocument()
     expect(breadcrumbs().queryByRole('button', { name: 'Select hierarchy path' })).not.toBeInTheDocument()
+  })
+
+  it('drops the chosen path and the owning item from the link to the project page', async () => {
+    const { api, children } = await sharedScenario()
+    const chosen = [{ type: 'items' as const, id: 'i-01', name: 'Headlamp' }, children[1], children[1].children![0]]
+    renderPage(`damage-scenarios/ds-01${hierarchySearch('?view=list&itemId=i-01', chosen, true)}`, api)
+    expect(await breadcrumbs().findByRole('link', { name: 'Headlamp System' })).toHaveAttribute('href', '/projects/headlamp?view=list')
   })
 
   it('ignores an invalid path parameter', async () => {

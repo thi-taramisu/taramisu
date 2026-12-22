@@ -7,7 +7,12 @@ test.describe('Drag and drop in the project tree', () => {
     const tree = page.getByRole('navigation', { name: 'Project elements' })
     const threat = 'TS-3 Denial of service on the body control ECU'
     const below = (link: string) => tree.getByRole('link', { name: link }).locator('xpath=ancestor::li[1]')
-    const unassignedSection = tree.getByRole('button', { name: /^Unassigned in Headlamp system/ }).locator('xpath=ancestor::li[1]')
+    const unassignedSection = tree.getByRole('button', { name: /^Unassigned in IT-1 Headlamp system/ }).locator('xpath=ancestor::li[1]')
+    // Branches start collapsed.
+    await tree.getByRole('button', { name: 'Expand IT-1 Headlamp system' }).click()
+    await tree.getByRole('button', { name: 'Expand AS-1 Headlamp on/off command' }).click()
+    await tree.getByRole('button', { name: 'Expand DS-1 Headlamp turns off while driving at night' }).click()
+    await tree.getByRole('button', { name: /^Unassigned in IT-1 Headlamp system/ }).click()
     await expect(unassignedSection.getByRole('link', { name: threat })).toBeVisible()
 
     await tree.getByRole('link', { name: threat }).dragTo(tree.getByRole('link', { name: 'DS-1 Headlamp turns off while driving at night' }))

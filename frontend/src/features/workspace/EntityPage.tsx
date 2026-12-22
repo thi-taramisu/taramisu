@@ -1,12 +1,13 @@
 import { GraphSkeleton } from '@/components/loading/GraphSkeleton'
 import { useTranslation } from 'react-i18next'
-import { lazy, Suspense, type ReactNode } from 'react'
-import { NavLink, Outlet, useParams, useSearchParams } from 'react-router-dom'
+import { lazy, Suspense, useState, type ReactNode } from 'react'
+import { Outlet, useParams, useSearchParams } from 'react-router-dom'
 import { useProjectTree } from '../../api/queries/items'
 import type { EntityType } from '../../api/models/tree'
 import { ENTITY_TYPES, findNodePaths, selectedHierarchyPath, formatEntityId } from './entities'
 import { EntityBreadcrumbs } from './EntityBreadcrumbs'
 import { ViewSwitch } from './ViewSwitch'
+import { PageTabs } from './PageTabs'
 
 const RelationGraphView = lazy(() => import('../graph/RelationGraphView').then((module) => ({ default: module.RelationGraphView })))
 
@@ -18,8 +19,6 @@ interface EntityPageProps {
   code?: string
   /** Buttons on the right of the header, e.g. delete. */
   actions?: ReactNode
-  /** Tab labels by tab path, e.g. to show a count. */
-  tabLabels?: Record<string, string>
   /** Numbers shown in a circle after the tab label, by tab path. */
   tabCounts?: Record<string, number>
 }
@@ -28,12 +27,13 @@ interface EntityPageProps {
  * Page of one element (item, asset, ...) with its tabs as child routes.
  * With `?view=graph` it shows the relation graph instead (Graph Concept wireframes).
  */
-export function EntityPage({ type, name, code, actions, tabLabels = {}, tabCounts = {} }: EntityPageProps) {
-  const { t, i18n } = useTranslation()
+export function EntityPage({ type, name, code, actions, tabCounts = {} }: EntityPageProps) {
+  const { t } = useTranslation()
   const { projectId = '', entityId = '' } = useParams()
   const [searchParams] = useSearchParams()
   const { data: tree, isPending } = useProjectTree(projectId)
   const { tabs } = ENTITY_TYPES[type]
+  const [saveControls, setSaveControls] = useState<HTMLDivElement | null>(null)
   const label = t(`entities.${type}`)
   const paths = tree ? findNodePaths(type, entityId, tree) : []
   const path = selectedHierarchyPath(paths, `?${searchParams}`)
@@ -59,33 +59,23 @@ export function EntityPage({ type, name, code, actions, tabLabels = {}, tabCount
         <div className="flex flex-wrap items-center gap-2">
           <ViewSwitch />
           {actions}
+          <div ref={setSaveControls} className="empty:hidden" />
         </div>
       </div>
       {searchParams.get('view') === 'graph' ? (
-        <Suspense fallback={<GraphSkeleton label={t('ui:loadingGraph')} />}><RelationGraphView type={type} /></Suspense>
+        <Suspense fallback={<GraphSkeleton label={t('ui:loadingGraph')} />}><RelationGraphView type={type} tree={tree} /></Suspense>
       ) : (
         <>
-          <nav aria-label={t('navigation.entityTabs', { type: label })} className="flex flex-wrap gap-4 border-b">
-            {tabs.map((tab) => (
-              <NavLink
-                key={tab.path}
-                to={{ pathname: tab.path, search: searchParams.toString() }}
-                end
-                className={({ isActive }) =>
-                  `-mb-px inline-flex items-center gap-1.5 border-b-2 pb-2 text-sm ${isActive ? 'border-primary font-medium' : 'border-transparent text-muted-foreground'}`
-                }
-              >
-                {tabLabels[tab.path] ?? t(`navigation.tabs.${tab.path || 'definition'}`)}{' '}
-                {tabCounts[tab.path] !== undefined && (
-                  <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-muted px-1 text-xs tabular-nums">
-                    {tabCounts[tab.path].toLocaleString(i18n.resolvedLanguage)}
-                  </span>
-                )}
-              </NavLink>
-            ))}
-          </nav>
+          <PageTabs
+            label={t('navigation.entityTabs', { type: label })}
+            tabs={tabs.map(({ path: tab }) => ({
+              path: tab,
+              label: t(`navigation.tabs.${tab || 'definition'}`),
+              count: tabCounts[tab],
+            }))}
+          />
           <div className="min-h-0 flex-1">
-            <Outlet />
+            <Outlet context={saveControls} />
           </div>
         </>
       )}

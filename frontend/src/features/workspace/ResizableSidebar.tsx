@@ -5,6 +5,7 @@ import { SIDEBAR_WIDTH, useSidebarWidth } from './useSidebarWidth'
 
 type ResizableSidebarProps = {
   label: string
+  reservedWidth?: number
   resizeLabel: string
   className?: string
   children: ReactNode
@@ -14,14 +15,14 @@ type ResizableSidebarProps = {
  * Navigation sidebar with a resize handle on its right edge. The width state lives here so that dragging re-renders
  * only the sidebar frame: `children` and the sibling content keep their element identity and are not re-rendered.
  */
-export function ResizableSidebar({ label, resizeLabel, className, children }: ResizableSidebarProps) {
+export function ResizableSidebar({ label, resizeLabel, reservedWidth, className, children }: ResizableSidebarProps) {
   const id = useId()
-  const { width, min, max, setWidth } = useSidebarWidth()
+  const { width, min, max, setWidth } = useSidebarWidth(reservedWidth)
 
   return (
     <>
-      {/* relative keeps absolutely positioned content such as sr-only text inside the scroll area; it would extend the page otherwise. */}
-      <nav id={id} aria-label={label} style={{ width }} className={cn('relative shrink-0 overflow-y-auto border-r', className)}>
+      {/* The sidebar does not scroll itself: its content chooses the part that scrolls, so a footer can stay outside the scrollbar. */}
+      <nav id={id} aria-label={label} style={{ width }} className={cn('relative shrink-0 overflow-hidden border-r', className)}>
         {children}
       </nav>
       <SidebarResizeHandle

@@ -85,6 +85,8 @@ export function SidebarResizeHandle({ controls, label, width, min, max, defaultW
       aria-valuenow={width}
       aria-valuemin={min}
       aria-valuemax={max}
+      // Focusable as the window splitter described above; the rule counts every separator as static.
+      // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex
       tabIndex={0}
       onPointerDown={startDrag}
       onPointerMove={moveDrag}

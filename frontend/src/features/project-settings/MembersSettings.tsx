@@ -8,7 +8,6 @@ import { useProjectMembers } from '@/api/queries/projectMembers'
 import { memberLabel, type Member } from '@/api/projectMembers'
 import { useProject } from '@/api/queries/projects'
 import { ApiError, isNotFound } from '@/api/errors'
-import { exampleProject } from '@/api/mocks/data/headlamp'
 import { Button } from '@/components/ui/button'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
@@ -42,8 +41,7 @@ export function MembersSettings() {
   return (
     <section className="space-y-4">
       <h1 className="text-lg font-semibold">{t('navigation.members')}</h1>
-      {projectId === exampleProject.id ? <p>{t('ui:exampleMembersHint')}</p>
-        : project.isPending ? <ListSkeleton label={t('ui:loadingProject')} />
+      {project.isPending ? <ListSkeleton label={t('ui:loadingProject')} />
         : <>
           {project.isError && <LoadError message={project.error.message || t('ui:theProjectCouldNotBeLoaded')} retry={() => void project.refetch()} />}
           {project.data && !accessDenied(project.error) && <MemberList key={projectId} projectId={projectId} owner={!project.isError && project.data.role === 'OWNER'} />}

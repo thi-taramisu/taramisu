@@ -26,12 +26,12 @@ test('links a damage scenario to a threat scenario of a project from the backend
     await page.getByRole('dialog').getByRole('button', { name: 'Create & open' }).click()
   }
   await create('Item', 'Brake controller')
-  await expect(page.getByRole('heading', { name: 'Brake controller' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: /^Brake controller\s*, Item IT-1$/ })).toBeVisible()
   await create('Damage scenario', 'Loss of braking')
   await expect(page.getByRole('heading', { name: /^Loss of braking/ })).toBeVisible()
   // Created on the item's page, so the dialog does not start linked to the damage scenario.
-  await tree.getByRole('link', { name: 'Brake controller', exact: true }).click()
-  await expect(page.getByRole('heading', { name: 'Brake controller' })).toBeVisible()
+  await tree.getByRole('link', { name: 'IT-1 Brake controller', exact: true }).click()
+  await expect(page.getByRole('heading', { name: /^Brake controller\s*, Item IT-1$/ })).toBeVisible()
   await create('Threat scenario', 'Forged brake pressure')
   await expect(page.getByRole('heading', { name: /^Forged brake pressure/ })).toBeVisible()
 
@@ -60,7 +60,8 @@ test('links a damage scenario to a threat scenario of a project from the backend
   await damage.getByRole('button', { name: /^Remove link to DS-1/ }).click()
   await page.getByRole('alertdialog').getByRole('button', { name: 'Remove link' }).click()
   await expect(damage.getByRole('link', { name: 'Loss of braking' })).toHaveCount(0)
-  await expect(breadcrumbs.getByRole('listitem')).toHaveCount(3)
+  // The project, the item, "Unassigned" and the threat scenario.
+  await expect(breadcrumbs.getByRole('listitem')).toHaveCount(4)
   await expect(breadcrumbs.getByText('Unassigned')).toBeVisible()
   await page.reload()
   await expect(damage.getByText('No damage scenarios linked yet.')).toBeVisible()

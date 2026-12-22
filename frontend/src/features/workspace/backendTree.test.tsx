@@ -6,7 +6,8 @@ import { toast as sonner } from 'sonner'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { createApiClient } from '../../api/client'
 import { createItemApi } from '../../api/items'
-import { createMockItemApi } from '../../api/mocks/mockItemApi'
+import { createMockItemApi } from '@/test/mocks/mockItemApi'
+import { openBranches, openTree } from '../../test/openTree'
 import { renderApp } from '../../test/renderApp'
 
 // The tree of a project from the backend, with the links stored behind the routes. `useTreeLinkToast.test.tsx` covers the
@@ -56,6 +57,10 @@ async function setup(page = '') {
     http.get(`${inItem}/threat-scenarios`, () => HttpResponse.json([element('ts-1', 'TS-1', 'Spoofing'), element('ts-2', 'TS-2', 'Replay'), element('ts-3', 'TS-3', 'Flooding')])),
     http.get(`${inItem}/attack-paths`, () => HttpResponse.json([{ ...element('ap-1', 'AP-1', 'Inject'), ...path }])),
     http.get(`${inItem}/attack-paths/ap-1`, () => HttpResponse.json({ ...element('ap-1', 'AP-1', 'Inject'), ...path })),
+    // Read by the project page, which is open unless `page` names another one.
+    http.get(`${inItem}/damage-scenarios/:id/impact-ratings`, () => HttpResponse.json([])),
+    http.get(`${baseUrl}/api/v1/threat-scenarios/:id/risks`, () => HttpResponse.json({ risk_values: [], attack_paths: [], feasibility: null })),
+    http.get(`${baseUrl}/api/v1/threat-scenarios/:id/risk-treatment-decisions`, () => HttpResponse.json([])),
     ...Object.entries(links).flatMap(([route, stored]) => [
       http.get(`${inItem}/${route}`, () => HttpResponse.json(listed(route, stored))),
       http.post(`${inItem}/${route}`, async ({ request }) => {
@@ -72,9 +77,9 @@ async function setup(page = '') {
     ]),
   )
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  const api = { ...mock, ...createItemApi(createApiClient({ baseUrl }), mock, queryClient) }
+  const api = { ...mock, ...createItemApi(createApiClient({ baseUrl }), queryClient) }
   renderApp(`/projects/${project.id}${page}`, api, mock.projects, undefined, queryClient)
-  await within(tree()).findByRole('link', { name: /^TS-1 / })
+  await openTree()
   /** The stored links of a route as the IDs of their other ends. */
   const ends = (route: string, key: string, of: [string, string]) => links[route].filter((link) => link[of[0]] === of[1]).map((link) => link[key])
   return {
@@ -170,7 +175,23 @@ describe('moving by drag and drop in the tree of a project from the backend', ()
 
     const assets = await api.content.children(projectId, 'item-1')
     expect(assets.map((asset) => asset.children?.[0]?.children?.map((threat) => threat.id))).toEqual([['ts-1'], ['ts-1']])
-    await waitFor(() => expect(below(/^DS-2 /).getByRole('link', { name: /^TS-1 / })).toBeInTheDocument())
+    await waitFor(() => {
+      openBranches()
+      expect(below(/^DS-2 /).getByRole('link', { name: /^TS-1 / })).toBeInTheDocument()
+    })
+  })
+
+  it('confirms a link on the project page without waiting for its analysis', async () => {
+    const { damageScenarios } = await setup()
+    await within(screen.getByRole('main')).findByRole('region', { name: 'Coverage' })
+    // Only the analysis of the project page reads the risks; from here on it never finishes.
+    const reached = signal()
+    server.use(http.get(`${baseUrl}/api/v1/threat-scenarios/:id/risks`, () => { reached.resolve(); return new Promise<never>(() => {}) }))
+
+    dragOnto(/^TS-1 /, /^DS-2 /)
+    await reached.promise
+    await screen.findByText('Threat scenario TS-1 also linked to Damage scenario DS-2')
+    expect(damageScenarios()).toEqual(['ds-1', 'ds-2'])
   })
 
   it('offers no parent that is already linked as a target', async () => {
@@ -184,7 +205,10 @@ describe('moving by drag and drop in the tree of a project from the backend', ()
     const { threatScenarios } = await setup()
     dragOnto(/^AP-1 /, /^TS-2 /)
     await screen.findByText('Attack path AP-1 also linked to Threat scenario TS-2')
-    await waitFor(() => expect(within(tree()).getAllByRole('link', { name: /^AP-1 / })).toHaveLength(2))
+    await waitFor(() => {
+      openBranches()
+      expect(within(tree()).getAllByRole('link', { name: /^AP-1 / })).toHaveLength(2)
+    })
 
     dragOnto(below(/^TS-2 /).getByRole('link', { name: /^AP-1 / }).closest('[data-filetree-row]')!, /^TS-3 /)
     await clickInToast('Attack path AP-1 also linked to Threat scenario TS-3', 'Move')
@@ -230,7 +254,10 @@ describe('deleting from the tree of a project from the backend', () => {
   it('says that an element with several parents is deleted below all of them', async () => {
     await setup()
     dragOnto(/^AP-1 /, /^TS-2 /)
-    await waitFor(() => expect(within(tree()).getAllByRole('link', { name: /^AP-1 / })).toHaveLength(2))
+    await waitFor(() => {
+      openBranches()
+      expect(within(tree()).getAllByRole('link', { name: /^AP-1 / })).toHaveLength(2)
+    })
 
     fireEvent.dragStart(below(/^TS-2 /).getByRole('link', { name: /^AP-1 / }).closest('[data-filetree-row]')!)
     fireEvent.drop(screen.getByText('Delete'))

@@ -6,7 +6,6 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io"
 	"log/slog"
 	"mime"
@@ -51,6 +50,11 @@ func NewAttachments(queries *db.Queries, objects ObjectStore) *Attachments {
 type attachmentMetadata struct {
 	ID          string    `json:"id" format:"uuid"`
 	ProjectID   string    `json:"project_id" format:"uuid"`
+	ItemID      string    `json:"item_definition_id,omitempty" format:"uuid"`
+	AssetID     string    `json:"asset_id,omitempty" format:"uuid"`
+	DamageID    string    `json:"damage_scenario_id,omitempty" format:"uuid"`
+	ThreatID    string    `json:"threat_scenario_id,omitempty" format:"uuid"`
+	AttackID    string    `json:"attack_path_id,omitempty" format:"uuid"`
 	FileName    string    `json:"file_name"`
 	ContentType string    `json:"content_type"`
 	SizeBytes   int64     `json:"size_bytes"`
@@ -60,41 +64,92 @@ type attachmentMetadata struct {
 }
 
 func metadata(a db.Attachment) attachmentMetadata {
-	return attachmentMetadata{uuid.UUID(a.ID.Bytes).String(), uuid.UUID(a.ProjectID.Bytes).String(), a.FileName, a.ContentType, a.SizeBytes, a.Sha256, uuid.UUID(a.UploadedBy.Bytes).String(), a.CreatedAt.Time}
+	return attachmentMetadata{
+		ID: a.ID.String(), ProjectID: a.ProjectID.String(), ItemID: optionalUUID(a.ItemDefinitionID),
+		AssetID: optionalUUID(a.AssetID), DamageID: optionalUUID(a.DamageScenarioID), ThreatID: optionalUUID(a.ThreatScenarioID),
+		AttackID: optionalUUID(a.AttackPathID), FileName: a.FileName, ContentType: a.ContentType,
+		SizeBytes: a.SizeBytes, SHA256: a.Sha256, UploadedBy: a.UploadedBy.String(), CreatedAt: a.CreatedAt.Time,
+	}
+}
+
+func optionalUUID(id pgtype.UUID) string {
+	if !id.Valid {
+		return ""
+	}
+	return id.String()
+}
+
+// attachmentParent is an element of a project that has its own attachments below
+// /api/v1/projects/{project_id}/{segment}/{param}/attachments.
+type attachmentParent struct {
+	segment, param, resource, notFound, constraint string
+	project                                        func(*db.Queries, context.Context, pgtype.UUID) (pgtype.UUID, error)
+	set                                            func(*db.CreateAttachmentParams, pgtype.UUID)
+}
+
+var attachmentParents = []attachmentParent{
+	{"item-definitions", "item_id", "item", "item definition not found", "attachment_item_definition_fkey", (*db.Queries).ProjectIDForItemDefinition,
+		func(p *db.CreateAttachmentParams, id pgtype.UUID) { p.ItemDefinitionID = id }},
+	{"assets", "asset_id", "asset", "asset not found", "attachment_asset_fkey", (*db.Queries).ProjectIDForAsset,
+		func(p *db.CreateAttachmentParams, id pgtype.UUID) { p.AssetID = id }},
+	{"damage-scenarios", "damage_scenario_id", "damage scenario", "damage scenario not found", "attachment_damage_scenario_fkey", (*db.Queries).ProjectIDForDamageScenario,
+		func(p *db.CreateAttachmentParams, id pgtype.UUID) { p.DamageScenarioID = id }},
+	{"threat-scenarios", "threat_scenario_id", "threat scenario", "threat scenario not found", "attachment_threat_scenario_fkey", (*db.Queries).ProjectIDForThreatScenario,
+		func(p *db.CreateAttachmentParams, id pgtype.UUID) { p.ThreatScenarioID = id }},
+	{"attack-paths", "attack_path_id", "attack path", "attack path not found", "attachment_attack_path_fkey", (*db.Queries).ProjectIDForAttackPath,
+		func(p *db.CreateAttachmentParams, id pgtype.UUID) { p.AttackPathID = id }},
 }
 
 func registerAttachments(api huma.API, h *Attachments, access handlers.ProjectAccessStore) {
-	base := "/api/v1/projects/{project_id}/attachments"
-	for _, route := range []struct{ method, path, id, summary string }{
-		{http.MethodPost, base, "upload-attachment", "Upload one multipart file (field file), up to 10 MiB; PDF, PNG, JPEG, GIF, WebP or plain text"},
-		{http.MethodGet, base, "list-attachments", "List project attachments"},
-		{http.MethodGet, base + "/{attachment_id}", "download-attachment", "Download an attachment"},
-		{http.MethodDelete, base + "/{attachment_id}", "delete-attachment", "Delete an attachment"},
+	const project = "/api/v1/projects/{project_id}"
+	registerAttachmentRoutes(api, h, access, project+"/attachments", "", "project", nil)
+	for i := range attachmentParents {
+		parent := &attachmentParents[i]
+		idPrefix := strings.ReplaceAll(parent.resource, " ", "-") + "-"
+		registerAttachmentRoutes(api, h, access, project+"/"+parent.segment+"/{"+parent.param+"}/attachments", idPrefix, parent.resource, parent)
+	}
+}
+
+func registerAttachmentRoutes(api huma.API, h *Attachments, access handlers.ProjectAccessStore, base, idPrefix, resource string, parent *attachmentParent) {
+	for _, route := range []struct{ method, suffix, action, summary string }{
+		{http.MethodPost, "", "upload", "Upload one multipart file (field file), up to 10 MiB; PDF, PNG, JPEG, GIF, WebP or plain text"},
+		{http.MethodGet, "", "list", "List " + resource + " attachments"},
+		{http.MethodGet, "/{attachment_id}", "download", "Download an attachment"},
+		{http.MethodDelete, "/{attachment_id}", "delete", "Delete an attachment"},
 	} {
-		op := huma.Operation{Method: route.method, Path: route.path, OperationID: route.id, Summary: route.summary, Security: []map[string][]string{{"bearer": {}}},
-			Parameters: []*huma.Param{{Name: "project_id", In: "path", Required: true, Schema: &huma.Schema{Type: "string", Format: "uuid"}}},
+		member := route.suffix != ""
+		operationID := route.action + "-" + idPrefix + "attachment"
+		if route.action == "list" {
+			operationID += "s"
+		}
+		op := huma.Operation{Method: route.method, Path: base + route.suffix, OperationID: operationID, Summary: route.summary, Security: []map[string][]string{{"bearer": {}}},
+			Parameters: []*huma.Param{attachmentIDParam("project_id")},
 			Responses:  map[string]*huma.Response{"400": {Description: "Invalid request"}, "401": {Description: "Authentication required"}, "422": {Description: "Invalid project ID"}, "404": {Description: "Not found"}, "503": {Description: "Database unavailable"}},
 		}
 		schema := api.OpenAPI().Components.Schemas.Schema(reflect.TypeOf(attachmentMetadata{}), true, "Attachment")
-		if strings.Contains(route.path, "{attachment_id}") {
-			op.Parameters = append(op.Parameters, &huma.Param{Name: "attachment_id", In: "path", Required: true, Schema: &huma.Schema{Type: "string", Format: "uuid"}})
+		if parent != nil {
+			op.Parameters = append(op.Parameters, attachmentIDParam(parent.param))
+			op.Responses["422"].Description = "Invalid project or " + resource + " ID"
 		}
-		switch route.id {
-		case "upload-attachment":
+		if member {
+			op.Parameters = append(op.Parameters, attachmentIDParam("attachment_id"))
+		}
+		switch route.action {
+		case "upload":
 			op.Responses["500"] = &huma.Response{Description: "Storage operation failed"}
 			op.RequestBody = &huma.RequestBody{Required: true, Content: map[string]*huma.MediaType{"multipart/form-data": {Schema: &huma.Schema{Type: "object", Required: []string{"file"}, Properties: map[string]*huma.Schema{"file": {Type: "string", Format: "binary"}}}}}}
 			op.Responses["201"] = &huma.Response{Description: "Created", Content: map[string]*huma.MediaType{"application/json": {Schema: schema}}}
 			op.Responses["413"] = &huma.Response{Description: "File exceeds 10 MiB"}
 			op.Responses["415"] = &huma.Response{Description: "Unsupported file type"}
-		case "list-attachments":
+		case "list":
 			op.Parameters = append(op.Parameters, &huma.Param{Name: "limit", In: "query", Schema: &huma.Schema{Type: "integer", Default: 100}}, &huma.Param{Name: "offset", In: "query", Schema: &huma.Schema{Type: "integer", Default: 0}})
 			op.Responses["200"] = &huma.Response{Description: "Attachments (limit 1–100, offset >= 0)", Content: map[string]*huma.MediaType{"application/json": {Schema: &huma.Schema{Type: "array", Items: schema}}}}
-		case "download-attachment":
+		case "download":
 			op.Responses["500"] = &huma.Response{Description: "Storage operation failed"}
 			op.Parameters = append(op.Parameters, &huma.Param{Name: "If-None-Match", In: "header", Schema: &huma.Schema{Type: "string"}})
 			op.Responses["200"] = &huma.Response{Description: "File bytes; ETag is quoted SHA-256; Cache-Control: private, no-cache", Content: map[string]*huma.MediaType{"application/octet-stream": {Schema: &huma.Schema{Type: "string", Format: "binary"}}}}
 			op.Responses["304"] = &huma.Response{Description: "Unchanged; authorization revalidated"}
-		case "delete-attachment":
+		case "delete":
 			op.Responses["204"] = &huma.Response{Description: "Deleted"}
 			op.Responses["202"] = &huma.Response{Description: "Deletion accepted; attachment is hidden and cleanup will retry automatically"}
 		}
@@ -106,9 +161,13 @@ func registerAttachments(api huma.API, h *Attachments, access handlers.ProjectAc
 		op.Responses["403"] = &huma.Response{Description: "Insufficient project role"}
 		handlers.RegisterRaw(api, op, handlers.InProject(access, handlers.ScopeProject("project_id"), permission), func(ctx huma.Context) {
 			r, w := humachi.Unwrap(ctx)
-			h.serve(w, r, auth.UserFromContext(r.Context()).ID)
+			h.serve(w, r, auth.UserFromContext(r.Context()).ID, parent)
 		})
 	}
+}
+
+func attachmentIDParam(name string) *huma.Param {
+	return &huma.Param{Name: name, In: "path", Required: true, Schema: &huma.Schema{Type: "string", Format: "uuid"}}
 }
 
 func attachmentError(w http.ResponseWriter, code int, message string) {
@@ -131,7 +190,7 @@ func parseUUID(s string) (pgtype.UUID, error) {
 	return pgtype.UUID{Bytes: u, Valid: err == nil}, err
 }
 
-func (h *Attachments) serve(w http.ResponseWriter, r *http.Request, userID string) {
+func (h *Attachments) serve(w http.ResponseWriter, r *http.Request, userID string, parent *attachmentParent) {
 	w.Header().Set("Cache-Control", "no-store")
 	if h == nil {
 		attachmentError(w, 503, "attachments unavailable")
@@ -150,8 +209,25 @@ func (h *Attachments) serve(w http.ResponseWriter, r *http.Request, userID strin
 		attachmentError(w, 401, "authentication required")
 		return
 	}
+	var element pgtype.UUID
+	if parent != nil {
+		element, err = parseUUID(chi.URLParam(r, parent.param))
+		if err != nil {
+			attachmentError(w, 422, "invalid "+parent.resource+" ID")
+			return
+		}
+		elementProject, err := parent.project(h.queries, ctx, element)
+		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			attachmentError(w, 503, "database unavailable")
+			return
+		}
+		if errors.Is(err, pgx.ErrNoRows) || elementProject != project {
+			attachmentError(w, 404, parent.notFound)
+			return
+		}
+	}
 	if r.Method == http.MethodPost {
-		h.upload(w, r, project, user)
+		h.upload(w, r, project, parent, element, user)
 		return
 	}
 	if chi.URLParam(r, "attachment_id") == "" {
@@ -170,7 +246,7 @@ func (h *Attachments) serve(w http.ResponseWriter, r *http.Request, userID strin
 			attachmentError(w, 400, "invalid pagination")
 			return
 		}
-		rows, e := h.queries.ListAttachments(ctx, db.ListAttachmentsParams{ProjectID: project, Limit: int32(limit), Offset: int32(offset)})
+		rows, e := h.queries.ListAttachments(ctx, db.ListAttachmentsParams{ProjectID: project, ParentID: element, Limit: int32(limit), Offset: int32(offset)})
 		if e != nil {
 			attachmentError(w, 503, "database unavailable")
 			return
@@ -187,7 +263,7 @@ func (h *Attachments) serve(w http.ResponseWriter, r *http.Request, userID strin
 		attachmentError(w, 400, "invalid attachment ID")
 		return
 	}
-	a, err := h.queries.GetAttachment(ctx, db.GetAttachmentParams{ProjectID: project, ID: id})
+	a, err := h.queries.GetAttachment(ctx, db.GetAttachmentParams{ProjectID: project, ParentID: element, ID: id})
 	if errors.Is(err, pgx.ErrNoRows) {
 		attachmentError(w, 404, "not found")
 		return
@@ -199,7 +275,7 @@ func (h *Attachments) serve(w http.ResponseWriter, r *http.Request, userID strin
 	key := uuid.UUID(a.S3ObjectKey.Bytes).String()
 	if r.Method == http.MethodDelete {
 		// Persist intent before touching storage. Cleanup survives request/process failure.
-		affected, err := h.queries.MarkAttachmentDeleting(ctx, db.MarkAttachmentDeletingParams{ProjectID: project, ID: id})
+		affected, err := h.queries.MarkAttachmentDeleting(ctx, db.MarkAttachmentDeletingParams{ProjectID: project, ParentID: element, ID: id})
 		if err != nil {
 			attachmentError(w, 503, "database unavailable")
 			return
@@ -253,7 +329,7 @@ func (h *Attachments) serve(w http.ResponseWriter, r *http.Request, userID strin
 	}
 }
 
-func (h *Attachments) upload(w http.ResponseWriter, r *http.Request, project, user pgtype.UUID) {
+func (h *Attachments) upload(w http.ResponseWriter, r *http.Request, project pgtype.UUID, parent *attachmentParent, element, user pgtype.UUID) {
 	r.Body = http.MaxBytesReader(w, r.Body, maxAttachmentSize+(64<<10))
 	reader, err := r.MultipartReader()
 	if err != nil {
@@ -328,11 +404,26 @@ func (h *Attachments) upload(w http.ResponseWriter, r *http.Request, project, us
 	}
 	key := uuid.New()
 	// Persist intent before storage so failed or interrupted uploads remain recoverable.
-	a, err := h.queries.CreateAttachment(r.Context(), db.CreateAttachmentParams{ProjectID: project, FileName: name, ContentType: contentType, SizeBytes: n, Sha256: hex.EncodeToString(hash.Sum(nil)), S3ObjectKey: pgtype.UUID{Bytes: key, Valid: true}, UploadedBy: user})
+	params := db.CreateAttachmentParams{
+		ProjectID: project, FileName: name, ContentType: contentType, SizeBytes: n,
+		Sha256: hex.EncodeToString(hash.Sum(nil)), S3ObjectKey: pgtype.UUID{Bytes: key, Valid: true}, UploadedBy: user,
+	}
+	location := "/api/v1/projects/" + project.String()
+	if parent != nil {
+		parent.set(&params, element)
+		location += "/" + parent.segment + "/" + element.String()
+	}
+	a, err := h.queries.CreateAttachment(r.Context(), params)
 	var constraintError *pgconn.PgError
-	if errors.As(err, &constraintError) && constraintError.Code == "23503" && constraintError.ConstraintName == "attachment_project_id_fkey" {
-		attachmentError(w, http.StatusNotFound, "project no longer available")
-		return
+	if errors.As(err, &constraintError) && constraintError.Code == "23503" {
+		switch {
+		case constraintError.ConstraintName == "attachment_project_id_fkey":
+			attachmentError(w, http.StatusNotFound, "project no longer available")
+			return
+		case parent != nil && constraintError.ConstraintName == parent.constraint:
+			attachmentError(w, http.StatusNotFound, parent.notFound)
+			return
+		}
 	}
 	if err != nil {
 		attachmentError(w, 503, "database unavailable")
@@ -353,7 +444,7 @@ func (h *Attachments) upload(w http.ResponseWriter, r *http.Request, project, us
 		attachmentError(w, 503, "database unavailable")
 		return
 	}
-	w.Header().Set("Location", fmt.Sprintf("/api/v1/projects/%s/attachments/%s", uuid.UUID(project.Bytes), uuid.UUID(a.ID.Bytes)))
+	w.Header().Set("Location", location+"/attachments/"+a.ID.String())
 	attachmentJSON(w, 201, metadata(a))
 }
 

@@ -6,7 +6,15 @@ export const test = base.extend({
     await page.route('**/api/v1/assistant', route =>
       route.fulfill({ json: { enabled: false } }),
     )
+    await page.route(/\/api\/v1\/projects$/, route =>
+      route.request().method() === 'GET' ? route.fulfill({ json: [] }) : route.fallback(),
+    )
+    // Tests without attachment fixtures start with no files. Specific tests can override this route.
+    await page.route(/\/api\/v1\/projects\/[^/]+(?:\/(?:item-definitions|assets|damage-scenarios|threat-scenarios|attack-paths)\/[^/]+)?\/attachments(?:\?.*)?$/, route =>
+      route.request().method() === 'GET' ? route.fulfill({ json: [] }) : route.fallback(),
+    )
     await page.addInitScript(() => {
+      sessionStorage.setItem('taramisu.e2e.fixtures', 'yes')
       const name = location.protocol === 'https:' ? '__Host-taramisu_browser_session' : 'taramisu_browser_session'
       document.cookie = `${name}=e2e; Path=/; SameSite=Strict${location.protocol === 'https:' ? '; Secure' : ''}`
       localStorage.setItem('taramisu.oidc.login', JSON.stringify({
