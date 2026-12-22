@@ -7,7 +7,7 @@ for (const surface of ['tree', 'page', 'attachments'] as const) {
     const panel = page.getByRole('region', { name: 'Attachments', exact: true })
     await expect(panel.getByText('asset-notes.txt', { exact: true })).toBeVisible()
     const target = surface === 'tree'
-      ? page.getByRole('navigation', { name: 'Project elements' }).getByRole('link', { name: 'AS-2 Body control ECU firmware', exact: true }).locator('xpath=ancestor::div[@data-filetree-row]')
+      ? page.getByRole('navigation', { name: 'Project elements' }).getByRole('link', { name: /^AS-2 Body control ECU firmware\s*, Asset$/ }).locator('xpath=ancestor::div[@data-filetree-row]')
       : surface === 'page' ? page.getByRole('main').locator('[data-file-drop-zone]').first()
       : panel.locator('xpath=ancestor::div[@data-file-drop-zone][1]')
     const dataTransfer = await page.evaluateHandle(() => {

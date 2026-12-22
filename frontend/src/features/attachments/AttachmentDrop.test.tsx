@@ -24,7 +24,7 @@ describe('attachment file drops', () => {
     const services = api()
     renderApp(page, services)
     if (surface === 'tree') await openTree()
-    const asset = await screen.findByRole('link', { name: 'AS-2 Body control ECU firmware' })
+    const asset = await screen.findByRole('link', { name: 'AS-2 Body control ECU firmware, Asset' })
     const target = surface === 'tree' ? asset.closest('[data-filetree-row]')!
       : surface === 'page' ? screen.getByRole('main').querySelector('[data-file-drop-zone]')!
       : screen.getByRole('region', { name: 'Attachments' }).closest('[data-file-drop-zone]')!
@@ -49,7 +49,7 @@ describe('attachment file drops', () => {
       return upload(projectId, owner, file, user, progress)
     })
     renderApp(page, services)
-    await screen.findByRole('link', { name: 'AS-1 Headlamp on/off command' })
+    await screen.findByRole('link', { name: 'AS-1 Headlamp on/off command, Asset' })
     drop(screen.getByRole('main').querySelector('[data-file-drop-zone]')!, [textFile('good.txt'), textFile('failed.txt'), new File(['x'], 'bad.exe', { type: 'application/octet-stream' })])
     expect(await uploads().findByRole('progressbar', { name: 'Uploading good.txt' })).toHaveAttribute('value', '40')
     expect(within(uploads().getByText('failed.txt').closest('li')!).getByRole('alert')).toHaveTextContent('could not be uploaded')
@@ -64,7 +64,7 @@ describe('attachment file drops', () => {
     const project = await services.projects.get('headlamp')
     services.projects.get = async () => ({ ...project, archived: access === 'archived', role: access === 'viewer' ? 'VIEWER' : project.role })
     renderApp(page, services)
-    const row = (await screen.findByRole('link', { name: 'AS-1 Headlamp on/off command' })).closest('[data-filetree-row]')!
+    const row = (await screen.findByRole('link', { name: 'AS-1 Headlamp on/off command, Asset' })).closest('[data-filetree-row]')!
     fireEvent.dragOver(row, { dataTransfer: { types: ['text/plain'], files: [] } })
     expect(row).not.toHaveAttribute('data-file-drop', 'active')
     drop(row, [textFile()])
