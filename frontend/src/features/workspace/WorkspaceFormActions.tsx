@@ -35,8 +35,11 @@ function SaveButton({ formId, dirty, saving, persisted, disabledReason, readOnly
   const label = readOnly ? t('ui:readOnly') : saving ? t('ui:saving') : saved ? t('ui:saved') : t('ui:save')
   const headerLabel = readOnly ? label : saving ? t('ui:savingChanges') : saved ? t('ui:changesSaved') : t('ui:saveChanges')
 
+  // The status is at the end of the form, so the header says itself why there is nothing to save.
+  const title = disabledReason ?? (inHeader && !dirty && !saving ? t('ui:noUnsavedChanges') : undefined)
+
   return (
-    <span className="inline-flex" title={disabledReason}>
+    <span className="inline-flex" title={title}>
       <Button
         type="submit"
         form={formId}
@@ -101,7 +104,7 @@ export function WorkspaceFormActions({ formId, access, dirty, saving, onSave, pe
   const nextReason = next && !saving && (busyReason ?? (dirty ? t('ui:saveToContinue') : canEdit ? next.disabledReason : undefined))
   // While saving, the status is the reason.
   const message = saving ? undefined : nextReason || hint
-  const nextReasonId = saving ? statusId : message === disabledReason ? disabledReasonId : reasonId
+  const nextReasonId = saving ? save.descriptionId : message === disabledReason ? disabledReasonId : reasonId
 
   return (
     <>

@@ -166,6 +166,19 @@ describe('save status of a form', () => {
     expect(await shown('No unsaved changes')).toBeVisible()
   })
 
+  it('explains in the header why an empty rating cannot be saved', async () => {
+    const api = createMockItemApi()
+    api.attackPaths.rating = async () => null
+    const app = renderApp(rating, api)
+    const header = await screen.findByRole('button', { name: 'Save changes' })
+    expect(header).toBeDisabled()
+    expect(header.parentElement).toHaveAttribute('title', 'No unsaved changes')
+
+    await editRationale(app)
+    expect(header).toBeEnabled()
+    expect(header.parentElement).not.toHaveAttribute('title')
+  })
+
   it('gives the reason instead of a save status in a read-only project', async () => {
     const projects = createMockProjectApi()
     await projects.archive('headlamp')
