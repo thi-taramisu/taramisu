@@ -1,6 +1,6 @@
 import { ApiError } from '../../api/errors'
 import type { AttackFeasibility } from '../../api/models/attackPath'
-import type { RiskValue, ThreatScenario, ThreatScenarioRelations, ThreatScenarioRisks, TreatmentOption } from '../../api/models/threatScenario'
+import type { RiskValue, ThreatScenario, ThreatScenarioRelations, ThreatScenarioRisks, TreatmentDecision, TreatmentDecisionBody, TreatmentOption } from '../../api/models/threatScenario'
 import { FEASIBILITY_ORDER, RISK_MATRIX } from '../../api/riskMatrix'
 import type { ThreatScenarioService } from '../../api/services/threatScenarios'
 import {
@@ -123,6 +123,12 @@ export function decideRisks(entry: StoredItem, threatId: string, option: Treatme
   }
 }
 
+function validateDecision({ treatment_option, is_cybersecurity_claim }: TreatmentDecisionBody) {
+  if ((treatment_option === 'SHARING' || treatment_option === 'RETAINING') && !is_cybersecurity_claim) {
+    throw new ApiError(422, 'Sharing and retaining require a cybersecurity claim.')
+  }
+}
+
 /** MOCK: threat scenario service on the stored data of the in-memory item API. */
 export function createMockThreatScenarioService(db: Map<string, StoredItem>): ThreatScenarioService {
   function findThreatScenario(projectId: string, threatScenarioId: string) {
@@ -131,6 +137,14 @@ export function createMockThreatScenarioService(db: Map<string, StoredItem>): Th
       if (scenario && entry.item.tara_project_id === projectId) return { entry, scenario }
     }
     throw new ApiError(404, 'Threat scenario not found.')
+  }
+
+  function findDecision(projectId: string, { id, threat_scenario_id, version }: TreatmentDecision) {
+    const { entry } = findThreatScenario(projectId, threat_scenario_id)
+    const decision = entry.treatmentDecisions.find((stored) => stored.id === id)
+    if (!decision) throw new ApiError(404, 'Treatment decision not found.')
+    if (decision.version !== version) throw new ApiError(412, 'The treatment decision was changed.')
+    return { entry, decision }
   }
 
   return {
@@ -231,6 +245,32 @@ export function createMockThreatScenarioService(db: Map<string, StoredItem>): Th
           ...targets.map(({ assetId, property }) => ({ threat_scenario_id: scenario.id, asset_id: assetId, property })),
         ]
         return relationsOf(entry, scenario.id)
+      }),
+    treatmentDecisions: (projectId, threatScenarioId) =>
+      run(() => {
+        const { entry, scenario } = findThreatScenario(projectId, threatScenarioId)
+        // Updates the references to risk values, as the backend does when a rating changes.
+        threatRisks(entry, scenario.id)
+        return entry.treatmentDecisions.filter((decision) => decision.threat_scenario_id === scenario.id)
+      }),
+    createTreatmentDecision: (projectId, threatScenarioId, body) =>
+      run(() => {
+        const { entry, scenario } = findThreatScenario(projectId, threatScenarioId)
+        validateDecision(body)
+        const decision: TreatmentDecision = { ...body, id: crypto.randomUUID(), threat_scenario_id: scenario.id, version: 1 }
+        entry.treatmentDecisions.push(decision)
+        return decision
+      }),
+    updateTreatmentDecision: (projectId, seen, body) =>
+      run(() => {
+        const { decision } = findDecision(projectId, seen)
+        validateDecision(body)
+        return Object.assign(decision, body, { version: decision.version + 1 })
+      }),
+    deleteTreatmentDecision: (projectId, seen) =>
+      run(() => {
+        const { entry, decision } = findDecision(projectId, seen)
+        entry.treatmentDecisions = entry.treatmentDecisions.filter((stored) => stored !== decision)
       }),
   }
 }

@@ -91,10 +91,10 @@ any progress are "Not started". In a project without items the first step offers
 The card below lists the work of the selected step by task, e.g. "Derive damage scenarios" and "Rate the impact of damage scenarios", each
 entry with a link to the tab where it is done. The number of open entries is the one next to the step. Items are done once the fields
 needed for a complete item definition are filled in. An asset without a cybersecurity property is open work of the assets, as no damage
-scenario can be linked to it. The treatment entries lead to the risks until decisions can be made (#356); without any risk value the
-treatment is "Not needed". "Review links" lists what is not counted as open: unassigned elements, cybersecurity properties that lead to no
-damage scenario, and threat scenarios whose targets do not lead to a linked damage scenario. There is no overall percentage, as it is not
-agreed when a TARA is complete (#458).
+scenario can be linked to it. The treatment entries lead to the Treatment tab of the threat scenario; without any risk value the treatment
+is "Not needed". "Review links" lists what is not counted as open: unassigned elements, cybersecurity properties that lead to no damage
+scenario, and threat scenarios whose targets do not lead to a linked damage scenario. There is no overall percentage, as it is not agreed
+when a TARA is complete (#458).
 
 Risk Overview replaces the Risks tab of the items. It places every threat scenario in the risk matrix by its highest risk value, next to
 the number of threat scenarios per risk value; selecting a field or a value filters the list below. "Treatment open" narrows both to the
@@ -115,8 +115,8 @@ waits for all items, so its counts do not change meanwhile.
 Both subpages load the same analysis of each item (`content.analysis`, `frontend/src/api/itemAnalysis.ts`), two items at a time
 (`frontend/src/api/queries/analysisQueue.ts`). Items that have not started yet are not loaded once the page is left. In projects from the
 backend it reads the lists and links once per item, and the impact ratings, feasibility ratings, risks and treatment decisions with one
-request per element, so large projects take many requests until an endpoint returns them together. Decisions are only read; the Treatment
-tab of the threat scenario, where they are made, is still a placeholder (#356).
+request per element, so large projects take many requests until an endpoint returns them together. Decisions are made on the Treatment tab
+of the threat scenario; saving one loads the analyses of the project again.
 
 Items (#250): projects from the backend show their items from `/api/v1/projects/{project_id}/item-definitions` in the tree. The Definition
 tab edits every field of the item: name, boundary, functions and operational environment (labelled as needed for a complete item
@@ -144,8 +144,17 @@ Threat scenarios (#254): projects from the backend create, show, edit and delete
 change made meanwhile is reported instead of overwritten. "+ New" offers every element type. A threat scenario linked to a damage scenario
 is listed below it, otherwise as "Unassigned". The Definition tab edits the targets, the Relations tab links damage scenarios and
 attack paths (`threat-damage-links`, `threat-attack-path-links`) and the Risks tab shows the risk values the backend calculates
-(`/api/v1/threat-scenarios/{threat_scenario_id}/risks`, #413). The Treatment tab follows with #356. The threat scenario page has
-"Delete threat scenario", which returns to the item.
+(`/api/v1/threat-scenarios/{threat_scenario_id}/risks`, #413). The Treatment tab (#356) is described below. The
+threat scenario page has "Delete threat scenario", which returns to the item.
+
+The Treatment tab lists every risk of the threat scenario from the highest down, with the impact category and damage scenario it comes
+from and how it is treated. A decision is made for one risk or for several open ones at once; the backend stores one per risk value
+(`/api/v1/threat-scenarios/{threat_scenario_id}/risk-treatment-decisions`), so if saving fails halfway, the risks saved before stay
+decided. Trying again first reloads the decisions and does not create those again that were stored although their response got lost;
+if the draft or the stored decision changed meanwhile, the dialog shows the stored one for editing instead of overwriting it, so a change
+by another reviewer is kept. A risk can have several options. For sharing and retaining the
+rationale is required and recorded as the cybersecurity claim. Decisions without a risk value, made for the whole threat scenario or left
+when their risk value disappeared, are listed separately and can be assigned to a risk.
 
 The "+ New" menu briefly explains each element type. The create dialogs give more detail (#571).
 
@@ -164,7 +173,7 @@ deletes it after a confirmation (#498); if its own page is open, the workspace g
 
 The threat scenario page (#194) has the Definition tab (name, cause, elicitation, technical notes, targets) and the Relations tab (damage
 scenarios, attack paths). Its Risks tab shows the backend risk values based on the impact of the linked damage scenarios
-and the most feasible linked attack path. Treatment is still a placeholder.
+and the most feasible linked attack path.
 
 The attack path page (#195) has the Definition tab (name, analysis approach, partial flag, steps), the Rating tab (attack potential with
 the five factors, total and feasibility) and the Relations tab (threat scenarios). All of them use the backend (#253, #254).
@@ -174,7 +183,7 @@ description), the Risks tab (one row per damage scenario × threat scenario of t
 scenario's Risks tab) and the Relations tab (damage scenarios with their properties; threat scenarios that target the asset or reach it
 only via damage, both read-only). The fields follow the data model: the wireframe's
 "Group" is not in the data model, so it is left out. A property that leads to a damage scenario can only be removed after its links are
-removed. The Risks tab has no treatment column yet, as treatment decisions are still a placeholder.
+removed. The Risks tab has no treatment column yet.
 
 Assets are created in the "New Asset" dialog ("+ New → Asset", or "Add Asset" on the item's Assets tab with the item fixed): only the name
 is required; item and C / I / A properties are optional (the wireframe's "Component / Interface" is not in the data model either), and a

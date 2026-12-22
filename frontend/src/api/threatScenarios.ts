@@ -11,6 +11,7 @@ import { readAllPages } from './pagination'
 import type { components } from './schema'
 import type { ThreatScenarioService } from './services/threatScenarios'
 import type { ThreatLinks } from './threatLinks'
+import { createTreatmentDecisionApi } from './treatmentDecisions'
 import { unwrap } from './unwrap'
 import { requireVersion } from './versions'
 
@@ -255,6 +256,8 @@ export function createThreatScenarioApi(
     }))
   }
 
+  const decisions = createTreatmentDecisionApi(client)
+
   const service: ThreatScenarioService = {
     create: async (projectId, { item_definition_id: itemId, title, damage_scenario_ids }) => {
       if (new Set(damage_scenario_ids).size !== damage_scenario_ids.length) throw new ApiError(422, 'A damage scenario is given twice.')
@@ -311,6 +314,23 @@ export function createThreatScenarioApi(
     },
     risks: riskOf,
     setTargets,
+    // Looking up the owner makes sure that the threat scenario is one of the project, as these routes do not name it.
+    treatmentDecisions: async (projectId, id) => {
+      await owners.itemOf(projectId, id)
+      return decisions.list(id)
+    },
+    createTreatmentDecision: async (projectId, id, body) => {
+      await owners.itemOf(projectId, id)
+      return decisions.create(id, body)
+    },
+    updateTreatmentDecision: async (projectId, decision, body) => {
+      await owners.itemOf(projectId, decision.threat_scenario_id)
+      return decisions.update(decision, body)
+    },
+    deleteTreatmentDecision: async (projectId, decision) => {
+      await owners.itemOf(projectId, decision.threat_scenario_id)
+      await decisions.delete(decision)
+    },
   }
 
   return {
