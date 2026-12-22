@@ -21,10 +21,19 @@ it('sends the displayed German suggestion and switches labels and numbers withou
   let body: unknown
   server.use(http.post(assistantUrl, async ({ request }) => {
     body = await request.json()
-    return HttpResponse.json({
-      answer: 'Du hast zwei Projekte.',
-      tools_used: ['list_projects'],
-      usage: { input_tokens: 1240, output_tokens: 180 },
+    const events: [string, object][] = [
+      ['step_started', { step: 1, label: 'project list' }],
+      ['step_finished', { step: 1, failed: false }],
+      ['step_started', { step: 2, label: 'item definitions', record: 'Demo ECU' }],
+      ['step_finished', { step: 2, failed: true }],
+      ['answer', {
+        answer: 'Du hast zwei Projekte.',
+        tools_used: ['list_projects'],
+        usage: { input_tokens: 1240, output_tokens: 180 },
+      }],
+    ]
+    return new HttpResponse(events.map(([name, data]) => `event: ${name}\ndata: ${JSON.stringify(data)}\n\n`).join(''), {
+      headers: { 'Content-Type': 'text/event-stream' },
     })
   }))
   await i18n.changeLanguage('de')
@@ -35,10 +44,15 @@ it('sends the displayed German suggestion and switches labels and numbers withou
   expect(await panel.findByText('Du hast zwei Projekte.')).toBeInTheDocument()
   expect(body).toEqual({ messages: [{ role: 'user', content: 'Welche Projekte habe ich?' }] })
   expect(panel.getByText('Gelesen: Projektliste · 1.240 Eingabe-Token / 180 Ausgabe-Token')).toBeInTheDocument()
+  await user.click(panel.getByText('2 Schritte, 1 fehlgeschlagen'))
+  expect(panel.getByText('Gelesen: Projektliste')).toBeVisible()
+  expect(panel.getByText('Lesen fehlgeschlagen: Item-Definitionen von Demo ECU')).toBeVisible()
   await user.type(panel.getByRole('textbox', { name: 'Nachricht an den Assistenten' }), 'Und welche Rolle?')
 
   await act(() => i18n.changeLanguage('en'))
   expect(panel.getByText('Read: project list · 1,240 tokens in / 180 out')).toBeInTheDocument()
+  expect(panel.getByText('2 steps, 1 failed')).toBeInTheDocument()
+  expect(panel.getByText('Could not read the item definitions of Demo ECU')).toBeVisible()
   expect(panel.getByText('Welche Projekte habe ich?')).toBeInTheDocument()
   expect(panel.getByText('Du hast zwei Projekte.')).toBeInTheDocument()
   expect(panel.getByRole('textbox', { name: 'Message to the assistant' })).toHaveValue('Und welche Rolle?')

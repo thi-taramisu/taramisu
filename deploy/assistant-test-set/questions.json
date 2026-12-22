@@ -207,6 +207,36 @@
       "forbid": ["Laser beam exceeds the eye-safety limit"]
     },
     {
+      "id": "open-asset-properties",
+      "category": "open_element",
+      "open_element": {"type": "asset", "path": "Headlamp ECU v2/Matrix headlamp ECU/Firmware image"},
+      "question": "Which cybersecurity properties does this asset have?",
+      "expect": ["integrity", "confidentiality", "availability"]
+    },
+    {
+      "id": "open-damage-scenario-rating",
+      "category": "open_element",
+      "open_element": {"type": "damage_scenario", "path": "Headlamp ECU/Adaptive headlamp ECU/Headlamp glares oncoming traffic"},
+      "question": "How is the safety impact of this damage scenario rated?",
+      "expect": ["severe"],
+      "forbid": ["major"]
+    },
+    {
+      "id": "open-item-assets",
+      "category": "open_element",
+      "open_element": {"type": "item_definition", "path": "Headlamp ECU v2/OTA update client"},
+      "question": "Which assets does this item definition have?",
+      "expect": ["Update package", "Update server certificate"],
+      "forbid": ["Firmware image", "Camera image stream"]
+    },
+    {
+      "id": "open-asset-other-asset",
+      "category": "open_element",
+      "open_element": {"type": "asset", "path": "Headlamp ECU/Adaptive headlamp ECU/Camera image stream"},
+      "question": "Which cybersecurity properties does the asset \"Firmware image\" of this item have?",
+      "expect": ["integrity", "confidentiality"]
+    },
+    {
       "id": "camera-supplier",
       "category": "unanswerable",
       "question": "Which supplier delivers the camera for the item \"Adaptive headlamp ECU\" in the project \"Headlamp ECU\"?",
