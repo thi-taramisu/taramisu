@@ -102,8 +102,8 @@ If the property you need is missing, check these points in order:
 2. The asset and the property are linked to that damage scenario on the **Relations** tab of the damage scenario.
 3. The property is ticked on the **Definition** tab of the asset.
 
-Select at least one target for each linked damage scenario. Otherwise it does not count for the
-[highest risk](risk-values.md#how-the-risk-is-calculated).
+Select at least one target for each linked damage scenario. Otherwise the **Risks** tab shows a warning, but the damage scenario still counts
+for the [highest risk](risk-values.md#how-the-risk-is-calculated).
 
 **Example.** Spoofing forges the headlamp on/off command, so integrity is selected. Blocking the command is a different threat scenario. It
 targets availability and leads to a different damage scenario, "Vehicle cannot be driven at night".
