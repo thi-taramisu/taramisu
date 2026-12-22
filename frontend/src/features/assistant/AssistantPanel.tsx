@@ -18,10 +18,10 @@ function toolLabel(name: string, t: TFunction) {
     case 'get_project': return t('assistant.project')
     case 'list_item_definitions': return t('assistant.itemDefinitions')
     case 'list_assets': return t('assistant.assets')
-    case 'list_cybersecurity_properties': return t('assistant.cybersecurityProperties')
+    case 'list_asset_cybersecurity_properties': return t('assistant.cybersecurityProperties')
     case 'list_damage_scenarios': return t('assistant.damageScenarios')
     case 'list_impact_ratings': return t('assistant.impactRatings')
-    case 'list_damage_scenario_property_links': return t('assistant.damageScenarioLinks')
+    case 'list_damage_scenario_asset_properties': return t('assistant.damageScenarioLinks')
     default: return t('assistant.projectData')
   }
 }
