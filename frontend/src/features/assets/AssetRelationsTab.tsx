@@ -80,6 +80,7 @@ function Relations({ projectId, asset }: { projectId: string; asset: Asset }) {
               requireOne
               showUnavailable
               pending={damageLink.isPending}
+              disabled={!canEdit}
               onChange={(next) => damageLink.mutate({ damageScenarioId: ds.id, properties: next }, feedback('propertiesUpdated', ds))}
             />
           ),

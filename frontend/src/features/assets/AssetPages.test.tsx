@@ -499,6 +499,7 @@ describe('asset relations', () => {
     const damage = await findSection('Damage scenarios')
     expect(await screen.findByText('You need edit access to create or link damage scenarios.')).toBeVisible()
     expect(damage.queryByRole('button', { name: 'Add damage scenario' })).not.toBeInTheDocument()
+    expect(damage.getByRole('button', { name: 'DS-1 Integrity', pressed: true })).toBeDisabled()
   })
 
   it('only repeats the link when a created damage scenario could not be linked', async () => {
