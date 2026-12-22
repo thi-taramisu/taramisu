@@ -7,8 +7,8 @@ export function openBranches() {
   while ((toggle = document.querySelector('[data-filetree-row] button[aria-expanded="false"]'))) fireEvent.click(toggle)
 }
 
-/** Waits for the project tree and opens all its branches, which start collapsed. */
+/** Waits for the elements below the project row and opens all their branches, which start collapsed. */
 export async function openTree() {
-  await waitFor(() => expect(document.querySelector('[data-filetree-row]')).toBeInTheDocument())
+  await waitFor(() => expect(document.querySelector('[data-filetree-row] ~ ul [data-filetree-row]')).toBeInTheDocument())
   openBranches()
 }

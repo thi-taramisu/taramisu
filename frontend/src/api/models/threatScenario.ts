@@ -85,3 +85,7 @@ export interface ThreatScenarioRisks {
   /** One per rated impact rating of a linked damage scenario once the feasibility is known [RQ-15-15]. */
   riskValues: RiskValue[]
 }
+
+/** Risk treatment decision of a threat scenario [RQ-15-17], for one of its risk values or without one. */
+export type TreatmentDecision = components['schemas']['RiskTreatmentDecision']
+export type TreatmentOption = TreatmentDecision['treatment_option']

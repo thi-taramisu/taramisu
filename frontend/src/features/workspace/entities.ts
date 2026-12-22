@@ -15,7 +15,7 @@ function tabs(...labels: string[]): EntityTab[] {
 }
 
 export const ENTITY_TYPES: Record<EntityType, { label: string; tabs: EntityTab[] }> = {
-  items: { label: 'Item', tabs: tabs('Definition', 'Assets', 'Risks', 'Review') },
+  items: { label: 'Item', tabs: tabs('Definition', 'Assets', 'Review') },
   assets: { label: 'Asset', tabs: tabs('Definition', 'Risks', 'Relations') },
   'damage-scenarios': { label: 'Damage scenario', tabs: tabs('Definition', 'Impact', 'Relations') },
   'threat-scenarios': { label: 'Threat scenario', tabs: tabs('Definition', 'Risks', 'Treatment', 'Relations') },
@@ -46,8 +46,19 @@ export function formatEntityId(code: string | undefined) {
   return `${match[1]}-${match[2].replace(/^0+(?=\d)/, '')}`
 }
 
+/** Display IDs of several elements for a running text, e.g. "DS-1, DS-2". */
+export const entityCodes = (entities: { code: string }[]) => entities.map(({ code }) => formatEntityId(code)).join(', ')
+
 export function entityPath(projectId: string, type: EntityType, id: string) {
   return `/projects/${projectId}/${type}/${id}`
+}
+
+/** Query of a link to the project page: the choice between hierarchy paths and the owning item only apply to elements. */
+export function projectSearch(search: string): string {
+  const params = new URLSearchParams(search)
+  params.delete('hierarchy')
+  params.delete('itemId')
+  return params.size ? `?${params}` : ''
 }
 
 /** Everything the tree shows below a node: its children and, for items, the "Unassigned" section. */

@@ -40,6 +40,7 @@ src/
   features/relations/          # shared Relations tab parts: section with linked elements, "+ Add …" dialog, read-only section
   features/search/             # global Spotlight overlay, project/type filters and keyboard navigation
   features/project-settings/   # project settings sections
+  features/risk-overview/      # Risk Overview of the project page: risk matrix as a filter and the threat scenarios per item
   test/setup.ts                # jest-dom matchers, browser API mocks for jsdom
   test/renderApp.tsx           # renders the app with a fresh query cache and test services
   test/mocks/                 # fixtures and in-memory services for tests
@@ -49,7 +50,8 @@ Start at `/projects` and open or create a project. The project list, items, asse
 use the backend. To test with existing records locally, import a project JSON through the project list.
 The route concept is in [`docs/internal/frontend-routes.md`](../docs/internal/frontend-routes.md).
 
-The workspace `Filetree` takes a project ID and `TreeNode` entries. It uses shadcn/ui disclosure controls, keeps each occurrence of a shared
+The workspace `Filetree` takes the project's ID and name and `TreeNode` entries. The project is the top row, above the items, and links to
+the project page (`features/projects/ProjectPage.tsx`). The tree uses shadcn/ui disclosure controls, keeps each occurrence of a shared
 entity independently expandable, highlights the active entity on its subpages, and preserves URL query parameters (including graph view).
 Graph navigation selects and reveals the corresponding tree row. For shared elements, it prefers the branch closest to the current one.
 Entries show the element name only; the code (e.g. `A-01`) stays in the accessible names of tree links and toggles, so screen readers

@@ -192,11 +192,10 @@ describe('threat scenario risks', () => {
 
     const block = await findDamageScenario(DS01)
     expect(block.getByRole('link', { name: 'Check the targets' })).toHaveAttribute('href', `${project}/threat-scenarios/ts-01`)
-    expect(block.getByText(/so its risk values do not count for the threat scenario/)).toBeInTheDocument()
-    // Its values stay visible, but neither raise nor mark the highest risk of the threat scenario.
-    expect(block.getByRole('button', { name: 'Risk 4, calculation of DS-1 Safety' })).toBeInTheDocument()
-    expect(block.queryByText('Highest')).not.toBeInTheDocument()
-    expect(valueOf('Highest risk')).toHaveTextContent('Not determined yet')
+    expect(block.getByText(/Its risk values still count for the threat scenario/)).toBeInTheDocument()
+    // Only a warning: the backend counts every linked damage scenario.
+    expect(block.getByText('Highest')).toBeInTheDocument()
+    expect(valueOf('Highest risk')).toHaveTextContent(/^Risk 4/)
   })
 
   it('has no highest risk while no impact is rated', async () => {

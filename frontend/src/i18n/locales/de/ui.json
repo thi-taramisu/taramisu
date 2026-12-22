@@ -192,13 +192,11 @@
   "refreshItemError": "Das Item konnte nicht neu geladen werden.",
   "loadRisksError": "Die Risiken konnten nicht geladen werden.",
   "loadingRisks": "Risiken werden geladen…",
-  "noRisks": "Noch keine Risiken vorhanden. Risiken erscheinen, sobald Bedrohungsszenarien mit den Assets des Items verknüpft und bewertet sind.",
-  "risksDescription": "Eine Zeile je Asset × Schadensszenario × Bedrohungsszenario. Der Risikowert ist der höchste Wert über alle Auswirkungskategorien dieses Schadensszenarios.",
+  "noRisks": "Noch keine Risiken.",
   "property": "Eigenschaft",
   "feasibility": "Angriffsdurchführbarkeit",
   "risk": "Risiko",
   "maxRisk": "Höchstes Risiko",
-  "noLinkedDamage": "kein Schadensszenario verknüpft",
   "notRated": "Nicht bewertet",
   "open": "Offen",
   "noProperties": "Keine Eigenschaften",
@@ -253,10 +251,7 @@
   "omitRequiresRationale": "Für das Auslassen der Kategorie „{{category}}“ ist eine Begründung erforderlich.",
   "clearCategory": "{{category}} zurücksetzen",
   "categoryRationale": "Begründung: {{category}}",
-  "rowCount_one": "{{count, number}} Zeile",
-  "rowCount_other": "{{count, number}} Zeilen",
   "propertiesList": "Eigenschaften {{properties}}",
-  "via": "über {{path}}",
   "imageTypeError": "Es werden nur PNG- und JPEG-Bilder unterstützt.",
   "imageSizeError": "Bilder dürfen höchstens {{size, number}} MB groß sein.",
   "signInError": "Die Anmeldung ist fehlgeschlagen. Bitte melde dich erneut an.",
@@ -317,22 +312,9 @@
   "membersChangeSaved": "Mitgliedschaftsänderung gespeichert.",
   "membersLoadError": "Projektmitglieder konnten nicht geladen werden.",
   "notImplemented": "{{title}}: noch nicht implementiert",
-  "selectTreeElement": "Wähle ein Element in der Baumansicht aus",
   "graphView": "Graphansicht",
   "targetedRelation": "direkt betroffen",
   "viaDamageRelation": "über Schadensszenario",
-  "feasibilityValues": {
-    "Very low": "Sehr niedrig",
-    "Low": "Niedrig",
-    "Medium": "Mittel",
-    "High": "Hoch"
-  },
-  "treatmentValues": {
-    "Reduce": "Reduzieren",
-    "Avoid": "Vermeiden",
-    "Share": "Teilen",
-    "Retain": "Beibehalten"
-  },
   "createNamedRelatedElement": "„{{name}}“ als neues Element ({{element}}) erstellen…",
   "createdNextStepError": "{{code}} wurde erstellt, aber der nächste Schritt ist fehlgeschlagen. Bitte versuche es erneut.",
   "removeLinkWithTargets": "Die Verknüpfung und alle davon abhängigen Ziele der Bedrohungsszenarien werden entfernt.",
@@ -469,7 +451,7 @@
   "in": "in",
   "notDeterminedYet": "Noch nicht bestimmt",
   "max": "max.",
-  "noneOfTheTargetsOfThisThreatScenarioLeadsToThisDamageScenarioSoItsRiskValuesDoNotCountForTheThreatScenario": "Keines der Ziele dieses Bedrohungsszenarios führt zu diesem Schadensszenario. Daher fließen dessen Risikowerte nicht in das Bedrohungsszenario ein.",
+  "noTargetLeadsToThisDamageScenario": "Keines der Ziele dieses Bedrohungsszenarios führt zu diesem Schadensszenario. Dessen Risikowerte zählen trotzdem für das Bedrohungsszenario.",
   "checkTheTargets": "Ziele prüfen",
   "riskValuesPerImpactCategory": "Risikowerte je Auswirkungskategorie",
   "impact": "Auswirkung",
@@ -634,6 +616,133 @@
     "deleteRatingDescription": "Die gespeicherte Machbarkeitsbewertung wird entfernt. Der Angriffspfad bleibt erhalten.",
     "deleteRatingError": "Die Bewertung konnte nicht gelöscht werden. Bitte versuche es erneut.",
     "unsupportedSteps": "Diese Schritte liegen in einem Format vor, das diese Ansicht nicht bearbeiten kann. Beim Speichern bleiben sie unverändert."
+  },
+  "riskSummary": {
+    "matrix": "Bedrohungsszenarien nach Auswirkung und Angriffsmachbarkeit",
+    "field_one": "{{impact}}, {{feasibility}}: {{count, number}} Bedrohungsszenario mit Risiko {{risk}}",
+    "field_other": "{{impact}}, {{feasibility}}: {{count, number}} Bedrohungsszenarien mit Risiko {{risk}}",
+    "level_one": "Risiko {{risk}}: {{count, number}} Bedrohungsszenario",
+    "level_other": "Risiko {{risk}}: {{count, number}} Bedrohungsszenarien",
+    "notRated_one": "{{count, number}} nicht bewertet",
+    "notRated_other": "{{count, number}} nicht bewertet",
+    "showAll": "Alle anzeigen",
+    "details": "Details",
+    "treatmentOpen": "Behandlung offen",
+    "canChange": "Risiko kann sich noch ändern",
+    "unratedImpact": "ist noch nicht bewertet für: {{categories}}.",
+    "untargetedDamage": "wird von keinem Ziel des Bedrohungsszenarios erreicht. Ziele und Verknüpfung prüfen.",
+    "partlyOpen": "Teilweise offen"
+  },
+  "treatmentOptions": {
+    "AVOIDING": "Vermeiden",
+    "REDUCING": "Reduzieren",
+    "SHARING": "Teilen",
+    "RETAINING": "Beibehalten"
+  },
+  "coverage": {
+    "someItemsError": "Einige Items konnten nicht geladen werden, daher ist die Abdeckung unvollständig.",
+    "unknown": "Unbekannt",
+    "itemsLoaded_one": "{{loaded, number}} von {{count, number}} Item geladen",
+    "itemsLoaded_other": "{{loaded, number}} von {{count, number}} Items geladen",
+    "notStarted": "Noch nicht begonnen",
+    "noGaps": "Dieser Schritt hat keine offenen Aufgaben.",
+    "hints_one": "{{step}}: {{count, number}} Hinweis",
+    "hints_other": "{{step}}: {{count, number}} Hinweise",
+    "hintTitle_one": "{{count, number}} Hinweis",
+    "hintTitle_other": "{{count, number}} Hinweise",
+    "unusedProperties": "Ohne Schadensszenario: {{properties}}",
+    "untargeted": "Ziele führen nicht zu {{damageScenarios}}",
+    "next": "Nächster Schritt",
+    "highestRisk": "Höchstes Risiko",
+    "done": "Erledigt",
+    "open_one": "{{count, number}} offen",
+    "open_other": "{{count, number}} offen",
+    "stepNumber": "Schritt {{number}} von {{total}}",
+    "allDone": "Alle Schritte sind abgeschlossen.",
+    "missing": "Fehlt:",
+    "showAll": "Alle {{count, number}} anzeigen",
+    "buildsOn": "Noch keine offenen Aufgaben. Voraussetzung: {{step}}.",
+    "continue": "Weiter mit {{step}}",
+    "notNeeded": "Entfällt",
+    "noRisks": "Es gibt kein Risiko zu behandeln.",
+    "treatmentUnavailable": "Behandlungsoptionen lassen sich in der Anwendung noch nicht wählen. Die Einträge führen zu den betroffenen Risiken.",
+    "tasks": {
+      "define": {
+        "title": "Item-Definitionen vervollständigen",
+        "guide": "Beschreiben, was zum Item gehört, was es leistet und in welcher Umgebung es betrieben wird."
+      },
+      "addAsset": {
+        "title": "Assets identifizieren",
+        "guide": "Welche Daten, Funktionen oder Komponenten des Items sind zu schützen, und welche Cybersecurity-Eigenschaften zählen dabei?"
+      },
+      "declareProperties": {
+        "title": "Cybersecurity-Eigenschaften festlegen",
+        "guide": "Müssen Vertraulichkeit, Integrität oder Verfügbarkeit des Assets geschützt werden?"
+      },
+      "addDamage": {
+        "title": "Schadensszenarien ableiten",
+        "guide": "Welche nachteilige Folge entsteht, wenn eine Cybersecurity-Eigenschaft des Assets kompromittiert wird?"
+      },
+      "rateImpact": {
+        "title": "Auswirkungen der Schadensszenarien bewerten",
+        "guide": "Wie schwer sind die Folgen für Verkehrsteilnehmende in Sicherheit, Finanzen, Betrieb und Privatsphäre?"
+      },
+      "addThreat": {
+        "title": "Bedrohungsszenarien ableiten",
+        "guide": "Welche Bedrohung kompromittiert das Asset so, dass dieses Schadensszenario eintritt?"
+      },
+      "addPath": {
+        "title": "Angriffspfade ableiten",
+        "guide": "Welche Abfolge von Angriffsschritten setzt das Bedrohungsszenario um?"
+      },
+      "rateFeasibility": {
+        "title": "Durchführbarkeit der Angriffspfade bewerten",
+        "guide": "Wie viel Aufwand erfordert der Angriff, etwa an Zeit, Fachwissen und Ausrüstung?"
+      },
+      "decide": {
+        "title": "Behandlungsoptionen wählen",
+        "guide": "Soll das Risiko vermieden, reduziert, geteilt oder beibehalten werden?"
+      },
+      "check": {
+        "title": "Verknüpfungen prüfen",
+        "guide": "Eine Verknüpfung zwischen Elementen fehlt oder passt nicht. Das hält den Schritt nicht offen."
+      }
+    },
+    "steps": {
+      "items": {
+        "task": "Systemgrenze, Funktionen und Betriebsumgebung festlegen",
+        "description": "Abgeschlossen, wenn Systemgrenze, Funktionen und Betriebsumgebung jedes Items dokumentiert sind.",
+        "explanation": "Die Item-Definition grenzt das betrachtete System ab und ist die Grundlage der TARA."
+      },
+      "assets": {
+        "task": "Assets und ihre Cybersecurity-Eigenschaften identifizieren",
+        "description": "Abgeschlossen, wenn für jedes Item mindestens ein Asset identifiziert ist und jedes Asset mindestens eine Cybersecurity-Eigenschaft hat.",
+        "explanation": "Assets sind die schützenswerten Objekte: Wird ihre Vertraulichkeit, Integrität oder Verfügbarkeit kompromittiert, kann Schaden entstehen."
+      },
+      "damages": {
+        "task": "Schadensszenarien ermitteln und Auswirkungen bewerten",
+        "description": "Abgeschlossen, wenn jedes Asset mit einem Schadensszenario verknüpft ist und die Auswirkungen jedes Schadensszenarios in allen Kategorien bewertet sind.",
+        "hint": "Eine Cybersecurity-Eigenschaft führt zu keinem Schadensszenario, oder ein Schadensszenario ist keinem Asset zugeordnet.",
+        "explanation": "Ein Schadensszenario beschreibt die nachteilige Folge einer kompromittierten Cybersecurity-Eigenschaft. Die Bewertung der Auswirkungen gibt an, wie schwer sie Verkehrsteilnehmende trifft."
+      },
+      "threats": {
+        "task": "Bedrohungsszenarien zu jedem Schadensszenario ermitteln",
+        "description": "Abgeschlossen, wenn jedes Schadensszenario mit mindestens einem Bedrohungsszenario verknüpft ist.",
+        "hint": "Ein Bedrohungsszenario ist keinem Schadensszenario zugeordnet, oder seine Ziele führen nicht zum verknüpften Schadensszenario.",
+        "explanation": "Ein Bedrohungsszenario beschreibt die mögliche Ursache, die eine Cybersecurity-Eigenschaft kompromittiert und zu einem Schadensszenario führt."
+      },
+      "paths": {
+        "task": "Angriffspfade analysieren und Durchführbarkeit bewerten",
+        "description": "Abgeschlossen, wenn jedes Bedrohungsszenario mit einem Angriffspfad verknüpft und die Durchführbarkeit jedes Angriffspfads bewertet ist.",
+        "hint": "Ein Angriffspfad ist keinem Bedrohungsszenario zugeordnet.",
+        "explanation": "Ein Angriffspfad beschreibt die gezielten Handlungen, die ein Bedrohungsszenario umsetzen. Die Durchführbarkeit gibt an, wie leicht sie sich ausführen lassen."
+      },
+      "treatment": {
+        "task": "Für jedes Risiko eine Behandlung festlegen",
+        "description": "Abgeschlossen, wenn für jeden Risikowert eine Behandlungsoption gewählt ist (vermeiden, reduzieren, teilen oder beibehalten).",
+        "explanation": "Auswirkungen und Durchführbarkeit bestimmen den Risikowert. Die Behandlung legt fest, wie damit umgegangen wird."
+      }
+    }
   },
   "attachments": {
     "view": "Anhangsansicht",

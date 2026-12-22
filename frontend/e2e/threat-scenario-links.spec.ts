@@ -60,7 +60,8 @@ test('links a damage scenario to a threat scenario of a project from the backend
   await damage.getByRole('button', { name: /^Remove link to DS-1/ }).click()
   await page.getByRole('alertdialog').getByRole('button', { name: 'Remove link' }).click()
   await expect(damage.getByRole('link', { name: 'Loss of braking' })).toHaveCount(0)
-  await expect(breadcrumbs.getByRole('listitem')).toHaveCount(3)
+  // The project, the item, "Unassigned" and the threat scenario.
+  await expect(breadcrumbs.getByRole('listitem')).toHaveCount(4)
   await expect(breadcrumbs.getByText('Unassigned')).toBeVisible()
   await page.reload()
   await expect(damage.getByText('No damage scenarios linked yet.')).toBeVisible()

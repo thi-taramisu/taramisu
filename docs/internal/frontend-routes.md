@@ -44,10 +44,10 @@ verify that the entity's owning item belongs to the requested project.
 | `/projects` | Project list | Project / Start | user |
 | `/projects/:projectId/settings` | Project settings, General | Project Settings (1) | user (planned: manage) |
 | `/projects/:projectId/settings/members` | Backend project settings, Members | Project Settings (2) | user (owners manage assignments, leaving returns to the project list if access ends) |
-| `/projects/:projectId` | Project workspace (header, element tree, empty content) | Add Items / Layout | user (planned: read) |
+| `/projects/:projectId` | Project workspace (header, element tree) with the project page: Coverage | Add Items / Layout | user (planned: read) |
+| `/projects/:projectId/risk-overview` | Project page: Risk Overview | Summary / Item Summary | user (planned: read) |
 | `/projects/:projectId/items/:itemId` | Item: Definition (form, supporting files, React Flow diagram) | Items / Item Definition | user (planned: read, edit needs write) |
 | `…/items/:itemId/assets` | Item: Assets relations list | Items / Item Assets | user (planned: read) |
-| `…/items/:itemId/risks` | Item: Risks | Summary / Item Summary | user (planned: read) |
 | `…/items/:itemId/review` | Item: Review | | user (planned: read) |
 | `/projects/:projectId/assets/:assetId` | Asset: Definition (incl. C / I / A) | Assets / Asset Definition | user (planned: read) |
 | `…/assets/:assetId/risks`, `…/relations` | Asset: Risks, Relations | Asset Relation, Asset Summary | user (planned: read) |
@@ -74,12 +74,55 @@ General settings offers a JSON download for server-backed projects.
 Projects (#248): the list, creating, renaming (Settings, General), archiving, restoring (#361) and deleting use `/api/v1/projects`.
 Favorites are persisted by the backend (#375). Project covers are generated from the project ID. Each project opens its own workspace.
 
-Items (#250): projects from the backend show their items from `/api/v1/projects/{project_id}/item-definitions` in the tree. The Risks tab
-stays a placeholder; it is not part of #254. The Definition tab edits every field
-of the item: name, boundary, functions and operational environment (labelled as needed for a complete item definition), scope type,
-lifecycle phase, and the optional unstructured item definition [WP-09-01], cybersecurity specifications [WP-10-01] and architectural
-design. The create dialog and the Definition tab show the scope types as cards with a short explanation and explain
-the selected lifecycle phase below its field (#570).
+Project page (#494): the project is the top element of the tree, above the items, and the first step of all breadcrumbs. Its page is shown
+when a project is opened and has the subpages Coverage (the project URL itself) and Risk Overview. There is no graph of the whole project,
+so `?view=graph` only takes effect once an element is selected.
+
+Coverage leads through the TARA in five numbered steps along an upright bar, with the names and colours of the project list
+(`features/projects/stages.ts`): items, assets, damage scenarios, threat scenarios and attack paths. The impact ratings belong to the
+damage scenarios and the feasibility ratings to the attack paths. The treatment stands apart below them in a neutral colour, as the
+project list does not count it. The project list counts neither the fields of an item nor the ratings, so a step can be open here although
+its part of the bar is full there.
+
+The usual order, each step for all items before the next one, is only a suggestion: the first step with open work is selected and marked
+as the suggested next one, but every step can be opened at any time. Going back from an element returns to its step. Later steps without
+any progress are "Not started". In a project without items the first step offers to define one; Risk Overview offers the same.
+
+The card below lists the work of the selected step by task, e.g. "Derive damage scenarios" and "Rate the impact of damage scenarios", each
+entry with a link to the tab where it is done. The number of open entries is the one next to the step. Items are done once the fields
+needed for a complete item definition are filled in. An asset without a cybersecurity property is open work of the assets, as no damage
+scenario can be linked to it. The treatment entries lead to the risks until decisions can be made (#356); without any risk value the
+treatment is "Not needed". "Review links" lists what is not counted as open: unassigned elements, cybersecurity properties that lead to no
+damage scenario, and threat scenarios whose targets do not lead to a linked damage scenario. There is no overall percentage, as it is not
+agreed when a TARA is complete (#458).
+
+Risk Overview replaces the Risks tab of the items. It places every threat scenario in the risk matrix by its highest risk value, next to
+the number of threat scenarios per risk value; selecting a field or a value filters the list below. "Treatment open" narrows both to the
+threat scenarios without a treatment decision. The list has one row per threat scenario, grouped by item and sorted by risk, which opens
+the assets, the damage scenario and the decisive attack path behind the value. A warning sign marks a value that open work can still
+change (partial or unrated attack path, unrated impact category, a damage scenario that no target leads to); its tooltip and the opened
+row say why. Threat scenarios without a risk value are folded at the end of their item as "not rated". The values are those of the threat
+scenario's Risks tab and the backend: every linked damage scenario counts (see [risk calculation](architecture/risk-calculation.md)). A
+treatment is open until every risk value has a decision. A decision without a risk value leaves it partly open, as it may have lost its
+risk value and cannot be told from one for the whole threat scenario.
+
+Coverage is filled in item by item, so the page can be used while a large project is still loading. Until all items are loaded, a step shows
+the open work found so far or "Loading…", but never "Done" or "Not started", and the next step is only suggested once no earlier step can
+change it. The highest risk follows at the end. The steps appear with the list of the items, and the items are analysed once the tree is
+loaded. If an item cannot be loaded, the others stay and the steps it could change are "Unknown" until a retry succeeds. Risk Overview still
+waits for all items, so its counts do not change meanwhile.
+
+Both subpages load the same analysis of each item (`content.analysis`, `frontend/src/api/itemAnalysis.ts`), two items at a time
+(`frontend/src/api/queries/analysisQueue.ts`). Items that have not started yet are not loaded once the page is left. In projects from the
+backend it reads the lists and links once per item, and the impact ratings, feasibility ratings, risks and treatment decisions with one
+request per element, so large projects take many requests until an endpoint returns them together. Decisions are only read; the Treatment
+tab of the threat scenario, where they are made, is still a placeholder (#356).
+
+Items (#250): projects from the backend show their items from `/api/v1/projects/{project_id}/item-definitions` in the tree. The Definition
+tab edits every field of the item: name, boundary, functions and operational environment (labelled as needed for a complete item
+definition), scope type, lifecycle phase, and the optional unstructured item definition [WP-09-01], cybersecurity specifications
+[WP-10-01] and architectural design. The create dialog and the Definition tab show the scope types as cards with a short explanation
+and explain the selected lifecycle phase below its field (#570).
 
 Element forms show **Save** beside the view controls and at the end of the form. Both submit the same edits and share the saving,
 saved and read-only states.
@@ -106,7 +149,7 @@ attack paths (`threat-damage-links`, `threat-attack-path-links`) and the Risks t
 
 The "+ New" menu briefly explains each element type. The create dialogs give more detail (#571).
 
-Item pages (#94) include the "+ New → Item" dialog, delete confirmation and Definition, Assets and Risks tabs.
+Item pages (#94) include the "+ New → Item" dialog, delete confirmation and the Definition and Assets tabs.
 The local graph prototype (#184) adds a relation view for every element via `?view=graph`, with
 `&graphMode=minimal` for compact node labels. Other unimplemented views render placeholders.
 The tab list per element type is in `frontend/src/features/workspace/entities.ts`.
