@@ -665,5 +665,17 @@
     "tooLarge": "Die Datei überschreitet 10 MiB.",
     "invalidType": "Dieser Dateityp wird nicht unterstützt.",
     "permissionError": "Du hast keine Berechtigung, diese Datei hochzuladen."
+  },
+  "fileDrop": {
+    "hint": "Dateien an {{name}} anhängen",
+    "uploads": "Datei-Uploads",
+    "dismiss": "Abgeschlossene Uploads schließen",
+    "destination": "Anhängen an {{name}}",
+    "progress": "{{name}} wird hochgeladen",
+    "queued": "Wartet…",
+    "uploading": "Wird hochgeladen…",
+    "done": "Hochgeladen",
+    "tooLarge": "Die Datei überschreitet die Grenze von 10 MiB.",
+    "invalidType": "Erlaubt sind PDF, PNG, JPEG, GIF, WebP oder Klartext."
   }
 }
