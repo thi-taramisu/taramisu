@@ -22,7 +22,7 @@ test('uploads and downloads element files, browses the hierarchy, then deletes a
   await panel.getByRole('button', { name: 'Delete review-notes.txt' }).click()
   await page.getByRole('alertdialog').getByRole('button', { name: 'Delete', exact: true }).click()
   await expect(panel.getByText('review-notes.txt', { exact: true })).toHaveCount(0)
-  await page.getByRole('navigation', { name: 'Project elements' }).getByRole('link', { name: 'AS-2 Body control ECU firmware', exact: true }).click()
+  await page.getByRole('navigation', { name: 'Project elements' }).getByRole('link', { name: /^AS-2 Body control ECU firmware\s*, Asset$/ }).click()
   await expect(panel.getByText('This element has no attachments yet.')).toBeVisible()
   await expect(panel.getByText('asset-notes.txt', { exact: true })).toHaveCount(0)
 })

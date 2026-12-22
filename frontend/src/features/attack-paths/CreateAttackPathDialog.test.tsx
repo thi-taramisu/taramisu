@@ -33,7 +33,7 @@ describe('create attack path', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Create & open' }))
 
     expect(await screen.findByRole('heading', { name: 'Replay via the OBD port, Attack path AP-4' })).toBeInTheDocument()
-    expect(within(tree()).getByRole('link', { name: 'AP-4 Replay via the OBD port' })).toHaveAttribute('aria-current', 'page')
+    expect(within(tree()).getByRole('link', { name: 'AP-4 Replay via the OBD port, Attack path' })).toHaveAttribute('aria-current', 'page')
     const id = location().textContent!.split('/').at(-1)!
     expect((await api.attackPaths.relations('headlamp', id)).threatScenarios.map((ts) => ts.code)).toEqual(['TS-1'])
   })

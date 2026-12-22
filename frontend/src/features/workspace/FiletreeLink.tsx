@@ -6,7 +6,8 @@ import { entityPath, entityTitle, formatEntityId } from './entities'
 
 interface RowLinkProps {
   to: To
-  title: string
+  /** Type in the current language; the icon shows it, so only screen readers get it as text. */
+  type: string
   name: string
   /** Display ID, shown small before the name. */
   code?: string
@@ -33,7 +34,7 @@ export function FiletreeLink({ node, projectId, search, itemId, ...link }: Filet
   return (
     <FiletreeRowLink
       to={{ pathname: entityPath(projectId, node.type, node.id), search: params.toString() }}
-      title={`${t(`entities.${node.type}`)}: ${entityTitle(node)}`}
+      type={t(`entities.${node.type}`)}
       name={node.name}
       code={formatEntityId(node.code)}
       {...link}
@@ -42,7 +43,7 @@ export function FiletreeLink({ node, projectId, search, itemId, ...link }: Filet
 }
 
 /** Link of any tree row; a label that does not fit scrolls on hover and focus. */
-export function FiletreeRowLink({ to, title, name, code, selected, icon: Icon, onKeyDown, draggable }: RowLinkProps) {
+export function FiletreeRowLink({ to, type, name, code, selected, icon: Icon, onKeyDown, draggable }: RowLinkProps) {
   const label = useRef<HTMLSpanElement>(null)
   const animation = useRef<Animation | null>(null)
   const interaction = useRef({ hovered: false, focused: false })
@@ -83,7 +84,7 @@ export function FiletreeRowLink({ to, title, name, code, selected, icon: Icon, o
     <Link
       to={to}
       aria-current={selected ? 'page' : undefined}
-      title={title}
+      title={entityTitle({ code, name })}
       draggable={draggable}
       onKeyDown={onKeyDown}
       onMouseEnter={() => updateScrolling('hovered', true)}
@@ -99,6 +100,7 @@ export function FiletreeRowLink({ to, title, name, code, selected, icon: Icon, o
           {name}
         </span>
       </span>
+      <span className="sr-only">, {type}</span>
     </Link>
   )
 }

@@ -269,7 +269,7 @@ describe('the hierarchy of a project from the backend', () => {
   it('nests the elements below their parents and shows the whole path in the breadcrumbs', async () => {
     await setup('/attack-paths/ap-1')
 
-    expect(below(/^AS-1 /).getAllByRole('link').map((link) => link.textContent)).toEqual(['DS-1 Fire', 'TS-1 Spoofing', 'AP-1 Inject'])
+    expect(below(/^AS-1 /).getAllByRole('link').map((link) => link.textContent)).toEqual(['DS-1 Fire, Damage scenario', 'TS-1 Spoofing, Threat scenario', 'AP-1 Inject, Attack path'])
     const breadcrumbs = await screen.findByRole('navigation', { name: 'Breadcrumbs' })
     await waitFor(() => expect(within(breadcrumbs).getAllByRole('link').map((link) => link.textContent)).toEqual(
       expect.arrayContaining([expect.stringContaining('AS-1'), expect.stringContaining('DS-1'), expect.stringContaining('TS-1')]),

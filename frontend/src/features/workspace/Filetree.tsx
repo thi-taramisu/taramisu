@@ -215,7 +215,7 @@ function FiletreeProject({ name, items, projectId, selectedPath, search, activeK
           ) : <span aria-hidden="true" className="w-6 shrink-0" />}
           <FiletreeRowLink
             to={{ pathname: `/projects/${projectId}`, search: projectSearch(search) }}
-            title={`${t('navigation.project')}: ${name}`}
+            type={t('navigation.project')}
             name={name}
             selected={selected}
             icon={FolderKanban}

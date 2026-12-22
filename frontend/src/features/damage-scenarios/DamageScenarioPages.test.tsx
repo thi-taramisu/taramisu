@@ -36,7 +36,7 @@ describe('create damage scenario', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     const created = (await api.content.children('headlamp', 'i-01')).find((node) => node.id === 'a-04')!.children![0]
     expect(location()).toHaveTextContent(`${project}/damage-scenarios/${created.id}`)
-    expect(within(tree()).getByRole('link', { name: 'DS-2 Diagnostic key leaked' })).toHaveAttribute('aria-current', 'page')
+    expect(within(tree()).getByRole('link', { name: 'DS-2 Diagnostic key leaked, Damage scenario' })).toHaveAttribute('aria-current', 'page')
     expect((await api.content.assets('headlamp', 'i-01')).find((asset) => asset.id === 'a-04')).toMatchObject({ damageScenarios: 1 })
   })
 
@@ -127,7 +127,7 @@ describe('create damage scenario', () => {
 
     expect(await screen.findByRole('heading', { name: 'Manipulated firmware, Damage scenario DS-2' })).toBeInTheDocument()
     const unassigned = within(await within(tree()).findByRole('list', { name: 'Damage scenarios in IT-1 Headlamp system' }))
-    expect(unassigned.getByRole('link', { name: 'DS-2 Manipulated firmware' })).toHaveAttribute('aria-current', 'page')
+    expect(unassigned.getByRole('link', { name: 'DS-2 Manipulated firmware, Damage scenario' })).toHaveAttribute('aria-current', 'page')
     expect((await api.content.unassigned('headlamp', 'i-01'))[0]).toMatchObject({ code: 'DS-2' })
   })
 
@@ -278,7 +278,7 @@ describe('damage scenario page', () => {
     await screen.findByRole('heading', { name: 'Headlamp turns off while driving at night, Damage scenario DS-1' })
     expect(screen.getByText('Damage scenario DS-1')).toBeInTheDocument()
     await openTree()
-    await user.click(await within(tree()).findByRole('link', { name: 'DS-2 Diagnostic key leaked' }))
+    await user.click(await within(tree()).findByRole('link', { name: 'DS-2 Diagnostic key leaked, Damage scenario' }))
 
     expect(location()).toHaveTextContent(`${project}/damage-scenarios/${second.id}`)
     await screen.findByRole('heading', { name: 'Diagnostic key leaked, Damage scenario DS-2' })
@@ -344,7 +344,7 @@ describe('damage scenario definition', () => {
 
     expect((await notifications().findAllByText(/^(Damage scenario .+|Impact ratings) saved$/)).at(-1)).toBeInTheDocument()
     expect(await screen.findByRole('heading', { name: 'Low beam fails at night, Damage scenario DS-1' })).toBeInTheDocument()
-    expect(within(tree()).getByRole('link', { name: 'DS-1 Low beam fails at night' })).toBeInTheDocument()
+    expect(within(tree()).getByRole('link', { name: 'DS-1 Low beam fails at night, Damage scenario' })).toBeInTheDocument()
     expect(await api.damageScenarios.get('headlamp', 'ds-01')).toMatchObject({
       title: 'Low beam fails at night',
       road_user_harm_description: null,
