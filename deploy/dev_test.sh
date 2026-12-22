@@ -51,6 +51,16 @@ case " $* " in
     *" printenv OIDC_REDIRECT_URI "*) echo 'http://localhost/auth/callback' ;;
     *" proxy nginx -t "*) exit "${PROXY_CONFIG_FAIL:-0}" ;;
     *" proxy nginx -s reload "*) exit "${PROXY_RELOAD_FAIL:-0}" ;;
+    # The one-shot backup services, run by "make backup" only.
+    *" run "*" authentik-db-backup "*|*" run "*" db-backup "*)
+        "$REAL_DOCKER" compose --env-file ../iam/.env -f compose.yaml -f compose.dev.yaml config --quiet
+        # The Makefile has to pass the owner of the checkout, so the backups never belong to root.
+        test "${BACKUP_UID:-}" = "$(id -u)"
+        test "${BACKUP_GID:-}" = "$(id -g)"
+        case " $* " in
+            *" authentik-db-backup "*) exit "${AUTHENTIK_BACKUP_FAIL:-0}" ;;
+            *) exit "${DB_BACKUP_FAIL:-0}" ;;
+        esac ;;
     *" up "*|*" run --rm migrate "*|*" down "*)
         storage_env=../storage/.env
         if [ ! -f "$storage_env" ]; then storage_env=/dev/null; fi
@@ -76,8 +86,13 @@ unset APP_URL OIDC_ISSUER OIDC_JWKS_URL OIDC_CLIENT_ID PG_PASS
 unset AUTHENTIK_SECRET_KEY DEV_PASSWORD AUTHENTIK_BOOTSTRAP_PASSWORD AUTHENTIK_API_TOKEN
 unset COMPOSE_PROJECT_NAME COMPOSE_FILE COMPOSE_PROFILES
 unset IAM_FAIL API_FAIL WEB_FAIL BLUEPRINT_WAIT_FAIL BLUEPRINT_FAIL READY_FAIL DB_FAIL
+unset AUTHENTIK_BACKUP_FAIL DB_BACKUP_FAIL BACKUP_UID BACKUP_GID
 unset PROXY_CONFIG_FAIL PROXY_RELOAD_FAIL
 unset EXISTING_IAM_VOLUME EXISTING_STORAGE_VOLUME DOCKER_UNAVAILABLE
+# The backup services need recipients (public keys). The test never encrypts anything, so a well-formed dummy key is
+# enough. It does not depend on what iam/.env.example holds: Compose gives the environment priority over --env-file.
+BACKUP_PUBLIC_KEYS="age1$(printf '%058d' 0)"
+export BACKUP_PUBLIC_KEYS
 
 run() { (cd "$scratch" && ./deploy/dev.sh "$@") > "$scratch/output" 2>&1; }
 expect_failure() {
@@ -87,6 +102,10 @@ expect_failure() {
     fi
     ! grep -q '^Login:' "$scratch/output"
 }
+
+# For commands that must succeed: show their output when they do not, instead of failing silently
+run_ok() { run "$@" || { echo "dev.sh $* failed:" >&2; cat "$scratch/output" >&2; exit 1; }; }
+make_ok() { make "$@" > "$scratch/output" 2>&1 || { echo "make $* failed:" >&2; cat "$scratch/output" >&2; exit 1; }; }
 
 # Missing credentials must not silently create a new password for existing data.
 export EXISTING_IAM_VOLUME=1
@@ -102,14 +121,18 @@ test ! -e "$scratch/iam/.env"
 unset DOCKER_UNAVAILABLE
 
 # Initialization works independently of the application and keeps secrets private.
-run --init
+run_ok --init
+run_ok --init
 ! grep -q ' up ' "$COMMAND_LOG"
+! grep -q ' run ' "$COMMAND_LOG"
+! grep -q ' run ' "$COMMAND_LOG"
 test -n "$(find "$scratch/iam/.env" -perm 600)"
 # taramisu-ctl.sh refuses empty variables on the server, so optional settings must stay commented out.
 empty=$(grep -E '^[A-Z_]+=$' "$scratch/iam/.env" || true)
 test -z "$empty" || { echo "empty variables in iam/.env: $empty" >&2; exit 1; }
 original=$(cksum "$scratch/iam/.env")
-run
+run_ok
+run_ok
 awk '
     /up .* authentik-db$/ { db = NR }
     /up .*authentik-server authentik-worker/ { iam = NR }
@@ -122,11 +145,18 @@ awk '
     /^readiness$/ { ready = NR }
     END { exit !(db > 0 && db < iam && iam < settled && settled < provision && provision < api && api < web && web < validate && validate < reload && reload < ready) }
 ' "$COMMAND_LOG"
+# dev.sh is for development: it never backs up. Backups run manually (make -C deploy backup).
+! grep -q 'backup' "$COMMAND_LOG"
+! grep -q ' run ' "$COMMAND_LOG"
+# dev.sh is for development: it never backs up. Backups run manually (make -C deploy backup).
+! grep -q 'backup' "$COMMAND_LOG"
+! grep -q ' run ' "$COMMAND_LOG"
 grep -q '/blueprints/custom/enrollment.yaml' "$COMMAND_LOG"
 grep -q '/blueprints/default/flow-default-user-settings-flow.yaml' "$COMMAND_LOG"
 grep -q '^Login:' "$scratch/output"
 test ! -e "$scratch/iam/.blueprint.log"
-run
+run_ok
+run_ok
 test "$(cksum "$scratch/iam/.env")" = "$original"
 cp "$scratch/iam/.env" "$scratch/valid.env"
 
@@ -171,18 +201,19 @@ OIDC_ISSUER=http://localhost:9000/application/o/host-only/
 OIDC_CLIENT_ID=host-only
 COMPOSE_PROJECT_NAME=host-only
 ENV
-make -C "$scratch/backend" up > "$scratch/output" 2>&1
+make_ok -C "$scratch/backend" up
+make_ok -C "$scratch/backend" up
 grep -q '^Login:' "$scratch/output"
 for directory in backend deploy; do
     : > "$COMMAND_LOG"
-    make -C "$scratch/$directory" down > "$scratch/output" 2>&1
+    make_ok -C "$scratch/$directory" down
     test "$(cat "$COMMAND_LOG")" = 'compose --env-file ../iam/.env --env-file ../storage/.env -f compose.yaml -f compose.dev.yaml --profile tools down'
     : > "$COMMAND_LOG"
-    make -C "$scratch/$directory" reset > "$scratch/output" 2>&1
+    make_ok -C "$scratch/$directory" reset
     test "$(cat "$COMMAND_LOG")" = 'compose --env-file ../iam/.env --env-file ../storage/.env -f compose.yaml -f compose.dev.yaml --profile tools down -v'
 done
 : > "$COMMAND_LOG"
-make -C "$scratch/backend" db pgadmin migrate migrate-diff name=test-change > "$scratch/output" 2>&1
+make_ok -C "$scratch/backend" db pgadmin migrate migrate-diff name=test-change
 grep -Fxq 'compose --env-file ../iam/.env --env-file ../storage/.env -f compose.yaml -f compose.dev.yaml up -d --wait db' "$COMMAND_LOG"
 grep -Fxq 'compose --env-file ../iam/.env --env-file ../storage/.env -f compose.yaml -f compose.dev.yaml up -d pgadmin' "$COMMAND_LOG"
 grep -Fxq 'compose --env-file ../iam/.env --env-file ../storage/.env -f compose.yaml -f compose.dev.yaml run --rm migrate' "$COMMAND_LOG"
@@ -190,6 +221,80 @@ grep -Fxq 'compose --env-file ../iam/.env --env-file ../storage/.env -f compose.
 grep -Fxq 'compose --env-file ../iam/.env --env-file ../storage/.env -f compose.yaml -f compose.dev.yaml run --rm migrate migrate diff test-change --env local' "$COMMAND_LOG"
 ! grep -q ' up .*authentik-server' "$COMMAND_LOG"
 test "$(cksum "$scratch/iam/.env")" = "$original"
+
+# "make backup" runs both one-shot backup services, one after the other, and starts nothing else.
+# It passes the owner of the checkout (the stub checks that) and creates the folder with owner-only permissions.
+: > "$COMMAND_LOG"
+make_ok -C "$scratch/deploy" backup
+test "$(grep -c ' run ' "$COMMAND_LOG")" = 2
+grep -Eq ' run .*[ ]db-backup$' "$COMMAND_LOG"
+grep -Eq ' run .*authentik-db-backup$' "$COMMAND_LOG"
+! grep -q ' up ' "$COMMAND_LOG"
+test -d "$scratch/backups"
+test -n "$(find "$scratch/backups" -maxdepth 0 -perm 700)"
+test "$(cksum "$scratch/iam/.env")" = "$original"
+# A failed backup fails make. If the first one fails, the second does not run.
+export DB_BACKUP_FAIL=1
+: > "$COMMAND_LOG"
+if make -C "$scratch/deploy" backup > "$scratch/output" 2>&1; then
+    echo 'Expected make backup to fail' >&2
+    exit 1
+fi
+unset DB_BACKUP_FAIL
+! grep -q 'authentik-db-backup' "$COMMAND_LOG"
+export AUTHENTIK_BACKUP_FAIL=1
+if make -C "$scratch/deploy" backup > "$scratch/output" 2>&1; then
+    echo 'Expected make backup to fail' >&2
+    exit 1
+fi
+unset AUTHENTIK_BACKUP_FAIL
+# Without iam/.env nothing runs, and the message says what to do.
+mv "$scratch/iam/.env" "$scratch/iam/.env.hold"
+: > "$COMMAND_LOG"
+if make -C "$scratch/deploy" backup > "$scratch/output" 2>&1; then
+    echo 'Expected make backup to fail without iam/.env' >&2
+    exit 1
+fi
+mv "$scratch/iam/.env.hold" "$scratch/iam/.env"
+grep -q 'iam/.env' "$scratch/output"
+test ! -s "$COMMAND_LOG"
+
+# "make backup" runs both one-shot backup services, one after the other, and starts nothing else.
+# It passes the owner of the checkout (the stub checks that) and creates the folder with owner-only permissions.
+: > "$COMMAND_LOG"
+make_ok -C "$scratch/deploy" backup
+test "$(grep -c ' run ' "$COMMAND_LOG")" = 2
+grep -Eq ' run .*[ ]db-backup$' "$COMMAND_LOG"
+grep -Eq ' run .*authentik-db-backup$' "$COMMAND_LOG"
+! grep -q ' up ' "$COMMAND_LOG"
+test -d "$scratch/backups"
+test -n "$(find "$scratch/backups" -maxdepth 0 -perm 700)"
+test "$(cksum "$scratch/iam/.env")" = "$original"
+# A failed backup fails make. If the first one fails, the second does not run.
+export DB_BACKUP_FAIL=1
+: > "$COMMAND_LOG"
+if make -C "$scratch/deploy" backup > "$scratch/output" 2>&1; then
+    echo 'Expected make backup to fail' >&2
+    exit 1
+fi
+unset DB_BACKUP_FAIL
+! grep -q 'authentik-db-backup' "$COMMAND_LOG"
+export AUTHENTIK_BACKUP_FAIL=1
+if make -C "$scratch/deploy" backup > "$scratch/output" 2>&1; then
+    echo 'Expected make backup to fail' >&2
+    exit 1
+fi
+unset AUTHENTIK_BACKUP_FAIL
+# Without iam/.env nothing runs, and the message says what to do.
+mv "$scratch/iam/.env" "$scratch/iam/.env.hold"
+: > "$COMMAND_LOG"
+if make -C "$scratch/deploy" backup > "$scratch/output" 2>&1; then
+    echo 'Expected make backup to fail without iam/.env' >&2
+    exit 1
+fi
+mv "$scratch/iam/.env.hold" "$scratch/iam/.env"
+grep -q 'iam/.env' "$scratch/output"
+test ! -s "$COMMAND_LOG"
 
 # Reject incomplete .env files without replacing them or starting containers.
 sed 's/^PG_PASS=$/PG_PASS=keep-existing/' ../iam/.env.example > "$scratch/iam/.env"
@@ -203,11 +308,13 @@ cp "$scratch/valid.env" "$scratch/iam/.env"
 # iam/.env files from before the API token get it appended; other secrets stay unchanged.
 grep -v -e '^AUTHENTIK_API_TOKEN=' -e '^# Token of the taramisu-api' "$scratch/valid.env" > "$scratch/iam/.env"
 cp "$scratch/iam/.env" "$scratch/old.env"
-run --init
+run_ok --init
+run_ok --init
 grep -q 'Added AUTHENTIK_API_TOKEN' "$scratch/output"
 grep -Eq '^AUTHENTIK_API_TOKEN=[0-9a-f]{64}$' "$scratch/iam/.env"
 test "$(grep -v -e '^AUTHENTIK_API_TOKEN=' -e '^# Token of the taramisu-api' "$scratch/iam/.env" | sed '/^$/d')" = "$(sed '/^$/d' "$scratch/old.env")"
-run --init
+run_ok --init
+run_ok --init
 ! grep -q 'Added AUTHENTIK_API_TOKEN' "$scratch/output"
 cp "$scratch/valid.env" "$scratch/iam/.env"
 
@@ -281,11 +388,13 @@ root = Path(sys.argv[1]).resolve()
 model = json.loads((root / 'model.json').read_text())
 services = model['services']
 assert model['name'] == 'taramisu'
-assert set(services) == {'api', 'db', 'dev-db', 'migrate', 'pgadmin', 'frontend', 'proxy', 'sentry-ingest', 'docs',
+assert set(services) == {'api', 'db', 'dev-db', 'db-backup', 'authentik-db-backup', 'migrate', 'pgadmin', 'frontend', 'proxy', 'sentry-ingest', 'docs',
                          'authentik-server', 'authentik-worker', 'authentik-db', 'storage', 'storage-config', 'storage-init',
                          'llm'}
 expected_networks = {
     'api': {'proxy', 'app-db', 'storage', 'llm'},
+    'authentik-db-backup': {'iam-db'},
+    'db-backup': {'app-db'},
     'db': {'app-db'}, 'dev-db': {'app-db'}, 'migrate': {'app-db'}, 'pgadmin': {'app-db'},
     'frontend': {'proxy'}, 'proxy': {'edge', 'proxy'},
     'sentry-ingest': {'edge', 'proxy'},
@@ -380,6 +489,37 @@ for service in ('api', 'frontend', 'docs'):
 assert services['api']['healthcheck']['test'] == ['CMD', '/healthcheck']
 assert not services['docs'].get('ports')
 assert not api.get('ports')
+# The one-shot backup services: explicit calls only (profile tools), nothing depends on them,
+# credentials of the database they back up, nothing but the script and the backup folder mounted.
+backup_services = {'db-backup': 'db', 'authentik-db-backup': 'authentik-db'}
+for name, database in backup_services.items():
+    svc = services[name]
+    env, db_env = svc['environment'], services[database]['environment']
+    assert svc['profiles'] == ['tools'], name
+    assert ':' in svc['user'], name  # runs as the checkout owner, not as root
+    assert not svc.get('ports'), name
+    assert svc.get('restart', 'no') == 'no', name
+    assert svc['depends_on'][database]['condition'] == 'service_healthy', name
+    assert env['DB_HOST'] == database, name
+    for key in ('POSTGRES_USER', 'POSTGRES_DB', 'POSTGRES_PASSWORD'):
+        assert env.get(key), (name, key)
+        if key in db_env:
+            assert env[key] == db_env[key], (name, key)
+    mounts = {v['target']: v for v in svc['volumes']}
+    assert {'/backup_restore.sh', '/backups'} <= set(mounts), name
+    assert all(v['type'] == 'bind' for v in svc['volumes']), name  # never the data volume itself
+    assert mounts['/backup_restore.sh'].get('read_only') is True, name
+    # Backups go to ../backups. The folder does not exist in the test copy, so there is no exists() check.
+    assert Path(mounts['/backups']['source']).resolve() == root / 'backups', name
+    for other in ('migrate', 'api', 'authentik-server', 'authentik-worker', 'proxy'):
+        assert name not in services[other].get('depends_on', {}), (name, other)
+# Retention works per database name, so the two names must differ.
+assert services['db-backup']['environment']['POSTGRES_DB'] != services['authentik-db-backup']['environment']['POSTGRES_DB']
+# Both services encrypt for the same recipients, and only public keys are in the model.
+recipients = {n: services[n]['environment']['BACKUP_PUBLIC_KEYS'] for n in backup_services}
+assert recipients['db-backup'] == recipients['authentik-db-backup'] != ''
+assert all(key.strip().startswith('age1') for key in recipients['db-backup'].split(','))
+assert 'AGE-SECRET-KEY' not in json.dumps(model)
 blueprint_text = (root / 'iam/blueprints/taramisu.yaml').read_text()
 assert 'matching_mode: regex' not in blueprint_text
 assert 'url: http://localhost:5173/auth/callback' in blueprint_text
@@ -525,4 +665,4 @@ python3 -I stack_test.py --self-check >/dev/null
 python3 -m unittest discover -s . -p 'test_stack_*.py'
 make -n test-stack >/dev/null
 
-echo 'PASS: unified Compose model, access token lifetime, segmented networks and ports, isolated networks/volumes, startup order, commands, secrets, and failures.'
+echo 'PASS: unified Compose model, access token lifetime, segmented networks and ports, isolated networks/volumes, startup order, manual backups, commands, secrets, and failures.'
