@@ -417,6 +417,11 @@
   "analysisApproach": "Analysis approach",
   "select": "Select…",
   "partialAttackPath": "Partial attack path",
+  "partialAttackPathHelp": {
+    "label": "When is an attack path partial?",
+    "when": "Mark paths with missing or imprecise steps, e.g. while implementation details are unknown.",
+    "effect": "They count towards the risk like any other path. If one determines the feasibility, the Risks tab shows a note."
+  },
   "theAttackPathCouldNotBeSavedPleaseTryAgain": "The attack path could not be saved. Please try again.",
   "theRatingCouldNotBeLoaded": "The rating could not be loaded.",
   "loadingRating": "Loading rating…",

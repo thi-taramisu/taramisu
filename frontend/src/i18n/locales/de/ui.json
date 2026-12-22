@@ -417,6 +417,11 @@
   "analysisApproach": "Analyseansatz",
   "select": "Auswählen…",
   "partialAttackPath": "Partieller Angriffspfad",
+  "partialAttackPathHelp": {
+    "label": "Wann ist ein Angriffspfad partiell?",
+    "when": "Markiere Pfade mit fehlenden oder ungenauen Schritten, z. B. solange Implementierungsdetails unbekannt sind.",
+    "effect": "Sie zählen für das Risiko wie jeder andere Pfad. Bestimmt einer die Durchführbarkeit, zeigt der Tab Risiken einen Hinweis."
+  },
   "theAttackPathCouldNotBeSavedPleaseTryAgain": "Der Angriffspfad konnte nicht gespeichert werden. Bitte versuchen Sie es erneut.",
   "theRatingCouldNotBeLoaded": "Die Bewertung konnte nicht geladen werden.",
   "loadingRating": "Bewertung wird geladen…",

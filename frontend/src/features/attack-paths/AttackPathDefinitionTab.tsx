@@ -13,6 +13,7 @@ import { useProjectAccess } from '../../api/queries/projects'
 import { isVersionConflict } from './writeErrors'
 import { AttackStepsField, type StepDraft } from './AttackStepsField'
 import { entityPath } from '../workspace/entities'
+import { HelpPopover } from '../workspace/HelpPopover'
 import { WorkspaceFormActions } from '../workspace/WorkspaceFormActions'
 import { WorkspaceFormSection } from '../workspace/WorkspaceFormSection'
 
@@ -102,8 +103,17 @@ function DefinitionForm({ projectId, path }: { projectId: string; path: AttackPa
   }
 
   const partialCheckbox = (
-    <Label className="font-normal">
-      <Checkbox checked={values.is_partial_early_stage} onCheckedChange={(checked) => change({ is_partial_early_stage: checked === true })} />{t('ui:partialAttackPath')}</Label>
+    <div className="flex items-center gap-1">
+      <Label className="font-normal">
+        <Checkbox checked={values.is_partial_early_stage} onCheckedChange={(checked) => change({ is_partial_early_stage: checked === true })} />{t('ui:partialAttackPath')}</Label>
+      {/* Outside the label, so opening the help does not change the checkbox. */}
+      <HelpPopover label={t('ui:partialAttackPathHelp.label')} title={t('ui:partialAttackPath')} align="end">
+        <div className="grid gap-1.5 text-xs text-muted-foreground">
+          <p>{t('ui:partialAttackPathHelp.when')}</p>
+          <p>{t('ui:partialAttackPathHelp.effect')}</p>
+        </div>
+      </HelpPopover>
+    </div>
   )
 
   return (

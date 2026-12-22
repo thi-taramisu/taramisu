@@ -74,6 +74,24 @@ describe('attack path definition', () => {
     expect(await api.attackPaths.get('headlamp', 'ap-01')).toMatchObject({ title: 'Remote head unit exploit', analysis_approach: 'BOTTOM_UP', is_partial_early_stage: true })
   })
 
+  it.each([true, false])('explains the partial attack path without changing the saved value %s', async (partial) => {
+    const api = createMockItemApi()
+    await api.attackPaths.update('headlamp', 'ap-01', { is_partial_early_stage: partial })
+    const { user } = renderApp(page, api)
+    const help = await screen.findByRole('button', { name: 'When is an attack path partial?' })
+
+    await user.click(help)
+    const explanation = within(await screen.findByRole('dialog'))
+    expect(explanation.getByText('Mark paths with missing or imprecise steps, e.g. while implementation details are unknown.')).toBeVisible()
+    expect(explanation.getByText('They count towards the risk like any other path. If one determines the feasibility, the Risks tab shows a note.')).toBeVisible()
+
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(help).toHaveFocus()
+    expect(screen.getByRole('checkbox', { name: 'Partial attack path' })).toHaveAttribute('aria-checked', String(partial))
+    expect(screen.getByRole('button', { name: 'Saved' })).toBeDisabled()
+  })
+
   it('does not save a definition without a name', async () => {
     const { user } = renderApp(page)
     await user.clear(await screen.findByLabelText(/Name/))
