@@ -9,6 +9,17 @@ export class ApiError extends Error {
   }
 }
 
+/** The element was created, but neither its links could be saved nor the element be removed again, so only linking is left to retry. */
+export class CreatedWithoutLinksError<T> extends ApiError {
+  readonly created: T
+
+  constructor(created: T, cause: unknown) {
+    super(cause instanceof ApiError ? cause.status : 500, cause instanceof Error ? cause.message : 'The links could not be saved.')
+    this.name = 'CreatedWithoutLinksError'
+    this.created = created
+  }
+}
+
 export function isNotFound(error: unknown) {
   return error instanceof ApiError && error.status === 404
 }

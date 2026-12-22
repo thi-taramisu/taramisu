@@ -13,6 +13,7 @@ import type {
  * reject with an `ApiError` carrying the HTTP status.
  */
 export interface DamageScenarioService {
+  /** Rejects with a `CreatedWithoutLinksError` if the scenario exists, but its links could not be saved. */
   create(projectId: string, body: DamageScenarioBody): Promise<DamageScenario>
   get(projectId: string, damageScenarioId: string, itemId?: string): Promise<DamageScenario>
   update(projectId: string, damageScenarioId: string, body: PatchDamageScenarioBody, itemId?: string): Promise<DamageScenario>

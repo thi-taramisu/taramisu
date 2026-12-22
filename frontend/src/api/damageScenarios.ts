@@ -2,7 +2,7 @@ import { QueryClient, queryOptions } from '@tanstack/react-query'
 import { createScenarioScope, metadata, type RecordMetadata } from './damageScenarioScope'
 import { requireVersion } from './versions'
 import type { ApiClient } from './client'
-import { ApiError } from './errors'
+import { ApiError, CreatedWithoutLinksError } from './errors'
 import type { components } from './schema'
 import type { CiaProperty, ItemAsset } from './models/asset'
 import type { DamageScenario, DamageScenarioBody, DamageScenarioRelations, ImpactRating } from './models/damageScenario'
@@ -196,7 +196,10 @@ export function createDamageScenarioApi(
       } catch (error) {
         try {
           await unwrap(client.DELETE(member, { ...inScenario(body.item_definition_id, row.id), headers: ifMatch(metadata(row).version) }))
-        } catch { /* Cleanup is best effort; keep the original failure for the caller. */ }
+        } catch {
+          // It still exists; creating it again would leave a duplicate.
+          throw new CreatedWithoutLinksError(scenarioView(row), error)
+        }
         throw error
       }
       return scenarioView(row)

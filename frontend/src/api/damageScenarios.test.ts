@@ -205,6 +205,16 @@ describe('damage scenario backend integration', () => {
     ).rejects.toMatchObject({ status: 500 })
     expect(scenarios).toEqual([])
   })
+  it('reports the created scenario if it can neither be linked nor removed again', async () => {
+    const service = api().damageScenarios
+    server.use(
+      http.post(`${base}/damage-scenario-asset-properties`, () => HttpResponse.json({ title: 'Failed' }, { status: 500 })),
+      http.delete(`${base}/damage-scenarios/${scenario.id}`, () => HttpResponse.json({ title: 'Failed' }, { status: 503 })),
+    )
+    await expect(service.create(projectId, {
+      title: 'Fire', item_definition_id: itemId, asset_properties: [{ asset_id: 'asset-real', property: 'I' }],
+    })).rejects.toMatchObject({ name: 'CreatedWithoutLinksError', status: 500, created: { id: scenario.id, code: 'DS-1' } })
+  })
   it('links a property that was declared after the assets were read', async () => {
     const service = api().damageScenarios
     scenarios = [scenario]

@@ -2,9 +2,10 @@ import { useTranslation } from 'react-i18next'
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import type { Asset, CiaProperty, ItemAsset } from '../../api/models/asset'
-import type { DamageScenario } from '../../api/models/damageScenario'
+import type { DamageScenario, DamageScenarioBody } from '../../api/models/damageScenario'
 import type { TreeNode } from '../../api/models/tree'
-import { useCreateDamageScenario, useItemAssets, useProjectTree } from '../../api/queries/items'
+import { CreatedWithoutLinksError } from '../../api/errors'
+import { useCreateDamageScenario, useItemAssets, useLinkCreatedDamageScenario, useProjectTree } from '../../api/queries/items'
 import { AssetPropertyToggles } from '../assets/AssetPropertyToggles'
 import { CreateElementDialog } from '../workspace/CreateElementDialog'
 import { entityPath, formatEntityId } from '../workspace/entities'
@@ -68,8 +69,9 @@ export function CreateDamageScenarioDialog({ projectId, open, onOpenChange, retu
     ? [...listedAssets.filter(({ id }) => id !== sourceAsset.id), { ...sourceAsset, properties: sourceAsset.properties.map(({ property }) => property) }]
     : listedAssets
   const createDamageScenario = useCreateDamageScenario(projectId)
-  // Created, but `onCreated` failed; trying again must not create a second one with the same name.
-  const [unfinished, setUnfinished] = useState<DamageScenario>()
+  const linkCreated = useLinkCreatedDamageScenario(projectId)
+  // Created, but its asset links (`links`) or `onCreated` failed; trying again must not create a second one with the same name.
+  const [unfinished, setUnfinished] = useState<{ scenario: DamageScenario; links?: DamageScenarioBody['asset_properties'] }>()
 
   const linked = links.flatMap((link) => {
     const asset = assets.find((a) => a.id === link.assetId)
@@ -93,7 +95,7 @@ export function CreateDamageScenarioDialog({ projectId, open, onOpenChange, retu
     try {
       await onCreated?.(scenario)
     } catch (error) {
-      setUnfinished(scenario)
+      setUnfinished({ scenario })
       throw error
     }
     setUnfinished(undefined)
@@ -101,7 +103,10 @@ export function CreateDamageScenarioDialog({ projectId, open, onOpenChange, retu
   }
 
   async function create(name: string) {
-    if (unfinished) return finish(unfinished)
+    if (unfinished) {
+      if (unfinished.links) await linkCreated.mutateAsync({ scenario: unfinished.scenario, links: unfinished.links })
+      return finish(unfinished.scenario)
+    }
     // Without links nothing waits for the assets anymore, but the owning item still has to be known.
     if (!itemId) {
       setItemMissing(true)
@@ -117,11 +122,14 @@ export function CreateDamageScenarioDialog({ projectId, open, onOpenChange, retu
       setLinkError({ kind: 'property', code: formatEntityId(empty.asset.code) })
       return undefined
     }
-    const scenario = await createDamageScenario.mutateAsync({
-      item_definition_id: itemId,
-      title: name,
-      asset_properties: linked.flatMap(({ asset, properties }) => properties.map((property) => ({ asset_id: asset.id, property }))),
-    })
+    const assetProperties = linked.flatMap(({ asset, properties }) => properties.map((property) => ({ asset_id: asset.id, property })))
+    let scenario: DamageScenario
+    try {
+      scenario = await createDamageScenario.mutateAsync({ item_definition_id: itemId, title: name, asset_properties: assetProperties })
+    } catch (error) {
+      if (error instanceof CreatedWithoutLinksError) setUnfinished({ scenario: error.created as DamageScenario, links: assetProperties })
+      throw error
+    }
     return finish(scenario)
   }
 
@@ -143,9 +151,11 @@ export function CreateDamageScenarioDialog({ projectId, open, onOpenChange, retu
             : t('ui:unassignedHint')
       }
       errorMessage={
-        unfinished
-          ? (onCreatedError?.(unfinished) ?? t('ui:createdNextStepError', { code: formatEntityId(unfinished.code) }))
-          : t('ui:createDamageError')
+        !unfinished
+          ? t('ui:createDamageError')
+          : unfinished.links
+            ? t('ui:createdLinkError', { code: formatEntityId(unfinished.scenario.code) })
+            : (onCreatedError?.(unfinished.scenario) ?? t('ui:createdNextStepError', { code: formatEntityId(unfinished.scenario.code) }))
       }
       locked={Boolean(unfinished)}
       onCreate={create}

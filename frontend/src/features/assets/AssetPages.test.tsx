@@ -1,7 +1,7 @@
 import { notifications } from '@/test/notifications'
 import { act, screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
-import { ApiError } from '../../api/errors'
+import { ApiError, CreatedWithoutLinksError } from '../../api/errors'
 import { createMockItemApi } from '@/test/mocks/mockItemApi'
 import { holdRequest } from '../../test/holdRequest'
 import { renderApp } from '../../test/renderApp'
@@ -483,6 +483,38 @@ describe('asset relations', () => {
     await user.click((await findSection('Damage scenarios')).getByRole('button', { name: 'Add damage scenario' }))
 
     expect(within(await screen.findByRole('dialog')).getByRole('alert')).toHaveTextContent('Declare a cybersecurity property on the Definition tab first.')
+  })
+
+  it('only repeats the link when a created damage scenario could not be linked', async () => {
+    const api = createMockItemApi()
+    const { create, linkAsset } = api.damageScenarios
+    const titles: string[] = []
+    api.damageScenarios.create = async (projectId, body) => {
+      titles.push(body.title)
+      throw new CreatedWithoutLinksError(await create(projectId, { ...body, asset_properties: [] }), new ApiError(500, 'Server error'))
+    }
+    api.damageScenarios.linkAsset = fail
+    const { user } = renderApp(`${page}/relations`, api)
+
+    await user.click((await findSection('Damage scenarios')).getByRole('button', { name: 'Add damage scenario' }))
+    await user.type(await screen.findByRole('textbox', { name: 'Search by name, ID, or type a new name' }), 'Light flickers')
+    await user.click(screen.getByRole('button', { name: /Create "Light flickers"/ }))
+    const dialog = within(await screen.findByRole('dialog', { name: 'New damage scenario' }))
+    await user.click(dialog.getByRole('button', { name: 'Create & open' }))
+    const message = /^DS-\d+ was created, but it could not be linked\. Please try again to link it\.$/
+    expect(await dialog.findByRole('alert')).toHaveTextContent(message)
+
+    // A failed retry keeps the error and the chance to try again.
+    await user.click(dialog.getByRole('button', { name: 'Create & open' }))
+    expect(await dialog.findByRole('alert')).toHaveTextContent(message)
+
+    api.damageScenarios.linkAsset = linkAsset
+    await user.click(dialog.getByRole('button', { name: 'Create & open' }))
+    expect(await screen.findByRole('heading', { name: /Light flickers, Damage scenario/ })).toBeVisible()
+    expect(titles).toEqual(['Light flickers'])
+    expect((await api.assets.relations('headlamp', 'a-01')).damageScenarios).toContainEqual(
+      expect.objectContaining({ name: 'Light flickers', linkedProperties: ['I', 'A'] }),
+    )
   })
 
   it('shows an error when a link cannot be changed', async () => {
