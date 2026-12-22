@@ -1,3 +1,4 @@
+import { guidance } from './guidance.ts'
 import path from 'node:path'
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
@@ -5,7 +6,7 @@ import { configDefaults, defineConfig } from 'vitest/config'
 
 // https://vite.dev/config/
 export default defineConfig(({ mode }) => ({
-  plugins: [react(), tailwindcss()],
+  plugins: [guidance(), react(), tailwindcss()],
   build: {
     rolldownOptions: {
       input: { app: 'index.html', 'theme': 'theme.css' },

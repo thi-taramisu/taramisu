@@ -9,6 +9,8 @@ import { ChoiceCard } from '../workspace/ChoiceCard'
 import { formatEntityId } from '../workspace/entities'
 import { CIA_PROPERTIES, propertyExample } from './ciaProperties'
 
+const propertyGuidance = { C: 'confidentiality', I: 'integrity', A: 'availability' }
+
 /** One C / I / A property in the form; `description` is kept while the property is not declared. */
 export interface PropertyValue {
   declared: boolean
@@ -98,6 +100,7 @@ export function AssetPropertiesField({ idPrefix, value, onChange, relations, rel
                   } : undefined}
                   control={
                     <Checkbox
+                      data-guidance={propertyGuidance[property]}
                       id={id}
                       checked={current.declared}
                       aria-disabled={locked}
@@ -131,6 +134,7 @@ export function AssetPropertiesField({ idPrefix, value, onChange, relations, rel
                 </p>
                 <div className="grid gap-1.5">
                   <Textarea
+                    data-guidance={propertyGuidance[property]}
                     rows={2}
                     className="min-h-0"
                     aria-label={t('ui:assetPage.propertyDescription', { property: t(label) })}

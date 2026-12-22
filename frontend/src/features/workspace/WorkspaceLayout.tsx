@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button'
 import { NotFoundPage } from '../../pages/NotFoundPage'
 import { useAssistantEnabled } from '../../api/queries/assistant'
 import { AssistantToggle } from '../assistant/AssistantToggle'
+import { useGuidance } from './useGuidance'
 import { MetaSidebar } from './MetaSidebar'
 import { usePanelOpen } from './usePanelOpen'
 import { isNotFound } from '../../api/errors'
@@ -62,6 +63,7 @@ export function WorkspaceLayout() {
   const withoutProperties = useAssetsWithoutProperties(projectId, tree.data?.map((item) => item.id) ?? [], { enabled: canEdit && canShowElements(projectId, 'assets') })
   const [firstItemButton, setFirstItemButton] = useState<HTMLButtonElement | null>(null)
   const [deleting, setDeleting] = useState<TreeDrag>()
+  const guidance = useGuidance()
   const { pathname, search } = useLocation()
   const graph = new URLSearchParams(search).get('view') === 'graph'
   const sidebar = useSidebar()
@@ -163,7 +165,7 @@ export function WorkspaceLayout() {
           )}
         </AppSidebar>
         {/* relative keeps absolutely positioned content such as sr-only text inside the scroll area; it would extend the page otherwise. */}
-        <main className="relative min-w-0 flex-1 overflow-y-auto p-6">
+        <main onFocusCapture={event => guidance.onFocusCapture(event.target)} className="relative min-w-0 flex-1 overflow-y-auto p-6">
           {project.isPending ? (
             <EntityPageSkeleton label={t('ui:loadingProject')} graph={graph} />
           ) : project.data && !atRoot ? <Outlet /> : !loadError && (
@@ -172,7 +174,7 @@ export function WorkspaceLayout() {
             </div>
           )}
         </main>
-        <MetaSidebar projectId={projectId} open={sidebarOpen} overlay={!docked}
+        <MetaSidebar topic={guidance.topic} field={guidance.field} projectId={projectId} open={sidebarOpen} overlay={!docked}
           assistantEnabled={assistantEnabled} active={active} onTabChange={setSelected}
           onClose={() => {
             setSidebarOpen(false)

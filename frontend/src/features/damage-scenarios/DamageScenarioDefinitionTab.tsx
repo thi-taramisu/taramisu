@@ -15,11 +15,11 @@ import { WorkspaceFormSection } from '../workspace/WorkspaceFormSection'
 
 const TEXT_FIELDS = [
   {
-    key: 'functionality_adverse_relation',
+    key: 'functionality_adverse_relation', guidance: 'functionality-relation',
     label: 'ui:functionalityRelation',
     placeholder: 'ui:functionalityPlaceholder',
   },
-  { key: 'road_user_harm_description', label: 'ui:roadUserHarm', placeholder: 'ui:roadUserHarmPlaceholder' },
+  { key: 'road_user_harm_description', guidance: 'road-user-harm', label: 'ui:roadUserHarm', placeholder: 'ui:roadUserHarmPlaceholder' },
 ] as const
 
 type FormValues = Pick<DamageScenario, 'title'> & Record<(typeof TEXT_FIELDS)[number]['key'], string>
@@ -98,7 +98,7 @@ function DefinitionForm({ projectId, scenario }: { projectId: string; scenario: 
           <div className="grid gap-2">
             <Label htmlFor={`${id}-title`} required>{t('ui:name')}</Label>
             <Input
-              id={`${id}-title`}
+              id={`${id}-title`} data-guidance="name"
               value={values.title}
               required
               onChange={(event) => change('title', event.target.value)}
@@ -115,7 +115,7 @@ function DefinitionForm({ projectId, scenario }: { projectId: string; scenario: 
             <div key={field.key} className="grid gap-2">
               <Label htmlFor={`${id}-${field.key}`}>{t(field.label)}</Label>
               <Textarea
-                id={`${id}-${field.key}`}
+                id={`${id}-${field.key}`} data-guidance={field.guidance}
                 value={values[field.key]}
                 placeholder={t(field.placeholder)}
                 onChange={(event) => change(field.key, event.target.value)}

@@ -21,7 +21,7 @@ Rate four categories independently of each other:
 - **Privacy:** misuse of personal data
 
 Each category has four levels: **Severe**, **Major**, **Moderate** and **Negligible**. Rate the consequence that you described in the
-[damage scenario](damage-scenarios.md). Do not choose a lower level because an attack seems unlikely.
+[damage scenario](/reference/damage-scenarios.md). Do not choose a lower level because an attack seems unlikely.
 
 **Example.** "Headlamp turns off while driving at night" is severe for safety and at the same time negligible for privacy.
 

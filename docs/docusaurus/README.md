@@ -1,7 +1,9 @@
 # Taramisu documentation site
 
-Docusaurus tooling lives here; the published Markdown source lives in
-[`../external`](../external/). Internal documents are not registered as
+English guides live in [`../external`](../external/). German translations use the same relative paths under
+[`i18n/de/docusaurus-plugin-content-docs/current/`](i18n/de/docusaurus-plugin-content-docs/current/).
+Use links from the content root such as `/reference/damage-scenarios.md` between translated and untranslated pages.
+Docusaurus serves the English page for missing translations. Internal documents are not registered as
 a content source. This is a separate npm project from the application frontend.
 
 ## Local use

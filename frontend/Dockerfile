@@ -5,6 +5,8 @@ COPY ./package* ./
 RUN --mount=type=cache,target=/root/.npm \
     npm ci
 COPY . .
+COPY --from=public-docs / /docs/external/
+COPY --from=docs-i18n / /docs/docusaurus/i18n/
 ARG VITE_SENTRY_DSN=
 ARG VITE_SENTRY_ENVIRONMENT=production
 ARG VITE_SENTRY_RELEASE=

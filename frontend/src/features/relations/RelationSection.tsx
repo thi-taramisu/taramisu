@@ -34,6 +34,7 @@ interface RelationSectionRow extends RelationEntry {
 }
 
 interface RelationSectionProps {
+  guidance?: string
   projectId: string
   /** Type of the linked elements. */
   type: EntityType
@@ -67,7 +68,7 @@ interface RelationSectionProps {
  * "+ Add …" and remove. Knows nothing about the element it belongs to, so every Relations tab can use it.
  * In a read-only project it only lists the links.
  */
-export function RelationSection({ projectId, type, direction, title, pluralLabel, elementLabel, rows, candidates = [], candidatesLoading, candidatesError, onAdd, onRemove, emptyText, removeEffect, renderCreateDialog, pending = false }: RelationSectionProps) {
+export function RelationSection({ guidance, projectId, type, direction, title, pluralLabel, elementLabel, rows, candidates = [], candidatesLoading, candidatesError, onAdd, onRemove, emptyText, removeEffect, renderCreateDialog, pending = false }: RelationSectionProps) {
   const { t } = useTranslation()
   const headingId = useId()
   const { canEdit } = useProjectAccess(projectId)
@@ -93,7 +94,7 @@ export function RelationSection({ projectId, type, direction, title, pluralLabel
   }
 
   return (
-    <section aria-labelledby={headingId} className="overflow-hidden rounded-lg border">
+    <section data-guidance={guidance} aria-labelledby={headingId} className="overflow-hidden rounded-lg border">
       <div className="flex items-center gap-2 border-b bg-muted/50 px-4 py-2">
         <span title={directionHint}>
           <Arrow aria-hidden="true" className="size-4" />

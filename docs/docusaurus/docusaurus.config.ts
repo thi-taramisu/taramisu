@@ -27,8 +27,8 @@ const config: Config = {
   onBrokenAnchors: 'throw',
   i18n: {
     defaultLocale: 'en',
-    locales: ['en'],
-    localeConfigs: {en: {label: 'English', htmlLang: 'en'}},
+    locales: ['en', 'de'],
+    localeConfigs: {en: {label: 'English', htmlLang: 'en'}, de: {label: 'Deutsch', htmlLang: 'de'}},
   },
   markdown: {
     // Ordinary .md files stay Markdown; .mdx is an explicit opt-in.

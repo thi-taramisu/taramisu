@@ -29,5 +29,5 @@ The damage scenario appears below each linked asset in the project tree. Next, [
 
 ## Details
 
-- [Damage scenarios](../reference/damage-scenarios.md): every field, and what to do if an asset or property is missing
+- [Damage scenarios](/reference/damage-scenarios.md): every field, and what to do if an asset or property is missing
 - [Headlamp example](../examples/headlamp-damage-and-impact.md): a completed damage scenario

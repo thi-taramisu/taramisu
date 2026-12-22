@@ -195,6 +195,7 @@ function RatingSegment({ name, option, checked, disabled, onSelect, className }:
   const { t } = useTranslation()
   return (
     <label
+      data-guidance={option.value === 'OMITTED' ? 'omitted' : undefined}
       className={cn(
         'relative flex min-h-8 min-w-0 cursor-pointer items-center justify-center border py-1 text-center text-sm transition-colors has-[:disabled]:cursor-default',
         'has-[:focus-visible]:z-20 has-[:focus-visible]:ring-3 has-[:focus-visible]:ring-ring/50',
@@ -248,7 +249,7 @@ function ImpactCategoryRow({ category, values, error, readOnly, onChange }: Impa
       </span>
       <div className="flex items-center gap-3">
         {/* Five equal tracks of at most 6rem, so the segments only depend on the available space. */}
-        <div role="radiogroup" aria-labelledby={`${id}-label`} className="grid min-w-0 flex-1 grid-cols-[repeat(5,minmax(0,6rem))]">
+        <div data-guidance={category.value.toLowerCase()} role="radiogroup" aria-labelledby={`${id}-label`} className="grid min-w-0 flex-1 grid-cols-[repeat(5,minmax(0,6rem))]">
           {IMPACT_SCALE.map((option, index) => (
             <RatingSegment
               key={option.value}
@@ -284,7 +285,7 @@ function ImpactCategoryRow({ category, values, error, readOnly, onChange }: Impa
         </Button>
       </div>
       {/* Contained, so a long rationale wraps instead of widening the box, which only fits the ratings. */}
-      <Collapsible open={expanded} onOpenChange={setOpen} className="grid grid-cols-1 gap-2 contain-inline-size @xl:col-start-2">
+      <Collapsible data-guidance="rationale" open={expanded} onOpenChange={setOpen} className="grid grid-cols-1 gap-2 contain-inline-size @xl:col-start-2">
         <div className="flex items-center gap-2">
           <CollapsibleTrigger asChild>
             {/* The negative margin lines the icon up with the rating segments above. */}

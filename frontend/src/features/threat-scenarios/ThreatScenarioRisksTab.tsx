@@ -261,6 +261,7 @@ function RiskCalculationPopover({ row, feasibility, isHighest }: { row: RatedRis
       <PopoverTrigger asChild>
         <button
           type="button"
+          data-guidance="calculation"
           aria-label={t(isHighest ? 'ui:highestRiskCalculation' : 'ui:riskCalculation', { risk: row.risk, code, category })}
           title={t('ui:showTheCalculation')}
           className={cn(

@@ -6,7 +6,7 @@ and pushes these images to GitHub Container Registry (GHCR):
 | Service | Image | Build context |
 | --- | --- | --- |
 | API | `ghcr.io/thi-taramisu/taramisu-api` | `backend/` |
-| Frontend | `ghcr.io/thi-taramisu/taramisu-frontend` | `frontend/` |
+| Frontend | `ghcr.io/thi-taramisu/taramisu-frontend` | `frontend/` plus `public-docs=docs/external` and `docs-i18n=docs/docusaurus/i18n` |
 | Docs | `ghcr.io/thi-taramisu/taramisu-docs` | Repository root |
 | Storage bootstrap | `ghcr.io/thi-taramisu/taramisu-storage-bootstrap` | `storage/` |
 

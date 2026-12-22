@@ -225,6 +225,30 @@ Build with Node 24 and `npm run build`, then serve the static `dist/` directory.
 application routes so direct links and browser refreshes work. Unknown application routes show the React not-found page; the static SPA
 fallback can still return HTTP 200. `npm run preview` is for local verification of this build.
 
+## Contextual guidance
+
+Vite extracts guidance from the [public guides and their German translations](../docs/README.md).
+Place a marker on its own line immediately before a heading. Use the same key in both languages.
+
+```markdown
+<!-- guidance: damage-scenario.road-user-harm -->
+
+## Harm to road user
+
+Who could be harmed?
+```
+
+The excerpt ends at the next marker or heading of equal or higher level. Use inline Markdown links and relative images.
+The build checks marker syntax, duplicate keys per language and local file references. Docusaurus checks anchors.
+In the editor, `data-guidance="road-user-harm"` selects this field within the current topic.
+The sidebar tries the field and then the topic in the UI language before trying English.
+
+Compose and image publishing supply the two public sources. To build the frontend image from the repository root, run
+
+```sh
+docker build --build-context public-docs=docs/external --build-context docs-i18n=docs/docusaurus/i18n frontend
+```
+
 ## Element display IDs
 
 Display IDs use a type prefix and an unpadded number, for example AS-1, DS-12, TS-3, AP-100 and IT-1.

@@ -143,7 +143,7 @@ function RatingForm({ projectId, attackPathId, rating }: { projectId: string; at
         <div className="grid gap-2">
           <Label htmlFor={`${id}-rationale`}>{t('ui:rationale')}</Label>
           <Textarea
-            id={`${id}-rationale`}
+            id={`${id}-rationale`} data-guidance="rationale"
             value={values.rationale}
             onChange={(event) => change({ rationale: event.target.value })}
           />
@@ -197,7 +197,7 @@ function FactorChoice({ factor, score, onChange }: FactorChoiceProps) {
   const id = useId()
 
   return (
-    <div className="grid gap-1.5">
+    <div data-guidance={factor.key.replace(/^ap_/, '').replaceAll('_', '-')} className="grid gap-1.5">
       <div className="flex items-center gap-2">
         <span id={`${id}-label`} className="flex-1 text-sm font-medium">
           {t(factor.label)}

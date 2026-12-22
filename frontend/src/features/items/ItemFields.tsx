@@ -42,6 +42,7 @@ export function ScopeTypeField({ idPrefix, name, value, onChange }: ScopeTypeFie
         </HelpPopover>
       </div>
       <RadioGroup
+        data-guidance="scope-type"
         name={name}
         value={value}
         required

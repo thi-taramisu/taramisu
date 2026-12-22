@@ -4,7 +4,8 @@
 | --- | --- | --- |
 | `docs/external/` | Users, customers, and consumers of an approved API | Yes |
 | `docs/internal/` | Team decisions, development notes, meetings, and work logs | No |
-| `docs/docusaurus/` | Docusaurus configuration, tooling, and container image | Tooling, not Markdown content |
+| `docs/docusaurus/i18n/de/docusaurus-plugin-content-docs/current/` | German translations of public guides | Yes |
+| `docs/docusaurus/` outside `i18n/` | Docusaurus configuration, tooling, and container image | Tooling |
 
 The repository is public. **Internal means team-facing, not confidential.**
 Do not commit credentials, private service access details, customer data, or
