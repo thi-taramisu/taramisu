@@ -1,8 +1,8 @@
 # Authoring user documentation
 
-These rules apply to `docs/external/`, which Docusaurus publishes. They add to the general
-[documentation rules](../../../.github/instructions/documentation.instructions.md) and [docs/AGENTS.md](../../AGENTS.md).
-Where this guide differs from the general rules, this guide takes precedence; the
+These rules apply to the user documentation that Docusaurus publishes: the English pages in `docs/external/` and their
+[German translations](#languages). They add to the general [documentation rules](../../../.github/instructions/documentation.instructions.md)
+and [docs/AGENTS.md](../../AGENTS.md). Where this guide differs from the general rules, this guide takes precedence; the
 [differences](#differences-from-the-general-rules) are listed at the end.
 
 ## Readers
@@ -32,8 +32,17 @@ The landing page and the user-guide pages fit on about one screen. Only examples
 - Detail pages own the facts: field meanings, exceptions, limits such as maximum sizes, permissions and validation
   rules live only there.
 - Entry pages link to the detail page for these facts.
-- A section with a `<!-- guidance: … -->` marker can be shown alone in the application. It must make sense
-  without the surrounding page, but it still links to related facts instead of repeating them.
+
+## In-app guidance
+
+The Guidance tab in the application shows sections of the detail pages for the open element or the focused field.
+The Documentation team is responsible for the whole path from the text to the element:
+
+- Mark the section in both languages with the same `<!-- guidance: … -->` key.
+- Connect the key to the corresponding element or field in the frontend, as described in the
+  [frontend README](../../../frontend/README.md), and check in the application that the right section appears.
+- Write a marked section so that it makes sense without the surrounding page. It still links to related facts instead
+  of repeating them.
 
 ## Writing
 
@@ -45,6 +54,17 @@ The landing page and the user-guide pages fit on about one screen. Only examples
 - Use the domain terms from the glossary. Avoid implementation terms such as backend, mock data or frontend state.
 - Where the reader has to judge, name what to consider and give an example instead of hedging.
 - Use the same example system across pages, so that examples build on each other.
+
+## Languages
+
+Every page is required in English and German.
+
+- Write the English page in `docs/external/` and the German page under the same relative path in
+  `docs/docusaurus/i18n/de/docusaurus-plugin-content-docs/current/`.
+- Add, change, rename and delete both versions in the same pull request.
+- Keep the facts, the order of the sections and the examples the same. Translate the meaning, not word for word.
+- Use the German labels exactly as the application shows them and the German terms from the
+  [terminology](../frontend-terminology.md). Address the reader as "du".
 
 ## Content status
 
@@ -78,7 +98,7 @@ Each item names the general rule it changes. **Instead** replaces that rule for 
   document the fact on the page that owns it, and remove it afterwards.
 - **One fact in one place** ([general][general-place]). Also: if new users are likely to confuse two terms, such as
   damage scenario and impact rating, distinguish them in one sentence at their first use on a page and link to the
-  glossary. This is the only allowed restatement of a fact.
+  glossary. Apart from the German translation, this is the only allowed restatement of a fact.
 - **Negative scoping** ([general][general-write]). Instead of "unless readers demonstrably confuse the two", only two
   exceptions: the term distinction above, and what Taramisu does not do where readers would otherwise rely on it.
 - **Link and stop** ([general][general-write]). Instead: give at most one sentence per link on why to follow it, for
@@ -100,5 +120,6 @@ Each item names the general rule it changes. **Instead** replaces that rule for 
 
 ## Changing these rules
 
-Adjust these rules when they do not serve readers well. In the same change, check every page in `docs/external/`
-against the new rules, so that the documentation stays consistent and readers find their way around it intuitively.
+Adjust these rules when they do not serve readers well. In the same change, check every user documentation page in
+both languages against the new rules, so that the documentation stays consistent and readers find their way around it
+intuitively.

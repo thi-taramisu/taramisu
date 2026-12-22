@@ -14,7 +14,7 @@ Keep ADR status lines and proposed decisions, and meeting status updates, plans 
 A proposal or draft in `docs/internal` keeps its status line, such as "Status: proposal for #218, under team review",
 until the team decides on it. Then update or remove the line.
 
-User documentation in `docs/external/` also follows the
+User documentation in `docs/external/` and its German translations also follow the
 [authoring guide](../../docs/internal/documentation/contributing.md). Where the guide differs from these rules, the
 guide takes precedence; it lists the
 [differences](../../docs/internal/documentation/contributing.md#differences-from-the-general-rules).
@@ -31,7 +31,7 @@ One fact lives in one place. Link to the primary source; never restate it.
 
 - Setup, build, test, CI: the area README linked from the root `AGENTS.md`
 - Architecture, design, internal how-tos and decisions: `docs/internal`
-- User-facing features: `docs/external`
+- User-facing features: `docs/external`, with a German translation
 
 ## Write
 
