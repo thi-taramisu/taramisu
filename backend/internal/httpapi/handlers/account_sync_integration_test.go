@@ -53,6 +53,9 @@ func TestAccountSyncPostgres(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	// Tests of other packages create users at the same time. Hold them off until this test rolls
+	// back, so that the lists below contain every user the sync sees.
+	exec(`LOCK TABLE iam_user IN SHARE MODE`)
 	user := func(subject string) pgtype.UUID {
 		t.Helper()
 		id, err := store.UpsertIAMUser(ctx, subject)
