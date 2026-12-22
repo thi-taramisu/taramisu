@@ -61,10 +61,10 @@ function DefinitionForm({ projectId, path }: { projectId: string; path: AttackPa
   const update = useUpdateAttackPath(projectId, path.id, saved.version)
   const { canEdit, archived } = useProjectAccess(projectId)
   const dirty =
-    values.title.trim() !== saved.title ||
+    values.title.trim() !== saved.title.trim() ||
     (values.analysis_approach || null) !== saved.analysis_approach ||
     values.is_partial_early_stage !== saved.is_partial_early_stage ||
-    (!saved.unsupported_steps && JSON.stringify(toSteps(steps)) !== JSON.stringify(saved.attack_steps_and_weaknesses ?? []))
+    (!saved.unsupported_steps && JSON.stringify(toSteps(steps)) !== JSON.stringify(toSteps(toDrafts(saved.attack_steps_and_weaknesses))))
 
   function change(next: Partial<FormValues>) {
     setValues((prev) => ({ ...prev, ...next }))
@@ -73,15 +73,14 @@ function DefinitionForm({ projectId, path }: { projectId: string; path: AttackPa
     if ('title' in next) setTitleError(undefined)
   }
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    if (!canEdit || !dirty || update.isPending) return
+  async function save(): Promise<boolean> {
+    if (!canEdit || !dirty || update.isPending) return false
     const title = values.title.trim()
     if (!title) {
       setTitleError('ui:nameRequired')
-      return
+      return false
     }
-    update.mutate(
+    return update.mutateAsync(
       {
         title,
         analysis_approach: values.analysis_approach || null,
@@ -98,7 +97,12 @@ function DefinitionForm({ projectId, path }: { projectId: string; path: AttackPa
           setSaved(updated)
         },
       },
-    )
+    ).then(() => true, () => false)
+  }
+
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    void save()
   }
 
   const partialCheckbox = (
@@ -165,6 +169,7 @@ function DefinitionForm({ projectId, path }: { projectId: string; path: AttackPa
         access={{ canEdit, archived }}
         dirty={dirty}
         saving={update.isPending}
+        onSave={save}
         next={{ path: `${entityPath(projectId, 'attack-paths', path.id)}/rating`, label: t('navigation.tabs.rating') }}
         saveError={update.isError ? t(isVersionConflict(update.error) ? 'ui:attackPathApi.conflict' : 'ui:theAttackPathCouldNotBeSavedPleaseTryAgain') : undefined}
       />

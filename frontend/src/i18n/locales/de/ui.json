@@ -119,6 +119,14 @@
   "rateImpactToContinue": "Speichere mindestens eine Auswirkungsbewertung, um fortzufahren.",
   "nextWorkspaceAction": "Weiter zu {{action}}",
   "saveToContinue": "Speichere deine Änderungen, um fortzufahren.",
+  "unsavedChanges": {
+    "title": "Änderungen speichern?",
+    "description": "Dieser Tab enthält ungespeicherte Änderungen.",
+    "discard": "Verwerfen",
+    "save": "Speichern",
+    "savingTitle": "Änderungen werden gespeichert…",
+    "savingDescription": "Du verlässt den Tab, sobald deine Änderungen gespeichert sind."
+  },
   "systemScope": "Systemumfang",
   "technicalReferences": "Technische Referenzen",
   "addFirstAssetHint": "Lege im Tab „Assets“ das erste Asset an.",

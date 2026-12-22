@@ -43,7 +43,7 @@ function toValues(asset: Asset): FormValues {
 function isSame(a: FormValues, b: FormValues) {
   return (
     // The name is saved trimmed, so surrounding spaces alone are no change.
-    a.name.trim() === b.name &&
+    a.name.trim() === b.name.trim() &&
     a.description === b.description &&
     a.identification_source === b.identification_source &&
     CIA_PROPERTIES.every(({ value }) => {
@@ -98,15 +98,14 @@ function DefinitionForm({ projectId, asset, relations }: { projectId: string; as
     if ('name' in next) setNameError(undefined)
   }
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    if (!canEdit || !dirty || update.isPending) return
+  async function save(): Promise<boolean> {
+    if (!canEdit || !dirty || update.isPending) return false
     const name = values.name.trim()
     if (!name) {
       setNameError(t('ui:nameRequired'))
-      return
+      return false
     }
-    update.mutate(
+    return update.mutateAsync(
       {
         seen,
         // If a later request fails, trying again starts from what is stored by then.
@@ -132,7 +131,12 @@ function DefinitionForm({ projectId, asset, relations }: { projectId: string; as
           setSeen(updated)
         },
       },
-    )
+    ).then(() => true, () => false)
+  }
+
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    void save()
   }
 
   return (
@@ -198,6 +202,7 @@ function DefinitionForm({ projectId, asset, relations }: { projectId: string; as
         access={{ canEdit, archived }}
         dirty={dirty}
         saving={update.isPending}
+        onSave={save}
         next={hasScenarios(projectId) ? {
           path: `${path}/${hasDamageScenarios ? 'risks' : 'relations'}`,
           label: t(hasDamageScenarios ? 'navigation.tabs.risks' : 'navigation.tabs.relations'),

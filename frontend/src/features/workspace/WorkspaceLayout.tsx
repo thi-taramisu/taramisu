@@ -27,6 +27,7 @@ import { ProjectHeader } from './ProjectHeader'
 import { linkedParentIds, type TreeDrag } from './treeDragDrop'
 import { useTreeLinkToast } from './useTreeLinkToast'
 import { useTranslation } from 'react-i18next'
+import { AFTER_DELETE } from './leaveForm'
 
 const dockedQuery = '(min-width: 80rem)'
 const isDocked = () => window.matchMedia?.(dockedQuery).matches ?? true
@@ -75,8 +76,8 @@ export function WorkspaceLayout() {
     const page = matchPath('/projects/:projectId/:type/:entityId/*', pathname)?.params
     if (!page) return
     if (node.type === 'items') {
-      if (findNodePath(page.type as EntityType, page.entityId ?? '', [node])) navigate(`/projects/${projectId}`)
-    } else if (page.type === node.type && page.entityId === node.id) navigate(entityPath(projectId, 'items', item.id))
+      if (findNodePath(page.type as EntityType, page.entityId ?? '', [node])) navigate(`/projects/${projectId}`, AFTER_DELETE)
+    } else if (page.type === node.type && page.entityId === node.id) navigate(entityPath(projectId, 'items', item.id), AFTER_DELETE)
   }
 
   // A deleted or unknown project has no workspace.

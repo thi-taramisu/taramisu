@@ -119,6 +119,14 @@
   "rateImpactToContinue": "Save at least one impact rating to continue.",
   "nextWorkspaceAction": "Next: {{action}}",
   "saveToContinue": "Save your changes to continue.",
+  "unsavedChanges": {
+    "title": "Save your changes?",
+    "description": "This tab has unsaved changes.",
+    "discard": "Discard",
+    "save": "Save",
+    "savingTitle": "Saving changes…",
+    "savingDescription": "You leave this tab once your changes are saved."
+  },
   "systemScope": "System scope",
   "technicalReferences": "Technical references",
   "addFirstAssetHint": "Add the first asset in the Assets tab.",

@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button'
 import type { AttackPath } from '../../api/models/attackPath'
 import { useDeleteAttackPath } from '../../api/queries/attackPaths'
 import { isVersionConflict } from './writeErrors'
+import { AFTER_DELETE } from '../workspace/leaveForm'
 
 export function DeleteAttackPathDialog({ projectId, path }: { projectId: string; path: AttackPath }) {
   const { t } = useTranslation()
@@ -36,7 +37,7 @@ export function DeleteAttackPathDialog({ projectId, path }: { projectId: string;
             remove.mutate(undefined, {
               onSuccess: () => {
                 showToast({ tone: 'success', title: t('feedback.elementDeleted', { name: path.title }) })
-                navigate(`/projects/${projectId}/items/${path.item_definition_id}`)
+                navigate(`/projects/${projectId}/items/${path.item_definition_id}`, AFTER_DELETE)
               },
             })
           }}>{t('ui:attackPathApi.delete')}</AlertDialogAction>

@@ -18,6 +18,7 @@ import {
 } from '@/components/ui/alert-dialog'
 import type { DamageScenario } from '../../api/models/damageScenario'
 import { useDeleteDamageScenario } from '../../api/queries/items'
+import { AFTER_DELETE } from '../workspace/leaveForm'
 
 export function DeleteDamageScenarioDialog({ projectId, scenario }: { projectId: string; scenario: DamageScenario }) {
   const { t } = useTranslation()
@@ -55,7 +56,7 @@ export function DeleteDamageScenarioDialog({ projectId, scenario }: { projectId:
               remove.mutate(undefined, {
                 onSuccess: () => {
                   showToast({ tone: 'success', title: t('feedback.elementDeleted', { name: scenario.title }) })
-                  navigate(`/projects/${projectId}/items/${scenario.item_definition_id}`)
+                  navigate(`/projects/${projectId}/items/${scenario.item_definition_id}`, AFTER_DELETE)
                 },
               })
             }}
