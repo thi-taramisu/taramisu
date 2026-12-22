@@ -246,6 +246,8 @@ Groups deleted in Authentik are removed the same way, with their role assignment
   groups are left unchanged and the API logs a warning. Deleted accounts are still removed. A list that holds none of
   the groups Taramisu knows is accepted, because every assigned group may have been deleted. As with users, noting
   groups as missing logs a warning with their number.
+- A wrong Authentik instance is caught only by the check of the user list, so after its first sign-in the groups are
+  removed with the users. What the users section says about a wrong instance applies to them too.
 
 ## Deleting a project
 
