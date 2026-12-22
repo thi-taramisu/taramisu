@@ -110,6 +110,59 @@ describe('attack path definition', () => {
     ])
   })
 
+  it('focuses the text field of each new step, added by pointer or keyboard', async () => {
+    const { user } = renderApp(page)
+    const steps = await findSection('Steps')
+    const add = steps.getByRole('button', { name: 'Add step' })
+
+    await user.click(add)
+    expect(steps.getByRole('textbox', { name: 'Step 4' })).toHaveFocus()
+    await user.keyboard('Glare the driver')
+    add.focus()
+    await user.keyboard('{Enter}')
+    expect(steps.getByRole('textbox', { name: 'Step 5' })).toHaveFocus()
+    await user.keyboard('Block the warning')
+    add.focus()
+    await user.keyboard(' ')
+    expect(steps.getByRole('textbox', { name: 'Step 6' })).toHaveFocus()
+
+    expect(stepTexts().slice(3)).toEqual(['Glare the driver', 'Block the warning', ''])
+  })
+
+  it('focuses a new step that follows a removed one', async () => {
+    const { user } = renderApp(page)
+    const steps = await findSection('Steps')
+
+    await user.click(steps.getByRole('button', { name: 'Add step' }))
+    await user.click(steps.getByRole('button', { name: 'Remove step 4' }))
+    await user.click(steps.getByRole('button', { name: 'Add step' }))
+
+    expect(steps.getByRole('textbox', { name: 'Step 4' })).toHaveFocus()
+  })
+
+  it('leaves the focus alone when steps are loaded, moved or opened again', async () => {
+    const { user } = renderApp(page)
+    const steps = await findSection('Steps')
+    expect(document.body).toHaveFocus()
+
+    await user.click(steps.getByRole('button', { name: 'Add step' }))
+    await user.keyboard('Glare the driver')
+    const up = steps.getByRole('button', { name: 'Move step 4 up' })
+    await user.click(up)
+    expect(up).toHaveFocus()
+    expect(up).toHaveAccessibleName('Move step 3 up')
+    expect(stepTexts()[2]).toBe('Glare the driver')
+
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    await notifications().findAllByText(/^Attack path .+ saved$/)
+    const tabs = within(screen.getByRole('navigation', { name: 'Attack path tabs' }))
+    await user.click(tabs.getByRole('link', { name: 'Rating' }))
+    await user.click(tabs.getByRole('link', { name: 'Definition' }))
+    await findSection('Steps')
+    expect(stepTexts()).toHaveLength(4)
+    for (const field of screen.getAllByRole('textbox', { name: /^Step / })) expect(field).not.toHaveFocus()
+  })
+
   it('does not move the first step further up and ignores empty new steps', async () => {
     const { user } = renderApp(page)
     const steps = await findSection('Steps')
