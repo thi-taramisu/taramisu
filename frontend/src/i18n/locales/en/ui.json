@@ -32,6 +32,7 @@
   "cancel": "Cancel",
   "create": "Create",
   "remove": "Remove",
+  "rename": "Rename",
   "retry": "Retry",
   "name": "Name",
   "nameRequired": "Name is required.",

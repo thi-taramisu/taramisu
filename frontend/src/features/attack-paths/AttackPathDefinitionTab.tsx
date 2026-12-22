@@ -15,6 +15,7 @@ import { AttackStepsField, type StepDraft } from './AttackStepsField'
 import { entityPath } from '../workspace/entities'
 import { WorkspaceFormActions } from '../workspace/WorkspaceFormActions'
 import { WorkspaceFormSection } from '../workspace/WorkspaceFormSection'
+import { useRenameFocus } from '../workspace/useRenameFocus'
 
 const APPROACHES: { value: AnalysisApproach; label: string }[] = [
   { value: 'TOP_DOWN', label: 'ui:topDown' },
@@ -53,6 +54,7 @@ export function AttackPathDefinitionTab() {
 function DefinitionForm({ projectId, path }: { projectId: string; path: AttackPath }) {
   const { t } = useTranslation()
   const id = useId()
+  const nameField = useRenameFocus()
   const [values, setValues] = useState(() => toValues(path))
   const [steps, setSteps] = useState(() => toDrafts(path.attack_steps_and_weaknesses))
   // Last saved state; kept here so a failed refetch cannot make the form dirty again.
@@ -118,6 +120,7 @@ function DefinitionForm({ projectId, path }: { projectId: string; path: AttackPa
               value={values.title}
               required
               onChange={(event) => change({ title: event.target.value })}
+              ref={nameField}
               aria-invalid={Boolean(titleError)}
               aria-describedby={titleError ? `${id}-title-error` : undefined}
             />

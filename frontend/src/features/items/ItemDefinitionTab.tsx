@@ -15,6 +15,7 @@ import { isVersionConflict } from '../../api/versions'
 import { entityPath } from '../workspace/entities'
 import { WorkspaceFormActions } from '../workspace/WorkspaceFormActions'
 import { WorkspaceFormSection } from '../workspace/WorkspaceFormSection'
+import { useRenameFocus } from '../workspace/useRenameFocus'
 
 interface TextFieldDefinition {
   /** A text field of the item that PATCH can change. */
@@ -62,6 +63,7 @@ export function ItemDefinitionTab() {
 function DefinitionForm({ item }: { item: ItemDefinition }) {
   const { t } = useTranslation()
   const id = useId()
+  const nameField = useRenameFocus()
   const [values, setValues] = useState(() => toValues(item))
   // Last saved state; kept here so a failed refetch of the item cannot make the form dirty again.
   const [saved, setSaved] = useState(values)
@@ -129,6 +131,7 @@ function DefinitionForm({ item }: { item: ItemDefinition }) {
                 required
                 maxLength={ITEM_NAME_MAX_LENGTH}
                 onChange={(event) => change('name', event.target.value)}
+                ref={nameField}
                 aria-invalid={Boolean(nameError)}
                 aria-describedby={nameError ? `${id}-name-error` : undefined}
               />

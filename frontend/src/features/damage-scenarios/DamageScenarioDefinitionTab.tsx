@@ -12,6 +12,7 @@ import { useProjectAccess } from '../../api/queries/projects'
 import { entityPath } from '../workspace/entities'
 import { WorkspaceFormActions } from '../workspace/WorkspaceFormActions'
 import { WorkspaceFormSection } from '../workspace/WorkspaceFormSection'
+import { useRenameFocus } from '../workspace/useRenameFocus'
 
 const TEXT_FIELDS = [
   {
@@ -44,6 +45,7 @@ export function DamageScenarioDefinitionTab() {
 function DefinitionForm({ projectId, scenario }: { projectId: string; scenario: DamageScenario }) {
   const { t } = useTranslation()
   const id = useId()
+  const nameField = useRenameFocus()
   const [values, setValues] = useState(() => toValues(scenario))
   // Last saved state; kept here so a failed refetch cannot make the form dirty again.
   const [saved, setSaved] = useState(values)
@@ -102,6 +104,7 @@ function DefinitionForm({ projectId, scenario }: { projectId: string; scenario: 
               value={values.title}
               required
               onChange={(event) => change('title', event.target.value)}
+              ref={nameField}
               aria-invalid={Boolean(titleError)}
               aria-describedby={titleError ? `${id}-title-error` : undefined}
             />

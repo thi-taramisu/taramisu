@@ -19,6 +19,7 @@ import { AssetPropertiesField, type PropertyValues } from './AssetPropertiesFiel
 import { CIA_PROPERTIES } from './ciaProperties'
 import { WorkspaceFormActions } from '../workspace/WorkspaceFormActions'
 import { WorkspaceFormSection } from '../workspace/WorkspaceFormSection'
+import { useRenameFocus } from '../workspace/useRenameFocus'
 
 const IDENTIFICATION_SOURCES: IdentificationSource[] = ['ITEM_DEF', 'IMPACT_RATING', 'THREAT_DERIVED', 'CATALOGUE']
 
@@ -76,6 +77,7 @@ export function AssetDefinitionTab() {
 function DefinitionForm({ projectId, asset, relations }: { projectId: string; asset: Asset; relations: AssetRelations }) {
   const { t } = useTranslation()
   const id = useId()
+  const nameField = useRenameFocus()
   const [values, setValues] = useState(() => toValues(asset))
   // Last saved state; kept here so a failed refetch cannot make the form dirty again.
   const [saved, setSaved] = useState(values)
@@ -140,6 +142,7 @@ function DefinitionForm({ projectId, asset, relations }: { projectId: string; as
               required
               placeholder={t('ui:assetPage.namePlaceholder')}
               onChange={(event) => change({ name: event.target.value })}
+              ref={nameField}
               aria-invalid={Boolean(nameError)}
               aria-describedby={nameError ? `${id}-name-error` : undefined}
             />

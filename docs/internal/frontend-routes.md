@@ -89,6 +89,9 @@ leads to Relations, then to Risks once a damage scenario is linked. Damage scena
 Relations. Attack Path Definition leads to Rating. **Next** preserves route context and explains which changes or prerequisites need
 to be saved first.
 
+The pencil next to the heading of an element leads editors to the name field on its Definition tab, from every tab and the graph
+(#625). It is not shown to read-only users or in archived projects.
+
 Assets (#251): projects from the backend create, show, edit and delete their assets through
 `/api/v1/item-definitions/{item_definition_id}/assets` and the C / I / A properties through its `cybersecurity-properties`. "+ New"
 offers items and assets. The asset table of an item shows the scenario counts but no highest risk and no component column,

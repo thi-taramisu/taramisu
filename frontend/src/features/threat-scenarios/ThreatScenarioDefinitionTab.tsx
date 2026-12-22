@@ -16,6 +16,7 @@ import { isVersionConflict } from '../../api/versions'
 import { entityPath } from '../workspace/entities'
 import { WorkspaceFormActions } from '../workspace/WorkspaceFormActions'
 import { WorkspaceFormSection } from '../workspace/WorkspaceFormSection'
+import { useRenameFocus } from '../workspace/useRenameFocus'
 import { hasSameTargets } from './targetSelection'
 import { ThreatTargetsField } from './ThreatTargetsField'
 
@@ -76,6 +77,7 @@ function DefinitionForm({ projectId, scenario, relations, withTargets }: {
   const { t } = useTranslation()
   const notify = useActionToast()
   const id = useId()
+  const nameField = useRenameFocus()
   const [values, setValues] = useState(() => toValues(scenario))
   // Last saved state; kept here so a failed refetch cannot make the form dirty again.
   const [saved, setSaved] = useState(values)
@@ -178,6 +180,7 @@ function DefinitionForm({ projectId, scenario, relations, withTargets }: {
               value={values.title}
               required
               onChange={(event) => change({ title: event.target.value })}
+              ref={nameField}
               aria-invalid={Boolean(titleError)}
               aria-describedby={titleError ? `${id}-title-error` : undefined}
             />

@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { lazy, Suspense, useState, type ReactNode } from 'react'
 import { NavLink, Outlet, useParams, useSearchParams } from 'react-router-dom'
 import { useProjectTree } from '../../api/queries/items'
+import { RenameLink } from './RenameLink'
 import type { EntityType } from '../../api/models/tree'
 import { ENTITY_TYPES, findNodePaths, selectedHierarchyPath, formatEntityId } from './entities'
 import { EntityBreadcrumbs } from './EntityBreadcrumbs'
@@ -49,11 +50,13 @@ export function EntityPage({ type, name, code, actions, tabCounts = {} }: Entity
       <div className="flex flex-wrap items-start gap-x-4 gap-y-2">
         <div className="min-w-40 flex-1">
           <p className="text-xs uppercase tabular-nums text-muted-foreground">{typeAndId}</p>
-          <h1 className="text-xl font-semibold">
+          {/* The space for the link belongs to the last word, so the two wrap together unless that word fills the line. */}
+          <h1 className="inline pr-8 text-xl font-semibold wrap-anywhere">
             {name ?? node?.name ?? entityId}
             {/* Keeps the ID in the heading's accessible name for heading navigation; the line above shows it visually. */}
             {displayCode && <span className="sr-only">, {typeAndId}</span>}
           </h1>
+          <RenameLink projectId={projectId} type={type} entityId={entityId} />
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <ViewSwitch />
