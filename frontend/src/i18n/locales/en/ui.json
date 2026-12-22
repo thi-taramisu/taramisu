@@ -359,6 +359,7 @@
     "saveFor": "Save for {{count}} risks",
     "saveError": "The decision could not be saved. Please try again.",
     "conflict": "This decision was changed meanwhile. Close the dialog and review the latest version.",
+    "storedMeanwhile": "This decision was already saved with other details, shown here. Save to change them.",
     "delete": "Delete",
     "deleteTitle": "Delete treatment decision?",
     "deleteDescription": "Without another decision its risk is open again.",
