@@ -77,7 +77,7 @@ function DefinitionForm({ item }: { item: ItemDefinition }) {
   }
   const dirty = (Object.keys(values) as (keyof FormValues)[]).some((key) =>
     // The name is saved trimmed, so surrounding spaces alone are no change.
-    key === 'name' ? values.name.trim() !== saved.name : values[key] !== saved[key],
+    key === 'name' ? values.name.trim() !== saved.name.trim() : values[key] !== saved[key],
   )
 
   function change(key: keyof FormValues, value: string) {
@@ -86,15 +86,14 @@ function DefinitionForm({ item }: { item: ItemDefinition }) {
     if (key === 'name') setNameError(undefined)
   }
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    if (!canEdit || !dirty || update.isPending) return
+  async function save(): Promise<boolean> {
+    if (!canEdit || !dirty || update.isPending) return false
     const name = values.name.trim()
     if (!name) {
       setNameError('ui:nameRequired')
-      return
+      return false
     }
-    update.mutate(
+    return update.mutateAsync(
       {
         version,
         body: {
@@ -112,7 +111,12 @@ function DefinitionForm({ item }: { item: ItemDefinition }) {
           setVersion(updated.version)
         },
       },
-    )
+    ).then(() => true, () => false)
+  }
+
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    void save()
   }
 
   return (
@@ -189,6 +193,7 @@ function DefinitionForm({ item }: { item: ItemDefinition }) {
           access={{ canEdit, archived }}
           dirty={dirty}
           saving={update.isPending}
+          onSave={save}
           next={{ path: `${entityPath(item.tara_project_id, 'items', item.id)}/assets`, label: t('navigation.tabs.assets') }}
           hint={assets?.length === 0 ? t('ui:addFirstAssetHint') : undefined}
           saveError={update.isError ? t(isVersionConflict(update.error) ? 'ui:recordVersionConflict' : 'ui:saveItemError') : undefined}

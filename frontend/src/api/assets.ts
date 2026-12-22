@@ -3,6 +3,7 @@ import type { Asset, AssetProperty, AssetRelations, CiaProperty, NewAsset } from
 import type { ItemDefinition } from './models/item'
 import type { components } from './schema'
 import type { AssetService } from './services/assets'
+import { ApiError } from './errors'
 import { createOwnerLookup } from './owners'
 import { readAllPages } from './pagination'
 import { unwrap } from './unwrap'
@@ -66,6 +67,18 @@ export function createAssetApi(
     return readAllPages(async (query) => (await unwrap(client.GET(properties, { params: { ...ofAsset(itemId, assetId).params, query } }))) ?? [])
   }
 
+  /** Takes a property that is declared like this already as done: it can be saved although its answer was lost. */
+  async function declareProperty(itemId: string, assetId: string, { property: cia, description }: AssetProperty) {
+    try {
+      return await unwrap(client.POST(properties, { ...ofAsset(itemId, assetId), body: { property_type: FROM_CIA[cia], description } }))
+    } catch (error) {
+      if (!(error instanceof ApiError) || error.status !== 409) throw error
+      const stored = (await rawProperties(itemId, assetId)).find((p) => p.property_type === FROM_CIA[cia])
+      if (!stored || (stored.description ?? null) !== description) throw error
+      return stored
+    }
+  }
+
   async function toAsset(itemId: string, entry: BackendAsset): Promise<Asset> {
     const declared = await rawProperties(itemId, entry.id)
     const byProperty = new Map(declared.map((p) => [TO_CIA[p.property_type], p]))
@@ -93,13 +106,25 @@ export function createAssetApi(
 
   const service: AssetService = {
     get,
-    update: async (projectId, assetId, { properties: wanted, ...fields }, seen) => {
+    update: async (projectId, assetId, { properties: wanted, ...fields }, seen, onSaved) => {
       const itemId = await itemIdOf(projectId, assetId)
       // The versions of what the form showed, so a change by someone else since then is rejected with 412.
       const base = seen ?? await get(projectId, assetId)
+      let saved = base
+      function store(change: Partial<Asset>) {
+        saved = { ...saved, ...change }
+        onSaved?.(saved)
+      }
+      const others = (cia: CiaProperty) => saved.properties.filter((p) => p.property !== cia)
       if (Object.keys(fields).length > 0) {
         const body = fields.name === undefined ? fields : { ...fields, name: fields.name.trim() }
-        await unwrap(client.PATCH(asset, { ...inAsset(itemId, assetId), headers: ifMatch(base.version), body }))
+        const updated = await unwrap(client.PATCH(asset, { ...inAsset(itemId, assetId), headers: ifMatch(base.version), body }))
+        store({
+          version: updated.version,
+          name: updated.name,
+          description: updated.description ?? null,
+          identification_source: updated.identification_source ?? null,
+        })
       }
       if (wanted) {
         // The backend keeps each property as its own record: remove, change and add them one by one.
@@ -109,17 +134,23 @@ export function createAssetApi(
           const params = { ...inProperty(itemId, assetId, existing.id), headers: ifMatch(existing.version) }
           if (!next) {
             await unwrap(client.DELETE(property, params))
+            store({ properties: others(existing.property) })
           } else if (existing.description !== next.description) {
-            await unwrap(client.PATCH(property, { ...params, body: { description: next.description } }))
+            const { version } = await unwrap(client.PATCH(property, { ...params, body: { description: next.description } }))
+            store({ properties: [...others(existing.property), { ...existing, description: next.description, version }] })
           }
         }
         for (const next of wanted) {
           if (base.properties.some((p) => p.property === next.property)) continue
-          const body = { property_type: FROM_CIA[next.property], description: next.description }
-          await unwrap(client.POST(properties, { ...ofAsset(itemId, assetId), body }))
+          const { id, version } = await declareProperty(itemId, assetId, next)
+          store({ properties: [...others(next.property), { ...next, id, version }] })
         }
       }
-      return get(projectId, assetId)
+      // Everything is saved by now, so failing to read it back does not fail the save.
+      return get(projectId, assetId).catch(() => ({
+        ...saved,
+        properties: CIA_ORDER.flatMap((cia) => saved.properties.filter((p) => p.property === cia)),
+      }))
     },
     relations: async (projectId, assetId) => {
       return relationsOf(projectId, await itemIdOf(projectId, assetId), assetId)

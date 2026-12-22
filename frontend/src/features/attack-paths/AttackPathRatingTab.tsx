@@ -83,10 +83,9 @@ function RatingForm({ projectId, attackPathId, rating }: { projectId: string; at
     if (!update.isPending) update.reset()
   }
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    if (!canEdit || !dirty || update.isPending || remove.isPending) return
-    update.mutate(
+  async function save(): Promise<boolean> {
+    if (!canEdit || !dirty || update.isPending || remove.isPending) return false
+    return update.mutateAsync(
       { ...values.scores, ap_total_score: total, feasibility_rating: feasibility, rationale: values.rationale.trim() || null },
       {
         // Takes over the saved values only where nothing was edited while saving.
@@ -98,7 +97,12 @@ function RatingForm({ projectId, attackPathId, rating }: { projectId: string; at
           setHasRating(true)
         },
       },
-    )
+    ).then(() => true, () => false)
+  }
+
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    void save()
   }
 
   return (
@@ -154,6 +158,7 @@ function RatingForm({ projectId, attackPathId, rating }: { projectId: string; at
         access={{ canEdit, archived }}
         dirty={dirty}
         saving={update.isPending}
+        onSave={save}
         persisted={hasRating}
         busyReason={remove.isPending ? t('ui:deletingRating') : undefined}
         trailing={hasRating && (

@@ -43,7 +43,7 @@ function toValues(asset: Asset): FormValues {
 function isSame(a: FormValues, b: FormValues) {
   return (
     // The name is saved trimmed, so surrounding spaces alone are no change.
-    a.name.trim() === b.name &&
+    a.name.trim() === b.name.trim() &&
     a.description === b.description &&
     a.identification_source === b.identification_source &&
     CIA_PROPERTIES.every(({ value }) => {
@@ -86,7 +86,10 @@ function DefinitionForm({ projectId, asset, relations }: { projectId: string; as
   const { canEdit, archived } = useProjectAccess(projectId)
   const dirty = !isSame(values, saved)
   const hasProperties = seen.properties.length > 0
+  // The backend also rejects other conflicts with 409, e.g. a property that someone else declared meanwhile.
+  const removesProperty = seen.properties.some(({ property }) => !values.properties[property].declared)
   const hasDamageScenarios = relations.damageScenarios.length > 0
+  const inConflict = update.error instanceof ApiError && update.error.status === 409
   const path = entityPath(projectId, 'assets', asset.id)
 
   function change(next: Partial<FormValues>) {
@@ -95,17 +98,21 @@ function DefinitionForm({ projectId, asset, relations }: { projectId: string; as
     if ('name' in next) setNameError(undefined)
   }
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    if (!canEdit || !dirty || update.isPending) return
+  async function save(): Promise<boolean> {
+    if (!canEdit || !dirty || update.isPending) return false
     const name = values.name.trim()
     if (!name) {
       setNameError(t('ui:nameRequired'))
-      return
+      return false
     }
-    update.mutate(
+    return update.mutateAsync(
       {
         seen,
+        // If a later request fails, trying again starts from what is stored by then.
+        onSaved: (stored) => {
+          setSaved(toValues(stored))
+          setSeen(stored)
+        },
         body: {
           name,
           description: values.description || null,
@@ -124,7 +131,12 @@ function DefinitionForm({ projectId, asset, relations }: { projectId: string; as
           setSeen(updated)
         },
       },
-    )
+    ).then(() => true, () => false)
+  }
+
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    void save()
   }
 
   return (
@@ -190,15 +202,16 @@ function DefinitionForm({ projectId, asset, relations }: { projectId: string; as
         access={{ canEdit, archived }}
         dirty={dirty}
         saving={update.isPending}
+        onSave={save}
         next={hasScenarios(projectId) ? {
           path: `${path}/${hasDamageScenarios ? 'risks' : 'relations'}`,
           label: t(hasDamageScenarios ? 'navigation.tabs.risks' : 'navigation.tabs.relations'),
           disabledReason: hasProperties ? undefined : t('ui:assetPropertyNextHint'),
         } : undefined}
         hint={hasProperties && !hasDamageScenarios ? t('ui:assetDamageNextHint') : undefined}
-        saveError={update.isError ? t(isVersionConflict(update.error)
+        saveError={update.isError ? t(isVersionConflict(update.error) || (inConflict && !removesProperty)
           ? 'ui:recordVersionConflict'
-          : update.error instanceof ApiError && update.error.status === 409
+          : inConflict
             ? 'ui:assetPage.propertyInUseError'
             : 'ui:assetPage.saveError') : undefined}
       />

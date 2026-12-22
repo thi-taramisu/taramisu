@@ -218,7 +218,8 @@ v4 configuration, the Neutral palette and semantic TARA rating tokens are split 
 ## Client rendering and deployment
 
 The frontend is a client-rendered React application. `src/main.tsx` mounts it with `createRoot`, and React Router handles navigation in the
-browser. The Filetree and existing shadcn controls use this same setup. The relation graph is loaded on demand to keep
+browser. The routes are in `src/App.tsx`; `src/appRoutes.ts` puts them into a data router, which `useBlocker` needs to
+protect unsaved edits. The Filetree and existing shadcn controls use this same setup. The relation graph is loaded on demand to keep
 React Flow out of the initial bundle.
 
 Build with Node 24 and `npm run build`, then serve the static `dist/` directory. Configure the web server to serve `index.html` for

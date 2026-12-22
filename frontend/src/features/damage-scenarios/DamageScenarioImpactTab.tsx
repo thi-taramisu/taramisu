@@ -119,13 +119,12 @@ function ImpactForm({ projectId, damageScenarioId, ratings }: { projectId: strin
     setErrors({})
   }
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    if (!canEdit || !dirty || update.isPending) return
+  async function save(): Promise<boolean> {
+    if (!canEdit || !dirty || update.isPending) return false
     const nextErrors = omissionErrors(values)
     setErrors(nextErrors)
-    if (Object.keys(nextErrors).length) return
-    update.mutate(
+    if (Object.keys(nextErrors).length) return false
+    return update.mutateAsync(
       IMPACT_CATEGORIES.map(({ value }) => ({
         impact_category: value,
         expectedVersion: values[value].version,
@@ -145,7 +144,12 @@ function ImpactForm({ projectId, damageScenarioId, ratings }: { projectId: strin
           setSaved(toValues(updated))
         },
       },
-    )
+    ).then(() => true, () => false)
+  }
+
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    void save()
   }
 
   // Container, so the rows lay out by the width of the form, not of the window.
@@ -168,6 +172,7 @@ function ImpactForm({ projectId, damageScenarioId, ratings }: { projectId: strin
         access={{ canEdit, archived }}
         dirty={dirty}
         saving={update.isPending}
+        onSave={save}
         persisted={Object.values(saved).some(({ rating }) => rating)}
         next={{
           path: `${entityPath(projectId, 'damage-scenarios', damageScenarioId)}/relations`,

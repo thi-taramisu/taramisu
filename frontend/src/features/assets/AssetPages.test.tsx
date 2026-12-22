@@ -341,6 +341,72 @@ describe('asset definition', () => {
   })
 })
 
+/** As the real service: the name is saved with a new version, then declaring a property fails once. */
+function failingOnce() {
+  const api = withVersion(createMockItemApi(), 7)
+  const update = api.assets.update
+  const seenVersions: (number | undefined)[] = []
+  api.assets.update = async (projectId, assetId, body, seen, onSaved) => {
+    seenVersions.push(seen?.version)
+    if (seenVersions.length > 1) return { ...await update(projectId, assetId, body), version: 9 }
+    const saved = await update(projectId, assetId, { name: body.name })
+    onSaved?.({ ...saved, version: 8 })
+    throw new ApiError(503, 'Unavailable')
+  }
+  return { api, seenVersions }
+}
+
+describe('asset save that fails halfway', () => {
+  it('keeps the draft and saves the rest against what is stored by then', async () => {
+    const { api, seenVersions } = failingOnce()
+    const { user } = renderApp(page, api)
+    const name = await screen.findByLabelText(/Name/)
+    await user.clear(name)
+    await user.type(name, 'Low beam command')
+    await user.click(screen.getByRole('checkbox', { name: /Confidentiality/ }))
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('The asset could not be saved. Please try again.')
+    expect(screen.getByRole('checkbox', { name: /Confidentiality/ })).toBeChecked()
+
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    expect(await screen.findByRole('button', { name: 'Saved' })).toBeDisabled()
+    expect(seenVersions).toEqual([7, 8])
+    expect((await api.assets.get('headlamp', 'a-01')).properties.map((p) => p.property)).toContain('C')
+  })
+
+  it('does not blame a removed property for a conflict when none was removed', async () => {
+    const api = createMockItemApi()
+    api.assets.update = async () => { throw new ApiError(409, 'Conflict') }
+    const { user } = renderApp(page, api)
+
+    await user.click(await screen.findByRole('checkbox', { name: /Confidentiality/ }))
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(conflict)
+  })
+
+  it('shows the saved properties on return although reloading the asset failed', async () => {
+    const api = createMockItemApi()
+    const { get, update } = api.assets
+    let saved = false
+    api.assets.update = async (...args) => {
+      const result = await update(...args)
+      saved = true
+      return result
+    }
+    api.assets.get = (...args) => (saved ? fail() : get(...args))
+    const { user } = renderApp(page, api)
+
+    await user.click(await screen.findByRole('checkbox', { name: /Confidentiality/ }))
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    await screen.findByRole('button', { name: 'Saved' })
+    await user.click(screen.getByRole('link', { name: /^Relations/ }))
+    await user.click(screen.getByRole('link', { name: 'Definition' }))
+
+    expect(await screen.findByRole('checkbox', { name: /Confidentiality/ })).toBeChecked()
+  })
+})
+
 describe('asset risks', () => {
   it('shows each damage × threat scenario of the asset with the calculated risk', async () => {
     renderApp(`${page}/risks`)

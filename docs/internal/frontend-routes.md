@@ -84,6 +84,13 @@ the selected lifecycle phase below its field (#570).
 Element forms show **Save** beside the view controls and at the end of the form. Both submit the same edits and share the saving,
 saved and read-only states.
 
+Leaving an element form with unsaved edits asks first (#563): cancel, discard or save. This covers tabs, the tree, the graph,
+links, the search and browser Back; a reload shows the browser's own question. While a save runs, the page leaves once it succeeded; a
+failed save keeps the user and the edits in the form. `WorkspaceFormActions` includes this for every form that uses it. After deleting an
+element, navigate with `AFTER_DELETE`, as its edits are gone with it.
+
+If only part of an asset could be saved, saving again continues with the rest (#621).
+
 Selected forms also offer **Next** at the bottom (#565). Item Definition leads to Assets. An asset with a saved cybersecurity property
 leads to Relations, then to Risks once a damage scenario is linked. Damage scenarios lead to Impact until a rating is saved, then to
 Relations. Attack Path Definition leads to Rating. **Next** preserves route context and explains which changes or prerequisites need
