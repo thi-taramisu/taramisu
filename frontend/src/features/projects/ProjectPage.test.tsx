@@ -15,8 +15,8 @@ describe('project page', () => {
 
     expect(await screen.findByRole('heading', { name, level: 1 })).toBeInTheDocument()
     expect(screen.getByTestId('location')).toHaveTextContent(/^\/projects\/headlamp$/)
-    expect(await tree().findByRole('link', { name })).toHaveAttribute('aria-current', 'page')
-    expect(tree().getByRole('link', { name: 'IT-1 Headlamp system' })).not.toHaveAttribute('aria-current')
+    expect(await tree().findByRole('link', { name: `${name}, Project` })).toHaveAttribute('aria-current', 'page')
+    expect(tree().getByRole('link', { name: 'IT-1 Headlamp system, Item' })).not.toHaveAttribute('aria-current')
     expect(tabs().getByRole('link', { name: 'Coverage' })).toHaveAttribute('aria-current', 'page')
     expect(steps()).toEqual([name])
     expect(await screen.findByRole('region', { name: 'Coverage' })).toBeInTheDocument()
@@ -31,7 +31,7 @@ describe('project page', () => {
     expect(tabs().getByRole('link', { name: 'Risk Overview' })).toHaveAttribute('aria-current', 'page')
     expect(tabs().getByRole('link', { name: 'Coverage' })).not.toHaveAttribute('aria-current')
     expect(steps()).toEqual([name])
-    expect(await tree().findByRole('link', { name })).toHaveAttribute('aria-current', 'page')
+    expect(await tree().findByRole('link', { name: `${name}, Project` })).toHaveAttribute('aria-current', 'page')
 
     await user.click(tabs().getByRole('link', { name: 'Coverage' }))
     expect(screen.getByTestId('location')).toHaveTextContent(/^\/projects\/headlamp$/)
@@ -55,6 +55,6 @@ describe('project page', () => {
 
     await user.click(await within(screen.getByRole('navigation', { name: 'Breadcrumbs' })).findByRole('link', { name }))
     expect(screen.getByRole('heading', { name, level: 1 })).toBeInTheDocument()
-    expect(tree().getByRole('link', { name })).toHaveAttribute('aria-current', 'page')
+    expect(tree().getByRole('link', { name: `${name}, Project` })).toHaveAttribute('aria-current', 'page')
   })
 })

@@ -28,9 +28,9 @@ describe('sidebar tree', () => {
     renderApp(project, api)
 
     expect(await within(tree()).findByRole('link', { name: /Extra item/ })).toHaveAttribute('href', `${project}/items/${extra.id}`)
-    expect(within(tree()).getByRole('link', { name: 'IT-1 Headlamp system' })).toHaveAttribute('href', `${project}/items/i-01`)
+    expect(within(tree()).getByRole('link', { name: 'IT-1 Headlamp system, Item' })).toHaveAttribute('href', `${project}/items/i-01`)
     await openTree()
-    expect(within(tree()).getByRole('link', { name: 'AP-2 Malicious device on the OBD-II connector' })).toBeInTheDocument()
+    expect(within(tree()).getByRole('link', { name: 'AP-2 Malicious device on the OBD-II connector, Attack path' })).toBeInTheDocument()
   })
 
   it('shows an error instead of an empty "Unassigned" when its elements cannot be loaded', async () => {
@@ -47,7 +47,7 @@ describe('sidebar tree', () => {
     api.content.unassigned = () => Promise.reject(new ApiError(404, 'gone'))
     renderApp(project, api)
 
-    expect(await within(tree()).findByRole('link', { name: 'IT-1 Headlamp system' })).toBeInTheDocument()
+    expect(await within(tree()).findByRole('link', { name: 'IT-1 Headlamp system, Item' })).toBeInTheDocument()
     expect(within(tree()).queryByRole('button', { name: /^Unassigned in/ })).not.toBeInTheDocument()
   })
 })
@@ -513,7 +513,7 @@ describe('review findings', () => {
     const dialog = await openNewItemDialog(user)
 
     await user.click(within(dialog).getByRole('button', { name: 'Cancel' }))
-    await user.click(within(tree()).getByRole('link', { name: 'IT-1 Headlamp system' }))
+    await user.click(within(tree()).getByRole('link', { name: 'IT-1 Headlamp system, Item' }))
 
     expect(await screen.findByRole('heading', { name: 'Headlamp system, Item IT-1' })).toBeInTheDocument()
   })
@@ -569,8 +569,8 @@ describe('review findings', () => {
       itemId === extra.id ? Promise.reject(new Error('gone')) : children(projectId, itemId)
     renderApp(project, api)
 
-    expect(await within(tree()).findByRole('link', { name: `${extra.display_id} Extra item` })).toBeInTheDocument()
-    expect(within(tree()).getByRole('link', { name: 'IT-1 Headlamp system' })).toBeInTheDocument()
+    expect(await within(tree()).findByRole('link', { name: `${extra.display_id} Extra item, Item` })).toBeInTheDocument()
+    expect(within(tree()).getByRole('link', { name: 'IT-1 Headlamp system, Item' })).toBeInTheDocument()
   })
 })
 
@@ -582,7 +582,7 @@ describe('project from the backend', () => {
     const item = await api.items.create('battery-security', { name: 'Battery ECU', scope_type: 'ITEM' })
     const { user } = renderApp(battery, api)
 
-    expect(await within(tree()).findByRole('link', { name: `${item.display_id} Battery ECU` })).toHaveAttribute('href', `${battery}/items/${item.id}`)
+    expect(await within(tree()).findByRole('link', { name: `${item.display_id} Battery ECU, Item` })).toHaveAttribute('href', `${battery}/items/${item.id}`)
     await user.click(within(tree()).getByRole('button', { name: 'New' }))
     const names = ['Item', 'Asset', 'Damage scenario', 'Threat scenario', 'Attack path']
     const entries = screen.getAllByRole('menuitem')

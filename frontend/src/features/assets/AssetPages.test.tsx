@@ -63,7 +63,7 @@ describe('asset page', () => {
 
     expect(await screen.findByRole('heading', { name: /Light sensor stops responding, Damage scenario/ })).toBeVisible()
     expect(await screen.findByRole('link', { name: 'Next: Impact' })).toHaveAttribute('href', expect.stringContaining('?itemId=i-01'))
-    await user.click(within(tree()).getByRole('link', { name: `${asset.code} Light sensor` }))
+    await user.click(within(tree()).getByRole('link', { name: `${asset.code} Light sensor, Asset` }))
     expect(await screen.findByRole('link', { name: 'Next: Risks' })).toBeVisible()
     expect((await api.assets.relations('headlamp', asset.id)).damageScenarios).toEqual([
       expect.objectContaining({ name: 'Light sensor stops responding', linkedProperties: ['I'] }),

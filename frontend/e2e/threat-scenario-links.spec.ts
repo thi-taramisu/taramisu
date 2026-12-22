@@ -30,7 +30,7 @@ test('links a damage scenario to a threat scenario of a project from the backend
   await create('Damage scenario', 'Loss of braking')
   await expect(page.getByRole('heading', { name: /^Loss of braking/ })).toBeVisible()
   // Created on the item's page, so the dialog does not start linked to the damage scenario.
-  await tree.getByRole('link', { name: 'IT-1 Brake controller', exact: true }).click()
+  await tree.getByRole('link', { name: /^IT-1 Brake controller\s*, Item$/ }).click()
   await expect(page.getByRole('heading', { name: /^Brake controller\s*, Item IT-1$/ })).toBeVisible()
   await create('Threat scenario', 'Forged brake pressure')
   await expect(page.getByRole('heading', { name: /^Forged brake pressure/ })).toBeVisible()

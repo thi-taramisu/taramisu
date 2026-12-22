@@ -20,7 +20,7 @@ function dragOnto(source: string | RegExp | Element, target: string | RegExp) {
   fireEvent.drop(row(target))
 }
 
-const TS1 = 'TS-1 Spoofed headlamp command on the CAN bus'
+const TS1 = 'TS-1 Spoofed headlamp command on the CAN bus, Threat scenario'
 const toast = (text: string | RegExp) => screen.findByText(text)
 /** Undo of the toast with the given title; sonner keeps closed toasts a moment for their exit animation. */
 async function undo(title: string | RegExp) {
@@ -47,7 +47,7 @@ describe('linking by drag and drop in the tree', () => {
     const assetLinks = async () => (await api.damageScenarios.relations('headlamp', ds.id)).assets.map((a) => [a.id, a.linkedProperties])
     await openTree()
 
-    dragOnto(/ Glare$/, 'AS-3 Camera image data')
+    dragOnto(/ Glare, Damage scenario$/, 'AS-3 Camera image data, Asset')
 
     // No confirmation: the link is made right away and reported in a toast.
     expect(await toast(/^Damage scenario DS-\d+ linked to Asset AS-3$/)).toBeInTheDocument()
@@ -55,14 +55,14 @@ describe('linking by drag and drop in the tree', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(await assetLinks()).toEqual([['a-03', ['I', 'A']]])
     // The tree shows it below the asset and no longer in "Unassigned".
-    expect(await within(row('AS-3 Camera image data').parentElement!).findByRole('link', { name: / Glare$/ })).toBeInTheDocument()
-    expect(within(tree()).getAllByRole('link', { name: / Glare$/ })).toHaveLength(1)
+    expect(await within(row('AS-3 Camera image data, Asset').parentElement!).findByRole('link', { name: / Glare, Damage scenario$/ })).toBeInTheDocument()
+    expect(within(tree()).getAllByRole('link', { name: / Glare, Damage scenario$/ })).toHaveLength(1)
     expect(within(screen.getByRole('navigation', { name: 'Breadcrumbs' })).getByRole('link', { name: /AS-3/ })).toBeInTheDocument()
 
     await undo(/^Damage scenario DS-\d+ linked to Asset AS-3$/)
     expect(await toast('Undone, the links are as before.')).toBeInTheDocument()
     expect(await assetLinks()).toEqual([])
-    await waitFor(() => expect(row('AS-3 Camera image data').parentElement!.querySelector('ul')).toBeNull())
+    await waitFor(() => expect(row('AS-3 Camera image data, Asset').parentElement!.querySelector('ul')).toBeNull())
   })
 
   it('adds the link and keeps the existing one', async () => {
@@ -71,7 +71,7 @@ describe('linking by drag and drop in the tree', () => {
     renderApp(project, api)
     await openTree()
 
-    dragOnto(TS1, / Glare$/)
+    dragOnto(TS1, / Glare, Damage scenario$/)
 
     expect(await toast(/^Threat scenario TS-1 also linked to Damage scenario DS-\d+$/)).toBeInTheDocument()
     expect((await api.threatScenarios.relations('headlamp', 'ts-01')).damageScenarios.map((d) => d.id).toSorted()).toEqual(['ds-01', glare.id].toSorted())
@@ -80,8 +80,8 @@ describe('linking by drag and drop in the tree', () => {
       openBranches()
       expect(within(tree()).getAllByRole('link', { name: TS1 })).toHaveLength(2)
     })
-    fireEvent.dragStart(within(row('DS-1 Headlamp turns off while driving at night').parentElement!).getByRole('link', { name: TS1 }).closest('[data-filetree-row]')!)
-    expect(row(/ Glare$/)).not.toHaveAttribute('data-drop', 'target')
+    fireEvent.dragStart(within(row('DS-1 Headlamp turns off while driving at night, Damage scenario').parentElement!).getByRole('link', { name: TS1 }).closest('[data-filetree-row]')!)
+    expect(row(/ Glare, Damage scenario$/)).not.toHaveAttribute('data-drop', 'target')
   })
 
   it('moves the element instead when asked in the toast and undoes the move', async () => {
@@ -91,7 +91,7 @@ describe('linking by drag and drop in the tree', () => {
     renderApp(project, api)
     await openTree()
 
-    dragOnto(TS1, / Glare$/)
+    dragOnto(TS1, / Glare, Damage scenario$/)
     // The move comes first, the undo stays next to it.
     const added = /^Threat scenario TS-1 also linked to Damage scenario DS-\d+$/
     const card = (await toast(added)).closest('[data-sonner-toast]') as HTMLElement
@@ -103,7 +103,7 @@ describe('linking by drag and drop in the tree', () => {
     await waitFor(() => {
       openBranches()
       expect(within(tree()).getAllByRole('link', { name: TS1 })).toHaveLength(1)
-      expect(within(row(/ Glare$/).parentElement!).getByRole('link', { name: TS1 })).toBeInTheDocument()
+      expect(within(row(/ Glare, Damage scenario$/).parentElement!).getByRole('link', { name: TS1 })).toBeInTheDocument()
     })
 
     await undo(/moved from Damage scenario DS-1/)
@@ -118,7 +118,7 @@ describe('linking by drag and drop in the tree', () => {
     renderApp(project, api)
     await openTree()
 
-    dragOnto(/ Glare$/, 'AS-4 Diagnostic session key')
+    dragOnto(/ Glare, Damage scenario$/, 'AS-4 Diagnostic session key, Asset')
     await clickInToast(/also linked to Asset AS-4$/, 'Move')
     expect(await toast(/^Damage scenario DS-\d+ moved from Asset AS-3 to Asset AS-4$/)).toBeInTheDocument()
     expect((await assetLinks()).map(([asset]) => asset)).toEqual(['a-04'])
@@ -135,7 +135,7 @@ describe('linking by drag and drop in the tree', () => {
     renderApp(project, api)
     await openTree()
 
-    dragOnto(TS1, / Glare$/)
+    dragOnto(TS1, / Glare, Damage scenario$/)
     await clickInToast(/^Threat scenario TS-1 also linked/, 'Move')
     await toast(/moved from Damage scenario DS-1/)
     expect(await targets()).toEqual([])
@@ -152,7 +152,7 @@ describe('linking by drag and drop in the tree', () => {
     renderApp(project, api)
     await openTree()
 
-    dragOnto(TS1, / Glare$/)
+    dragOnto(TS1, / Glare, Damage scenario$/)
     await clickInToast(/^Threat scenario TS-1 also linked/, 'Move')
 
     expect(await toast(/^The move could not be saved\. Threat scenario TS-1 stays linked to Damage scenario DS-1 and Damage scenario DS-\d+\./)).toBeInTheDocument()
@@ -167,11 +167,11 @@ describe('linking by drag and drop in the tree', () => {
     await openTree()
 
     await waitFor(() => {
-      fireEvent.dragStart(row(/ Glare$/))
-      expect(row('AS-2 Body control ECU firmware')).not.toHaveAttribute('data-drop', 'target')
+      fireEvent.dragStart(row(/ Glare, Damage scenario$/))
+      expect(row('AS-2 Body control ECU firmware, Asset')).not.toHaveAttribute('data-drop', 'target')
     })
-    expect(row('AS-3 Camera image data')).toHaveAttribute('data-drop', 'target')
-    fireEvent.drop(row('AS-2 Body control ECU firmware'))
+    expect(row('AS-3 Camera image data, Asset')).toHaveAttribute('data-drop', 'target')
+    fireEvent.drop(row('AS-2 Body control ECU firmware, Asset'))
 
     expect((await api.damageScenarios.relations('headlamp', ds.id)).assets).toEqual([])
   })
@@ -183,8 +183,8 @@ describe('linking by drag and drop in the tree', () => {
     await openTree()
 
     // The second drop starts before the first request is done.
-    dragOnto(/ Glare$/, 'AS-3 Camera image data')
-    dragOnto(/ Dazzle$/, 'AS-4 Diagnostic session key')
+    dragOnto(/ Glare, Damage scenario$/, 'AS-3 Camera image data, Asset')
+    dragOnto(/ Dazzle, Damage scenario$/, 'AS-4 Diagnostic session key, Asset')
 
     expect(await toast(/^Damage scenario DS-\d+ linked to Asset AS-3$/)).toBeInTheDocument()
     expect(await toast(/^Damage scenario DS-\d+ linked to Asset AS-4$/)).toBeInTheDocument()
@@ -200,7 +200,7 @@ describe('linking by drag and drop in the tree', () => {
     renderApp(project, api)
     await openTree()
 
-    dragOnto(TS1, / Glare$/)
+    dragOnto(TS1, / Glare, Damage scenario$/)
 
     expect(await toast('The link could not be saved. The links are unchanged. Please try again.')).toBeInTheDocument()
     expect((await api.threatScenarios.relations('headlamp', 'ts-01')).damageScenarios.map((d) => d.id)).toEqual(['ds-01'])
@@ -211,7 +211,7 @@ describe('linking by drag and drop in the tree', () => {
     const { api } = await withUnassignedDamageScenario()
     renderApp(project, api)
     await openTree()
-    dragOnto(/ Glare$/, 'AS-3 Camera image data')
+    dragOnto(/ Glare, Damage scenario$/, 'AS-3 Camera image data, Asset')
     api.damageScenarios.unlinkAsset = () => Promise.reject(new ApiError(500, 'server'))
     await undo(/linked to Asset AS-3$/)
 

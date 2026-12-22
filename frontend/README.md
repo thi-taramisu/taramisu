@@ -54,8 +54,9 @@ The workspace `Filetree` takes the project's ID and name and `TreeNode` entries.
 the project page (`features/projects/ProjectPage.tsx`). The tree uses shadcn/ui disclosure controls, keeps each occurrence of a shared
 entity independently expandable, highlights the active entity on its subpages, and preserves URL query parameters (including graph view).
 Graph navigation selects and reveals the corresponding tree row. For shared elements, it prefers the branch closest to the current one.
-Entries show the element name only; the code (e.g. `A-01`) stays in the accessible names of tree links and toggles, so screen readers
-can tell same-named elements apart. The element's page header shows its ID as `#` plus the number (e.g. `A-01` → `#01`) next to the type.
+Entries show the display ID and the name, and their tooltip shows both in full. The ID is part of the accessible names of tree links and
+toggles, so screen readers can tell same-named elements apart; links also name the type, which is only visible as an icon (e.g. "DS-1 Loss
+of light, Damage scenario"). The element's page header shows the same ID next to the type (e.g. "Damage scenario DS-1").
 Branches start collapsed, except on the path to the open element; navigating to a hidden descendant reveals its ancestors. Use Tab to reach
 links and disclosure buttons, Enter to follow links, and Enter/Space to toggle branches. Arrow Up/Down and Home/End move between visible
 links and "Unassigned" toggles; Arrow Right expands a branch or moves to its first child, and Arrow Left collapses it or moves to its

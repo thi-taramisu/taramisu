@@ -63,7 +63,7 @@ describe('attachments tab', () => {
     await user.upload(panel().getByLabelText('Choose attachment'), new File(['x'], 'notes.txt', { type: 'text/plain' }))
     expect(await panel().findByText(message)).toBeVisible()
 
-    await user.click(screen.getByRole('link', { name: 'AS-2 Body control ECU firmware' }))
+    await user.click(screen.getByRole('link', { name: 'AS-2 Body control ECU firmware, Asset' }))
     expect(panel().queryByText(message)).not.toBeInTheDocument()
     expect(panel().getByRole('button', { name: 'Project tree' })).toHaveAttribute('aria-pressed', 'true')
   })

@@ -40,12 +40,12 @@ test.describe('Coverage of the project page', () => {
     }
     const coverage = page.getByRole('region', { name: 'Coverage' })
     await create('Item', 'Brake controller')
-    await tree.getByRole('link', { name: 'Brake system', exact: true }).click()
+    await tree.getByRole('link', { name: /^Brake system\s*, Project$/ }).click()
     await expect(coverage.getByRole('button', { name: /^Items 1 .*1 open$/ })).toBeVisible()
     await expect(coverage.getByRole('button', { name: /^Assets .*Not started$/ })).toBeVisible()
 
     await create('Damage scenario', 'Loss of braking')
-    await tree.getByRole('link', { name: 'Brake system', exact: true }).click()
+    await tree.getByRole('link', { name: /^Brake system\s*, Project$/ }).click()
     await coverage.getByRole('button', { name: /^Damage scenarios 1 .*Not started$/ }).click()
     await expect(page.getByRole('region', { name: 'Rate the impact of damage scenarios' }).getByRole('link', { name: /^DS-1 Loss of braking/ })).toBeVisible()
 

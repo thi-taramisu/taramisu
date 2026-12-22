@@ -19,7 +19,7 @@ test('keeps a deep element ID readable in a narrow project tree', async ({ page 
   await page.addInitScript(() => localStorage.setItem('taramisu.workspace.sidebarWidth', '200'))
   await page.goto('/projects/headlamp/threat-scenarios/ts-01')
   const tree = page.getByRole('navigation', { name: 'Project elements' })
-  const link = tree.getByRole('link', { name: 'TS-1 Spoofed headlamp command on the CAN bus', exact: true })
+  const link = tree.getByRole('link', { name: /^TS-1 Spoofed headlamp command on the CAN bus\s*, Threat scenario$/ })
   const code = link.getByText('TS-1', { exact: true })
   await expect(code).toBeInViewport({ ratio: 1 })
   const name = link.getByText('Spoofed headlamp command on the CAN bus', { exact: true })
