@@ -132,6 +132,9 @@ jobs:
         uses: docker/build-push-action@v7
         with:
           context: ${{ matrix.context }}
+          build-contexts: |
+            ${{ matrix.image == 'frontend' && 'public-docs=./docs/external' || '' }}
+            ${{ matrix.image == 'frontend' && 'docs-i18n=./docs/docusaurus/i18n' || '' }}
           file: ${{ matrix.file }}
           platforms: linux/amd64,linux/arm64
           push: true

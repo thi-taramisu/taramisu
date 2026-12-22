@@ -5,6 +5,9 @@ services:
     image: ghcr.io/thi-taramisu/taramisu-frontend:${TARAMISU_VERSION:-latest}
     build:
       context: ../frontend
+      additional_contexts:
+        public-docs: ../docs/external
+        docs-i18n: ../docs/docusaurus/i18n
       args:
         VITE_SENTRY_DSN: ${VITE_SENTRY_DSN:-}
         VITE_SENTRY_ENVIRONMENT: ${SENTRY_ENVIRONMENT:-production}

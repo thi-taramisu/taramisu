@@ -47,6 +47,8 @@ jobs:
           filters: |
             frontend:
               - 'frontend/**'
+              - 'docs/external/**'
+              - 'docs/docusaurus/i18n/**'
               # The frontend types are generated from it, so an API change is checked against them.
               - 'backend/openapi.json'
               - '.github/workflows/build.yml'
