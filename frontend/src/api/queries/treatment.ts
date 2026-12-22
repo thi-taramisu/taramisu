@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useApi } from '../ApiProvider'
 import type { TreatmentDecision, TreatmentDecisionBody } from '../models/threatScenario'
+import { refreshAnalyses } from './refreshProject'
 import { useSessionMutation } from './session'
 
 const key = (projectId: string, threatScenarioId: string) => ['projects', projectId, 'threat-scenarios', threatScenarioId, 'treatment-decisions'] as const
@@ -14,9 +15,10 @@ export function useTreatmentDecisions(projectId: string, threatScenarioId: strin
 function useRefresh(projectId: string, threatScenarioId: string) {
   const queryClient = useQueryClient()
   return () => {
-    // The analyses of the items, which Coverage and Risk Overview of the project page (#494) are built from, contain the decisions.
-    // Not awaited, as they take many requests.
-    void queryClient.invalidateQueries({ queryKey: ['projects', projectId, 'items'], predicate: ({ queryKey }) => queryKey[4] === 'analysis' })
+    // Coverage and Risk Overview of the project page (#494) contain the decisions.
+    refreshAnalyses(queryClient, projectId)
+    // The risks too: a decision on a risk that was added meanwhile would look as if it had none.
+    void queryClient.invalidateQueries({ queryKey: ['projects', projectId, 'threat-scenarios', threatScenarioId, 'risks'] })
     return queryClient.invalidateQueries({ queryKey: key(projectId, threatScenarioId) })
   }
 }

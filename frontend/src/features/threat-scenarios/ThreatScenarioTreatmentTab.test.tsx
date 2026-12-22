@@ -202,6 +202,27 @@ describe('treatment in the example project', () => {
     expect(app.queryClient.getQueryState(other)?.isInvalidated).toBe(false)
   })
 
+  it('shows a decision on a risk that was added meanwhile at that risk after a save', async () => {
+    const api = await undecidedApi()
+    const { risks, createTreatmentDecision } = api.threatScenarios
+    const [added] = (await risks('headlamp', 'ts-01')).riskValues
+    let isAdded = false
+    api.threatScenarios.risks = async (...args) => {
+      const current = await risks(...args)
+      return isAdded ? current : { ...current, riskValues: current.riskValues.filter(({ id }) => id !== added.id) }
+    }
+    const { user } = renderApp(`${page}/treatment`, api)
+    await user.click(await screen.findByRole('button', { name: /^Decide/ }))
+    const dialog = await dialogNamed('Decide risk treatment')
+    isAdded = true
+    await createTreatmentDecision('headlamp', 'ts-01', { risk_value_id: added.id, treatment_option: 'AVOIDING', decision_rationale: 'Decided by another reviewer' })
+    await user.click(dialog.getByRole('radio', { name: 'Reduce' }))
+    await user.click(dialog.getByRole('button', { name: /^Save/ }))
+
+    expect(await (await findRisk(/Decided by another reviewer/)).findByText('Avoid')).toBeInTheDocument()
+    expect(screen.queryByText('Decisions without a risk')).not.toBeInTheDocument()
+  })
+
   it('does not decide a risk twice when saving several fails halfway', async () => {
     const api = await undecidedApi()
     const create = api.threatScenarios.createTreatmentDecision
