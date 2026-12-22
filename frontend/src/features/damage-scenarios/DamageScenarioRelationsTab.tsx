@@ -51,6 +51,7 @@ function Relations({ projectId, scenario }: { projectId: string; scenario: Damag
     <div className="space-y-4">
       <RelationsQueryStatus query={relations} />
       <RelationSection
+        guidance="assets"
         projectId={projectId}
         type="assets"
         direction="up"

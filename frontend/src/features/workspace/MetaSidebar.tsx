@@ -3,6 +3,7 @@ import { Tabs } from 'radix-ui'
 import { BookOpen, Paperclip, X, type LucideIcon } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
+import { Guidance } from './Guidance'
 import { AssistantPanel } from '../assistant/AssistantPanel'
 
 function EmptyState({ icon: Icon, title, hint }: { icon: LucideIcon; title: string; hint: string }) {
@@ -16,6 +17,8 @@ function EmptyState({ icon: Icon, title, hint }: { icon: LucideIcon; title: stri
 }
 
 type MetaSidebarProps = {
+  topic?: string
+  field?: string
   projectId: string
   open: boolean
   overlay: boolean
@@ -25,7 +28,7 @@ type MetaSidebarProps = {
   onClose: () => void
 }
 
-export function MetaSidebar({ projectId, open, overlay, assistantEnabled, active, onTabChange, onClose }: MetaSidebarProps) {
+export function MetaSidebar({ topic, field, projectId, open, overlay, assistantEnabled, active, onTabChange, onClose }: MetaSidebarProps) {
   const { t } = useTranslation()
   const dialog = useRef<HTMLDialogElement>(null)
   useEffect(() => {
@@ -57,8 +60,10 @@ export function MetaSidebar({ projectId, open, overlay, assistantEnabled, active
         <Tabs.Content value="attachments" className="overflow-y-auto p-4 outline-none focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset">
           <EmptyState icon={Paperclip} title={t('metaSidebar.emptyAttachments')} hint={t('metaSidebar.emptyAttachmentsHint')} />
         </Tabs.Content>
-        <Tabs.Content value="guidance" className="overflow-y-auto p-4 outline-none focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset">
-          <EmptyState icon={BookOpen} title={t('metaSidebar.emptyGuidance')} hint={t('metaSidebar.emptyGuidanceHint')} />
+        <Tabs.Content key={field ?? topic} value="guidance" className="overflow-y-auto p-4 outline-none focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset">
+          <Guidance topic={topic} field={field}>
+            <EmptyState icon={BookOpen} title={t('metaSidebar.emptyGuidance')} hint={t('metaSidebar.emptyGuidanceHint')} />
+          </Guidance>
         </Tabs.Content>
         {assistantEnabled && <Tabs.Content value="ai" className="min-h-0 flex-1 outline-none focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset data-[state=active]:flex"><AssistantPanel open projectId={projectId} /></Tabs.Content>}
       </Tabs.Root>

@@ -2,6 +2,17 @@ import { expect, test } from './fixtures.js'
 import { stubProjectsApi } from './support/projectsApi.ts'
 
 test.describe('Workspace layout', () => {
+  test('keeps field guidance when opening the sidebar on mobile', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto('/projects/headlamp/damage-scenarios/ds-01')
+    await page.getByLabel('Harm to road user').focus()
+    await page.getByRole('button', { name: 'Element details' }).click()
+    const dialog = page.getByRole('dialog', { name: 'Element details' })
+    await dialog.getByRole('tab', { name: 'Guidance' }).click()
+    await expect(dialog.getByRole('heading', { name: 'Harm to road user' })).toBeVisible()
+    await expect(dialog.getByRole('link', { name: 'rate' })).toHaveAttribute('href', '/docs/reference/impact-rating/')
+  })
+
   test('contains keyboard focus in the mobile sidebar and restores it on Escape', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 })
     await page.goto('/projects/headlamp')
