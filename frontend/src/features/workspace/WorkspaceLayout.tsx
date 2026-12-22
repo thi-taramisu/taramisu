@@ -1,3 +1,5 @@
+import { AttachmentUploads } from '../attachments/AttachmentUploads'
+import { AttachmentDropZone } from '../attachments/AttachmentDropZone'
 import { PanelRightClose, PanelRightOpen } from 'lucide-react'
 import { useRef, useState, useSyncExternalStore } from 'react'
 import { matchPath, Outlet, useLocation, useNavigate, useParams } from 'react-router-dom'
@@ -18,7 +20,7 @@ import { useAssetsWithoutProperties, useProjectTree } from '../../api/queries/it
 import { useProject, useProjectAccess } from '../../api/queries/projects'
 import { DeleteItemDialog } from '../items/DeleteItemDialog'
 import { DeleteElementDialog } from './DeleteElementDialog'
-import { entityPath, entityTitle, findNodePath } from './entities'
+import { entityPath, entityTitle, findNode, findNodePath } from './entities'
 import { Filetree } from './Filetree'
 import { FiletreeSkeleton } from './FiletreeSkeleton'
 import { NewElementMenu } from './NewElementMenu'
@@ -37,6 +39,11 @@ function subscribeDocked(notify: () => void) {
 
 /** Project workspace from the Concept 2 wireframes: header with graph toggle, element tree, content, assistant. */
 export function WorkspaceLayout() {
+  const { projectId = '' } = useParams()
+  return <AttachmentUploads key={projectId} projectId={projectId}><WorkspaceContent /></AttachmentUploads>
+}
+
+function WorkspaceContent() {
   const { t } = useTranslation()
   const { projectId = '' } = useParams()
   const [dockedOpen, setDockedOpen] = usePanelOpen('taramisu.workspace.sidebar.open', true)
@@ -62,6 +69,8 @@ export function WorkspaceLayout() {
   const [deleting, setDeleting] = useState<TreeDrag>()
   const { pathname, search } = useLocation()
   const graph = new URLSearchParams(search).get('view') === 'graph'
+  const selectedPage = matchPath('/projects/:projectId/:type/:entityId/*', pathname)?.params
+  const selectedElement = selectedPage ? findNode(selectedPage.type as EntityType, selectedPage.entityId ?? '', tree.data ?? []) : undefined
   const sidebar = useSidebar()
   const navigate = useNavigate()
 
@@ -137,9 +146,11 @@ export function WorkspaceLayout() {
         </AppSidebar>
         {/* relative keeps absolutely positioned content such as sr-only text inside the scroll area; it would extend the page otherwise. */}
         <main className="relative min-w-0 flex-1 overflow-y-auto p-6">
+          <AttachmentDropZone className="h-full" target={selectedElement ? { type: selectedElement.type, id: selectedElement.id, name: entityTitle(selectedElement) } : undefined}>
           {project.isPending ? (
             <EntityPageSkeleton label={t('ui:loadingProject')} graph={graph} />
           ) : project.data && <Outlet />}
+          </AttachmentDropZone>
         </main>
         <MetaSidebar projectId={projectId} open={sidebarOpen} overlay={!docked}
           assistantEnabled={assistantEnabled} active={active} onTabChange={setSelected}

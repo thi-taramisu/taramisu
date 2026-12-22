@@ -1,4 +1,4 @@
-h1:viDC6KTTXWF5hh3YCR3eISffVEweD8H1IrTmOQLV9C4=
+h1:HnYA1SlNMiLquy5DW10WjGPm9qYeQFNtBrX40Vxw5UA=
 20261012165909_init.sql h1:koE5GXCqezciG9bFLXbsC6H5XId/Kat1zarzDqWlM8s=
 20261012170309_seed_service_status.sql h1:32ht785eU+HJ7HhWvc1FEOhUymnK8wEGal/1Z3jPZkQ=
 20261018123707_initial-schema.sql h1:ChRaZyx9EMHJqAt5BHbZG4My5VVwmaKmIR2kg40O1UU=
@@ -19,3 +19,4 @@ h1:viDC6KTTXWF5hh3YCR3eISffVEweD8H1IrTmOQLV9C4=
 20261202120000_project_favorites.sql h1:jCkT7bdaemOSh9XEr2Nl47LvekARY3o3O/VbmPs7RhA=
 20261207105256_item_attachments.sql h1:h1DF1IxF0oIf2Ohettm+LSmGKToN6Blo/QMVYP50p+A=
 20261218120000_project_title_image.sql h1:V7f982RqGA0Y0tms2AjhflNXyA9AJ4dhcGaScj/a4+w=
+20261220120000_element_attachments.sql h1:YniPC7tACsv5Tp//ZjpBK1FiitaCWwDUaNdDAlxEh4I=

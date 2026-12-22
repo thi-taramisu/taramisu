@@ -356,3 +356,7 @@ PNG, JPEG, GIF, WebP or plain text. Viewers can download and cannot upload or de
 Project and item routes are available independently of #523, which provides the remaining element routes. The API currently
 returns only an uploader ID, so the uploader line is hidden unless a display name is available. The test fixture retains
 session-local example files and uploads.
+
+Files can also be dropped on a hierarchy row, the selected element page or the Attachments tab for a project or element (#501).
+The file picker and drop targets use the same file validation. The highlighted target names the destination, and the upload
+list shows each dropped file's progress and error independently. Internal tree dragging still creates or moves links.
