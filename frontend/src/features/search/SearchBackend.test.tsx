@@ -75,7 +75,7 @@ it.each(['projects', 'items', 'assets', 'attack-paths', 'damage-scenarios', 'thr
   expect(await screen.findByRole('navigation', { name: 'Project elements' })).toBeInTheDocument()
   const destination = type === 'projects'
     ? await screen.findByText(project.name)
-    : await screen.findByRole('heading', { name: type === 'items' ? 'Live item' : 'Live element' })
+    : await screen.findByRole('heading', { name: type === 'items' ? 'Live item, Item IT-1' : 'Live element' })
   expect(destination).toBeInTheDocument()
   await waitFor(() => expect(queries.isFetching()).toBe(0))
 })

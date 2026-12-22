@@ -1,3 +1,5 @@
+import { createAttachments } from '../api/attachments'
+import { createMockAttachments } from './mocks/mockAttachments'
 import { useMemo, useState } from 'react'
 import App from '../App'
 import { createApiClient } from '../api/client'
@@ -23,8 +25,9 @@ function fixtureService<T extends object>(live: T, fixture: T): T {
 }
 
 function FixtureApp() {
-  const { getAccessToken } = useAuth()
+  const { getAccessToken, recoverSession } = useAuth()
   const [fixtures] = useState(() => createMockItemApi(createExampleProjectApi()))
+  const [attachments] = useState(createMockAttachments.bind(null, true))
   const api = useMemo(() => {
     const client = createApiClient({ getToken: getAccessToken })
     const projects = createProjectApi(client)
@@ -32,6 +35,7 @@ function FixtureApp() {
 
     return {
       client,
+      attachments: fixtureService(createAttachments(getAccessToken, recoverSession), attachments),
       projects: {
         ...fixtureService(projects, fixtures.projects),
         list: async () => [...await projects.list(), ...await fixtures.projects.list()],
@@ -48,7 +52,7 @@ function FixtureApp() {
       threatScenarios: fixtureService(items.threatScenarios, fixtures.threatScenarios),
       attackPaths: fixtureService(items.attackPaths, fixtures.attackPaths),
     }
-  }, [getAccessToken, fixtures])
+  }, [getAccessToken, recoverSession, fixtures, attachments])
 
   return <App api={api} />
 }

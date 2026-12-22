@@ -1,7 +1,8 @@
+import { QueryClient } from '@tanstack/react-query'
 import { cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, describe, expect, it } from 'vitest'
-import { ApiError } from '@/api/errors'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { ApiError, retryTransient } from '@/api/errors'
 import { createMockItemApi } from '@/test/mocks/mockItemApi'
 import { createMockProjectApi } from '@/test/mocks/mockProjectApi'
 import { deferred } from '@/test/deferred'
@@ -176,6 +177,67 @@ describe('Main Page project management', () => {
     expect(allProjects).not.toBeNull()
     const row = (await within(allProjects!).findByText('My New TARA Project')).closest<HTMLElement>('[data-slot=card]')
     expect(within(row!).getByAltText('')).toHaveAttribute('src', expect.stringMatching(/^data:image\/svg\+xml[;,]/))
+  })
+
+  it('uploads the chosen image after creating the project', async () => {
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:image')
+    const { user } = renderApp('/projects')
+    await screen.findByRole('button', { name: 'Actions for Battery Security' })
+
+    await user.click(screen.getByRole('button', { name: 'Create project' }))
+    const dialog = within(screen.getByRole('dialog', { name: 'Create project' }))
+    await user.type(dialog.getByLabelText('Project name'), 'Image project')
+    await user.upload(dialog.getByLabelText('Image'), new File(['a'], 'project.png', { type: 'image/png' }))
+    await user.click(dialog.getByRole('button', { name: 'Create' }))
+
+    const allProjects = within(screen.getByRole('heading', { name: 'All projects' }).closest('section')!)
+    const card = (await allProjects.findByText('Image project')).closest<HTMLElement>('[data-slot=card]')!
+    await waitFor(() => expect(within(card).getByAltText('')).toHaveAttribute('src', 'data:image/png;base64,YQ=='))
+    vi.restoreAllMocks()
+  })
+
+  it('retries loading the project after its image was uploaded, without uploading it again', async () => {
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:image')
+    const projects = createMockProjectApi()
+    const setImage = vi.spyOn(projects, 'setImage')
+    // Only the read after the upload fails once.
+    vi.spyOn(projects, 'get').mockRejectedValueOnce(new ApiError(503, 'Unavailable'))
+    // Like the app, which retries failed queries.
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: retryTransient, retryDelay: 0 } } })
+    const { user } = renderApp('/projects', createMockItemApi(), projects, {}, queryClient)
+    await screen.findByRole('button', { name: 'Actions for Battery Security' })
+
+    await user.click(screen.getByRole('button', { name: 'Create project' }))
+    const dialog = within(screen.getByRole('dialog', { name: 'Create project' }))
+    await user.type(dialog.getByLabelText('Project name'), 'Image project')
+    await user.upload(dialog.getByLabelText('Image'), new File(['a'], 'project.png', { type: 'image/png' }))
+    await user.click(dialog.getByRole('button', { name: 'Create' }))
+
+    const allProjects = within(screen.getByRole('heading', { name: 'All projects' }).closest('section')!)
+    const card = (await allProjects.findByText('Image project')).closest<HTMLElement>('[data-slot=card]')!
+    await waitFor(() => expect(within(card).getByAltText('')).toHaveAttribute('src', 'data:image/png;base64,YQ=='))
+    expect(setImage).toHaveBeenCalledOnce()
+    expect(notifications().queryByText(/its image could not be uploaded/)).not.toBeInTheDocument()
+    vi.restoreAllMocks()
+  })
+
+  it('keeps the created project and reports an image that could not be uploaded', async () => {
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:image')
+    const projects = createMockProjectApi()
+    vi.spyOn(projects, 'setImage').mockRejectedValue(new ApiError(413, 'too large'))
+    const { user } = renderApp('/projects', createMockItemApi(), projects)
+    await screen.findByRole('button', { name: 'Actions for Battery Security' })
+
+    await user.click(screen.getByRole('button', { name: 'Create project' }))
+    const dialog = within(screen.getByRole('dialog', { name: 'Create project' }))
+    await user.type(dialog.getByLabelText('Project name'), 'Image project')
+    await user.upload(dialog.getByLabelText('Image'), new File(['a'], 'project.png', { type: 'image/png' }))
+    await user.click(dialog.getByRole('button', { name: 'Create' }))
+
+    expect(await notifications().findByText('“Image project” was created, but its image could not be uploaded. You can add it in the project settings.')).toBeVisible()
+    expect(screen.queryByRole('dialog', { name: 'Create project' })).not.toBeInTheDocument()
+    expect((await projects.list()).filter((project) => project.name === 'Image project')).toHaveLength(1)
+    vi.restoreAllMocks()
   })
 
   it('keeps the form open after a failed create so the user can retry', async () => {

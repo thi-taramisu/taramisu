@@ -23,6 +23,8 @@ function expectWidth(width: number) {
 const defaultViewport = window.innerWidth
 
 beforeEach(() => {
+  // Exercise the tree at the full workspace width. The docked layout has a separate browser test.
+  localStorage.setItem('taramisu.workspace.sidebar.open', '0')
   // jsdom does not implement pointer capture.
   Element.prototype.setPointerCapture = () => {}
 })

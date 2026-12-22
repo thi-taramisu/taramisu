@@ -1,5 +1,5 @@
-import { FolderOpen, ListTree, Plus } from 'lucide-react'
-import { useState } from 'react'
+import { FolderOpen, ListTree, PanelRightClose, PanelRightOpen, Plus } from 'lucide-react'
+import { useRef, useState, useSyncExternalStore } from 'react'
 import { matchPath, Outlet, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { EntityPageSkeleton, ListSkeleton } from '@/components/loading/ContentSkeletons'
 import { AppLayout } from '@/components/layout/AppHeader'
@@ -7,6 +7,10 @@ import { AppSidebar } from '@/components/layout/AppSidebar'
 import { useSidebar } from '@/components/layout/useSidebar'
 import { Button } from '@/components/ui/button'
 import { NotFoundPage } from '../../pages/NotFoundPage'
+import { useAssistantEnabled } from '../../api/queries/assistant'
+import { AssistantToggle } from '../assistant/AssistantToggle'
+import { MetaSidebar } from './MetaSidebar'
+import { usePanelOpen } from './usePanelOpen'
 import { isNotFound } from '../../api/errors'
 import { canShowElements } from '../../api/projectFeatures'
 import type { EntityType } from '../../api/models/tree'
@@ -24,9 +28,31 @@ import { linkedParentIds, type TreeDrag } from './treeDragDrop'
 import { useTreeLinkToast } from './useTreeLinkToast'
 import { useTranslation } from 'react-i18next'
 
+const dockedQuery = '(min-width: 80rem)'
+const isDocked = () => window.matchMedia?.(dockedQuery).matches ?? true
+function subscribeDocked(notify: () => void) {
+  const media = window.matchMedia?.(dockedQuery)
+  media?.addEventListener('change', notify)
+  return () => media?.removeEventListener('change', notify)
+}
+
+/** Project workspace from the Concept 2 wireframes: header with graph toggle, element tree, content, assistant. */
 export function WorkspaceLayout() {
   const { t } = useTranslation()
   const { projectId = '' } = useParams()
+  const [dockedOpen, setDockedOpen] = usePanelOpen('taramisu.workspace.sidebar.open', true)
+  const docked = useSyncExternalStore(subscribeDocked, isDocked)
+  const [overlayOpen, setOverlayOpen] = useState(false)
+  if (docked && overlayOpen) setOverlayOpen(false)
+  const sidebarOpen = docked ? dockedOpen : overlayOpen
+  const setSidebarOpen = docked ? setDockedOpen : setOverlayOpen
+  const toggle = useRef<HTMLButtonElement>(null)
+  const opener = useRef<HTMLButtonElement>(null)
+  const assistantEnabled = useAssistantEnabled()
+  const [selected, setSelected] = useState('attachments')
+  const active = selected === 'ai' && !assistantEnabled ? 'attachments' : selected
+  const asking = sidebarOpen && active === 'ai'
+  const DetailsIcon = sidebarOpen ? PanelRightClose : PanelRightOpen
   const project = useProject(projectId)
   const tree = useProjectTree(projectId, { enabled: Boolean(project.data) })
   const { canEdit } = useProjectAccess(projectId)
@@ -98,8 +124,26 @@ export function WorkspaceLayout() {
         projectId={projectId}
         projectContext={<ProjectHeader project={project.data} />}
         notice={loadError}
+        workspaceAsk={assistantEnabled && (
+          <AssistantToggle open={asking} onToggle={event => {
+            opener.current = event.currentTarget
+            setSelected('ai')
+            setSidebarOpen(!asking)
+          }} />
+        )}
+        detailsToggle={(
+          <Button ref={toggle} size="icon" variant="ghost" aria-label={t('metaSidebar.title')} title={t('metaSidebar.title')}
+            className="text-muted-foreground aria-expanded:bg-primary/10 aria-expanded:text-primary"
+            aria-expanded={sidebarOpen} aria-controls={sidebarOpen ? 'meta-sidebar' : undefined}
+            onClick={event => {
+              opener.current = event.currentTarget
+              setSidebarOpen(!sidebarOpen)
+            }}>
+            <DetailsIcon />
+          </Button>
+        )}
       >
-        <AppSidebar open={sidebar.open} projectId={projectId} label={t('navigation.projectElements')} resizeLabel={t('navigation.resizeProjectElements')}>
+        <AppSidebar reservedWidth={sidebarOpen && docked ? 384 : 0} open={sidebar.open} projectId={projectId} label={t('navigation.projectElements')} resizeLabel={t('navigation.resizeProjectElements')}>
           <div className="mb-3 flex items-center justify-between gap-2 px-1.5">
             <h2 className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">{t('navigation.projectElements')}</h2>
             <NewElementMenu projectId={projectId} disabled={!canEdit} />
@@ -128,6 +172,13 @@ export function WorkspaceLayout() {
             </div>
           )}
         </main>
+        <MetaSidebar projectId={projectId} open={sidebarOpen} overlay={!docked}
+          assistantEnabled={assistantEnabled} active={active} onTabChange={setSelected}
+          onClose={() => {
+            setSidebarOpen(false)
+            requestAnimationFrame(() => (opener.current?.isConnected ? opener.current : toggle.current)?.focus())
+          }}
+        />
       </AppLayout>
       {firstItemButton && project.data && (
         <CreateItemDialog projectId={projectId} open

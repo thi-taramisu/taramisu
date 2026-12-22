@@ -1,3 +1,4 @@
+import type { AttachmentService } from '../api/models/attachment'
 import { QueryClient } from '@tanstack/react-query'
 import { render } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -19,7 +20,7 @@ function LocationDisplay() {
 /** Pass the item API's query client when the test needs to exercise shared cache invalidation. */
 export function renderApp(
   path: string,
-  api: ItemApi & Pick<ReturnType<typeof createMockItemApi>, 'projects' | 'search'> = createMockItemApi(),
+  api: ItemApi & Pick<ReturnType<typeof createMockItemApi>, 'projects' | 'search'> & { attachments?: AttachmentService } = createMockItemApi(),
   projects: ProjectService = api.projects,
   auth: Omit<AuthProviderProps, 'children'> = {},
   initialClient?: QueryClient,

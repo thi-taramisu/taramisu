@@ -7,6 +7,7 @@ import type { Project } from '@/api/models/project'
 import {
   useArchiveProject,
   useCreateProject,
+  useSetProjectImage,
   useDeleteProject,
   useProjects,
   useRestoreProject,
@@ -77,6 +78,7 @@ export function ProjectListPage() {
   const [grid, setGrid] = useState(readGrid)
   const projectsQuery = useProjects()
   const createProject = useCreateProject()
+  const setProjectImage = useSetProjectImage()
   const setFavorite = useSetFavorite()
   const archiveProject = useArchiveProject()
   const restoreProject = useRestoreProject()
@@ -94,9 +96,15 @@ export function ProjectListPage() {
     },
   }
 
-  async function handleCreateProject(name: string) {
+  async function handleCreateProject(name: string, image?: File) {
     const project = await createProject.mutateAsync({ name, description: t('ui:newProjectDescription') })
     notify({ tone: 'success', title: t('feedback.projectCreated', { name: project.name }) })
+    // The project exists without its image, so a failed upload does not fail the dialog.
+    if (image) {
+      setProjectImage.mutate({ projectId: project.id, image }, {
+        onError: () => notify({ tone: 'error', title: t('feedback.projectImageUploadFailed', { name: project.name }) }),
+      })
+    }
     selectView('projects')
   }
 
@@ -212,7 +220,7 @@ export function ProjectListPage() {
                   to={`/projects/${project.id}`}
                   className="flex min-w-0 flex-1 items-center gap-2 rounded-md p-2 text-left text-sm hover:bg-accent"
                 >
-                  <ProjectImage projectId={project.id} className="size-5 rounded-md" />
+                  <ProjectImage project={project} className="size-5 rounded-md" />
                   <span className="truncate">{project.name}</span>
                 </Link>
                 <FavoriteButton compact project={project} pending={setFavorite.isPending} onClick={() => handleToggleFavorite(project)} />

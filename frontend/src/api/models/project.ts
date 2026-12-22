@@ -5,7 +5,8 @@ export type ProjectSummary = components['schemas']['ProjectSummary']
 
 /**
  * A project as the views use it. `id`, `name`, `description` and `role` come from `TaraProjectBody` of
- * `/api/v1/projects`, `updatedAt` from `updated_at` (falling back to `created_at`), `archived` from `archived_at` and `favorite` from `is_favorite`.
+ * `/api/v1/projects`, `updatedAt` from `updated_at` (falling back to `created_at`), `archived` from `archived_at`, `favorite` from
+ * `is_favorite` and `hasImage` from `title_image_url`.
  */
 export type Project = Versioned & {
   id: string
@@ -13,6 +14,8 @@ export type Project = Versioned & {
   description: string
   /** Role of the current user in this project. */
   role: ProjectRole
+  /** Whether the project has a title image; `ProjectService.image` loads it. */
+  hasImage: boolean
   favorite: boolean
   archived: boolean
   updatedAt: string
