@@ -61,13 +61,9 @@ type deletedProjectPurger interface {
 func purgeDeletedProjects(store deletedProjectPurger, grace time.Duration) func(context.Context) error {
 	return func(ctx context.Context) error {
 		// Some projects can be deleted although others fail; the error names those.
-		ids, err := store.PurgeDeletedProjects(ctx, cutoff(grace))
-		if len(ids) > 0 {
-			projects := make([]string, len(ids))
-			for i, id := range ids {
-				projects[i] = id.String()
-			}
-			slog.InfoContext(ctx, "deleted projects purged", "count", len(ids), "projects", projects)
+		purged, err := store.PurgeDeletedProjects(ctx, cutoff(grace))
+		if len(purged) > 0 {
+			slog.InfoContext(ctx, "deleted projects purged", "count", len(purged), "projects", ids(purged))
 		}
 		return err
 	}

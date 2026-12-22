@@ -17,7 +17,6 @@ func clearOIDCEnv(t *testing.T) {
 	t.Setenv("OIDC_JWKS_URL", "")
 	t.Setenv("AUTHENTIK_API_URL", "")
 	t.Setenv("AUTHENTIK_API_TOKEN", "")
-	t.Setenv("IAM_USER_CACHE_TTL", "")
 	t.Setenv("AUTHENTIK_METADATA_CACHE_TTL", "")
 	t.Setenv("LLM_URL", "")
 	t.Setenv("LLM_MODEL", "")
@@ -77,9 +76,6 @@ func TestLoadValidEnvironment(t *testing.T) {
 	if cfg.AuthentikToken != "service-token" {
 		t.Errorf("AuthentikToken = %q", cfg.AuthentikToken)
 	}
-	if cfg.IAMUserCacheTTL != 10*time.Minute {
-		t.Errorf("IAMUserCacheTTL = %v, want 10m", cfg.IAMUserCacheTTL)
-	}
 	if cfg.AuthentikMetadataCacheTTL != 5*time.Minute {
 		t.Errorf("AuthentikMetadataCacheTTL = %v, want 5m", cfg.AuthentikMetadataCacheTTL)
 	}
@@ -90,7 +86,6 @@ func TestLoadDocumentedIAMEnvironmentAndCustomTTLs(t *testing.T) {
 	t.Setenv("DATABASE_URL", "postgres://user@localhost:5432/taramisu")
 	t.Setenv("AUTHENTIK_API_URL", "http://authentik-server:9000/auth")
 	t.Setenv("AUTHENTIK_API_TOKEN", "api-token-xyz")
-	t.Setenv("IAM_USER_CACHE_TTL", "15m")
 	t.Setenv("AUTHENTIK_METADATA_CACHE_TTL", "30s")
 
 	cfg, err := Load()
@@ -102,9 +97,6 @@ func TestLoadDocumentedIAMEnvironmentAndCustomTTLs(t *testing.T) {
 	}
 	if cfg.AuthentikToken != "api-token-xyz" {
 		t.Errorf("AuthentikToken = %q, want api-token-xyz", cfg.AuthentikToken)
-	}
-	if cfg.IAMUserCacheTTL != 15*time.Minute {
-		t.Errorf("IAMUserCacheTTL = %v, want 15m", cfg.IAMUserCacheTTL)
 	}
 	if cfg.AuthentikMetadataCacheTTL != 30*time.Second {
 		t.Errorf("AuthentikMetadataCacheTTL = %v, want 30s", cfg.AuthentikMetadataCacheTTL)
@@ -147,7 +139,6 @@ func TestLoadFailures(t *testing.T) {
 		oidcIssuer                string
 		oidcJWKSURL               string
 		authentikAPIURL           string
-		iamUserCacheTTL           string
 		authentikMetadataCacheTTL string
 		wantError                 string
 	}{
@@ -219,24 +210,6 @@ func TestLoadFailures(t *testing.T) {
 			wantError:       "invalid AUTHENTIK_API_URL",
 		},
 		{
-			name:            "unparseable IAM user cache TTL",
-			databaseURL:     "postgres://user@localhost/taramisu",
-			iamUserCacheTTL: "not-a-duration",
-			wantError:       "invalid IAM_USER_CACHE_TTL",
-		},
-		{
-			name:            "negative IAM user cache TTL",
-			databaseURL:     "postgres://user@localhost/taramisu",
-			iamUserCacheTTL: "-1m",
-			wantError:       "invalid IAM_USER_CACHE_TTL",
-		},
-		{
-			name:            "zero IAM user cache TTL",
-			databaseURL:     "postgres://user@localhost/taramisu",
-			iamUserCacheTTL: "0s",
-			wantError:       "invalid IAM_USER_CACHE_TTL",
-		},
-		{
 			name:                      "unparseable Authentik metadata cache TTL",
 			databaseURL:               "postgres://user@localhost/taramisu",
 			authentikMetadataCacheTTL: "invalid",
@@ -258,7 +231,6 @@ func TestLoadFailures(t *testing.T) {
 			t.Setenv("OIDC_ISSUER", tt.oidcIssuer)
 			t.Setenv("OIDC_JWKS_URL", tt.oidcJWKSURL)
 			t.Setenv("AUTHENTIK_API_URL", tt.authentikAPIURL)
-			t.Setenv("IAM_USER_CACHE_TTL", tt.iamUserCacheTTL)
 			t.Setenv("AUTHENTIK_METADATA_CACHE_TTL", tt.authentikMetadataCacheTTL)
 
 			_, err := Load()
