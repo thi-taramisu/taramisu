@@ -585,6 +585,8 @@
     },
     "descriptionPlaceholder": "Was das Asset ist und warum es schützenswert ist",
     "saveError": "Das Asset konnte nicht gespeichert werden. Bitte versuche es erneut.",
+    "partlySaved": "Einige Änderungen wurden gespeichert.",
+    "remainingSaveError": "Die übrigen Änderungen konnten nicht gespeichert werden. Bitte versuche es erneut.",
     "propertyInUseError": "Eine entfernte Eigenschaft führt noch zu einem Schadensszenario. Entferne zuerst die Verknüpfung im Tab Verknüpfungen.",
     "propertyDescription": "Beschreibung {{property}}",
     "propertyDescriptionPlaceholder": "Warum eine Kompromittierung dieser Eigenschaft schaden würde",

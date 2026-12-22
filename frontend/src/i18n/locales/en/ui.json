@@ -585,6 +585,8 @@
     },
     "descriptionPlaceholder": "What the asset is and why it is valuable",
     "saveError": "The asset could not be saved. Please try again.",
+    "partlySaved": "Some changes were saved.",
+    "remainingSaveError": "The remaining changes could not be saved. Please try again.",
     "propertyInUseError": "A removed property still leads to a damage scenario. Remove the link on the Relations tab first.",
     "propertyDescription": "{{property}} description",
     "propertyDescriptionPlaceholder": "Why a compromise of this property would cause harm",

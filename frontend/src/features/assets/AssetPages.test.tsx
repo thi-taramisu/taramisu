@@ -366,7 +366,9 @@ describe('asset save that fails halfway', () => {
     await user.click(screen.getByRole('checkbox', { name: /Confidentiality/ }))
     await user.click(screen.getByRole('button', { name: 'Save' }))
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('The asset could not be saved. Please try again.')
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Some changes were saved. The remaining changes could not be saved. Please try again.',
+    )
     expect(screen.getByRole('checkbox', { name: /Confidentiality/ })).toBeChecked()
 
     await user.click(screen.getByRole('button', { name: 'Save' }))
