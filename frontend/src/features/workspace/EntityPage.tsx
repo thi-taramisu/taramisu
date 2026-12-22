@@ -4,8 +4,10 @@ import { lazy, Suspense, useState, type ReactNode } from 'react'
 import { NavLink, Outlet, useParams, useSearchParams } from 'react-router-dom'
 import { useProjectTree } from '../../api/queries/items'
 import type { EntityType } from '../../api/models/tree'
-import { ENTITY_TYPES, findNodePaths, selectedHierarchyPath, formatEntityId } from './entities'
+import { ENTITY_TYPES, isUnassignedIn, findNodePaths, selectedHierarchyPath, formatEntityId } from './entities'
 import { EntityBreadcrumbs } from './EntityBreadcrumbs'
+import { isLinkable, PARENT_TYPES } from './treeDragDrop'
+import { UnassignedNotice } from './UnassignedNotice'
 import { ViewSwitch } from './ViewSwitch'
 
 const RelationGraphView = lazy(() => import('../graph/RelationGraphView').then((module) => ({ default: module.RelationGraphView })))
@@ -36,6 +38,7 @@ export function EntityPage({ type, name, code, actions, tabCounts = {} }: Entity
   const label = t(`entities.${type}`)
   const paths = tree ? findNodePaths(type, entityId, tree) : []
   const path = selectedHierarchyPath(paths, `?${searchParams}`)
+  const item = path?.[0]
   const node = path?.at(-1)
   // `||`, not `??`: an empty code from the API (not assigned yet) falls back to the tree node's code.
   const displayCode = code || node?.code
@@ -61,6 +64,9 @@ export function EntityPage({ type, name, code, actions, tabCounts = {} }: Entity
           <div ref={setSaveControls} className="empty:hidden" />
         </div>
       </div>
+      {item && isLinkable(type) && isUnassignedIn(item, type, entityId) && (
+        <UnassignedNotice parent={PARENT_TYPES[type]} projectId={projectId} itemId={item.id} />
+      )}
       {searchParams.get('view') === 'graph' ? (
         <Suspense fallback={<GraphSkeleton label={t('ui:loadingGraph')} />}><RelationGraphView type={type} tree={tree} /></Suspense>
       ) : (

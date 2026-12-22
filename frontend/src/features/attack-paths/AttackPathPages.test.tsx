@@ -29,6 +29,12 @@ describe('attack path page', () => {
     expect(await tabs.findByRole('link', { name: 'Relations 1' })).toHaveAttribute('href', `${page}/relations`)
   })
 
+  it('focuses the parent link control when opening the parent section directly', async () => {
+    renderApp(`${page}/relations#parent`)
+
+    expect(await screen.findByRole('button', { name: 'Add threat scenario' })).toHaveFocus()
+  })
+
   it('shows a not-found state for unknown attack paths', async () => {
     renderApp(`${project}/attack-paths/nope`)
 
