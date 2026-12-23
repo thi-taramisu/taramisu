@@ -15,6 +15,7 @@ import { useAsset, useAssetRelations, useUpdateAsset } from '../../api/queries/i
 import { useProjectAccess } from '../../api/queries/projects'
 import { entityPath } from '../workspace/entities'
 import { hasScenarios } from '../../api/projectFeatures'
+import { AssetScenarioSummary } from './AssetScenarioSummary'
 import { AssetPropertiesField, type PropertyValues } from './AssetPropertiesField'
 import { CIA_PROPERTIES } from './ciaProperties'
 import { WorkspaceFormActions } from '../workspace/WorkspaceFormActions'
@@ -185,6 +186,7 @@ function DefinitionForm({ projectId, asset, relations }: { projectId: string; as
           showUsage={hasScenarios(projectId)}
         />
       </fieldset>
+      {hasScenarios(projectId) && <AssetScenarioSummary projectId={projectId} relations={relations} relationsPath={`${path}/relations`} />}
       <WorkspaceFormActions
         formId={id}
         access={{ canEdit, archived }}

@@ -81,6 +81,25 @@ describe('asset page', () => {
     expect(await tabs.findByRole('link', { name: 'Relations 2' })).toHaveAttribute('href', `${page}/relations`)
   })
 
+  it('shows direct and indirect scenario links beside the properties for viewers', async () => {
+    const api = createMockItemApi()
+    await api.threatScenarios.linkDamageScenario('headlamp', 'ts-02', 'ds-01')
+    const get = api.projects.get
+    api.projects.get = async (...args) => ({ ...await get(...args), role: 'VIEWER' })
+    const { user } = renderApp(page, api)
+
+    const summary = await findSection('Linked scenarios')
+    const damage = within(summary.getByRole('list', { name: 'Damage scenarios' }))
+    const direct = within(summary.getByRole('list', { name: 'Threat scenarios targeting it' }))
+    const indirect = within(summary.getByRole('list', { name: 'Threat scenarios affecting it via damage' }))
+    expect(damage.getByRole('link', { name: /DS-1 Headlamp turns off/ })).toHaveAttribute('href', `${project}/damage-scenarios/ds-01/impact`)
+    expect(direct.getByRole('link', { name: /TS-1 Spoofed headlamp/ })).toHaveAttribute('href', `${project}/threat-scenarios/ts-01`)
+    expect(indirect.getByRole('link', { name: /TS-2 Replayed headlamp/ })).toHaveAttribute('href', `${project}/threat-scenarios/ts-02`)
+    expect(summary.queryByRole('button')).not.toBeInTheDocument()
+    await user.click(summary.getByRole('link', { name: 'View all scenario links' }))
+    expect(location()).toHaveTextContent(`${page}/relations`)
+  })
+
   it('shows a not-found state for unknown assets', async () => {
     renderApp(`${project}/assets/nope`)
 
@@ -441,14 +460,19 @@ describe('asset relations', () => {
   })
 
   it('removes a damage scenario link and the threat scenarios that reached the asset through it', async () => {
-    const { user, api } = renderApp(`${page}/relations`)
+    const { user, api } = renderApp(page)
 
+    const summary = await findSection('Linked scenarios')
+    expect(summary.getByRole('link', { name: /DS-1 Headlamp turns off/ })).toBeVisible()
+    await user.click(summary.getByRole('link', { name: 'View all scenario links' }))
     await user.click((await findSection('Damage scenarios')).getByRole('button', { name: 'Remove link to DS-1 Headlamp turns off while driving at night' }))
     await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Remove link' }))
 
     expect(await section('Damage scenarios').findByText('No damage scenarios linked yet.')).toBeInTheDocument()
     expect(section('Threat scenarios targeting it').getByText('No threat scenario targets this asset yet.')).toBeInTheDocument()
     expect(await api.assets.relations('headlamp', 'a-01')).toEqual({ damageScenarios: [], threatScenarios: [] })
+    await user.click(screen.getByRole('link', { name: 'Definition' }))
+    expect((await findSection('Linked scenarios')).getByText(/No damage or threat scenarios are linked/)).toBeVisible()
   })
 
   it('asks for a property before a damage scenario can be linked', async () => {
