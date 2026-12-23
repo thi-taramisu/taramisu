@@ -5,6 +5,14 @@ board](https://whimsical.com/taramisu-concept-MeRaRm6cqUmmG6KBFgjiim), sections 
 "Graph Concept". Backend endpoints are out of scope here.
 
 Pages and Filetree navigation render in the browser through React Router.
+
+In the filetree, right-click or use Shift+F10 on a row to expand or collapse its whole branch.
+The project row and the empty space around tree rows offer actions for the whole tree.
+Editors can also create eligible child elements from a parent row.
+The create dialog starts with that parent and shows the destination before saving.
+The workspace header shows the current project role with an explanation of its access.
+Asset Definition lists linked damage scenarios, direct threat targets, and threats reached through damage.
+The Relations tab is where the links are managed.
 Deployment serves the static Vite build with an SPA fallback; see the [frontend README](../../frontend/README.md#client-rendering-and-deployment).
 
 The interface supports English and German through the account menu's language selector (#256; [ADR 0004](adr/0004-frontend-internationalization.md)).
@@ -241,8 +249,10 @@ A threat view also includes the linked asset as context. New damage scenarios an
 reflected after the existing project-query invalidation. Failed requests show an error and Retry,
 rather than presenting incomplete data as a valid empty graph.
 
-Graph risk colours require computed risk data. Relations without a score use neutral dashed lines.
-Connecting backend risk scores to the graph is tracked in #561.
+The focused view names the current element and shows its nearby relations. Tree links also include their hierarchy context.
+The graph shares threat risk queries with the Details tabs and uses the same highest score per damage scenario.
+Only linked, decisive attack paths receive a derived score. Relations without a score use neutral dashed lines.
+A failed risk request leaves the graph usable with an unavailable status and a retry action.
 
 The first version starts with a neighborhood layout and supports dragging individual nodes, pan, zoom and Fit.
 Positions are kept in component state per focused element across normal/minimal mode changes; reloading resets them.

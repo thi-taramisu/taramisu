@@ -58,6 +58,14 @@
   "owner": "Owner",
   "editor": "Editor",
   "reviewer": "Reviewer",
+  "workspaceRole": {
+    "current": "Your project role: {{role}}",
+    "view": "You can view this project and its analysis.",
+    "edit": "You can view this project and edit its analysis.",
+    "manage": "You can edit the analysis and manage project settings and members.",
+    "scope": "Project roles apply to the whole project. All Viewers can see the same project content.",
+    "archived": "This project is archived. Its analysis is read-only."
+  },
   "viewer": "Viewer",
   "addAsset": "Add asset",
   "addElement": "Add {{element}}",

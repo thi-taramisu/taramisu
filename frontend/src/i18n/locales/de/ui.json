@@ -58,6 +58,14 @@
   "owner": "Eigentümer",
   "editor": "Bearbeiter",
   "reviewer": "Prüfer",
+  "workspaceRole": {
+    "current": "Deine Projektrolle: {{role}}",
+    "view": "Du kannst dieses Projekt und seine Analyse ansehen.",
+    "edit": "Du kannst dieses Projekt ansehen und seine Analyse bearbeiten.",
+    "manage": "Du kannst die Analyse bearbeiten sowie Projekteinstellungen und Mitglieder verwalten.",
+    "scope": "Projektrollen gelten für das gesamte Projekt. Alle Betrachter sehen dieselben Projektinhalte.",
+    "archived": "Dieses Projekt ist archiviert. Die Analyse ist schreibgeschützt."
+  },
   "viewer": "Betrachter",
   "addAsset": "Asset hinzufügen",
   "addElement": "{{element}} hinzufügen",
