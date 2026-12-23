@@ -42,6 +42,16 @@
     "resizeProjectElements": "Resize project elements",
     "new": "New",
     "entityTabs": "{{type}} tabs",
+    "expandBranch": "Expand branch",
+    "collapseBranch": "Collapse branch",
+    "expandAll": "Expand all",
+    "collapseAll": "Collapse all",
+    "createChild": {
+      "assets": "New asset",
+      "damage-scenarios": "New damage scenario",
+      "threat-scenarios": "New threat scenario",
+      "attack-paths": "New attack path"
+    },
     "expandElement": "Expand {{name}}",
     "collapseElement": "Collapse {{name}}",
     "dragElement": "Drag {{name}}",

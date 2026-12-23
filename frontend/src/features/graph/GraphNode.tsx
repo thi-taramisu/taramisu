@@ -6,7 +6,7 @@ import { ENTITY_ICONS } from '@/lib/entityIcons'
 import { cn } from '@/lib/utils'
 import type { GraphElement } from './graphModel'
 
-import { riskClasses, riskText } from './riskStyles'
+import { riskClasses } from './riskStyles'
 import { formatEntityId } from '../workspace/entities'
 
 export type RelationNode = Node<{
@@ -14,13 +14,14 @@ export type RelationNode = Node<{
   href: string
   graphHref: string
   minimal: boolean
+  ratingLabel: string
   active: boolean
   inspect: (key: string) => void
 }, 'relation'>
 
 export function GraphNode({ data }: NodeProps<RelationNode>) {
   const { t } = useTranslation()
-  const { element, href, graphHref, minimal, active, inspect } = data
+  const { element, href, graphHref, minimal, ratingLabel, active, inspect } = data
   const navigate = useNavigate()
   const inspectTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   useEffect(() => () => clearTimeout(inspectTimer.current), [])
@@ -46,7 +47,7 @@ export function GraphNode({ data }: NodeProps<RelationNode>) {
         <button
           type="button"
           className="absolute inset-0 rounded-[2rem] cursor-grab active:cursor-grabbing outline-none focus-visible:ring-4 focus-visible:ring-ring/60"
-          aria-label={`${t(`entities.${element.type}`)} ${formatEntityId(element.code) ?? ''} ${element.name}, ${riskText(t, element.risk)}`}
+          aria-label={`${t(`entities.${element.type}`)} ${formatEntityId(element.code) ?? ''} ${element.name}, ${ratingLabel}`}
           aria-pressed={active}
           onClick={(event) => {
             clearTimeout(inspectTimer.current)
@@ -78,7 +79,7 @@ export function GraphNode({ data }: NodeProps<RelationNode>) {
             {formatEntityId(element.code) || element.name}
           </Link>
           {!minimal && element.code && <span className="block text-xs leading-snug">{element.name}</span>}
-          <span className="mt-1 block text-[10px] font-medium opacity-80">{riskText(t, element.risk)}</span>
+          <span className="mt-1 block text-[10px] font-medium opacity-80">{ratingLabel}</span>
         </span>
       </div>
     </div>

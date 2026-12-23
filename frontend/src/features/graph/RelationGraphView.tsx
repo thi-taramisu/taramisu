@@ -8,12 +8,15 @@ import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
 import { ENTITY_ICONS } from '@/lib/entityIcons'
+import type { ThreatScenarioRisks } from '../../api/models/threatScenario'
+import { useThreatScenariosRisks } from '../../api/queries/items'
 import type { TreeNode } from '../../api/models/tree'
-import { findNodePaths, formatEntityId, selectedHierarchyPath } from '../workspace/entities'
+import { entityTitle, findNodePaths, formatEntityId, selectedHierarchyPath } from '../workspace/entities'
 import { elementKey, graphNeighborhood, type GraphElement } from './graphModel'
 import type { RelationNode } from './GraphNode'
 import { GraphCanvas } from './GraphCanvas'
 import { riskClasses, riskStroke, riskText } from './riskStyles'
+import { graphRiskThreats, withGraphRisks } from './graphRisks'
 import { useRelationGraph } from './useRelationGraph'
 import { graphDestination, graphSourcePath } from './graphDestination'
 import '@xyflow/react/dist/style.css'
@@ -30,6 +33,10 @@ export function RelationGraphView({ type, tree = [] }: { type: GraphElement['typ
   const layoutKey = `${projectId}:${focus}`
   const [layouts, setLayouts] = useState<Record<string, Record<string, XYPosition>>>({})
   const graph = useRelationGraph(projectId)
+  const threatIds = graph.data ? graphRiskThreats(graph.data, graphNeighborhood(graph.data, focus)) : []
+  const risks = useThreatScenariosRisks(projectId, threatIds)
+  const riskPending = risks.some((query) => query.isPending)
+  const riskFailed = risks.some((query) => query.isError)
   const currentPath = selectedHierarchyPath(findNodePaths(type, entityId, tree), params.toString()) ?? []
 
   if (!graph.data) {
@@ -41,7 +48,15 @@ export function RelationGraphView({ type, tree = [] }: { type: GraphElement['typ
     )
     return <GraphSkeleton label={t('ui:loadingGraph')} />
   }
-  const visible = graphNeighborhood(graph.data, focus)
+  const responses = new Map<string, ThreatScenarioRisks>()
+  threatIds.forEach((id, index) => {
+    const data = risks[index]?.data
+    if (data) responses.set(id, data)
+  })
+  const ratedGraph = withGraphRisks(graph.data, responses)
+  const visible = graphNeighborhood(ratedGraph, focus)
+  const unknownRiskText = riskFailed ? t('ui:graphRatingsUnavailable') : riskPending ? t('ui:loadingRisks') : undefined
+  const ratingText = (risk: number | null) => risk === null && unknownRiskText ? unknownRiskText : riskText(t, risk)
   const active = visible.elements.find((element) => element.key === focus)
   if (!active) return <p className="rounded-lg border border-dashed p-6 text-muted-foreground">{t('ui:noGraphDataForThisElement')}</p>
 
@@ -69,7 +84,7 @@ export function RelationGraphView({ type, tree = [] }: { type: GraphElement['typ
     id: element.key,
     type: 'relation',
     position: positions.get(element.key)!,
-    data: { element, href: destination(element, true), graphHref: destination(element), minimal, active: element.key === focus, inspect: (key) => setSelected({ focus, key }) },
+    data: { element, href: destination(element, true), graphHref: destination(element), minimal, ratingLabel: ratingText(element.risk), active: element.key === focus, inspect: (key) => setSelected({ focus, key }) },
   }))
   const edges: Edge[] = visible.relations.map((relation) => {
     const start = portPositions.get(relation.source)!
@@ -81,7 +96,7 @@ export function RelationGraphView({ type, tree = [] }: { type: GraphElement['typ
       sourceHandle: vertical ? (start.y < end.y ? 'bottom' : 'top') : (start.x < end.x ? 'right' : 'left'),
       targetHandle: vertical ? (start.y < end.y ? 'top' : 'bottom') : (start.x < end.x ? 'left' : 'right'),
       type: 'smoothstep',
-      label: riskText(t, relation.risk),
+      label: ratingText(relation.risk),
       style: { stroke: color, strokeWidth: 2, strokeDasharray: relation.risk === null ? '5 5' : undefined },
       labelStyle: { fill: 'var(--foreground)', fontSize: 10 },
       labelBgStyle: { fill: 'var(--background)' },
@@ -103,9 +118,12 @@ export function RelationGraphView({ type, tree = [] }: { type: GraphElement['typ
     <section aria-label={t('ui:relationGraph')} className="flex min-h-[600px] flex-1 flex-col overflow-hidden rounded-xl border bg-background">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3">
         <div className="flex items-center gap-3">
-          <span className="text-sm font-semibold">{t('navigation.tabs.relations')}</span>
+          <div className="min-w-0">
+            <h2 className="wrap-anywhere text-sm font-semibold">{entityTitle(active)}</h2>
+            <p className="text-xs text-muted-foreground">{t(`entities.${active.type}`)} · {t('ui:graphFocusScope')}</p>
+          </div>
           <span className={`rounded-full border px-2 py-0.5 text-xs ${riskClasses[active.risk ?? 0] ?? 'text-muted-foreground'}`}>
-            {riskText(t, active.risk)}{active.risk !== null && t('ui:highestRelated')}
+            {ratingText(active.risk)}{active.risk !== null && t('ui:highestRelated')}
           </span>
         </div>
         <div className="flex items-center gap-3">
@@ -122,6 +140,14 @@ export function RelationGraphView({ type, tree = [] }: { type: GraphElement['typ
           }}><RotateCcw aria-hidden="true" />{t('ui:resetLayout')}</Button>
         </div>
       </div>
+      {riskFailed && (
+        <div className="flex flex-wrap items-center gap-2 border-b px-4 py-2">
+          <p role="alert" className="text-sm text-destructive">{t('ui:graphRatingsLoadError')}</p>
+          <Button size="sm" variant="outline" onClick={() => {
+            for (const query of risks) if (query.isError) void query.refetch()
+          }}>{t('ui:retry')}</Button>
+        </div>
+      )}
       <div className="relative min-h-[480px] flex-1" style={{ height: 'min(65vh, 720px)' }}>
         <GraphCanvas
           key={`${focus}:${resetVersion}`}
@@ -145,7 +171,7 @@ export function RelationGraphView({ type, tree = [] }: { type: GraphElement['typ
               </div>
               <Button variant="ghost" size="icon-xs" aria-label={t('ui:closeElementDetails')} onClick={() => setSelected(null)}><X aria-hidden="true" /></Button>
             </div>
-            <p className="mt-2 text-xs text-muted-foreground">{riskText(t, inspected.risk)}{inspected.risk !== null && t('ui:highestRelatedRisk')}</p>
+            <p className="mt-2 text-xs text-muted-foreground">{ratingText(inspected.risk)}{inspected.risk !== null && t('ui:highestRelatedRisk')}</p>
             <div className="mt-4 flex gap-2">
               <Button variant="outline" size="sm" asChild><Link to={destination(inspected, true)}>{t('ui:edit')}</Link></Button>
               <Button size="sm" asChild><Link to={destination(inspected)}>{t('ui:jumpTo')} <ArrowRight aria-hidden="true" /></Link></Button>
@@ -157,7 +183,7 @@ export function RelationGraphView({ type, tree = [] }: { type: GraphElement['typ
                 return (
                   <Link key={element.key} to={destination(element, false, inspectedPath)} className="inline-flex max-w-full items-center gap-1.5 rounded-full border bg-muted px-2 py-1 text-xs hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring" title={element.name}>
                     <Icon aria-hidden="true" className="size-3 shrink-0" />
-                    <span className="min-w-0 truncate">{formatEntityId(element.code) ?? element.name}</span>
+                    <span className="min-w-0 truncate">{entityTitle(element)}</span>
                   </Link>
                 )
               })}
@@ -169,7 +195,7 @@ export function RelationGraphView({ type, tree = [] }: { type: GraphElement['typ
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t px-4 py-3 text-[11px] text-muted-foreground">
         <span>{t('ui:graphNavigationHint')}</span>
         {[1, 2, 3, 4, 5].map((risk) => <span key={risk} className="flex items-center gap-1"><span className={`size-2.5 rounded-full border ${riskClasses[risk]}`} />{t('ui:risk')} {risk}</span>)}
-        <span>{t('ui:dashedNotRated')}</span>
+        <span>{unknownRiskText ?? t('ui:dashedNotRated')}</span>
       </div>
     </section>
   )

@@ -1,4 +1,3 @@
-import type { RiskGroup } from '../../api/models/risk'
 import type { EntityType, TreeNode } from '../../api/models/tree'
 
 export interface GraphElement {
@@ -22,58 +21,24 @@ export interface RelationGraph {
 export const elementKey = (type: EntityType, id: string) => `${type}:${id}`
 
 /** Merge repeated tree occurrences into entities; preserve every distinct relation. */
-export function buildRelationGraph(items: { tree: TreeNode; risks: RiskGroup[] }[]): RelationGraph {
+export function buildRelationGraph(items: readonly TreeNode[]): RelationGraph {
   const elements = new Map<string, GraphElement>()
   const relations = new Map<string, GraphRelation>()
-  function add(node: Omit<GraphElement, 'key' | 'risk'>) {
-    const key = elementKey(node.type, node.id)
-    if (!elements.has(key)) elements.set(key, { ...node, key, risk: null })
-    return key
-  }
-  function link(source: string, target: string, risk: number | null = null) {
-    const id = `${source}->${target}`
-    const previous = relations.get(id)?.risk
-    relations.set(id, { id, source, target, risk: risk === null ? previous ?? null : Math.max(previous ?? 0, risk) })
-  }
-  function visit(node: TreeNode, parent: TreeNode | undefined, paths: Set<string>) {
-    const key = add(node)
-    // Only paths below a threat can carry its rating; an unassigned path is not linked to the threat a risk row names.
-    if (node.type === 'attack-paths' && parent) paths.add(key)
-    if (parent) {
-      const parentKey = elementKey(parent.type, parent.id)
+  function visit(node: TreeNode, parentKey?: string) {
+    const { type, id, code, name } = node
+    const key = elementKey(type, id)
+    if (!elements.has(key)) elements.set(key, { key, type, id, code, name, risk: null })
+    if (parentKey) {
       // Attack paths lead to threats; threats lead to damage. The tree is ordered the other way.
-      if (node.type === 'attack-paths' || node.type === 'threat-scenarios') link(key, parentKey)
-      else link(parentKey, key)
+      const upward = type === 'attack-paths' || type === 'threat-scenarios'
+      const [source, target] = upward ? [key, parentKey] : [parentKey, key]
+      const relationId = `${source}->${target}`
+      relations.set(relationId, { id: relationId, source, target, risk: null })
     }
-    node.children?.forEach((child) => visit(child, node, paths))
-    // Unassigned elements have no link upwards, so they are visited without the item as their parent.
-    node.unassigned?.forEach((child) => visit(child, undefined, paths))
+    node.children?.forEach((child) => visit(child, key))
+    node.unassigned?.forEach((child) => visit(child))
   }
-  for (const { tree, risks } of items) {
-    const itemPaths = new Set<string>()
-    visit(tree, undefined, itemPaths)
-    for (const group of risks) {
-      const asset = add({ ...group.asset, type: 'assets' })
-      for (const row of group.rows) {
-        const threat = add({ ...row.threatScenario, type: 'threat-scenarios' })
-        if (row.damageScenario) {
-          const damage = add({ ...row.damageScenario, type: 'damage-scenarios' })
-          link(asset, damage, row.risk)
-          link(threat, damage, row.risk)
-        }
-        // Only the explicitly rated path receives this score; never infer scores from impact/feasibility alone.
-        const path = [...elements.values()].find((el) => itemPaths.has(el.key) && el.code === row.feasibility?.attackPath)
-        if (path) link(path.key, threat, row.risk)
-      }
-    }
-  }
-  for (const relation of relations.values()) {
-    if (relation.risk === null) continue
-    for (const key of [relation.source, relation.target]) {
-      const element = elements.get(key)!
-      element.risk = Math.max(element.risk ?? 0, relation.risk)
-    }
-  }
+  items.forEach((item) => visit(item))
   return { elements: [...elements.values()], relations: [...relations.values()] }
 }
 

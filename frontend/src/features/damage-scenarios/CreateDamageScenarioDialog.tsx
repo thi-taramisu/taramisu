@@ -28,10 +28,12 @@ interface CreateDamageScenarioDialogProps {
   projectId: string
   open: boolean
   onOpenChange: (open: boolean) => void
-  returnFocusTo?: HTMLButtonElement | null
+  returnFocusTo?: HTMLElement | null
   initialName?: string
   /** Fixes the owning item, e.g. when the new damage scenario is linked to an element of that item. */
   lockedItemId?: string
+  /** Asset chosen from the tree. Resolve its current properties before creating. */
+  initialAssetId?: string
   /** Detail record for the asset whose Relations tab opened this dialog. */
   sourceAsset?: Pick<Asset, 'id' | 'item_definition_id' | 'name' | 'code' | 'properties'>
   /** Runs after creating, before the dialog goes on; rejecting keeps the dialog open, and trying again only repeats this step. */
@@ -44,7 +46,7 @@ interface CreateDamageScenarioDialogProps {
  * "+ New → Damage Scenario" wireframe: name, owning item and the asset properties whose compromise leads to it.
  * Defaults to the item and asset of the current page; without assets it is created in "Unassigned" of the item.
  */
-export function CreateDamageScenarioDialog({ projectId, open, onOpenChange, returnFocusTo, initialName, lockedItemId, sourceAsset, onCreated, onCreatedError }: CreateDamageScenarioDialogProps) {
+export function CreateDamageScenarioDialog({ projectId, open, onOpenChange, returnFocusTo, initialName, lockedItemId, initialAssetId, sourceAsset, onCreated, onCreatedError }: CreateDamageScenarioDialogProps) {
   const { t } = useTranslation()
   const tree = useProjectTree(projectId)
   const items = (tree.data ?? []).filter((node) => node.type === 'items')
@@ -54,7 +56,8 @@ export function CreateDamageScenarioDialog({ projectId, open, onOpenChange, retu
   const [chosenItemId, setChosenItemId] = useState<string>()
   const [chosenLinks, setChosenLinks] = useState<AssetLink[]>()
   const itemId = fixedItemId ?? chosenItemId ?? defaults.itemId
-  const links = chosenLinks ?? (sourceAsset ? [{ assetId: sourceAsset.id }] : defaults.links)
+  const defaultAssetId = sourceAsset?.id ?? initialAssetId
+  const links = chosenLinks ?? (defaultAssetId ? [{ assetId: defaultAssetId }] : defaults.links)
   const [linkError, setLinkError] = useState<{ kind: 'missing' } | { kind: 'property'; code?: string }>()
   // Create was tried without an item; the message is derived, so it goes away once the items are there.
   const [itemMissing, setItemMissing] = useState(false)
