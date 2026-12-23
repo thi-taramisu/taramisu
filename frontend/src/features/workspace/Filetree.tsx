@@ -105,7 +105,7 @@ function FiletreeBranch({ node, item = node, parent, projectId, selectedPath, se
                 </Button>
               </CollapsibleTrigger>
             ) : <span aria-hidden="true" className="w-6 shrink-0" />}
-            <FiletreeLink itemId={itemId} node={node} projectId={projectId} search={linkSearch} selected={selected} icon={Icon} onKeyDown={onKeyDown} draggable={rowDrag.props.draggable && false} />
+            <FiletreeLink contextName={ancestors.length ? ancestors.map(entityTitle).join(' / ') : undefined} itemId={itemId} node={node} projectId={projectId} search={linkSearch} selected={selected} icon={Icon} onKeyDown={onKeyDown} draggable={rowDrag.props.draggable && false} />
             {showDragHandle && rowDrag.props.draggable && (
               <span aria-hidden="true" title={t('navigation.dragElement', { name: entityTitle(node) })} className="flex size-5 shrink-0 cursor-grab items-center justify-center text-muted-foreground active:cursor-grabbing">
                 <GripVertical className="size-3.5" />
