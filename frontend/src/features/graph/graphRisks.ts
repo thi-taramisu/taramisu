@@ -2,10 +2,13 @@ import type { ThreatScenarioRisks } from '../../api/models/threatScenario'
 import { riskView } from '../threat-scenarios/riskView'
 import { elementKey, type RelationGraph } from './graphModel'
 
-/** In an asset's neighborhood the damage is visible and the threats behind it may be one hop farther away. */
+/** Every threat that counts towards a visible element; those behind an asset's damage may be outside the neighborhood. */
 export function graphRiskThreats(graph: RelationGraph, neighborhood: RelationGraph): string[] {
   const visible = new Set(neighborhood.elements.map(({ key }) => key))
   const damageKeys = new Set(neighborhood.elements.filter(({ type }) => type === 'damage-scenarios').map(({ key }) => key))
+  for (const { source, target } of graph.relations) {
+    if (source.startsWith('assets:') && visible.has(source)) damageKeys.add(target)
+  }
   const threatKeys = new Set(graph.relations.filter(({ target }) => damageKeys.has(target)).map(({ source }) => source))
   return graph.elements.filter(({ type, key }) => type === 'threat-scenarios' &&
     (threatKeys.has(key) || visible.has(key))).map(({ id }) => id)

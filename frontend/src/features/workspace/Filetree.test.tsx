@@ -65,6 +65,12 @@ function renderDraggable(props: FiletreeDragProps) {
   return view
 }
 
+const attackPathPage = (items: TreeNode[]) => (
+  <MemoryRouter initialEntries={[`${project}/attack-paths/ap-01`]}>
+    <Filetree projectId="test-project" projectName="Vehicle lighting" nodes={items} />
+  </MemoryRouter>
+)
+
 afterEach(() => vi.unstubAllGlobals())
 
 describe('Filetree', () => {
@@ -115,6 +121,27 @@ describe('Filetree', () => {
     const branchMenu = await screen.findByRole('menu', { name: 'IT-1 Headlamp' })
     expect(screen.getAllByRole('menu')).toEqual([branchMenu])
     expect(within(branchMenu).getByRole('menuitem', { name: 'Collapse branch' })).toBeVisible()
+  })
+
+  it('reveals a new element in a section added after collapsing the whole tree', async () => {
+    const user = userEvent.setup()
+    const { rerender } = render(attackPathPage(nodes))
+    fireEvent.contextMenu(row('Vehicle lighting'))
+    await user.click(await screen.findByRole('menuitem', { name: 'Collapse all' }))
+
+    rerender(attackPathPage(withUnassigned))
+    expect(screen.getByRole('link', { name: 'AP-1 Manipulated firmware' })).toBeVisible()
+  })
+
+  it('returns the focus to a row without its own menu', async () => {
+    const user = userEvent.setup()
+    renderTree()
+    const leaf = screen.getByRole('link', { name: 'AS-2 Firmware' })
+    leaf.focus()
+    await user.keyboard('{Shift>}{F10}{/Shift}')
+    expect(await screen.findByRole('menu', { name: 'Project elements' })).toBeVisible()
+    await user.keyboard('{Escape}')
+    expect(leaf).toHaveFocus()
   })
 
   it('shows compact element IDs and keeps them in accessible names', () => {

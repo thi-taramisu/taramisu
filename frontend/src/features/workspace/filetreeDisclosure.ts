@@ -22,7 +22,8 @@ export function useExpanded(below: readonly TreeNode[], ancestors: readonly Tree
   const { command } = useContext(DisclosureContext)
   const selection = `${selectedPath}:${activeKey}`
   const onPath = () => below.some((node) => isOnActivePath([...ancestors, node], activeKey))
-  const [branch, setBranch] = useState(() => ({ selection, command: undefined as DisclosureCommand | undefined, open: startOpen || onPath() }))
+  // A branch added after the last command starts from its own path, so an old "Collapse all" cannot hide a new element.
+  const [branch, setBranch] = useState(() => ({ selection, command, open: startOpen || onPath() }))
   const applies = command && command !== branch.command && command.path.every((part, index) => part === path[index])
   const open = applies ? command.open : branch.open || (branch.selection !== selection && onPath())
   if (branch.selection !== selection || branch.command !== command) setBranch({ selection, command, open })

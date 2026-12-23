@@ -20,12 +20,17 @@ export function FiletreeRowMenu({ children, path, name, hasChildren, newLabel, o
   const { setBranch } = useContext(DisclosureContext)
   const row = useRef<HTMLDivElement>(null)
   const openingDialog = useRef(false)
+  const focusedBefore = useRef<Element | null>(null)
   const target = () => row.current?.querySelector<HTMLElement>('a, button') ?? null
 
   if (!hasChildren && !onCreate) return children
 
   return (
-    <ContextMenu.Root modal={false} onOpenChange={(open) => { if (open) openingDialog.current = false }}>
+    <ContextMenu.Root modal={false} onOpenChange={(open) => {
+      if (!open) return
+      openingDialog.current = false
+      focusedBefore.current = row.current?.contains(document.activeElement) ? document.activeElement : null
+    }}>
       <ContextMenu.Trigger asChild ref={row} onKeyDown={(event) => {
         if (event.defaultPrevented || (event.key !== 'ContextMenu' && !(event.shiftKey && event.key === 'F10'))) return
         event.preventDefault()
@@ -36,7 +41,10 @@ export function FiletreeRowMenu({ children, path, name, hasChildren, newLabel, o
         <ContextMenu.Content aria-label={name} className="z-50 min-w-44 rounded-lg border bg-popover p-1 text-popover-foreground shadow-md"
           onCloseAutoFocus={(event) => {
             event.preventDefault()
-            if (!openingDialog.current && !row.current?.closest('[hidden]') && document.activeElement === document.body) target()?.focus()
+            if (openingDialog.current || document.activeElement !== document.body) return
+            // The menu of the whole tree also opens from rows without their own; focus goes back there unless it got hidden.
+            const focusTarget = [focusedBefore.current, target()].find((element) => element?.isConnected && !element.closest('[hidden]'))
+            if (focusTarget instanceof HTMLElement) focusTarget.focus()
           }}
         >
           {onCreate && (

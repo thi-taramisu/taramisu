@@ -97,7 +97,7 @@ export function CreateLinkedElementDialog<T extends CreatedEntity>({
   const missingLinks = Boolean(candidates && linked.length !== linkIds.length)
   const itemName = items.find((item) => item.id === itemId)?.name
   const destination = !itemName
-    ? t('ui:itemsLoading')
+    ? noItem ? texts.noItem : t(tree.isError ? 'ui:loadItemsError' : 'ui:itemsLoading')
     : linkIds.length === 0
       ? t('ui:unassignedInItemHint', { item: itemName })
       : missingLinks || itemScenarios.isError

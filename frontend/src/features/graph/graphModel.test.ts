@@ -67,6 +67,11 @@ describe('relation graph', () => {
     expect(graphRiskThreats(graph, visible)).toEqual(['ts'])
     expect(withGraphRisks(graph, new Map([['ts', risks]])).elements.find(({ id }) => id === 'other')?.risk).toBe(4)
   })
+  it.each([['items', 'item'], ['damage-scenarios', 'ds'], ['threat-scenarios', 'ts']] as const)('loads every threat behind the assets visible from %s', (type, id) => {
+    const second: TreeNode = { ...damage, id: 'ds2', children: [{ ...damage.children![0], id: 'ts2', children: [] }] }
+    const graph = buildRelationGraph([{ ...tree, children: [{ type: 'assets', id: 'asset', name: 'Asset', children: [damage, second] }] }])
+    expect(graphRiskThreats(graph, graphNeighborhood(graph, elementKey(type, id)))).toEqual(['ts', 'ts2'])
+  })
   it('includes unassigned elements with the elements below them but without a relation to the item', () => {
     const item: TreeNode = { type: 'items', id: 'item', name: 'Item', children: [], unassigned: [damage] }
     const graph = buildRelationGraph([item])
