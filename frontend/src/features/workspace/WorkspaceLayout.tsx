@@ -124,8 +124,8 @@ function WorkspaceContent() {
           </Button>
         )}
       >
-        <AppSidebar reservedWidth={sidebarOpen && docked ? 384 : 0} open={sidebar.open} projectId={projectId} label={t('navigation.projectElements')} resizeLabel={t('navigation.resizeProjectElements')}>
-          <div className="mb-3 flex items-center justify-between gap-2 px-1.5">
+        <AppSidebar reservedWidth={sidebarOpen && docked ? 384 : 0} open={sidebar.open} projectId={projectId} stretchContent label={t('navigation.projectElements')} resizeLabel={t('navigation.resizeProjectElements')}>
+          <div className="mb-3 flex shrink-0 items-center justify-between gap-2 px-1.5">
             <h2 className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">{t('navigation.projectElements')}</h2>
             <NewElementMenu projectId={projectId} disabled={!canEdit} />
           </div>
@@ -134,6 +134,7 @@ function WorkspaceContent() {
               nodes={tree.data}
               projectId={projectId}
               projectName={project.data.name}
+              canCreate={canEdit}
               onLink={canEdit ? linkFromTree : undefined}
               onDelete={canEdit ? setDeleting : undefined}
               canLinkTo={(target) => target.type !== 'assets' || !withoutProperties.has(target.id)}

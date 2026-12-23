@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { EntityType } from '../../api/models/tree'
+import type { EntityType, TreeNode } from '../../api/models/tree'
 import { useItemScenarios, useProjectTree } from '../../api/queries/items'
 import { CreateElementDialog } from './CreateElementDialog'
 import { entityPath, formatEntityId } from './entities'
@@ -20,10 +20,12 @@ export interface CreateLinkedElementDialogProps<T extends CreatedEntity> {
   projectId: string
   open: boolean
   onOpenChange: (open: boolean) => void
-  returnFocusTo?: HTMLButtonElement | null
+  returnFocusTo?: HTMLElement | null
   initialName?: string
   /** Fixes the owning item, e.g. when the new element is linked to an element of that item. */
   lockedItemId?: string
+  /** Explicit tree-row parent, independent of the detail page under the dialog. */
+  initialParent?: Pick<TreeNode, 'id' | 'name' | 'code'>
   /** Runs after creating, before the dialog goes on; rejecting keeps the dialog open, and trying again only repeats this step. */
   onCreated?: (created: T) => Promise<unknown>
   /** Shown when `onCreated` rejects. */
@@ -67,6 +69,7 @@ export function CreateLinkedElementDialog<T extends CreatedEntity>({
   returnFocusTo,
   initialName,
   lockedItemId,
+  initialParent,
   onCreated,
   onCreatedError,
 }: CreateLinkedElementDialogProps<T> & { config: Config<T> }) {
@@ -79,7 +82,8 @@ export function CreateLinkedElementDialog<T extends CreatedEntity>({
   const [chosenItemId, setChosenItemId] = useState<string>()
   const [chosenLinkIds, setChosenLinkIds] = useState<string[]>()
   const itemId = lockedItemId ?? chosenItemId ?? context.itemId
-  const linkIds = chosenLinkIds ?? (context.type === link.type && context.itemId === itemId ? [context.entityId] : [])
+  const defaultParentId = initialParent?.id ?? (context.type === link.type && context.itemId === itemId ? context.entityId : undefined)
+  const linkIds = chosenLinkIds ?? (defaultParentId ? [defaultParentId] : [])
   const [linkError, setLinkError] = useState<string>()
   const itemScenarios = useItemScenarios(projectId, itemId, link.type)
   const candidates = itemScenarios.data

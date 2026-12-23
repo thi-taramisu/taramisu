@@ -68,6 +68,55 @@ function renderDraggable(props: FiletreeDragProps) {
 afterEach(() => vi.unstubAllGlobals())
 
 describe('Filetree', () => {
+  it('expands and collapses whole branches from the project and row context menus', async () => {
+    const user = userEvent.setup()
+    renderTree(project, withUnassigned, { expanded: false })
+    expect(screen.queryByRole('link', { name: /Firmware tampering/ })).not.toBeInTheDocument()
+
+    fireEvent.contextMenu(row('Vehicle lighting'))
+    await user.click(await screen.findByRole('menuitem', { name: 'Expand all' }))
+    expect(screen.getByRole('link', { name: 'TS-1 Firmware tampering' })).toBeVisible()
+
+    screen.getByRole('link', { name: 'IT-1 Headlamp' }).focus()
+    await user.keyboard('{Shift>}{F10}{/Shift}')
+    await user.click(await screen.findByRole('menuitem', { name: 'Collapse branch' }))
+    expect(screen.getByRole('link', { name: 'Rear lights' })).toBeVisible()
+    expect(screen.queryByRole('link', { name: /Firmware tampering/ })).not.toBeInTheDocument()
+
+    fireEvent.contextMenu(row('Vehicle lighting'))
+    await user.click(await screen.findByRole('menuitem', { name: 'Expand all' }))
+    expect(screen.getByRole('link', { name: 'TS-1 Firmware tampering' })).toBeVisible()
+    fireEvent.contextMenu(row('Vehicle lighting'))
+    await user.click(await screen.findByRole('menuitem', { name: 'Collapse all' }))
+    expect(screen.queryByRole('link', { name: 'Rear lights' })).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Vehicle lighting' })).toHaveAttribute('aria-current', 'page')
+  })
+
+  it('opens the project-wide menu in row gaps and the empty area below the tree', async () => {
+    const user = userEvent.setup()
+    renderTree(project, withUnassigned, { expanded: false })
+    const tree = screen.getByRole('navigation', { name: 'Project elements' })
+    const list = tree.querySelector('ul')!
+    const background = list.parentElement!
+
+    fireEvent.contextMenu(background)
+    await user.click(await screen.findByRole('menuitem', { name: 'Expand all' }))
+    const descendant = screen.getByRole('link', { name: 'TS-1 Firmware tampering' })
+    expect(descendant).toBeVisible()
+
+    // The space between rows inside a nested list is not part of any row.
+    fireEvent.contextMenu(descendant.closest('ul')!)
+    await user.click(await screen.findByRole('menuitem', { name: 'Collapse all' }))
+    expect(screen.queryByRole('link', { name: /Firmware tampering/ })).not.toBeInTheDocument()
+
+    fireEvent.contextMenu(background)
+    await user.click(await screen.findByRole('menuitem', { name: 'Expand all' }))
+    fireEvent.contextMenu(row('IT-1 Headlamp'))
+    const branchMenu = await screen.findByRole('menu', { name: 'IT-1 Headlamp' })
+    expect(screen.getAllByRole('menu')).toEqual([branchMenu])
+    expect(within(branchMenu).getByRole('menuitem', { name: 'Collapse branch' })).toBeVisible()
+  })
+
   it('shows compact element IDs and keeps them in accessible names', () => {
     const allTypes: TreeNode[] = [{
       type: 'items', id: 'i-10', code: 'IT-10', name: 'Gateway', children: [{

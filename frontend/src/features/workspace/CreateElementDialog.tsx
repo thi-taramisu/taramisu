@@ -24,7 +24,7 @@ interface CreateElementDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   /** Gets the focus back on close; opened from a menu, the dialog would otherwise drop it after Cancel. */
-  returnFocusTo?: HTMLButtonElement | null
+  returnFocusTo?: HTMLElement | null
   /** Name to start with, e.g. typed into a search before. */
   initialName?: string
   namePlaceholder: string
