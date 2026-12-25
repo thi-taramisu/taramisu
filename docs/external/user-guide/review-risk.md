@@ -1,6 +1,6 @@
 ---
 title: Review the risk
-sidebar_position: 10
+sidebar_position: 11
 ---
 
 See how high the risk of a threat scenario is and which ratings it comes from.
