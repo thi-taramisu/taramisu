@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { openTree } from '../../test/openTree'
 import { renderApp } from '../../test/renderApp'
@@ -28,13 +28,28 @@ describe('graph view', () => {
   })
   it('shows loading errors rather than presenting incomplete relations as an empty graph and allows retry', async () => {
     const api = createMockItemApi()
-    const risks = api.content.risks
-    api.content.risks = () => Promise.reject(new Error('offline'))
+    const risks = api.threatScenarios.risks
+    api.threatScenarios.risks = () => Promise.reject(new Error('offline'))
     const { user } = renderApp(route, api)
-    expect(await screen.findByRole('alert')).toHaveTextContent('graph could not be loaded')
-    api.content.risks = risks
-    await user.click(screen.getByRole('button', { name: 'Retry' }))
-    expect(await screen.findByRole('region', { name: 'Relation graph' })).toBeInTheDocument()
+    expect(await screen.findByRole('alert')).toHaveTextContent('Some risk ratings could not be loaded.')
+    const graph = screen.getByRole('region', { name: 'Relation graph' })
+    expect(within(graph).queryByText('Not rated')).not.toBeInTheDocument()
+    api.threatScenarios.risks = risks
+    await user.click(within(graph).getByRole('button', { name: 'Retry' }))
+    expect(await within(graph).findByText(/Risk [1-5] · highest related/)).toBeVisible()
+  })
+  it('uses the same risk as Details when the old per-item service returns no risks', async () => {
+    const api = createMockItemApi()
+    // Simulates the backend service, where the old per-item risk groups are empty.
+    api.content.risks = async () => []
+    const { user } = renderApp('/projects/headlamp/assets/a-01/risks', api)
+    const details = await screen.findByText(/Highest risk [1-5]/)
+    const score = details.textContent?.match(/[1-5]/)?.[0]
+    await user.click(screen.getByRole('button', { name: 'Graph' }))
+    const graph = await screen.findByRole('region', { name: 'Relation graph' })
+    expect(await within(graph).findByText(`Risk ${score} · highest related`)).toBeVisible()
+    expect(within(graph).getByRole('heading', { name: /AS-1 Headlamp on\/off command/ })).toBeVisible()
+    expect(within(graph).getByText(/Focused view/)).toBeVisible()
   })
   it('shows the graph of an unassigned element', async () => {
     renderApp('/projects/headlamp/threat-scenarios/ts-03?view=graph')

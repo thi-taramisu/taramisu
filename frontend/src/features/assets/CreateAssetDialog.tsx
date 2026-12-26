@@ -16,7 +16,7 @@ interface CreateAssetDialogProps {
   projectId: string
   open: boolean
   onOpenChange: (open: boolean) => void
-  returnFocusTo?: HTMLButtonElement | null
+  returnFocusTo?: HTMLElement | null
   /** Fixes the owning item, e.g. on the item's Assets tab. */
   lockedItemId?: string
 }

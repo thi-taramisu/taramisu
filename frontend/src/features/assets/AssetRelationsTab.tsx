@@ -9,6 +9,7 @@ import { ReadOnlyRelationSection } from '../relations/ReadOnlyRelationSection'
 import { RelationSection } from '../relations/RelationSection'
 import { RelationsQueryStatus } from '../relations/RelationsQueryStatus'
 import { formatEntityId } from '../workspace/entities'
+import { assetScenarioLinks } from './assetScenarioLinks'
 import { AssetPropertyToggles } from './AssetPropertyToggles'
 
 /** Relations tab of an asset ("Asset Relation" wireframe): its damage scenarios and the threat scenarios that reach it. */
@@ -30,10 +31,8 @@ function Relations({ projectId, asset }: { projectId: string; asset: Asset }) {
 
   if (!relations.data) return <RelationsQueryStatus query={relations} />
 
-  const { damageScenarios, threatScenarios } = relations.data
+  const { damageScenarios, targeting, viaDamage } = assetScenarioLinks(relations.data)
   const properties = asset.properties.map((p) => p.property)
-  const targeting = threatScenarios.filter((ts) => ts.targetedProperties.length > 0)
-  const viaDamage = threatScenarios.filter((ts) => ts.targetedProperties.length === 0)
   const candidates = itemDamageScenarios.data?.filter((ds) => !damageScenarios.some((linked) => linked.id === ds.id)) ?? []
 
   return (

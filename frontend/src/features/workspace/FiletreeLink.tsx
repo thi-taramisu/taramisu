@@ -7,6 +7,7 @@ import { entityPath, entityTitle, formatEntityId } from './entities'
 interface RowLinkProps {
   to: To
   title: string
+  context?: string
   name: string
   /** Display ID, shown small before the name. */
   code?: string
@@ -19,19 +20,21 @@ interface RowLinkProps {
 
 interface FiletreeLinkProps extends Pick<RowLinkProps, 'selected' | 'icon' | 'onKeyDown' | 'draggable'> {
   itemId?: string
+  contextName?: string
   node: TreeNode
   projectId: string
   search: string
 }
 
 /** Link of an element in the tree. */
-export function FiletreeLink({ node, projectId, search, itemId, ...link }: FiletreeLinkProps) {
+export function FiletreeLink({ node, projectId, search, itemId, contextName, ...link }: FiletreeLinkProps) {
   const { t } = useTranslation()
   const params = new URLSearchParams(search)
   if (node.type === 'damage-scenarios' && itemId) params.set('itemId', itemId)
   else params.delete('itemId')
   return (
     <FiletreeRowLink
+      context={contextName}
       to={{ pathname: entityPath(projectId, node.type, node.id), search: params.toString() }}
       title={`${t(`entities.${node.type}`)}: ${entityTitle(node)}`}
       name={node.name}
@@ -42,7 +45,7 @@ export function FiletreeLink({ node, projectId, search, itemId, ...link }: Filet
 }
 
 /** Link of any tree row; a label that does not fit scrolls on hover and focus. */
-export function FiletreeRowLink({ to, title, name, code, selected, icon: Icon, onKeyDown, draggable }: RowLinkProps) {
+export function FiletreeRowLink({ to, title, context, name, code, selected, icon: Icon, onKeyDown, draggable }: RowLinkProps) {
   const label = useRef<HTMLSpanElement>(null)
   const animation = useRef<Animation | null>(null)
   const interaction = useRef({ hovered: false, focused: false })
@@ -83,7 +86,8 @@ export function FiletreeRowLink({ to, title, name, code, selected, icon: Icon, o
     <Link
       to={to}
       aria-current={selected ? 'page' : undefined}
-      title={title}
+      title={context ? `${title} · ${context}` : title}
+      aria-description={context}
       draggable={draggable}
       onKeyDown={onKeyDown}
       onMouseEnter={() => updateScrolling('hovered', true)}

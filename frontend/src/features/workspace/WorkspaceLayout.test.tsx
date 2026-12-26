@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { setupServer } from 'msw/node'
@@ -26,12 +26,12 @@ afterAll(() => server.close())
 
 const signedIn: AuthContextValue = { ...defaultAuthContext, status: 'authenticated', accessToken: 'token' }
 
-function renderWorkspace(auth = signedIn) {
+function renderWorkspace(auth = signedIn, services = createMockItemApi()) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   render(
     <QueryClientProvider client={queryClient}>
       <AuthContext.Provider value={auth}>
-        <ApiProvider api={{ client: createApiClient({ baseUrl }), ...createMockItemApi() }}>
+        <ApiProvider api={{ client: createApiClient({ baseUrl }), ...services }}>
           <MemoryRouter initialEntries={['/projects/headlamp']}>
             <AssistantProvider>
               <Routes>
@@ -128,5 +128,31 @@ describe('WorkspaceLayout assistant', () => {
 
     await waitForWorkspace()
     expect(screen.queryByRole('tab', { name: 'AI' })).not.toBeInTheDocument()
+  })
+})
+
+describe('Workspace project role', () => {
+  it.each([
+    { role: 'VIEWER', label: 'Viewer', archived: false, description: 'You can view this project and its analysis.' },
+    { role: 'EDITOR', label: 'Editor', archived: false, description: 'You can view this project and edit its analysis.' },
+    { role: 'OWNER', label: 'Owner', archived: true, description: 'This project is archived. Its analysis is read-only.' },
+  ] as const)('explains $label access with archived=$archived', async ({ role, label, archived, description }) => {
+    server.use(http.get(statusUrl, () => HttpResponse.json({ enabled: false })))
+    const services = createMockItemApi()
+    const get = services.projects.get
+    services.projects.get = async (...args) => ({ ...await get(...args), role, archived })
+    renderWorkspace(signedIn, services)
+    const user = userEvent.setup()
+    const roleLabel = `Your project role: ${label}`
+    const trigger = await screen.findByRole('button', { name: roleLabel })
+    trigger.focus()
+    await user.keyboard('{Enter}')
+    const explanation = within(await screen.findByRole('dialog', { name: roleLabel }))
+    expect(explanation.getByText(description)).toBeVisible()
+    expect(explanation.getByText(/Project roles apply to the whole project/)).toBeVisible()
+    const create = screen.getByRole<HTMLButtonElement>('button', { name: 'New' })
+    expect(create.disabled).toBe(role === 'VIEWER' || archived)
+    await user.keyboard('{Escape}')
+    expect(trigger).toHaveFocus()
   })
 })
