@@ -563,8 +563,7 @@ The existing full-stack test continues to cover real OIDC logins, API replicas, 
 Two one-shot containers back up the databases `db-backup` and `authentik-db-backup`.
 
 - **Local development:** Run `make -C deploy backup` (it starts the databases if they are not running).
-- **Server:** `deploy/taramisu-ctl.sh` runs both backups before each deployment or any migration.
-A failed backup stops the deployment.
+- **Server:** `deploy/taramisu-ctl.sh` runs both backups before each deployment or any migration. A failed backup stops the deployment.
 
 There is no schedule; a backup is made when you run it or when a server deployment runs.
 
