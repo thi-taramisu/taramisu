@@ -7,7 +7,7 @@ Look up which actions each project role allows, how direct and group assignments
 
 ## Permission matrix
 
-Each user or group holds one role per project (**Viewer**, **Editor**, or **Owner**). If multiple assignments apply to the same user, the highest role counts (**Viewer**, then **Editor**, then **Owner**).
+Each user or group holds one role per project. If multiple assignments apply to the same user, the highest role counts.
 
 | Action | Viewer | Editor | Owner |
 | --- | :-: | :-: | :-: |
@@ -26,14 +26,14 @@ Each user or group holds one role per project (**Viewer**, **Editor**, or **Owne
 ## Actions that require no project role
 
 - **Create or import a project**: Every active user can create a project. Import creates a new project. The creator becomes the first **Owner**.
-- **Account approval**: Account administrators manage accounts outside Taramisu. Administrator status in the identity provider does not grant automatic access to any project; Taramisu has no application-wide admin role.
+- **Account approval**: Account administrators manage accounts outside Taramisu.
+Administrator status in the identity provider does not grant automatic access to any project; Taramisu has no application-wide admin role.
 
 ## Assignment and group rules
 
-- **Direct vs. group access**: **Owners** add individual users by their active account email address or assign groups marked as assignable by Taramisu administrators. 
-- **No per-user group opt-out**: Removing a user's direct assignment (by an **Owner** or by leaving) does not remove access granted through a group.
-- **Last user Owner**: Every project keeps at least one direct user with the **Owner** role. Group **Owners** do not satisfy this requirement. Removing or downgrading the last direct user **Owner** is blocked.
-- **Duplicate emails**: If multiple active accounts share the same email address, adding that user fails until an administrator resolves the duplicate.
+- **Direct vs. group access**: **Owners** add individual users or assign groups marked as assignable. 
+- **No per-user group opt-out**: Removing a user's direct assignment does not remove access granted through a group.
+- **Last user Owner**: Every project keeps at least one direct user with the **Owner** role. Group **Owners** do not satisfy this requirement.
 
 ## Favourites and access removal
 

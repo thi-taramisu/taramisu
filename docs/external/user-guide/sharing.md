@@ -7,7 +7,7 @@ Share a Taramisu project with other users or groups, change their roles, or leav
 
 ## Roles
 
-Each member has one role per project. If a user has both a direct role and a role through a group, the highest role applies (**Viewer** < **Editor** < **Owner**).
+Each member has one role per project. If a user has both a direct role and a role through a group, the highest role applies.
 
 Creating or importing a project makes you its first **Owner**. For the full permission breakdown, see [Permission Matrix](./permission_matrix.md).
 
@@ -33,7 +33,7 @@ You need the **Owner** role.
 
 To transfer ownership, assign **Owner** to another direct user first, then lower your own role or leave the project.
 
-**Note:** Lowering your own role takes effect immediately and removes your previous permissions. Verify the change before saving. 
+**Note:** Lowering your own role takes effect immediately and removes your previous permissions. Verify the change before saving.
 
 ## Remove a member or group
 
