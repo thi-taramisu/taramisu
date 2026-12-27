@@ -57,7 +57,6 @@ check_prerequisites() {
     # Root would leave iam/.env and .git objects owned by root, so the next regular run fails.
     [ "$(id -u)" -ne 0 ] || die 'do not run as root; use: sudo -u taramisu deploy/taramisu-ctl.sh ...'
     for tool in git curl openssl flock; do
-    for tool in git curl openssl flock; do
         command -v "$tool" > /dev/null 2>&1 || die "$tool is required"
     done
     docker compose version > /dev/null 2>&1 \
@@ -634,7 +633,6 @@ fi
 ensure_env
 log 'Pulling images'
 compose pull --quiet
-backup_databases
 backup_databases
 start_stack
 echo "$channel $head_commit" > "$deployed_file"
