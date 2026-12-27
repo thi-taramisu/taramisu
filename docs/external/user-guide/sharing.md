@@ -49,10 +49,12 @@ Removing a user's direct assignment also removes their personal favourite for th
 1. Open **Members** in the project's settings.
 2. Click on the **X** button next to your account
 
-Leaving removes only your direct assignment and your personal favourite. If you also belong to a group assigned to the project, your access continues through that group.
+Leaving removes only your direct assignment and your personal favourite. If you also belong to a group, your access continues.
 
 ## Timing and limitations
 
-- Role changes in Taramisu apply on the next request. Group membership changes and account deactivations take effect after the user's current session token expires (up to 10 minutes).
-- Every project keeps at least one direct user **Owner**; group **Owners** do not count. If that user's account is deleted, the project can only be recovered by an operator in the database.
+- Role changes in Taramisu apply on the next request.
+- Group membership changes and account deactivations take effect after the user's current session token expires (up to 10 minutes).
+- Every project keeps at least one direct user **Owner**; group **Owners** do not count
+- If that user's account is deleted, the project can only be recovered by an operator in the database.
 - Users cannot opt out of access granted through a group.

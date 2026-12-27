@@ -31,7 +31,7 @@ Administrator status in the identity provider does not grant automatic access to
 
 ## Assignment and group rules
 
-- **Direct vs. group access**: **Owners** add individual users or assign groups marked as assignable. 
+- **Direct vs. group access**: **Owners** add individual users or assign groups marked as assignable.
 - **No per-user group opt-out**: Removing a user's direct assignment does not remove access granted through a group.
 - **Last user Owner**: Every project keeps at least one direct user with the **Owner** role. Group **Owners** do not satisfy this requirement.
 
