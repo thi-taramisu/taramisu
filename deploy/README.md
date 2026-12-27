@@ -560,10 +560,7 @@ The existing full-stack test continues to cover real OIDC logins, API replicas, 
 
 ## Database backups
 
-Two one-shot containers back up the databases:
-- `db-backup` for the Taramisu database
-- `authentik-db-backup` for the Authentik database.
-Both run `deploy/backup_restore.sh`.
+Two one-shot containers back up the databases `db-backup` and `authentik-db-backup`.
 
 - **Local development:** Run `make -C deploy backup` (it starts the databases if they are not running).
 - **Server:** `deploy/taramisu-ctl.sh` runs both backups before each deployment or any migration.
@@ -619,4 +616,3 @@ rm ../backups/<timestamp>_<database>/<database>.dump    # the plaintext dump
 `<db-service>` is `db` for the Taramisu database and `authentik-db` for Authentik.
 
 The restored data only works with the original `AUTHENTIK_SECRET_KEY` and `PG_PASS` from `iam/.env`.
-
