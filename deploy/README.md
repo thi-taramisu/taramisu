@@ -560,10 +560,14 @@ The existing full-stack test continues to cover real OIDC logins, API replicas, 
 
 ## Database backups
 
-Two one-shot containers (compose profile `tools`) back up the databases: `db-backup` for the Taramisu database and `authentik-db-backup` for the Authentik database. Both run `deploy/backup_restore.sh`.
+Two one-shot containers back up the databases:
+- `db-backup` for the Taramisu database
+- `authentik-db-backup` for the Authentik database.
+Both run `deploy/backup_restore.sh`.
 
-- **Local development:** `make -C deploy up` does not back up. Run `make -C deploy backup` when you want one (it starts the databases if they are not running).
-- **Server:** `deploy/taramisu-ctl.sh` runs both backups before each deployment, before any migration or provisioning touches the databases. A failed backup stops the deployment.
+- **Local development:** Run `make -C deploy backup` (it starts the databases if they are not running).
+- **Server:** `deploy/taramisu-ctl.sh` runs both backups before each deployment or any migration.
+A failed backup stops the deployment.
 
 There is no schedule; a backup is made when you run it or when a server deployment runs.
 
@@ -577,15 +581,20 @@ There is no schedule; a backup is made when you run it or when a server deployme
 ### Configuration
 
 | Variable | Where | Default | Meaning |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `BACKUP_RETENTION_DAYS` | `iam/.env` | `15` | Backups older than this many days are deleted (whole number, 1 to 36500) |
 | `BACKUP_PUBLIC_KEYS` | `iam/.env` | | Public keys (`age1...`), comma separated (no space in between), one per team member |
 | `VERIFY_RESTORE` | `iam/.env` | `false` | `true` restores the dump into a scratch database and compares the table count |
 
-### Retention 
-After each successful backup, the script deletes the backups of that database whose folder timestamp (UTC) is older than `BACKUP_RETENTION_DAYS` days (15 days by default). The two databases are handled independently. A failed backup deletes nothing, so the last good backups survive a broken database. Backups are made manually or per server deployment.
+### Retention
+
+After each successful backup, the script deletes backups of that database whose folder timestamp (UTC) is older than
+`BACKUP_RETENTION_DAYS` days (15 days by default). The two databases are handled independently.
+A failed backup deletes nothing, so the last good backups survive a broken database.
+Backups are made manually or per server deployment.
 
 ### Keys
+
 Only public keys are on the server, so it can create backups but not read them.
 Run `age-keygen -o taramisu-backup.key`, keep that file private, and add the `age1...` to `BACKUP_PUBLIC_KEYS`. It applies to new backups only.
 
@@ -609,4 +618,5 @@ rm ../backups/<timestamp>_<database>/<database>.dump    # the plaintext dump
 
 `<db-service>` is `db` for the Taramisu database and `authentik-db` for Authentik.
 
-An Authentik backup alone is not enough: the restored data only works with the original `AUTHENTIK_SECRET_KEY` and `PG_PASS` from `iam/.env`. Keep `iam/.env` safe separately, and not next to the backups.
+The restored data only works with the original `AUTHENTIK_SECRET_KEY` and `PG_PASS` from `iam/.env`.
+
