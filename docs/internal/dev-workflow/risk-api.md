@@ -34,8 +34,7 @@ Routes use the [shared project authorization](../architecture/iam/project-roles.
 The rules, the risk matrix, and an example are in [Risk calculation](../architecture/risk-calculation.md). In the
 code: the matrix is in `backend/internal/db/risk_calculation.go` (the frontend's copy is `frontend/src/api/riskMatrix.ts`),
 every risk value has `determination_method` `RISK_MATRIX`, and every damage scenario linked through `threat_damage_link`
-counts. The Risks tab still leaves damage scenarios that no target leads to out of its maximum (`riskView.ts`), so it can
-show a lower maximum than `max_risk_score` until it reads `GET /risks`. The feasibility of each attack path comes from its
+counts, in the frontend too (`riskView.ts`), which only warns if no target leads to one. The feasibility of each attack path comes from its
 rating method ([#234](https://github.com/thi-taramisu/taramisu/issues/234)).
 
 ### When it runs

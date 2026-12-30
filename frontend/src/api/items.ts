@@ -7,6 +7,7 @@ import { readAllPages, type PageRequest } from './pagination'
 import type { ItemApi, ItemContentService, ItemService } from './services/items'
 import { createDamageScenarioApi } from './damageScenarios'
 import { buildItemTree } from './itemTree'
+import { createItemAnalysis } from './itemAnalysis'
 import { createThreatLinks } from './threatLinks'
 import { createTreeCache } from './treeCache'
 import { createThreatScenarioApi } from './threatScenarios'
@@ -108,7 +109,17 @@ export function createItemApi(client: ApiClient, queryClient = new QueryClient()
     })
   })
 
+  const analysis = createItemAnalysis(client, {
+    getItem: items.get,
+    assets: realAssets,
+    damageScenarios: { list: damage.list, impactRatings: (projectId, id, itemId) => damage.service.impactRatings(projectId, id, itemId) },
+    threatScenarios: realThreats,
+    attackPaths,
+    links,
+  })
+
   const content: ItemContentService = {
+    analysis,
     children: async (projectId, itemId) => {
       return (await itemTree(projectId, itemId)).children
     },

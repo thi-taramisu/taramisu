@@ -7,6 +7,7 @@ import { createItemApi } from '../api/items'
 import { createProjectApi } from '../api/projects'
 import { useAuth } from '../auth/useAuth'
 import { isExampleProject } from './mocks/data/headlamp'
+import { telematicsItem } from './mocks/data/telematics'
 import { createMockItemApi } from './mocks/mockItemApi'
 import { createExampleProjectApi } from './mocks/mockProjectApi'
 
@@ -26,7 +27,7 @@ function fixtureService<T extends object>(live: T, fixture: T): T {
 
 function FixtureApp() {
   const { getAccessToken, recoverSession } = useAuth()
-  const [fixtures] = useState(() => createMockItemApi(createExampleProjectApi()))
+  const [fixtures] = useState(() => createMockItemApi(createExampleProjectApi(), [telematicsItem()]))
   const [attachments] = useState(createMockAttachments.bind(null, true))
   const api = useMemo(() => {
     const client = createApiClient({ getToken: getAccessToken })

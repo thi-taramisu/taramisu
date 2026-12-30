@@ -1,3 +1,4 @@
+import type { ItemAnalysis } from '../models/analysis'
 import type { ItemAsset, NewAsset } from '../models/asset'
 import type { ItemDefinition, ItemDefinitionBody, PatchItemDefinitionBody } from '../models/item'
 import type { RiskGroup } from '../models/risk'
@@ -40,6 +41,8 @@ export interface ItemContentService {
   threatScenarios(projectId: string, itemId: string): Promise<EntityRef[]>
   damageScenarios(projectId: string, itemId: string): Promise<EntityRef[]>
   attackPaths(projectId: string, itemId: string): Promise<EntityRef[]>
+  /** Everything below the item with ratings, risks and treatment decisions, for the views of the whole project. */
+  analysis(projectId: string, itemId: string): Promise<ItemAnalysis>
 }
 
 export interface ItemApi {

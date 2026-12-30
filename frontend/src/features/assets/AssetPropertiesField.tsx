@@ -4,9 +4,8 @@ import { Link } from 'react-router-dom'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Textarea } from '@/components/ui/textarea'
 import type { AssetRelations, CiaProperty } from '../../api/models/asset'
-import type { EntityRef } from '../../api/models/tree'
 import { ChoiceCard } from '../workspace/ChoiceCard'
-import { formatEntityId } from '../workspace/entities'
+import { entityCodes } from '../workspace/entities'
 import { CIA_PROPERTIES, propertyExample } from './ciaProperties'
 
 /** One C / I / A property in the form; `description` is kept while the property is not declared. */
@@ -26,10 +25,6 @@ interface AssetPropertiesFieldProps {
   relationsPath: string
   /** Whether the damage scenarios a property leads to are known; without the scenarios no usage is shown. */
   showUsage?: boolean
-}
-
-function codes(entities: EntityRef[]) {
-  return entities.map((entity) => formatEntityId(entity.code)).join(', ')
 }
 
 /**
@@ -72,8 +67,8 @@ export function AssetPropertiesField({ idPrefix, value, onChange, relations, rel
             // Explains why a linked property cannot be removed; nothing to say about one without links.
             const usage = showUsage && damageScenarios.length > 0
             const usageText = threats.length > 0
-              ? t('ui:assetPage.leadsToTargeted', { codes: codes(damageScenarios), threats: codes(threats) })
-              : t('ui:assetPage.leadsTo', { codes: codes(damageScenarios) })
+              ? t('ui:assetPage.leadsToTargeted', { codes: entityCodes(damageScenarios), threats: entityCodes(threats) })
+              : t('ui:assetPage.leadsTo', { codes: entityCodes(damageScenarios) })
             return (
               <Fragment key={property}>
                 <ChoiceCard

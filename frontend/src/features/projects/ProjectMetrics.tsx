@@ -3,14 +3,7 @@ import { useTranslation } from 'react-i18next'
 import type { ProjectSummary } from '@/api/models/project'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { RiskBadge } from '@/features/items/RiskBadge'
-
-const stages = [
-  { key: 'items', label: 'entityGroups.items', color: 'text-primary/95' },
-  { key: 'assets', label: 'entityGroups.assets', color: 'text-primary/84' },
-  { key: 'damages', label: 'ui:damage', color: 'text-primary/73' },
-  { key: 'threats', label: 'ui:threats', color: 'text-primary/62' },
-  { key: 'paths', label: 'entityGroups.attack-paths', color: 'text-primary/51' },
-] as const
+import { STAGES } from './stages'
 
 function coverage(s: ProjectSummary) {
   return {
@@ -28,7 +21,7 @@ export function ProjectCoverageLegend({ fractions }: { fractions?: ReturnType<ty
     <div className="space-y-2 text-sm">
       <strong>{t('workspace.taraCoverage')}</strong>
       <ul aria-label={t('workspace.taraCoverage')} className="grid gap-2 text-xs">
-        {stages.map(({ key, label, color }) => (
+        {STAGES.map(({ key, label, color }) => (
           <li key={key} className="flex items-center gap-1.5">
             <span aria-hidden="true" className={`size-2 shrink-0 rounded-sm bg-current ${color}`} />
             <span>{fractions ? t(`workspace.coverage.${key}`) : t(label)}</span>
@@ -48,7 +41,7 @@ export function ProjectMetrics({ summary, card = false }: { summary?: ProjectSum
 
   function coverageCaption() {
     if (!fractions) return t('workspace.summaryUnavailable')
-    const gaps = stages.filter(({ key }) => {
+    const gaps = STAGES.filter(({ key }) => {
       const [covered, total] = fractions[key]
       return total === 0 || covered < total
     })
@@ -72,7 +65,7 @@ export function ProjectMetrics({ summary, card = false }: { summary?: ProjectSum
                 aria-label={t('workspace.taraCoverage')}
                 title={fractions ? undefined : t('workspace.summaryUnavailable')}
                 className="relative z-10 grid h-5 w-36 max-w-full cursor-pointer grid-cols-5 items-center gap-[3px] rounded-sm focus-visible:outline-2 focus-visible:outline-ring">
-                {stages.map(({ key, color }) => {
+                {STAGES.map(({ key, color }) => {
                   const [covered, total] = fractions?.[key] ?? [0, 0]
                   return (
                     <span key={key} aria-hidden="true" className={`h-2 overflow-hidden rounded-[2px] ${color} ${fractions

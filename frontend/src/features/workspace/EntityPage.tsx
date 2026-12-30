@@ -1,12 +1,13 @@
 import { GraphSkeleton } from '@/components/loading/GraphSkeleton'
 import { useTranslation } from 'react-i18next'
 import { lazy, Suspense, useState, type ReactNode } from 'react'
-import { NavLink, Outlet, useParams, useSearchParams } from 'react-router-dom'
+import { Outlet, useParams, useSearchParams } from 'react-router-dom'
 import { useProjectTree } from '../../api/queries/items'
 import type { EntityType } from '../../api/models/tree'
 import { ENTITY_TYPES, findNodePaths, selectedHierarchyPath, formatEntityId } from './entities'
 import { EntityBreadcrumbs } from './EntityBreadcrumbs'
 import { ViewSwitch } from './ViewSwitch'
+import { PageTabs } from './PageTabs'
 
 const RelationGraphView = lazy(() => import('../graph/RelationGraphView').then((module) => ({ default: module.RelationGraphView })))
 
@@ -27,7 +28,7 @@ interface EntityPageProps {
  * With `?view=graph` it shows the relation graph instead (Graph Concept wireframes).
  */
 export function EntityPage({ type, name, code, actions, tabCounts = {} }: EntityPageProps) {
-  const { t, i18n } = useTranslation()
+  const { t } = useTranslation()
   const { projectId = '', entityId = '' } = useParams()
   const [searchParams] = useSearchParams()
   const { data: tree, isPending } = useProjectTree(projectId)
@@ -65,25 +66,14 @@ export function EntityPage({ type, name, code, actions, tabCounts = {} }: Entity
         <Suspense fallback={<GraphSkeleton label={t('ui:loadingGraph')} />}><RelationGraphView type={type} tree={tree} /></Suspense>
       ) : (
         <>
-          <nav aria-label={t('navigation.entityTabs', { type: label })} className="flex flex-wrap gap-4 border-b">
-            {tabs.map((tab) => (
-              <NavLink
-                key={tab.path}
-                to={{ pathname: tab.path, search: searchParams.toString() }}
-                end
-                className={({ isActive }) =>
-                  `-mb-px inline-flex items-center gap-1.5 border-b-2 pb-2 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${isActive ? 'border-primary font-semibold text-primary' : 'border-transparent text-muted-foreground hover:text-foreground'}`
-                }
-              >
-                {t(`navigation.tabs.${tab.path || 'definition'}`)}{' '}
-                {tabCounts[tab.path] !== undefined && (
-                  <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-muted px-1 text-xs tabular-nums">
-                    {tabCounts[tab.path].toLocaleString(i18n.resolvedLanguage)}
-                  </span>
-                )}
-              </NavLink>
-            ))}
-          </nav>
+          <PageTabs
+            label={t('navigation.entityTabs', { type: label })}
+            tabs={tabs.map(({ path: tab }) => ({
+              path: tab,
+              label: t(`navigation.tabs.${tab || 'definition'}`),
+              count: tabCounts[tab],
+            }))}
+          />
           <div className="min-h-0 flex-1">
             <Outlet context={saveControls} />
           </div>

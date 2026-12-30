@@ -12,6 +12,7 @@
   },
   "language": "Sprache",
   "navigation": {
+    "project": "Projekt",
     "projects": "Projekte",
     "archive": "Archiv",
     "documentation": "Dokumentation",
@@ -41,6 +42,16 @@
     "resizeProjectElements": "Breite der Seitenleiste ändern",
     "new": "Neu",
     "entityTabs": "Registerkarten: {{type}}",
+    "expandBranch": "Zweig ausklappen",
+    "collapseBranch": "Zweig einklappen",
+    "expandAll": "Alles ausklappen",
+    "collapseAll": "Alles einklappen",
+    "createChild": {
+      "assets": "Neues Asset",
+      "damage-scenarios": "Neues Schadensszenario",
+      "threat-scenarios": "Neues Bedrohungsszenario",
+      "attack-paths": "Neuer Angriffspfad"
+    },
     "expandElement": "{{name}} ausklappen",
     "collapseElement": "{{name}} einklappen",
     "dragElement": "{{name}} ziehen",
@@ -53,7 +64,9 @@
       "relations": "Verknüpfungen",
       "impact": "Auswirkungen",
       "treatment": "Risikobehandlung",
-      "rating": "Bewertung"
+      "rating": "Bewertung",
+      "riskOverview": "Risikoübersicht",
+      "coverage": "Abdeckung"
     },
     "unassigned": "Nicht zugeordnet",
     "unassignedIn": "in {{name}},",

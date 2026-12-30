@@ -27,8 +27,8 @@ Taramisu calculates every risk value. You cannot enter or change one directly. I
    rated attack path, because an attacker can choose the easiest way. Attack paths without a complete rating do not count.
 2. **Risk values:** every rated impact category of every linked damage scenario gets its own risk value from the risk matrix. Categories
    that are omitted or not rated get none.
-3. **Highest risk:** the highest of these values is the risk of the threat scenario. On the **Risks** tab, a damage scenario only counts if
-   at least one selected [target](threat-scenarios.md#targeted-assets-and-compromised-properties) leads to it.
+3. **Highest risk:** the highest of these values is the risk of the threat scenario. Every linked damage scenario counts. If no
+   selected [target](threat-scenarios.md#targeted-assets-and-compromised-properties) leads to one, the **Risks** tab shows a warning.
 
 The values are updated as soon as a rating or a link changes.
 

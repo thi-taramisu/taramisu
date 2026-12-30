@@ -44,10 +44,11 @@ export const isRated = (row: RiskRow): row is RatedRiskRow => row.risk !== null
 
 export interface RiskGroup {
   damageScenario: EntityRef
-  /** The threat's targets that lead to this damage scenario, which is why it belongs to the threat (RQ-15-03). */
+  /**
+   * The threat's targets that lead to this damage scenario, which is why it belongs to the threat (RQ-15-03). Without one
+   * the link is in doubt; the risk values count as in the backend, and the views point it out.
+   */
   targetedCauses: ThreatCause[]
-  /** False while none of the targets leads to the damage scenario: its risk values are shown, but the link is in doubt, so they do not count for the threat scenario. */
-  counts: boolean
   rows: RiskRow[]
   max: number | null
 }
@@ -59,7 +60,7 @@ export type RatedFeasibility = AggregatedFeasibility & { feasibility: AttackFeas
 
 interface RiskValues {
   groups: RiskGroup[]
-  /** Highest risk value of the damage scenarios that count, the overall risk of the threat scenario [RQ-15-16]. */
+  /** Highest risk value of all linked damage scenarios, the overall risk of the threat scenario [RQ-15-16]. */
   max: number | null
 }
 
@@ -88,9 +89,9 @@ export function riskView(risks: ThreatScenarioRisks): RiskResult {
         risk: (impact && risks.riskValues.find((riskValue) => riskValue.impact_rating_id === rating?.id)?.risk_score) ?? null,
       }
     })
-    return { damageScenario, targetedCauses, counts: targetedCauses.length > 0, rows, max: maxOf(rows.map((row) => row.risk)) }
+    return { damageScenario, targetedCauses, rows, max: maxOf(rows.map((row) => row.risk)) }
   })
-  const max = maxOf(groups.filter((group) => group.counts).map((group) => group.max))
+  const max = maxOf(groups.map((group) => group.max))
   const { feasibility: level, decisive } = feasibility
   const missing: RiskBlocker[] = []
   if (risks.damageScenarios.length === 0) missing.push('NO_DAMAGE_SCENARIO')

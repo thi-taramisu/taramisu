@@ -4,7 +4,7 @@ import type { AttackFeasibilityRating, AttackPath } from '../../api/models/attac
 import type { DamageScenario, DamageScenarioAssetProperty, ImpactRating } from '../../api/models/damageScenario'
 import type { ItemDefinition } from '../../api/models/item'
 import type { RiskGroup } from '../../api/models/risk'
-import type { RiskValue, ThreatAttackPathLink, ThreatDamageLink, ThreatScenario, ThreatScenarioAssetProperty } from '../../api/models/threatScenario'
+import type { RiskValue, ThreatAttackPathLink, ThreatDamageLink, ThreatScenario, ThreatScenarioAssetProperty, TreatmentDecision } from '../../api/models/threatScenario'
 import type { EntityRef, TreeNode } from '../../api/models/tree'
 
 // MOCK: stored data of the in-memory item API and the helpers its services share.
@@ -33,6 +33,7 @@ export interface StoredItem {
   attackFeasibilityRatings: AttackFeasibilityRating[]
   /** Risk values as the backend stores them, so their ids stay the same across recalculations. */
   riskValues: RiskValue[]
+  treatmentDecisions: TreatmentDecision[]
 }
 
 export function validateTitle(title: string | undefined) {

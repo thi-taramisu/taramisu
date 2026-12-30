@@ -1,6 +1,8 @@
 import { useSearchParams } from 'react-router-dom'
 import { queryOptions, useQueries, useQuery, useQueryClient, type QueryClient, type QueryKey } from '@tanstack/react-query'
 import { projectKeys } from './projects'
+import { analysisQueue } from './analysisQueue'
+import { analysisKey, refreshProject } from './refreshProject'
 import { useApi } from '../ApiProvider'
 import { linkOnce } from './linkOnce'
 import { useSessionMutation } from './session'
@@ -22,7 +24,6 @@ const keys = {
   children: (projectId: string, itemId: string) => ['projects', projectId, 'items', itemId, 'children'] as const,
   unassigned: (projectId: string, itemId: string) => ['projects', projectId, 'items', itemId, 'unassigned'] as const,
   assets: (projectId: string, itemId: string) => ['projects', projectId, 'items', itemId, 'assets'] as const,
-  risks: (projectId: string, itemId: string) => ['projects', projectId, 'items', itemId, 'risks'] as const,
   threatScenarios: (projectId: string, itemId: string) => ['projects', projectId, 'items', itemId, 'threat-scenarios'] as const,
   asset: (projectId: string, id: string) => ['projects', projectId, 'assets', id] as const,
   assetRelations: (projectId: string, id: string) => ['projects', projectId, 'assets', id, 'relations'] as const,
@@ -33,6 +34,7 @@ const keys = {
   itemAttackPaths: (projectId: string, itemId: string) => ['projects', projectId, 'items', itemId, 'attack-paths'] as const,
   threatScenario: (projectId: string, id: string) => ['projects', projectId, 'threat-scenarios', id] as const,
   threatScenarioRelations: (projectId: string, id: string) => ['projects', projectId, 'threat-scenarios', id, 'relations'] as const,
+  analysis: analysisKey,
   threatScenarioRisks: (projectId: string, id: string) => ['projects', projectId, 'threat-scenarios', id, 'risks'] as const,
 }
 
@@ -115,11 +117,6 @@ export function useAssetsWithoutProperties(projectId: string, itemIds: readonly 
   })
 }
 
-export function useItemRisks(projectId: string, itemId: string) {
-  const api = useApi()
-  return useQuery({ queryKey: keys.risks(projectId, itemId), queryFn: () => api.content.risks?.(projectId, itemId) ?? [] })
-}
-
 /** Damage or threat scenarios of an item, e.g. the elements a new one can be linked to; shares the cache with the hooks per type. */
 export function useItemScenarios(projectId: string, itemId: string, type: 'damage-scenarios' | 'threat-scenarios') {
   const api = useApi()
@@ -140,7 +137,7 @@ export function useItemThreatScenarios(projectId: string, itemId: string) {
 function useInvalidateProject(projectId: string) {
   const queryClient = useQueryClient()
   return () => Promise.all([
-    queryClient.invalidateQueries({ queryKey: keys.project(projectId) }),
+    refreshProject(queryClient, projectId),
     queryClient.invalidateQueries({ queryKey: projectKeys.list }),
     queryClient.invalidateQueries({ queryKey: ['search'] }),
   ])
@@ -236,12 +233,8 @@ export function useDeleteAsset(projectId: string, assetId: string) {
   return useSessionMutation({
     mutationFn: (version?: number) => api.assets.delete(projectId, assetId, version),
     onSuccess: () => {
-      const own = keys.asset(projectId, assetId)
       void queryClient.invalidateQueries({ queryKey: ['search'] })
-      return queryClient.invalidateQueries({
-        queryKey: keys.project(projectId),
-        predicate: (query) => !own.every((part, index) => query.queryKey[index] === part),
-      })
+      return refreshProject(queryClient, projectId, keys.asset(projectId, assetId))
     },
   })
 }
@@ -459,12 +452,8 @@ export function useDeleteThreatScenario(projectId: string, threatScenarioId: str
   return useSessionMutation({
     mutationFn: (version?: number) => api.threatScenarios.delete(projectId, threatScenarioId, version),
     onSuccess: () => {
-      const own = keys.threatScenario(projectId, threatScenarioId)
       void queryClient.invalidateQueries({ queryKey: ['search'] })
-      return queryClient.invalidateQueries({
-        queryKey: keys.project(projectId),
-        predicate: (query) => !own.every((part, index) => query.queryKey[index] === part),
-      })
+      return refreshProject(queryClient, projectId, keys.threatScenario(projectId, threatScenarioId))
     },
   })
 }
@@ -498,6 +487,33 @@ export function useThreatScenariosRisks(projectId: string, threatScenarioIds: st
       queryFn: () => api.threatScenarios.risks(projectId, id),
     })),
   })
+}
+
+/**
+ * Everything below the given items, none while they are unknown. One query per item, so an item that fails leaves the
+ * others. The items take turns, so the first ones are there early. Saved changes refresh it; otherwise it is kept for a
+ * while, as it takes many requests in projects from the backend.
+ */
+export function useProjectAnalysis(projectId: string, items: readonly { id: string }[] = []) {
+  const api = useApi()
+  const queue = analysisQueue(useQueryClient())
+  const queries = useQueries({
+    queries: items.map(({ id }) => ({
+      queryKey: keys.analysis(projectId, id),
+      // The signal stops the items that still wait once the page is left.
+      queryFn: ({ signal }: { signal: AbortSignal }) => queue(() => api.content.analysis(projectId, id), signal),
+      staleTime: 30_000,
+    })),
+  })
+  return {
+    /** In the order of the items, without those that are loading or failed. */
+    items: queries.flatMap((query) => query.data ?? []),
+    isPending: queries.some((query) => query.isPending),
+    isError: queries.some((query) => query.isError && !query.data),
+    isFetching: queries.some((query) => query.isFetching),
+    /** Loads the items that failed again. */
+    retry: () => { for (const query of queries) if (query.isError) void query.refetch() },
+  }
 }
 
 /** @param enabled false where the view shows nothing of the relations, so they are not requested */

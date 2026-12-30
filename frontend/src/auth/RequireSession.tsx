@@ -2,6 +2,7 @@ import { Activity, useEffect, useRef, useState } from 'react'
 import { Outlet, useLocation } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
+import { SignedOutPage } from '@/pages/SignedOutPage'
 import { AuthLoading } from './AuthLoading'
 import { useAuth } from './useAuth'
 
@@ -39,11 +40,10 @@ export function RequireSession() {
   if (wasAuthenticated !== keepPage) setWasAuthenticated(keepPage)
 
   if (signedOutInAnotherTab && status === 'unauthenticated') {
-    return <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center gap-4 p-6">
-      <h1>{t('ui:signedOut')}</h1>
-      <Button onClick={() => void signIn(pathname + search).catch(() => setFailed(true))}>{t('navigation.signIn')}</Button>
-      {failed && <p role="alert">{t('ui:signInError')}</p>}
-    </main>
+    return <SignedOutPage>
+      <Button className="h-10.5" onClick={() => void signIn(pathname + search).catch(() => setFailed(true))}>{t('navigation.signIn')}</Button>
+      {failed && <p role="alert" className="text-sm text-destructive">{t('ui:signInError')}</p>}
+    </SignedOutPage>
   }
 
   if (status === 'sign-in-failed' || (failed && status === 'unauthenticated')) {

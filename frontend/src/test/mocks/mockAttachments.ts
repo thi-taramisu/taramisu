@@ -22,9 +22,11 @@ export function createMockAttachments(withExamples = true): AttachmentService {
   }
   return {
     list: async (projectId) => [...files.values()].filter(({ attachment }) => attachment.projectId === projectId).map(({ attachment }) => copy(attachment)),
-    upload: async (projectId, owner, file, uploadedBy) => {
+    upload: async (projectId, owner, file, uploadedBy, onProgress) => {
+      onProgress?.(0)
       const attachment: Attachment = { id: crypto.randomUUID(), projectId, owner: { ...owner }, name: file.name, type: file.type || 'application/octet-stream', size: file.size, uploadedBy, uploadedAt: new Date().toISOString() }
       files.set(attachment.id, { attachment, content: file.slice() })
+      onProgress?.(100)
       return copy(attachment)
     },
     download: async (projectId, id) => find(projectId, id).content,

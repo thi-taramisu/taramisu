@@ -74,7 +74,7 @@ it.each(['projects', 'items', 'assets', 'attack-paths', 'damage-scenarios', 'thr
   await user.click(await screen.findByRole('option', { name: /Battery match/ }))
   expect(await screen.findByRole('navigation', { name: 'Project elements' })).toBeInTheDocument()
   const destination = type === 'projects'
-    ? await screen.findByText(project.name)
+    ? await screen.findByRole('heading', { name: project.name })
     : await screen.findByRole('heading', { name: type === 'items' ? 'Live item, Item IT-1' : 'Live element' })
   expect(destination).toBeInTheDocument()
   await waitFor(() => expect(queries.isFetching()).toBe(0))
@@ -110,7 +110,7 @@ it('searches from an example workspace even when the project directory fails', a
   const error = await screen.findByText('Search could not be loaded. Please try again.')
   await user.click(within(error.parentElement!).getByRole('button', { name: 'Retry' }))
   await user.click(await screen.findByRole('option', { name: /Battery/ }))
-  expect(await screen.findByText(project.name)).toBeInTheDocument()
+  expect(await screen.findByRole('heading', { name: project.name })).toBeInTheDocument()
 })
 
 it('searches across live projects when the workspace UUID belongs only to a mock project', async () => {

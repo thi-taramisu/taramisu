@@ -24,7 +24,7 @@ interface CreateElementDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   /** Gets the focus back on close; opened from a menu, the dialog would otherwise drop it after Cancel. */
-  returnFocusTo?: HTMLButtonElement | null
+  returnFocusTo?: HTMLElement | null
   /** Name to start with, e.g. typed into a search before. */
   initialName?: string
   namePlaceholder: string
@@ -181,7 +181,7 @@ export function CreateElementDialog({
             {children}
           </fieldset>
           <RequiredFieldsHint />
-          <p className="flex items-center gap-2 rounded-lg border border-dashed px-3 py-2 text-xs text-muted-foreground">
+          <p className="flex items-center gap-2 rounded-lg border border-input bg-muted/70 px-3 py-2 text-xs text-foreground">
             <ListTree aria-hidden="true" className="size-3.5" />
             {hint}
           </p>

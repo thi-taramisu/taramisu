@@ -57,6 +57,10 @@ async function setup(page = '') {
     http.get(`${inItem}/threat-scenarios`, () => HttpResponse.json([element('ts-1', 'TS-1', 'Spoofing'), element('ts-2', 'TS-2', 'Replay'), element('ts-3', 'TS-3', 'Flooding')])),
     http.get(`${inItem}/attack-paths`, () => HttpResponse.json([{ ...element('ap-1', 'AP-1', 'Inject'), ...path }])),
     http.get(`${inItem}/attack-paths/ap-1`, () => HttpResponse.json({ ...element('ap-1', 'AP-1', 'Inject'), ...path })),
+    // Read by the project page, which is open unless `page` names another one.
+    http.get(`${inItem}/damage-scenarios/:id/impact-ratings`, () => HttpResponse.json([])),
+    http.get(`${baseUrl}/api/v1/threat-scenarios/:id/risks`, () => HttpResponse.json({ risk_values: [], attack_paths: [], feasibility: null })),
+    http.get(`${baseUrl}/api/v1/threat-scenarios/:id/risk-treatment-decisions`, () => HttpResponse.json([])),
     ...Object.entries(links).flatMap(([route, stored]) => [
       http.get(`${inItem}/${route}`, () => HttpResponse.json(listed(route, stored))),
       http.post(`${inItem}/${route}`, async ({ request }) => {
@@ -175,6 +179,19 @@ describe('moving by drag and drop in the tree of a project from the backend', ()
       openBranches()
       expect(below(/^DS-2 /).getByRole('link', { name: /^TS-1 / })).toBeInTheDocument()
     })
+  })
+
+  it('confirms a link on the project page without waiting for its analysis', async () => {
+    const { damageScenarios } = await setup()
+    await within(screen.getByRole('main')).findByRole('region', { name: 'Coverage' })
+    // Only the analysis of the project page reads the risks; from here on it never finishes.
+    const reached = signal()
+    server.use(http.get(`${baseUrl}/api/v1/threat-scenarios/:id/risks`, () => { reached.resolve(); return new Promise<never>(() => {}) }))
+
+    dragOnto(/^TS-1 /, /^DS-2 /)
+    await reached.promise
+    await screen.findByText('Threat scenario TS-1 also linked to Damage scenario DS-2')
+    expect(damageScenarios()).toEqual(['ds-1', 'ds-2'])
   })
 
   it('offers no parent that is already linked as a target', async () => {

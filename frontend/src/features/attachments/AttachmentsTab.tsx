@@ -1,3 +1,4 @@
+import { AttachmentDropZone } from './AttachmentDropZone'
 import { validateAttachment } from '../../api/attachmentValidation'
 import { ApiError } from '../../api/errors'
 import { useId, useRef, useState } from 'react'
@@ -97,7 +98,7 @@ function OwnerAttachments({ projectId, route, all, setAll }: {
   const status = upload.error instanceof ApiError ? upload.error.status : undefined
   const uploadError = status === 413 ? 'tooLarge' : status === 415 ? 'invalidType' : status === 403 ? 'permissionError' : 'uploadError'
 
-  return <section aria-label={t('metaSidebar.attachments')} className="space-y-4">
+  return <AttachmentDropZone target={owner ? { ...owner, name: selected ? entityTitle(selected) : t('ui:attachments.projectFiles') } : undefined}><section aria-label={t('metaSidebar.attachments')} className="space-y-4">
     <fieldset className="flex flex-wrap gap-2"><legend className="sr-only">{t('ui:attachments.view')}</legend>
       <Button size="sm" variant={all ? 'outline' : 'secondary'} aria-pressed={!all} onClick={() => setAll(false)}><List aria-hidden="true" />{t('ui:attachments.selectedView')}</Button>
       <Button size="sm" variant={all ? 'secondary' : 'outline'} aria-pressed={all} onClick={() => setAll(true)}><FolderTree aria-hidden="true" />{t('ui:attachments.treeView')}</Button>
@@ -137,7 +138,7 @@ function OwnerAttachments({ projectId, route, all, setAll }: {
         <AlertDialogFooter><AlertDialogCancel disabled={remove.isPending}>{t('ui:cancel')}</AlertDialogCancel><AlertDialogAction variant="destructive" disabled={remove.isPending} onClick={(event) => { event.preventDefault(); if (deleting) remove.mutate(deleting, { onSuccess: () => setDeleting(undefined) }) }}>{t('ui:attachments.delete')}</AlertDialogAction></AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
-  </section>
+  </section></AttachmentDropZone>
 }
 
 function EmptyState({ text }: { text: string }) {

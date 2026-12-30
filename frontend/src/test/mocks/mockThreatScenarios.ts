@@ -1,6 +1,6 @@
 import { ApiError } from '../../api/errors'
 import type { AttackFeasibility } from '../../api/models/attackPath'
-import type { RiskValue, ThreatScenario, ThreatScenarioRelations, ThreatScenarioRisks } from '../../api/models/threatScenario'
+import type { RiskValue, ThreatScenario, ThreatScenarioRelations, ThreatScenarioRisks, TreatmentOption } from '../../api/models/threatScenario'
 import { FEASIBILITY_ORDER, RISK_MATRIX } from '../../api/riskMatrix'
 import type { ThreatScenarioService } from '../../api/services/threatScenarios'
 import {
@@ -83,6 +83,12 @@ function updateRiskValues(
     }),
   )
   entry.riskValues = [...entry.riskValues.filter((value) => value.threat_scenario_id !== threatScenarioId), ...values]
+  // Like the backend: a decision stays when its risk value disappears, and only loses the reference.
+  for (const decision of entry.treatmentDecisions) {
+    if (decision.threat_scenario_id === threatScenarioId && decision.risk_value_id && !values.some(({ id }) => id === decision.risk_value_id)) {
+      Object.assign(decision, { risk_value_id: null, version: decision.version + 1 })
+    }
+  }
   return values
 }
 
@@ -105,6 +111,16 @@ export function threatRisks(entry: StoredItem, threatId: string): ThreatScenario
   const feasibility = aggregateFeasibility(attackPaths)
   const riskValues = updateRiskValues(entry, threatId, damageScenarios, feasibility?.rating)
   return { damageScenarios, attackPaths, feasibility, riskValues }
+}
+
+/** Seeds a decision with the option for every risk value that the threat scenario has. */
+export function decideRisks(entry: StoredItem, threatId: string, option: TreatmentOption) {
+  for (const { id } of threatRisks(entry, threatId).riskValues) {
+    entry.treatmentDecisions.push({
+      id: `td-${id}`, threat_scenario_id: threatId, risk_value_id: id, treatment_option: option, version: 1,
+      is_cybersecurity_claim: option === 'SHARING' || option === 'RETAINING',
+    })
+  }
 }
 
 /** MOCK: threat scenario service on the stored data of the in-memory item API. */
@@ -156,6 +172,7 @@ export function createMockThreatScenarioService(db: Map<string, StoredItem>): Th
         entry.threatAttackPathLinks = entry.threatAttackPathLinks.filter(other)
         entry.threatTargets = entry.threatTargets.filter(other)
         entry.riskValues = entry.riskValues.filter(other)
+        entry.treatmentDecisions = entry.treatmentDecisions.filter(other)
         entry.risks = entry.risks.map((group) => ({ ...group, rows: group.rows.filter((row) => row.threatScenario.id !== scenario.id) }))
         // Removes the threat scenario below its damage scenarios in the tree.
         syncLinks(entry)
