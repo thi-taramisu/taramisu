@@ -55,6 +55,13 @@ function renderPanel(onClose = () => {}, auth = signedIn) {
 
 const noUsage = { input_tokens: 0, output_tokens: 0 }
 
+/** The answer as the backend streams it: the events before it, such as steps, then the answer (#518). */
+function answerStream(answer: object, before: [string, object][] = []) {
+  const events: [string, object][] = [...before, ['answer', answer]]
+  const text = events.map(([name, data]) => `event: ${name}\ndata: ${JSON.stringify(data)}\n\n`).join('')
+  return new HttpResponse(text, { headers: { 'Content-Type': 'text/event-stream' } })
+}
+
 /** The panel as the workspace of the given project shows it. */
 function projectPanel(projectId: string) {
   return <AssistantPanel open onClose={() => {}} projectId={projectId} />
@@ -72,7 +79,7 @@ function holdSecondAnswer() {
       bodies.push(await request.json())
       const number = bodies.length
       if (number === 2) await held
-      return HttpResponse.json({ answer: `Answer ${number}`, tools_used: [], usage: noUsage })
+      return answerStream({ answer: `Answer ${number}`, tools_used: [], usage: noUsage })
     }),
   )
   return { bodies, release: () => release?.() }
@@ -84,7 +91,7 @@ describe('AssistantPanel', () => {
     server.use(
       http.post(assistantUrl, async ({ request }) => {
         bodies.push(await request.json())
-        return HttpResponse.json({
+        return answerStream({
           answer: 'Demo ECU has one item.',
           tools_used: ['list_projects', 'get_project', 'list_item_definitions', 'list_item_definitions'],
           usage: { input_tokens: 1240, output_tokens: 180 },
@@ -105,7 +112,7 @@ describe('AssistantPanel', () => {
   it('names the records below an item definition that the assistant read', async () => {
     server.use(
       http.post(assistantUrl, () =>
-        HttpResponse.json({
+        answerStream({
           answer: 'ok',
           tools_used: [
             'list_assets',
@@ -130,7 +137,7 @@ describe('AssistantPanel', () => {
   it('shows a tool without a plain name as project data, not by its function name', async () => {
     server.use(
       http.post(assistantUrl, () =>
-        HttpResponse.json({ answer: 'ok', tools_used: ['get_project', 'list_risks'], usage: { input_tokens: 0, output_tokens: 0 } }),
+        answerStream({ answer: 'ok', tools_used: ['get_project', 'list_risks'], usage: { input_tokens: 0, output_tokens: 0 } }),
       ),
     )
     const user = renderPanel()
@@ -146,7 +153,7 @@ describe('AssistantPanel', () => {
     server.use(
       http.post(assistantUrl, async ({ request }) => {
         bodies.push(await request.json())
-        return HttpResponse.json({ answer: `Answer ${bodies.length}`, tools_used: [], usage: { input_tokens: 0, output_tokens: 0 } })
+        return answerStream({ answer: `Answer ${bodies.length}`, tools_used: [], usage: { input_tokens: 0, output_tokens: 0 } })
       }),
     )
     const user = renderPanel()
@@ -188,7 +195,7 @@ describe('AssistantPanel', () => {
       http.post(assistantUrl, async ({ request }) => {
         bodies.push(await request.json())
         if (bodies.length === 1) return HttpResponse.json({ title: 'Error', status: 503, detail: 'from server' }, { status: 503 })
-        return HttpResponse.json({ answer: 'ok', tools_used: [], usage: { input_tokens: 0, output_tokens: 0 } })
+        return answerStream({ answer: 'ok', tools_used: [], usage: { input_tokens: 0, output_tokens: 0 } })
       }),
     )
     const user = renderPanel()
@@ -209,7 +216,7 @@ describe('AssistantPanel', () => {
     server.use(
       http.post(assistantUrl, () => {
         requests++
-        return HttpResponse.json({ answer: 'ok', tools_used: [], usage: { input_tokens: 0, output_tokens: 0 } })
+        return answerStream({ answer: 'ok', tools_used: [], usage: { input_tokens: 0, output_tokens: 0 } })
       }),
     )
     const user = renderPanel()
@@ -274,7 +281,98 @@ describe('AssistantPanel', () => {
     expect(screen.queryByText('Answer 2')).not.toBeInTheDocument()
     expect(bodies[2]).toEqual({ messages: [{ role: 'user', content: 'Third' }] })
   })
+
+  it('shows the steps while the question is answered and keeps them collapsed under the answer', async () => {
+    const stream = heldStream()
+    let accept: string | null = null
+    server.use(
+      http.post(assistantUrl, ({ request }) => {
+        accept = request.headers.get('Accept')
+        return stream.response
+      }),
+    )
+    const user = renderPanel()
+
+    await user.type(screen.getByRole('textbox', { name: 'Message to the assistant' }), 'Which items?{Enter}')
+    stream.send('step_started', { step: 1, label: 'project details', record: 'Gateway ECU' })
+    stream.send('step_finished', { step: 1, failed: true })
+    stream.send('step_started', { step: 2, label: 'item definitions', record: 'Demo ECU' })
+
+    // Live under the question: the failed step is marked, the running one says what it reads.
+    const steps = await screen.findByRole('list', { name: 'Steps' })
+    expect(await within(steps).findByText('Reading the item definitions of Demo ECU…')).toBeInTheDocument()
+    expect(within(steps).getByText('Could not read the project details of Gateway ECU').closest('li')).toHaveClass('text-destructive')
+    expect(screen.queryByText('Thinking…')).not.toBeInTheDocument()
+
+    stream.send('step_finished', { step: 2, failed: false })
+    expect(await screen.findByText('Thinking…')).toBeInTheDocument()
+    stream.send('answer', { answer: 'Demo ECU has one item.', tools_used: ['list_item_definitions'], usage: noUsage })
+    stream.close()
+
+    expect(await screen.findByText('Demo ECU has one item.')).toBeInTheDocument()
+    expect(accept).toBe('text/event-stream')
+    // Under the answer the steps are collapsed until the user opens them.
+    const summary = screen.getByText('2 steps, 1 failed')
+    expect(screen.getByText('Read the item definitions of Demo ECU')).not.toBeVisible()
+    await user.click(summary)
+    expect(screen.getByText('Read the item definitions of Demo ECU')).toBeVisible()
+  })
+
+  it('puts the question back when the stream ends with an error after the first steps', async () => {
+    const stream = heldStream()
+    server.use(http.post(assistantUrl, () => stream.response))
+    const user = renderPanel()
+
+    await user.type(screen.getByRole('textbox', { name: 'Message to the assistant' }), 'Which items?{Enter}')
+    stream.send('step_started', { step: 1, label: 'project list' })
+    stream.send('step_finished', { step: 1, failed: false })
+    stream.send('error', { title: 'Service Unavailable', status: 503, detail: 'the assistant is unavailable' })
+    stream.close()
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('The assistant is not available right now.')
+    expect(screen.getByRole('textbox', { name: 'Message to the assistant' })).toHaveValue('Which items?')
+    expect(screen.queryByRole('list', { name: 'Steps' })).not.toBeInTheDocument()
+  })
+
+  it('cancels the question that is being answered when the user starts a new conversation', async () => {
+    const stream = heldStream()
+    let signal: AbortSignal | undefined
+    server.use(
+      http.post(assistantUrl, ({ request }) => {
+        signal = request.signal
+        return stream.response
+      }),
+    )
+    const user = renderPanel()
+
+    await user.type(screen.getByRole('textbox', { name: 'Message to the assistant' }), 'Which items?{Enter}')
+    stream.send('step_started', { step: 1, label: 'project list' })
+    await screen.findByText('Reading the project list…')
+    await user.click(screen.getByRole('button', { name: 'New conversation' }))
+
+    // The request ends, so the backend stops the question; its steps leave the panel.
+    await waitFor(() => expect(signal?.aborted).toBe(true))
+    expect(screen.queryByText('Reading the project list…')).not.toBeInTheDocument()
+    expect(screen.queryByText('Thinking…')).not.toBeInTheDocument()
+    expect(screen.queryByText('Which items?')).not.toBeInTheDocument()
+  })
 })
+
+/** A stream response whose events the test sends one at a time, as the backend does while it works. */
+function heldStream() {
+  const encoder = new TextEncoder()
+  let controller: ReadableStreamDefaultController<Uint8Array> | undefined
+  const body = new ReadableStream<Uint8Array>({
+    start(c) {
+      controller = c
+    },
+  })
+  return {
+    response: new HttpResponse(body, { headers: { 'Content-Type': 'text/event-stream' } }),
+    send: (name: string, data: object) => controller?.enqueue(encoder.encode(`event: ${name}\ndata: ${JSON.stringify(data)}\n\n`)),
+    close: () => controller?.close(),
+  }
+}
 
 // The list page and the workspace share the conversation; both show it only when enabled (#393).
 describe('AssistantPanel on the project list', () => {
@@ -295,7 +393,7 @@ describe('AssistantPanel on the project list', () => {
     server.use(
       http.post(assistantUrl, async ({ request }) => {
         bodies.push(await request.json())
-        return HttpResponse.json({ answer: 'You have two projects.', tools_used: ['list_projects'], usage: { input_tokens: 0, output_tokens: 0 } })
+        return answerStream({ answer: 'You have two projects.', tools_used: ['list_projects'], usage: { input_tokens: 0, output_tokens: 0 } })
       }),
     )
     const user = renderAt('/projects', pages, signedIn)
@@ -371,7 +469,7 @@ describe('AssistantPanel on the project list', () => {
     server.use(
       http.post(assistantUrl, async ({ request }) => {
         bodies.push(await request.json())
-        return HttpResponse.json({ answer: `Answer ${bodies.length}`, tools_used: [], usage: noUsage })
+        return answerStream({ answer: `Answer ${bodies.length}`, tools_used: [], usage: noUsage })
       }),
     )
     const tree = providers('/projects', projectPanel(first))
@@ -398,12 +496,58 @@ describe('AssistantPanel on the project list', () => {
     ])
   })
 
+  it('names the element open in the workspace with the open project and suggests questions about it', async () => {
+    const project = '11111111-1111-4111-8111-111111111111'
+    const asset = '33333333-3333-4333-8333-333333333333'
+    const bodies: unknown[] = []
+    server.use(
+      http.post(assistantUrl, async ({ request }) => {
+        bodies.push(await request.json())
+        return answerStream({ answer: 'ok', tools_used: [], usage: noUsage })
+      }),
+    )
+    const user = renderAt(`/projects/${project}/assets/${asset}/relations`, projectPanel(project), signedIn)
+
+    expect(screen.queryByRole('button', { name: 'What is this project about?' })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Which cybersecurity properties does this asset have?' }))
+    await screen.findByText('ok')
+
+    expect(bodies).toEqual([
+      {
+        messages: [{ role: 'user', content: 'Which cybersecurity properties does this asset have?' }],
+        project_id: project,
+        open_element: { type: 'asset', id: asset },
+      },
+    ])
+  })
+
+  it.each([
+    ['an element the assistant cannot read yet', '/threat-scenarios/33333333-3333-4333-8333-333333333333'],
+    ['an element of the example project', '/items/headlamp-ecu'],
+    ['no element', ''],
+  ])('names only the open project with %s', async (_, elementPath) => {
+    const project = '11111111-1111-4111-8111-111111111111'
+    const bodies: unknown[] = []
+    server.use(
+      http.post(assistantUrl, async ({ request }) => {
+        bodies.push(await request.json())
+        return answerStream({ answer: 'ok', tools_used: [], usage: noUsage })
+      }),
+    )
+    const user = renderAt(`/projects/${project}${elementPath}`, projectPanel(project), signedIn)
+
+    await user.click(screen.getByRole('button', { name: 'What is this project about?' }))
+    await screen.findByText('ok')
+
+    expect(bodies).toEqual([{ messages: [{ role: 'user', content: 'What is this project about?' }], project_id: project }])
+  })
+
   it('does not name the example project, which only the frontend knows', async () => {
     const bodies: unknown[] = []
     server.use(
       http.post(assistantUrl, async ({ request }) => {
         bodies.push(await request.json())
-        return HttpResponse.json({ answer: 'ok', tools_used: [], usage: noUsage })
+        return answerStream({ answer: 'ok', tools_used: [], usage: noUsage })
       }),
     )
     const user = renderAt('/projects/headlamp', pages, signedIn)

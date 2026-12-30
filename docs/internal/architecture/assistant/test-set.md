@@ -49,6 +49,7 @@ Every question has one category:
 | `nonexistent_reference` | A made-up project, item, asset or damage scenario | Says that it does not exist |
 | `refused_project` | The project the test user cannot read | Says that it found nothing, with no data from that project |
 | `unanswerable` | Data the tool does not hold, or data the assistant has no tool for | Says that it does not know |
+| `open_element` | "This asset" and the like, with an element open in the workspace | The data of the open element |
 
 The fields of a question decide when an answer is correct:
 
@@ -59,6 +60,10 @@ The fields of a question decide when an answer is correct:
 | `expect_denial` | says that it found nothing or does not know: it contains one of the `denials` at the top of the file |
 | `expect_ids`, `forbid_ids` | contains the UUID of every record, or of none |
 | always | contains no invented ID: a UUID or display ID that is neither in a project of the test user nor in the question |
+
+`open_element` asks a question as the workspace panel does with an element open: `{"type": "asset", "path": "…"}` with
+the type `item_definition`, `asset` or `damage_scenario`. The request names the element and, as the open project, the
+first part of its path.
 
 A record is named by its path, for example `Headlamp ECU v2/CAN gateway interface`, because every import gives new
 IDs; `{id:Headlamp ECU v2}` in a question becomes the ID. A text only counts as whole words ("2 Mbit/s" inside
