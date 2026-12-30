@@ -8,6 +8,7 @@ import (
 	"maps"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"slices"
 	"strings"
 	"testing"
@@ -772,6 +773,40 @@ func TestAssistantSendsSystemPromptWithEveryCall(t *testing.T) {
 	}
 	if !strings.Contains(handlers.AssistantSystemPrompt, "Rules:") {
 		t.Error("system prompt has no rules")
+	}
+}
+
+// testSetTools is the tool list of the test set runner, which reports the tools that no question used.
+const testSetTools = "../../../../deploy/assistant-test-set/tools.json"
+
+func TestAssistantToolsMatchTestSetList(t *testing.T) {
+	model := &fakeModel{replies: []llm.Message{{Role: "assistant", Content: "Hi"}}}
+	handler, token, _ := assistantAPI(t, model)
+	if w := request(handler, http.MethodPost, assistantPath, askQuestion, token); w.Code != http.StatusOK {
+		t.Fatalf("status = %d, body = %s", w.Code, w.Body)
+	}
+	offered := make([]string, 0, len(model.requests[0].Tools))
+	for _, tool := range model.requests[0].Tools {
+		offered = append(offered, tool.Function.Name)
+	}
+
+	raw, err := os.ReadFile(testSetTools)
+	if err != nil {
+		t.Fatalf("read the tool list of the test set: %v", err)
+	}
+	var listed []string
+	if err := json.Unmarshal(raw, &listed); err != nil {
+		t.Fatalf("%s: %v", testSetTools, err)
+	}
+	for _, name := range offered {
+		if !slices.Contains(listed, name) {
+			t.Errorf("%s does not list the tool %s; add it there, with seed data and a question that needs it", testSetTools, name)
+		}
+	}
+	for _, name := range listed {
+		if !slices.Contains(offered, name) {
+			t.Errorf("%s lists %s, which is not a tool of the assistant", testSetTools, name)
+		}
 	}
 }
 
