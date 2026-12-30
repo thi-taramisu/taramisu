@@ -234,7 +234,8 @@
       "category": "open_element",
       "open_element": {"type": "asset", "path": "Headlamp ECU/Adaptive headlamp ECU/Camera image stream"},
       "question": "Which cybersecurity properties does the asset \"Firmware image\" of this item have?",
-      "expect": ["integrity", "confidentiality"]
+      "expect": ["integrity", "confidentiality"],
+      "forbid": ["availability"]
     },
     {
       "id": "camera-supplier",
