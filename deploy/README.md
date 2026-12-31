@@ -603,7 +603,7 @@ cd backups/<timestamp>_<database>
 sha256sum -c sha256sums.txt
 age -d -i /path/to/taramisu-backup.key -o <database>.dump <database>.dump.age
 
-cd deploy
+cd ../../deploy
 c="docker compose --env-file ../iam/.env -f compose.yaml -f compose.dev.yaml"   # on the server: -f compose.yaml only
 $c exec -T <db-service> sh -c 'createdb -U "$POSTGRES_USER" restore_test'
 $c exec -T <db-service> sh -c 'pg_restore --no-owner -U "$POSTGRES_USER" -d restore_test' < ../backups/<timestamp>_<database>/<database>.dump
