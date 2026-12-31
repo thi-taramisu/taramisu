@@ -15,18 +15,19 @@ import { isVersionConflict } from '../../api/versions'
 import { entityPath } from '../workspace/entities'
 import { WorkspaceFormActions } from '../workspace/WorkspaceFormActions'
 import { WorkspaceFormSection } from '../workspace/WorkspaceFormSection'
+import { BoundaryHelp } from './BoundaryHelp'
 
 interface TextFieldDefinition {
   /** A text field of the item that PATCH can change. */
   key: keyof PatchItemDefinitionBody & keyof ItemDefinition
   label: string
-  placeholder: string
+  placeholder?: string
   forCompleteness: boolean
 }
 
 // These fields matter for completeness, but the definition can be saved as a draft without them.
 const TEXT_FIELDS = [
-  { key: 'boundary', label: 'ui:boundary', placeholder: 'ui:boundaryPlaceholder', forCompleteness: true },
+  { key: 'boundary', label: 'ui:boundary', forCompleteness: true },
   { key: 'functions', label: 'ui:functions', placeholder: 'ui:functionsPlaceholder', forCompleteness: true },
   { key: 'operational_environment', label: 'ui:operationalEnvironment', placeholder: 'ui:environmentPlaceholder', forCompleteness: true },
   { key: 'item_definition_wp_09_01', label: 'ui:itemDefinitionText', placeholder: 'ui:itemDefinitionTextPlaceholder', forCompleteness: false },
@@ -172,11 +173,15 @@ function DefinitionForm({ item }: { item: ItemDefinition }) {
                       <span id={`${id}-${field.key}-completeness`} className="text-xs text-muted-foreground">{t('ui:itemCompletenessField')}</span>
                     )}
                   </div>
+                  {field.key === 'boundary' && <BoundaryHelp id={`${id}-boundary-help`} />}
                   <Textarea
                     id={`${id}-${field.key}`}
                     value={values[field.key]}
-                    placeholder={t(field.placeholder)}
-                    aria-describedby={field.forCompleteness ? `${id}-${field.key}-completeness` : undefined}
+                    placeholder={'placeholder' in field ? t(field.placeholder) : undefined}
+                    aria-describedby={[
+                      field.forCompleteness && `${id}-${field.key}-completeness`,
+                      field.key === 'boundary' && `${id}-boundary-help`,
+                      ].filter(Boolean).join(' ') || undefined}
                     onChange={(event) => change(field.key, event.target.value)}
                   />
                 </div>

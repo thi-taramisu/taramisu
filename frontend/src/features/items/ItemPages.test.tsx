@@ -426,12 +426,20 @@ describe('item page', () => {
     await user.click(screen.getByRole('button', { name: 'Save' }))
 
     expect(screen.getByLabelText('Boundary')).not.toBeRequired()
-    expect(screen.getByLabelText('Boundary')).toHaveAccessibleDescription('For a complete definition')
+    expect(screen.getByLabelText('Boundary')).toHaveAccessibleDescription(/^For a complete definition Describe what is inside the item/)
     expect(screen.getByLabelText('Name')).toBeRequired()
     expect((await notifications().findAllByText(/^Item .+ saved$/)).at(-1)).toBeInTheDocument()
     expect((await api.items.get('headlamp', 'i-01')).boundary).toBeNull()
   })
 
+  it('keeps the boundary help and example available next to saved text', async () => {
+  const { user } = renderApp(`${project}/items/i-01`)
+
+  expect(await screen.findByLabelText('Boundary')).toHaveDisplayValue(/^Headlamp system/)
+  await user.click(screen.getByText('Show example'))
+
+  expect(screen.getByText(/Crossing interface:/)).toBeVisible()
+})
   describe('attachments in the docked sidebar', () => {
     setupDockedWorkspace()
     it('moves supporting files from the definition into the Attachments tab', async () => {
