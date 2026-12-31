@@ -184,7 +184,7 @@
   "loadChildrenError": "Die untergeordneten Elemente dieses Items konnten nicht geladen werden.",
   "deleteItemError": "Das Item konnte nicht gelöscht werden. Bitte versuche es erneut.",
   "boundary": "Systemgrenze",
-  "boundaryHelp": "Beschreibe, was sich innerhalb des Elements befindet, was außerhalb liegt und welche Schnittstellen die Systemgrenze überschreiten. Kurze Listen der Komponenten und Verbindungen sind ausreichend. Beschreibe unter „Funktionen“, was das Element leistet, und unter „Betriebsumgebung“, unter welchen Bedingungen es eingesetzt wird.",
+  "boundaryHelp": "Beschreibe, was sich innerhalb des Items befindet, was außerhalb liegt und welche Schnittstellen die Systemgrenze überschreiten. Kurze Listen der Komponenten und Verbindungen sind ausreichend. Beschreibe unter „Funktionen“, was das Item leistet, und unter „Betriebsumgebung“, unter welchen Bedingungen es eingesetzt wird.",
   "boundaryExampleToggle": "Beispiel anzeigen",
   "boundaryExample": "Beispiel: Scheinwerfersystem\nInnerhalb: Lichtschalter, Body-Control-Steuergerät, Kamerasteuergerät, Leistungsschalter-Aktor, LED-Leuchten.\nAußerhalb: Gateway-Steuergerät, Navigationssteuergerät, OBD-II-Anschluss, weitere Steuergeräte.\nÜberschreitende Schnittstelle: Verbindung zwischen dem Gateway-Steuergerät und dem CAN-Bus des Scheinwerfersystems.",
   "functions": "Funktionen",
