@@ -18,8 +18,7 @@ Each user or group holds one role per project. If multiple assignments apply to 
 | View the member list | ✓ | ✓ | ✓ |
 | Leave the project by removing your own direct assignment (except as the last direct **Owner**) | ✓ | ✓ | ✓ |
 | Create, edit, and delete analysis content (items, assets, cybersecurity properties, damage and threat scenarios, attack paths, ratings, risk values, treatment decisions, relations, files) | – | ✓ | ✓ |
-| Apply AI assistant suggestions | – | ✓ | ✓ |
-| Change project settings (name, description, image, default rating method, AI toggle) | – | – | ✓ |
+| Change project settings (name, description, image, default rating method) | – | – | ✓ |
 | Add or remove members and groups; change their roles | – | – | ✓ |
 | Archive, unarchive, or delete the project | – | – | ✓ |
 
@@ -35,11 +34,11 @@ Administrator status in the identity provider does not grant automatic access to
 - **No per-user group opt-out**: Removing a user's direct assignment does not remove access granted through a group.
 - **Last user Owner**: Every project keeps at least one direct user with the **Owner** role. Group **Owners** do not satisfy this requirement.
 
-## Favourites and access removal
+## Favorites and access removal
 
 - Removing a user's direct assignment removes that user's personal favourite for the project, even if they retain access through a group.
 - Losing access through a group hides the favourite rather than deleting it. If access is granted again, the favourite reappears.
-- Deleting a project hides its favourites; restoring the project restores them.
+- Deleting a project hides its **Favorites**; restoring the project restores them.
 
 ## Archived projects
 

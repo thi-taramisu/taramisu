@@ -17,7 +17,7 @@ You need the **Owner** role.
 
 1. Open the project and go to **Settings** on the left sidebar.
 2. Select **Members** and then **Add member**.
-3. Enter the user's email address or select an assignable group.
+3. Enter the user's email address or click **Assign a group** and select one.
 4. Choose **Viewer**, **Editor**, or **Owner** and save.
 
 ## Create a group
@@ -33,7 +33,7 @@ You need the **Owner** role.
 
 To transfer ownership, assign **Owner** to another direct user first, then lower your own role or leave the project.
 
-**Note:** Lowering your own role takes effect immediately and removes your previous permissions. Verify the change before saving.
+**Note:** Lowering your own role takes effect immediately and removes your previous permissions. Verify the change before applying.
 
 ## Remove a member or group
 
@@ -47,7 +47,7 @@ Removing a user's direct assignment also removes their personal favourite for th
 ## Leave a project
 
 1. Open **Members** in the project's settings.
-2. Click on the **X** button next to your account
+2. Click on the **X** button next to your account and confirm.
 
 Leaving removes only your direct assignment and your personal favourite. If you also belong to a group, your access continues.
 
