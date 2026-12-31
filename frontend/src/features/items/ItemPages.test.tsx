@@ -438,7 +438,7 @@ describe('item page', () => {
   expect(await screen.findByLabelText('Boundary')).toHaveDisplayValue(/^Headlamp system/)
   await user.click(screen.getByText('Show example'))
 
-  expect(screen.getByText(/Crossing interfaces:/)).toBeVisible()
+  expect(screen.getByText(/Crossing interface:/)).toBeVisible()
 })
   describe('attachments in the docked sidebar', () => {
     setupDockedWorkspace()
