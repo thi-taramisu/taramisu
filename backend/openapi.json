@@ -18,6 +18,39 @@
             "readOnly": true,
             "type": "string"
           },
+          "excluded_properties": {
+            "additionalProperties": false,
+            "properties": {
+              "AVAILABILITY": {
+                "additionalProperties": false,
+                "properties": {
+                  "reason": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              },
+              "CONFIDENTIALITY": {
+                "additionalProperties": false,
+                "properties": {
+                  "reason": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              },
+              "INTEGRITY": {
+                "additionalProperties": false,
+                "properties": {
+                  "reason": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            },
+            "type": "object"
+          },
           "id": {
             "format": "uuid",
             "type": "string"
@@ -55,7 +88,8 @@
           "name",
           "description",
           "identification_source",
-          "version"
+          "version",
+          "excluded_properties"
         ],
         "type": "object"
       },
@@ -67,6 +101,40 @@
               "string",
               "null"
             ]
+          },
+          "excluded_properties": {
+            "additionalProperties": false,
+            "description": "Properties assessed as not relevant; PUT without it clears them",
+            "properties": {
+              "AVAILABILITY": {
+                "additionalProperties": false,
+                "properties": {
+                  "reason": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              },
+              "CONFIDENTIALITY": {
+                "additionalProperties": false,
+                "properties": {
+                  "reason": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              },
+              "INTEGRITY": {
+                "additionalProperties": false,
+                "properties": {
+                  "reason": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            },
+            "type": "object"
           },
           "identification_source": {
             "enum": [
@@ -1525,6 +1593,39 @@
             "readOnly": true,
             "type": "string"
           },
+          "excluded_properties": {
+            "additionalProperties": false,
+            "properties": {
+              "AVAILABILITY": {
+                "additionalProperties": false,
+                "properties": {
+                  "reason": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              },
+              "CONFIDENTIALITY": {
+                "additionalProperties": false,
+                "properties": {
+                  "reason": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              },
+              "INTEGRITY": {
+                "additionalProperties": false,
+                "properties": {
+                  "reason": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            },
+            "type": "object"
+          },
           "id": {
             "format": "uuid",
             "type": "string"
@@ -1563,7 +1664,8 @@
           "name",
           "description",
           "identification_source",
-          "version"
+          "version",
+          "excluded_properties"
         ],
         "type": "object"
       },
@@ -2057,6 +2159,39 @@
           "display_id": {
             "description": "Ignored: the import numbers the elements of the new project from 1.",
             "type": "string"
+          },
+          "excluded_properties": {
+            "additionalProperties": false,
+            "properties": {
+              "AVAILABILITY": {
+                "additionalProperties": false,
+                "properties": {
+                  "reason": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              },
+              "CONFIDENTIALITY": {
+                "additionalProperties": false,
+                "properties": {
+                  "reason": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              },
+              "INTEGRITY": {
+                "additionalProperties": false,
+                "properties": {
+                  "reason": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            },
+            "type": "object"
           },
           "id": {
             "description": "Ignored: the position in the document tells where the record belongs.",
@@ -3685,6 +3820,40 @@
               "string",
               "null"
             ]
+          },
+          "excluded_properties": {
+            "additionalProperties": false,
+            "description": "Replaces all exclusions",
+            "properties": {
+              "AVAILABILITY": {
+                "additionalProperties": false,
+                "properties": {
+                  "reason": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              },
+              "CONFIDENTIALITY": {
+                "additionalProperties": false,
+                "properties": {
+                  "reason": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              },
+              "INTEGRITY": {
+                "additionalProperties": false,
+                "properties": {
+                  "reason": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            },
+            "type": "object"
           },
           "identification_source": {
             "enum": [

@@ -1112,6 +1112,17 @@ export interface components {
              * @example AS-1
              */
             readonly display_id: string;
+            excluded_properties: {
+                AVAILABILITY?: {
+                    reason?: string;
+                };
+                CONFIDENTIALITY?: {
+                    reason?: string;
+                };
+                INTEGRITY?: {
+                    reason?: string;
+                };
+            };
             /** Format: uuid */
             id: string;
             /** @enum {string|null} */
@@ -1127,6 +1138,18 @@ export interface components {
         };
         AssetBody: {
             description?: string | null;
+            /** @description Properties assessed as not relevant; PUT without it clears them */
+            excluded_properties?: {
+                AVAILABILITY?: {
+                    reason?: string;
+                };
+                CONFIDENTIALITY?: {
+                    reason?: string;
+                };
+                INTEGRITY?: {
+                    reason?: string;
+                };
+            };
             /** @enum {string|null} */
             identification_source?: "ITEM_DEF" | "IMPACT_RATING" | "THREAT_DERIVED" | "CATALOGUE" | null;
             name: string;
@@ -1590,6 +1613,17 @@ export interface components {
              * @example AS-1
              */
             readonly display_id: string;
+            excluded_properties: {
+                AVAILABILITY?: {
+                    reason?: string;
+                };
+                CONFIDENTIALITY?: {
+                    reason?: string;
+                };
+                INTEGRITY?: {
+                    reason?: string;
+                };
+            };
             /** Format: uuid */
             id: string;
             /** @enum {string|null} */
@@ -1740,6 +1774,17 @@ export interface components {
             description?: string | null;
             /** @description Ignored: the import numbers the elements of the new project from 1. */
             display_id?: string;
+            excluded_properties?: {
+                AVAILABILITY?: {
+                    reason?: string;
+                };
+                CONFIDENTIALITY?: {
+                    reason?: string;
+                };
+                INTEGRITY?: {
+                    reason?: string;
+                };
+            };
             /** @description Ignored: the position in the document tells where the record belongs. */
             id?: string;
             /** @enum {string|null} */
@@ -2315,6 +2360,18 @@ export interface components {
         };
         UpdateAssetInputBody: {
             description?: string | null;
+            /** @description Replaces all exclusions */
+            excluded_properties?: {
+                AVAILABILITY?: {
+                    reason?: string;
+                };
+                CONFIDENTIALITY?: {
+                    reason?: string;
+                };
+                INTEGRITY?: {
+                    reason?: string;
+                };
+            };
             /** @enum {string|null} */
             identification_source?: "ITEM_DEF" | "IMPACT_RATING" | "THREAT_DERIVED" | "CATALOGUE" | null;
             name?: string;

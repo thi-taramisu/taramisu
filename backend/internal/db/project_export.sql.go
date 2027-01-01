@@ -46,7 +46,7 @@ func (q *Queries) ExportAssetCybersecurityProperties(ctx context.Context, projec
 }
 
 const exportAssets = `-- name: ExportAssets :many
-SELECT a.id, a.item_definition_id, a.tara_project_id, a.display_number, a.name, a.description, a.identification_source, a.version FROM asset a
+SELECT a.id, a.item_definition_id, a.tara_project_id, a.display_number, a.name, a.description, a.identification_source, a.version, a.excluded_properties FROM asset a
 JOIN item_definition i ON i.id = a.item_definition_id
 WHERE i.tara_project_id = $1
 ORDER BY a.name, a.id
@@ -70,6 +70,7 @@ func (q *Queries) ExportAssets(ctx context.Context, projectID pgtype.UUID) ([]As
 			&i.Description,
 			&i.IdentificationSource,
 			&i.Version,
+			&i.ExcludedProperties,
 		); err != nil {
 			return nil, err
 		}

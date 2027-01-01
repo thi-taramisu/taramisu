@@ -120,3 +120,15 @@ Swagger UI is available at `/docs` and the runtime contract at `/openapi.json`.
 After changing handlers, run `make openapi` from `backend/` and commit the updated JSON.
 The frontend can generate types from that contract as part of the API client integration.
 This handoff is ready to share with the frontend team.
+
+## Properties that are not relevant
+
+An asset's `excluded_properties` records which properties were assessed as not relevant, with an optional `reason`:
+
+```json
+{ "excluded_properties": { "AVAILABILITY": { "reason": "No safety relevance" } } }
+```
+
+A property that is neither declared nor listed is unassessed. A declared property takes precedence over an exclusion.
+`PATCH` replaces all exclusions when the field is sent and keeps them when it is omitted. `PUT` without it clears them.
+Existing assets start with no exclusions. The reason is optional so that drafts can be saved.

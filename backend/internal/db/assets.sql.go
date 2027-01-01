@@ -18,11 +18,11 @@ WITH display AS (
     ON CONFLICT (tara_project_id, element_type) DO UPDATE SET last_number = display_id_counter.last_number + 1
     RETURNING tara_project_id, last_number
 )
-INSERT INTO asset (item_definition_id, tara_project_id, display_number, name, description, identification_source)
+INSERT INTO asset (item_definition_id, tara_project_id, display_number, name, description, identification_source, excluded_properties)
 SELECT $1, display.tara_project_id, display.last_number,
-    $2, $3, $4
+    $2, $3, $4, $5
 FROM display
-RETURNING id, item_definition_id, tara_project_id, display_number, name, description, identification_source, version
+RETURNING id, item_definition_id, tara_project_id, display_number, name, description, identification_source, version, excluded_properties
 `
 
 type CreateAssetParams struct {
@@ -30,6 +30,7 @@ type CreateAssetParams struct {
 	Name                 string
 	Description          *string
 	IdentificationSource *IdentificationSource
+	ExcludedProperties   ExcludedProperties
 }
 
 // Assigns the next display number of the project's assets (see CreateItemDefinition). Returns no row
@@ -40,6 +41,7 @@ func (q *Queries) CreateAsset(ctx context.Context, arg CreateAssetParams) (Asset
 		arg.Name,
 		arg.Description,
 		arg.IdentificationSource,
+		arg.ExcludedProperties,
 	)
 	var i Asset
 	err := row.Scan(
@@ -51,6 +53,7 @@ func (q *Queries) CreateAsset(ctx context.Context, arg CreateAssetParams) (Asset
 		&i.Description,
 		&i.IdentificationSource,
 		&i.Version,
+		&i.ExcludedProperties,
 	)
 	return i, err
 }
@@ -73,7 +76,7 @@ func (q *Queries) DeleteAsset(ctx context.Context, arg DeleteAssetParams) (pgtyp
 }
 
 const getAsset = `-- name: GetAsset :one
-SELECT id, item_definition_id, tara_project_id, display_number, name, description, identification_source, version FROM asset WHERE id = $1 AND item_definition_id = $2
+SELECT id, item_definition_id, tara_project_id, display_number, name, description, identification_source, version, excluded_properties FROM asset WHERE id = $1 AND item_definition_id = $2
 `
 
 type GetAssetParams struct {
@@ -93,12 +96,13 @@ func (q *Queries) GetAsset(ctx context.Context, arg GetAssetParams) (Asset, erro
 		&i.Description,
 		&i.IdentificationSource,
 		&i.Version,
+		&i.ExcludedProperties,
 	)
 	return i, err
 }
 
 const getAssetForDelete = `-- name: GetAssetForDelete :one
-SELECT id, item_definition_id, tara_project_id, display_number, name, description, identification_source, version FROM asset WHERE id = $1 AND item_definition_id = $2
+SELECT id, item_definition_id, tara_project_id, display_number, name, description, identification_source, version, excluded_properties FROM asset WHERE id = $1 AND item_definition_id = $2
 FOR UPDATE
 `
 
@@ -119,12 +123,13 @@ func (q *Queries) GetAssetForDelete(ctx context.Context, arg GetAssetForDeletePa
 		&i.Description,
 		&i.IdentificationSource,
 		&i.Version,
+		&i.ExcludedProperties,
 	)
 	return i, err
 }
 
 const getAssetForUpdate = `-- name: GetAssetForUpdate :one
-SELECT id, item_definition_id, tara_project_id, display_number, name, description, identification_source, version FROM asset WHERE id = $1 AND item_definition_id = $2
+SELECT id, item_definition_id, tara_project_id, display_number, name, description, identification_source, version, excluded_properties FROM asset WHERE id = $1 AND item_definition_id = $2
 FOR NO KEY UPDATE
 `
 
@@ -145,12 +150,13 @@ func (q *Queries) GetAssetForUpdate(ctx context.Context, arg GetAssetForUpdatePa
 		&i.Description,
 		&i.IdentificationSource,
 		&i.Version,
+		&i.ExcludedProperties,
 	)
 	return i, err
 }
 
 const listAssets = `-- name: ListAssets :many
-SELECT id, item_definition_id, tara_project_id, display_number, name, description, identification_source, version FROM asset
+SELECT id, item_definition_id, tara_project_id, display_number, name, description, identification_source, version, excluded_properties FROM asset
 WHERE item_definition_id = $1
 ORDER BY id
 LIMIT $3 OFFSET $2
@@ -180,6 +186,7 @@ func (q *Queries) ListAssets(ctx context.Context, arg ListAssetsParams) ([]Asset
 			&i.Description,
 			&i.IdentificationSource,
 			&i.Version,
+			&i.ExcludedProperties,
 		); err != nil {
 			return nil, err
 		}
@@ -193,15 +200,16 @@ func (q *Queries) ListAssets(ctx context.Context, arg ListAssetsParams) ([]Asset
 
 const replaceAsset = `-- name: ReplaceAsset :one
 UPDATE asset
-SET version = asset.version + 1, name = $1, description = $2, identification_source = $3
-WHERE id = $4 AND item_definition_id = $5
-RETURNING id, item_definition_id, tara_project_id, display_number, name, description, identification_source, version
+SET version = asset.version + 1, name = $1, description = $2, identification_source = $3, excluded_properties = $4
+WHERE id = $5 AND item_definition_id = $6
+RETURNING id, item_definition_id, tara_project_id, display_number, name, description, identification_source, version, excluded_properties
 `
 
 type ReplaceAssetParams struct {
 	Name                 string
 	Description          *string
 	IdentificationSource *IdentificationSource
+	ExcludedProperties   ExcludedProperties
 	ID                   pgtype.UUID
 	ItemDefinitionID     pgtype.UUID
 }
@@ -211,6 +219,7 @@ func (q *Queries) ReplaceAsset(ctx context.Context, arg ReplaceAssetParams) (Ass
 		arg.Name,
 		arg.Description,
 		arg.IdentificationSource,
+		arg.ExcludedProperties,
 		arg.ID,
 		arg.ItemDefinitionID,
 	)
@@ -224,6 +233,7 @@ func (q *Queries) ReplaceAsset(ctx context.Context, arg ReplaceAssetParams) (Ass
 		&i.Description,
 		&i.IdentificationSource,
 		&i.Version,
+		&i.ExcludedProperties,
 	)
 	return i, err
 }
@@ -232,9 +242,10 @@ const updateAsset = `-- name: UpdateAsset :one
 UPDATE asset
 SET version = asset.version + 1, name = COALESCE($1::text, name),
     description = CASE WHEN $2::boolean THEN $3::text ELSE description END,
-    identification_source = CASE WHEN $4::boolean THEN $5::identification_source ELSE identification_source END
-WHERE id = $6 AND item_definition_id = $7
-RETURNING id, item_definition_id, tara_project_id, display_number, name, description, identification_source, version
+    identification_source = CASE WHEN $4::boolean THEN $5::identification_source ELSE identification_source END,
+    excluded_properties = CASE WHEN $6::boolean THEN $7::jsonb ELSE excluded_properties END
+WHERE id = $8 AND item_definition_id = $9
+RETURNING id, item_definition_id, tara_project_id, display_number, name, description, identification_source, version, excluded_properties
 `
 
 type UpdateAssetParams struct {
@@ -243,6 +254,8 @@ type UpdateAssetParams struct {
 	Description             *string
 	SetIdentificationSource bool
 	IdentificationSource    *IdentificationSource
+	SetExcludedProperties   bool
+	ExcludedProperties      []byte
 	ID                      pgtype.UUID
 	ItemDefinitionID        pgtype.UUID
 }
@@ -254,6 +267,8 @@ func (q *Queries) UpdateAsset(ctx context.Context, arg UpdateAssetParams) (Asset
 		arg.Description,
 		arg.SetIdentificationSource,
 		arg.IdentificationSource,
+		arg.SetExcludedProperties,
+		arg.ExcludedProperties,
 		arg.ID,
 		arg.ItemDefinitionID,
 	)
@@ -267,6 +282,7 @@ func (q *Queries) UpdateAsset(ctx context.Context, arg UpdateAssetParams) (Asset
 		&i.Description,
 		&i.IdentificationSource,
 		&i.Version,
+		&i.ExcludedProperties,
 	)
 	return i, err
 }

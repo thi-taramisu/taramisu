@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net/http"
 
@@ -60,6 +61,7 @@ type AssetBody struct {
 	Name                 string                   `json:"name" minLength:"1" pattern:"\\S"`
 	Description          *string                  `json:"description,omitempty" nullable:"true"`
 	IdentificationSource *db.IdentificationSource `json:"identification_source,omitempty" nullable:"true" enum:"ITEM_DEF,IMPACT_RATING,THREAT_DERIVED,CATALOGUE"`
+	ExcludedProperties   db.ExcludedProperties    `json:"excluded_properties,omitempty" nullable:"false" doc:"Properties assessed as not relevant; PUT without it clears them"`
 }
 
 type Asset struct {
@@ -70,6 +72,7 @@ type Asset struct {
 	Description          *string                  `json:"description" nullable:"true"`
 	IdentificationSource *db.IdentificationSource `json:"identification_source" nullable:"true" enum:"ITEM_DEF,IMPACT_RATING,THREAT_DERIVED,CATALOGUE"`
 	Version              int32                    `json:"version" doc:"Raised by every change; send it as If-Match to change or delete the asset."`
+	ExcludedProperties   db.ExcludedProperties    `json:"excluded_properties"`
 }
 
 type AssetOutput struct {
@@ -108,6 +111,7 @@ type UpdateAssetInputBody struct {
 	Name                 Optional[string]                  `json:"name,omitempty" minLength:"1" pattern:"\\S" nullable:"false"`
 	Description          Optional[string]                  `json:"description,omitempty"`
 	IdentificationSource Optional[db.IdentificationSource] `json:"identification_source,omitempty" enum:"ITEM_DEF,IMPACT_RATING,THREAT_DERIVED,CATALOGUE"`
+	ExcludedProperties   Optional[db.ExcludedProperties]   `json:"excluded_properties,omitempty" nullable:"false" doc:"Replaces all exclusions"`
 }
 
 // OpenAPI 3.1 requires null in both the type union and the enum.
@@ -147,7 +151,8 @@ func (assetUUID) Schema(huma.Registry) *huma.Schema {
 func assetBody(a db.Asset) Asset {
 	return Asset{Version: a.Version, ID: a.ID.String(), DisplayID: displayID(displayPrefixAsset, a.DisplayNumber),
 		ItemDefinitionID: a.ItemDefinitionID.String(), Name: a.Name,
-		Description: a.Description, IdentificationSource: a.IdentificationSource}
+		Description: a.Description, IdentificationSource: a.IdentificationSource,
+		ExcludedProperties: a.ExcludedProperties}
 }
 func assetError(err error) error {
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -160,7 +165,7 @@ func (h *Assets) Create(ctx context.Context, in *CreateAssetInput) (*CreateAsset
 	err := audit(ctx, h.queries, func(ctx context.Context) (db.Change, error) {
 		var err error
 		a, err = h.queries.CreateAsset(ctx, db.CreateAssetParams{ItemDefinitionID: pgtype.UUID(in.ItemDefinitionID),
-			Name: in.Body.Name, Description: in.Body.Description, IdentificationSource: in.Body.IdentificationSource})
+			Name: in.Body.Name, Description: in.Body.Description, IdentificationSource: in.Body.IdentificationSource, ExcludedProperties: in.Body.ExcludedProperties})
 		if err != nil {
 			return db.Change{}, err
 		}
@@ -203,7 +208,7 @@ func (h *Assets) Replace(ctx context.Context, in *ReplaceAssetInput) (*AssetOutp
 			return db.Change{}, err
 		}
 		a, err = h.queries.ReplaceAsset(ctx, db.ReplaceAssetParams{ID: pgtype.UUID(in.ID), ItemDefinitionID: pgtype.UUID(in.ItemDefinitionID),
-			Name: in.Body.Name, Description: in.Body.Description, IdentificationSource: in.Body.IdentificationSource})
+			Name: in.Body.Name, Description: in.Body.Description, IdentificationSource: in.Body.IdentificationSource, ExcludedProperties: in.Body.ExcludedProperties})
 		if err != nil {
 			return db.Change{}, err
 		}
@@ -221,11 +226,23 @@ func (h *Assets) Update(ctx context.Context, in *UpdateAssetInput) (*AssetOutput
 	if b.Name.Set && b.Name.Value == nil {
 		return nil, huma.Error422UnprocessableEntity("name cannot be null")
 	}
+	if b.ExcludedProperties.Set && b.ExcludedProperties.Value == nil {
+		return nil, huma.Error422UnprocessableEntity("excluded_properties cannot be null")
+	}
+	var excluded db.ExcludedProperties
+	if b.ExcludedProperties.Value != nil {
+		excluded = *b.ExcludedProperties.Value
+	}
+	excludedJSON, err := json.Marshal(excluded)
+	if err != nil {
+		return nil, err
+	}
 	p := db.UpdateAssetParams{ID: pgtype.UUID(in.ID), Name: b.Name.Value, ItemDefinitionID: pgtype.UUID(in.ItemDefinitionID),
 		SetDescription: b.Description.Set, Description: b.Description.Value,
-		SetIdentificationSource: b.IdentificationSource.Set, IdentificationSource: b.IdentificationSource.Value}
+		SetIdentificationSource: b.IdentificationSource.Set, IdentificationSource: b.IdentificationSource.Value,
+		SetExcludedProperties: b.ExcludedProperties.Set, ExcludedProperties: excludedJSON}
 	var a db.Asset
-	err := audit(ctx, h.queries, func(ctx context.Context) (db.Change, error) {
+	err = audit(ctx, h.queries, func(ctx context.Context) (db.Change, error) {
 		before, err := h.queries.GetAssetForUpdate(ctx, db.GetAssetForUpdateParams{ID: pgtype.UUID(in.ID), ItemDefinitionID: pgtype.UUID(in.ItemDefinitionID)})
 		if err != nil {
 			return db.Change{}, err

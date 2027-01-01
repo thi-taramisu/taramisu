@@ -15,6 +15,7 @@ export interface StoredAsset extends ItemAsset {
   identification_source: IdentificationSource | null
   /** Context per declared property [WP-15-02]; `properties` says which ones are declared. */
   propertyDescriptions: Partial<Record<CiaProperty, string | null>>
+  excluded?: Partial<Record<CiaProperty, string>>
 }
 
 export interface StoredItem {
