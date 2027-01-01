@@ -69,6 +69,11 @@ export interface ThreatScenarioRelations {
 /** Risk value of a threat scenario for one impact rating, as `GET /threat-scenarios/{id}/risk-values` returns it. */
 export type RiskValue = components['schemas']['RiskValue']
 
+/** Risk treatment decision of a threat scenario [RQ-15-17], for one of its risk values or without one. */
+export type TreatmentDecision = components['schemas']['RiskTreatmentDecision']
+export type TreatmentDecisionBody = components['schemas']['RiskTreatmentDecisionBody']
+export type TreatmentOption = TreatmentDecision['treatment_option']
+
 /**
  * Risks of a threat scenario as the backend calculates them, with the ratings they are calculated from.
  * Only `riskValues` is in the backend spec yet.
@@ -85,7 +90,3 @@ export interface ThreatScenarioRisks {
   /** One per rated impact rating of a linked damage scenario once the feasibility is known [RQ-15-15]. */
   riskValues: RiskValue[]
 }
-
-/** Risk treatment decision of a threat scenario [RQ-15-17], for one of its risk values or without one. */
-export type TreatmentDecision = components['schemas']['RiskTreatmentDecision']
-export type TreatmentOption = TreatmentDecision['treatment_option']

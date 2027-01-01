@@ -70,8 +70,7 @@ describe('coverage', () => {
 
     await user.click(step('Treatment'))
     expect(rows('Select treatment options').map((row) => row?.split(' ')[0])).toEqual(['TS-4', 'TS-7', 'TS-11'])
-    // The Treatment tab is a placeholder until #356.
-    expect(findings('Select treatment options').getByRole('link', { name: /^TS-4 / })).toHaveAttribute('href', `${page}/threat-scenarios/ts-04/risks`)
+    expect(findings('Select treatment options').getByRole('link', { name: /^TS-4 / })).toHaveAttribute('href', `${page}/threat-scenarios/ts-04/treatment`)
   })
 
   it('points out elements without a link in a step that is covered', async () => {

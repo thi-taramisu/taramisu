@@ -5,6 +5,8 @@ import type {
   ThreatScenarioRelations,
   ThreatScenarioRisks,
   ThreatTarget,
+  TreatmentDecision,
+  TreatmentDecisionBody,
 } from '../models/threatScenario'
 
 /**
@@ -28,4 +30,10 @@ export interface ThreatScenarioService {
   risks(projectId: string, threatScenarioId: string): Promise<ThreatScenarioRisks>
   /** Replaces all targets; each has to be a cause of a linked damage scenario. */
   setTargets(projectId: string, threatScenarioId: string, targets: ThreatTarget[]): Promise<ThreatScenarioRelations>
+  treatmentDecisions(projectId: string, threatScenarioId: string): Promise<TreatmentDecision[]>
+  /** Rejects with 422 if a risk is shared or retained without a cybersecurity claim. */
+  createTreatmentDecision(projectId: string, threatScenarioId: string, body: TreatmentDecisionBody): Promise<TreatmentDecision>
+  /** Rejects with 412 if the decision changed since it was loaded. */
+  updateTreatmentDecision(projectId: string, decision: TreatmentDecision, body: TreatmentDecisionBody): Promise<TreatmentDecision>
+  deleteTreatmentDecision(projectId: string, decision: TreatmentDecision): Promise<void>
 }
