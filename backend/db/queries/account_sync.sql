@@ -51,3 +51,23 @@ WHERE missing_since IS NULL AND NOT (external_iam_sub = ANY(sqlc.arg(present)::t
 -- name: ClearPresentIAMUsers :execrows
 UPDATE iam_user SET missing_since = NULL
 WHERE missing_since IS NOT NULL AND external_iam_sub = ANY(sqlc.arg(present)::text[]);
+
+-- Groups: present is the list of every Authentik group's ID. Deleting a group also deletes its role
+-- assignments. Group Owners do not count as Owners, so no project loses its Owner this way.
+
+-- Groups that were already missing before cutoff and are still missing: they were deleted.
+-- name: ListDeletedIAMGroups :many
+SELECT id FROM iam_group
+WHERE missing_since <= sqlc.arg(cutoff)::timestamptz AND NOT (external_iam_group_id = ANY(sqlc.arg(present)::text[]))
+ORDER BY id;
+
+-- name: DeleteIAMGroups :execrows
+DELETE FROM iam_group WHERE id = ANY(sqlc.arg(group_ids)::uuid[]);
+
+-- name: MarkMissingIAMGroups :execrows
+UPDATE iam_group SET missing_since = now()
+WHERE missing_since IS NULL AND NOT (external_iam_group_id = ANY(sqlc.arg(present)::text[]));
+
+-- name: ClearPresentIAMGroups :execrows
+UPDATE iam_group SET missing_since = NULL
+WHERE missing_since IS NOT NULL AND external_iam_group_id = ANY(sqlc.arg(present)::text[]);

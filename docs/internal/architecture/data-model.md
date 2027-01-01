@@ -91,6 +91,7 @@ erDiagram
     IAM_GROUP {
         uuid id PK "Internal UUID"
         string external_iam_group_id UK "Authentik group UUID"
+        timestamptz missing_since "Group missing in Authentik since"
     }
 
     PROJECT_ROLE_ASSIGNMENT {

@@ -137,7 +137,7 @@ CREATE INDEX audit_event_project_deleted_idx ON audit_event (occurred_at) WHERE 
 - `occurred_at` uses `clock_timestamp()`: `now()` is the start of the transaction, so events written in one transaction would
   share it and lose their order.
 - Every event has a user as actor. Changes made by the system itself (retention cleanup, final deletion of a project after
-  its grace period, removal of deleted accounts, changes by SQL) are not recorded; a system actor can be added when a
+  its grace period, removal of deleted accounts and groups, changes by SQL) are not recorded; a system actor can be added when a
   feature needs one.
 
 In the backend, `Store.Audit` (`internal/db/store.go`) opens a transaction and passes it on in the context, so every store

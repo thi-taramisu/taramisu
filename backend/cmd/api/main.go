@@ -124,7 +124,7 @@ func run(logLevel *slog.LevelVar) error {
 		go runCleanup(purgeCtx, "account sync", syncAccounts(directory, queries, accountSyncConfirmAfter), accountSyncInterval, accountSyncRetry)
 	} else {
 		slog.Warn("AUTHENTIK_API_URL or AUTHENTIK_API_TOKEN not set: member names are hidden, adding members is disabled, " +
-			"and deleted accounts are not removed")
+			"and deleted accounts and groups are not removed")
 	}
 	if cfg.RequireIfMatch {
 		opts = append(opts, httpapi.WithRequiredIfMatch())

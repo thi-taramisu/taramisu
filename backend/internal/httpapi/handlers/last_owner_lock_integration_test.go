@@ -205,7 +205,7 @@ func TestAccountSyncOwnerLockPostgres(t *testing.T) {
 	synced := make(chan db.AccountSync, 1)
 	failed := make(chan error, 1)
 	go func() {
-		result, err := store.SyncAccounts(ctx, present, cutoff)
+		result, err := store.SyncAccounts(ctx, present, nil, cutoff) // no group list: groups stay unchanged
 		if err != nil {
 			failed <- err
 			return

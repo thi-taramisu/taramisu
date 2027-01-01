@@ -649,6 +649,7 @@ type DisplayIDCounter struct {
 type IamGroup struct {
 	ID                 pgtype.UUID
 	ExternalIamGroupID string
+	MissingSince       pgtype.Timestamptz
 }
 
 type IamUser struct {
