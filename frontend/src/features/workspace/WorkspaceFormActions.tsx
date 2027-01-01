@@ -5,6 +5,7 @@ import { Link, useLocation, useOutletContext } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import type { useProjectAccess } from '../../api/queries/projects'
+import { UnsavedChangesGuard } from './UnsavedChangesGuard'
 
 interface NextAction {
   path: string
@@ -56,12 +57,14 @@ function SaveButton({ formId, dirty, saving, persisted, disabledReason, readOnly
   )
 }
 
-/** Both Save controls submit the same form. Next uses persisted data. */
-export function WorkspaceFormActions({ formId, access, dirty, saving, persisted = true, busyReason, next, hint, trailing, saveError }: {
+/** Both Save controls submit the same form. Next uses persisted data. Leaving the form with unsaved edits is asked about. */
+export function WorkspaceFormActions({ formId, access, dirty, saving, onSave, persisted = true, busyReason, next, hint, trailing, saveError }: {
   formId: string
   access: ReturnType<typeof useProjectAccess>
   dirty: boolean
   saving: boolean
+  /** Saves like submitting the form; false if nothing was saved, e.g. as a required field is empty. */
+  onSave: () => Promise<boolean>
   /** False while there is no stored record yet, so an empty form is not shown as saved. */
   persisted?: boolean
   busyReason?: string
@@ -93,6 +96,8 @@ export function WorkspaceFormActions({ formId, access, dirty, saving, persisted 
 
   return (
     <>
+      <UnsavedChangesGuard formId={formId} dirty={dirty} saving={saving} failed={Boolean(saveError)}
+        canSave={!disabledReason} onSave={onSave} errorMessage={errorMessage} />
       {header && createPortal(<SaveButton {...save} inHeader onClick={() => { headerSubmission.current = true }} />, header)}
       <div className="grid gap-2 border-t pt-3">
         <div className="flex flex-wrap items-center gap-2">

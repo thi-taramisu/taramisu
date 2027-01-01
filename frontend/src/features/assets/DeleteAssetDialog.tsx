@@ -19,6 +19,7 @@ import type { Asset } from '../../api/models/asset'
 import { useDeleteAsset } from '../../api/queries/items'
 import { isVersionConflict } from '../../api/versions'
 import { entityPath } from '../workspace/entities'
+import { AFTER_DELETE } from '../workspace/leaveForm'
 
 /** Confirmation before deleting an asset, built like the one for items; returns to the asset's item. */
 export function DeleteAssetDialog({ projectId, asset }: { projectId: string; asset: Asset }) {
@@ -68,7 +69,7 @@ export function DeleteAssetDialog({ projectId, asset }: { projectId: string; ass
               deleteAsset.mutate(deleteTarget?.version, {
                 onSuccess: () => {
                   showToast({ tone: 'success', title: t('feedback.elementDeleted', { name: asset.name }) })
-                  navigate(entityPath(projectId, 'items', asset.item_definition_id))
+                  navigate(entityPath(projectId, 'items', asset.item_definition_id), AFTER_DELETE)
                 },
               })
             }}

@@ -19,6 +19,7 @@ import type { ThreatScenario } from '../../api/models/threatScenario'
 import { useDeleteThreatScenario } from '../../api/queries/items'
 import { isVersionConflict } from '../../api/versions'
 import { entityPath } from '../workspace/entities'
+import { AFTER_DELETE } from '../workspace/leaveForm'
 
 /** Confirmation before deleting a threat scenario, built like the one for assets; returns to its item. */
 export function DeleteThreatScenarioDialog({ projectId, scenario }: { projectId: string; scenario: ThreatScenario }) {
@@ -68,7 +69,7 @@ export function DeleteThreatScenarioDialog({ projectId, scenario }: { projectId:
               deleteScenario.mutate(deleteTarget?.version, {
                 onSuccess: () => {
                   showToast({ tone: 'success', title: t('feedback.elementDeleted', { name: scenario.title }) })
-                  navigate(entityPath(projectId, 'items', scenario.item_definition_id))
+                  navigate(entityPath(projectId, 'items', scenario.item_definition_id), AFTER_DELETE)
                 },
               })
             }}

@@ -3,12 +3,13 @@ import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { setupServer } from 'msw/node'
-import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { createMemoryRouter, MemoryRouter, Route, RouterProvider, Routes } from 'react-router-dom'
 import { afterAll, afterEach, beforeAll, expect, it } from 'vitest'
 import { ApiProvider } from '../../api/ApiProvider'
 import { createApiClient } from '../../api/client'
 import { AuthContext, defaultAuthContext } from '../../auth/useAuth'
 import App from '../../App'
+import { appRoutes } from '../../appRoutes'
 import { SearchProvider } from './SearchProvider'
 import { SearchDialog } from './SearchDialog'
 
@@ -26,14 +27,17 @@ function renderSearch(projectId: string) {
   const user = userEvent.setup()
   const client = createApiClient({ baseUrl })
   const queries = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  const router = createMemoryRouter(appRoutes(
+    <Routes>
+      <Route path="/" element={<SearchDialog sessionId={1} open projectId={projectId} onOpenChange={() => {}} returnFocus={() => {}} />} />
+      <Route path="*" element={<App api={{ client }} createQueryClient={() => queries} />} />
+    </Routes>,
+  ))
   render(
     <AuthContext.Provider value={{ ...defaultAuthContext, status: 'authenticated' }}>
       <QueryClientProvider client={queries}>
         <ApiProvider api={{ client }}>
-          <MemoryRouter><Routes>
-            <Route path="/" element={<SearchDialog sessionId={1} open projectId={projectId} onOpenChange={() => {}} returnFocus={() => {}} />} />
-            <Route path="*" element={<App api={{ client }} createQueryClient={() => queries} />} />
-          </Routes></MemoryRouter>
+          <RouterProvider router={router} />
         </ApiProvider>
       </QueryClientProvider>
     </AuthContext.Provider>,

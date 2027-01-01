@@ -99,7 +99,7 @@ function DefinitionForm({ projectId, scenario, relations, withTargets }: {
   const targetsDirty = !hasSameTargets(currentTargets, savedTargets.filter(isCause))
   const fieldsDirty = (Object.keys(values) as (keyof FormValues)[]).some((key) =>
     // The title is saved trimmed, so surrounding spaces alone are no change.
-    key === 'title' ? values.title.trim() !== saved.title : values[key] !== saved[key],
+    key === 'title' ? values.title.trim() !== saved.title.trim() : values[key] !== saved[key],
   )
   const dirty = fieldsDirty || targetsDirty
 
@@ -123,13 +123,12 @@ function DefinitionForm({ projectId, scenario, relations, withTargets }: {
   }
 
   // Sends only the changed parts, so an edit of the fields cannot fail on the targets and the other way round.
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    if (!canEdit || !dirty || status === 'pending') return
+  async function save(): Promise<boolean> {
+    if (!canEdit || !dirty || status === 'pending') return false
     const title = values.title.trim()
     if (!title) {
       setTitleError('ui:nameRequired')
-      return
+      return false
     }
     setStatus('pending')
     setFieldsSaved(false)
@@ -151,7 +150,7 @@ function DefinitionForm({ projectId, scenario, relations, withTargets }: {
         setFieldsSaved(true)
       } catch {
         setStatus('fields-failed')
-        return
+        return false
       }
     }
     if (targetsDirty) {
@@ -161,11 +160,17 @@ function DefinitionForm({ projectId, scenario, relations, withTargets }: {
         setSavedTargets(result.targets)
       } catch {
         setStatus('targets-failed')
-        return
+        return false
       }
     }
     setStatus('idle')
     notify({ tone: 'success', title: t('feedback.threatSaved', { name: title }) })
+    return true
+  }
+
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    void save()
   }
 
   return (
@@ -242,6 +247,7 @@ function DefinitionForm({ projectId, scenario, relations, withTargets }: {
         access={{ canEdit, archived }}
         dirty={dirty}
         saving={status === 'pending'}
+        onSave={save}
         saveError={status === 'fields-failed'
           ? t(isVersionConflict(updateScenario.error) ? 'ui:recordVersionConflict' : 'ui:saveThreatError')
           : status === 'targets-failed'

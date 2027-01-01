@@ -22,6 +22,7 @@ import type { EntityType, TreeNode } from '../../api/models/tree'
 import { useDeleteItem, useItem, useItemChildren, useItemUnassigned } from '../../api/queries/items'
 import { ENTITY_TYPES } from '../workspace/entities'
 import { isVersionConflict } from '../../api/versions'
+import { AFTER_DELETE } from '../workspace/leaveForm'
 
 /** Each element once by type and id, also when the tree shows it below several parents. */
 function collectElements(nodes: readonly TreeNode[], found = new Map<string, TreeNode>()) {
@@ -98,7 +99,7 @@ export function DeleteItemDialog({ projectId, item, open: controlledOpen, onOpen
         showToast({ tone: 'success', title: t('feedback.elementDeleted', { name: item.name }) })
         setOpen(false)
         if (onDeleted) onDeleted()
-        else navigate(`/projects/${projectId}`)
+        else navigate(`/projects/${projectId}`, AFTER_DELETE)
       },
     })
   }

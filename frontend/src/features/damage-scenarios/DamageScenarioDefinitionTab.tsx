@@ -56,7 +56,7 @@ function DefinitionForm({ projectId, scenario }: { projectId: string; scenario: 
   const rated = ratings.data?.some(({ rating_value }) => rating_value && rating_value !== 'OMITTED') ?? false
   const dirty = (Object.keys(values) as (keyof FormValues)[]).some((key) =>
     // The title is saved trimmed, so surrounding spaces alone are no change.
-    key === 'title' ? values.title.trim() !== saved.title : values[key] !== saved[key],
+    key === 'title' ? values.title.trim() !== saved.title.trim() : values[key] !== saved[key],
   )
 
   function change(key: keyof FormValues, value: string) {
@@ -66,15 +66,14 @@ function DefinitionForm({ projectId, scenario }: { projectId: string; scenario: 
     if (key === 'title') setTitleError(undefined)
   }
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    if (!canEdit || !dirty || update.isPending) return
+  async function save(): Promise<boolean> {
+    if (!canEdit || !dirty || update.isPending) return false
     const title = values.title.trim()
     if (!title) {
       setTitleError('ui:nameRequired')
-      return
+      return false
     }
-    update.mutate(
+    return update.mutateAsync(
       {
         title,
         expectedVersion: scenario.version,
@@ -89,7 +88,12 @@ function DefinitionForm({ projectId, scenario }: { projectId: string; scenario: 
           setSaved(toValues(updated))
         },
       },
-    )
+    ).then(() => true, () => false)
+  }
+
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    void save()
   }
 
   return (
@@ -132,6 +136,7 @@ function DefinitionForm({ projectId, scenario }: { projectId: string; scenario: 
         access={{ canEdit, archived }}
         dirty={dirty}
         saving={update.isPending}
+        onSave={save}
         next={{
           path: `${entityPath(projectId, 'damage-scenarios', scenario.id)}/${rated ? 'relations' : 'impact'}`,
           label: t(rated ? 'navigation.tabs.relations' : 'navigation.tabs.impact'),

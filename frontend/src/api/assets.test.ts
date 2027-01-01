@@ -53,6 +53,42 @@ async function rejection(promise: Promise<unknown>) {
   return error as ApiError
 }
 
+/** A backend that keeps versions like the real one; `failOnce` rejects the first matching request. */
+function versionedBackend(failOnce: (request: string) => Response | 'lose response' | undefined) {
+  let stored = { ...firmware }
+  const declared: { id: string; version: number; asset_id: string; property_type: string; description?: string | null }[] = []
+  let failed = false
+  const failure = (request: string) => {
+    const result = failed ? undefined : failOnce(request)
+    if (result) failed = true
+    return result
+  }
+  const respond = (request: string, data: typeof firmware) => {
+    const result = failure(request)
+    return result === 'lose response' ? HttpResponse.error() : result ?? HttpResponse.json(data)
+  }
+  server.use(
+    http.get(assetsOf(ecu.id), () => HttpResponse.json([stored])),
+    http.get(`${assetsOf(ecu.id)}/${firmware.id}`, () => respond('GET asset', stored)),
+    http.get(propertiesOf(ecu.id, firmware.id), () => HttpResponse.json(declared)),
+    http.patch(`${assetsOf(ecu.id)}/${firmware.id}`, async ({ request }) => {
+      if (ifMatch(request) !== `"${stored.version}"`) return HttpResponse.json({ status: 412 }, { status: 412 })
+      stored = { ...stored, ...(await request.json() as object), version: stored.version + 1 }
+      return HttpResponse.json(stored)
+    }),
+    http.post(propertiesOf(ecu.id, firmware.id), async ({ request }) => {
+      const body = await request.json() as { property_type: string; description: string | null }
+      if (declared.some((p) => p.property_type === body.property_type)) return HttpResponse.json({ status: 409 }, { status: 409 })
+      const result = failure(`POST ${body.property_type}`)
+      if (result && result !== 'lose response') return result
+      const property = { id: `p-${body.property_type}`, version: 1, asset_id: firmware.id, ...body }
+      declared.push(property)
+      return result ? HttpResponse.error() : HttpResponse.json(property, { status: 201 })
+    }),
+  )
+  return { declared, get asset() { return stored } }
+}
+
 describe('createAssetApi', () => {
   it('lists the assets of an item with their properties in C / I / A order', async () => {
     server.use(
@@ -234,6 +270,67 @@ describe('createAssetApi', () => {
     const update = api.service.update(projectId, firmware.id, { name: 'Firmware', properties: [{ property: 'A', description: null }] }, shown)
     expect((await rejection(update)).status).toBe(412)
     expect(propertyWritten).toBe(false)
+  })
+
+  const twoProperties = {
+    name: 'Firmware image',
+    properties: [{ property: 'C' as const, description: 'keys' }, { property: 'I' as const, description: null }],
+  }
+
+  it('reports what is saved before a request fails, so trying again continues from there', async () => {
+    const backend = versionedBackend((request) => request === 'POST INTEGRITY' ? new HttpResponse(null, { status: 503 }) : undefined)
+    const { api } = createApi()
+    let [seen] = await api.list(projectId, ecu.id)
+    const save = () => api.service.update(projectId, firmware.id, twoProperties, seen, (saved) => { seen = saved })
+
+    expect((await rejection(save())).status).toBe(503)
+    expect(seen).toMatchObject({ name: 'Firmware image', version: 5, properties: [{ property: 'C', description: 'keys', id: 'p-CONFIDENTIALITY', version: 1 }] })
+
+    expect((await save()).properties.map((p) => p.property)).toEqual(['C', 'I'])
+    expect(backend.declared).toHaveLength(2)
+  })
+
+  it('still rejects a change by someone else after a partial save', async () => {
+    const backend = versionedBackend((request) => request === 'POST INTEGRITY' ? new HttpResponse(null, { status: 503 }) : undefined)
+    const { api } = createApi()
+    let [seen] = await api.list(projectId, ecu.id)
+    const save = () => api.service.update(projectId, firmware.id, twoProperties, seen, (saved) => { seen = saved })
+    await rejection(save())
+    // Someone else saves the asset in between.
+    await api.service.update(projectId, firmware.id, { name: 'Bootloader' })
+
+    expect((await rejection(save())).status).toBe(412)
+    expect(backend.asset.name).toBe('Bootloader')
+  })
+
+  it('takes a property as declared if only the answer to its request was lost', async () => {
+    const backend = versionedBackend((request) => request === 'POST INTEGRITY' ? 'lose response' : undefined)
+    const { api } = createApi()
+    let [seen] = await api.list(projectId, ecu.id)
+    const save = () => api.service.update(projectId, firmware.id, twoProperties, seen, (saved) => { seen = saved })
+    await expect(save()).rejects.toThrow('fetch failed')
+
+    expect((await save()).properties.map((p) => p.property)).toEqual(['C', 'I'])
+    expect(backend.declared).toHaveLength(2)
+  })
+
+  it('keeps the conflict if someone else declared the property with another description', async () => {
+    const backend = versionedBackend(() => undefined)
+    const { api } = createApi()
+    const [shown] = await api.list(projectId, ecu.id)
+    backend.declared.push({ id: 'p-other', version: 1, asset_id: firmware.id, property_type: 'INTEGRITY', description: 'theirs' })
+
+    expect((await rejection(api.service.update(projectId, firmware.id, twoProperties, shown))).status).toBe(409)
+    expect(backend.declared.find((p) => p.property_type === 'INTEGRITY')?.description).toBe('theirs')
+  })
+
+  it('is saved although reading the asset afterwards fails', async () => {
+    versionedBackend((request) => request === 'GET asset' ? new HttpResponse(null, { status: 503 }) : undefined)
+    const { api } = createApi()
+    const [shown] = await api.list(projectId, ecu.id)
+
+    const saved = await api.service.update(projectId, firmware.id, twoProperties, shown)
+    expect(saved).toMatchObject({ name: 'Firmware image', version: 5, properties: [{ property: 'C' }, { property: 'I' }] })
   })
 
   it('does not change the asset itself when only its properties change', async () => {

@@ -2,8 +2,9 @@ import type { AttachmentService } from '../api/models/attachment'
 import { QueryClient } from '@tanstack/react-query'
 import { render } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter, useLocation } from 'react-router-dom'
+import { createMemoryRouter, RouterProvider, useLocation } from 'react-router-dom'
 import App from '../App'
+import { appRoutes } from '../appRoutes'
 import { createApiClient } from '../api/client'
 import { createMockItemApi } from '@/test/mocks/mockItemApi'
 import type { ItemApi } from '../api/services/items'
@@ -32,15 +33,18 @@ export function renderApp(
     return queryClient
   }
   const user = userEvent.setup()
+  const router = createMemoryRouter(appRoutes(
+    <>
+      <App api={{ client: createApiClient({ baseUrl: 'http://api.test' }), ...api, projects }} createQueryClient={createQueryClient} />
+      <LocationDisplay />
+    </>,
+  ), { initialEntries: [path] })
   render(
     <AuthProvider initialTokens={{
       accessToken: 'test-session', refreshToken: null, idToken: null, expiresAt: Date.now() + 3_600_000,
     }} {...auth}>
-      <MemoryRouter initialEntries={[path]}>
-        <App api={{ client: createApiClient({ baseUrl: 'http://api.test' }), ...api, projects }} createQueryClient={createQueryClient} />
-        <LocationDisplay />
-      </MemoryRouter>
+      <RouterProvider router={router} />
     </AuthProvider>,
   )
-  return { api, projects, get queryClient() { return queryClient }, user }
+  return { api, projects, router, get queryClient() { return queryClient }, user }
 }
