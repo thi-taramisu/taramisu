@@ -70,6 +70,24 @@ func TestAssetPostgresCRUD(t *testing.T) {
 	if created.Header().Get("Location") != path {
 		t.Fatalf("Location = %q, want %q", created.Header().Get("Location"), path)
 	}
+	t.Run("excluded properties", func(t *testing.T) {
+		excluded := map[string]any{"AVAILABILITY": map[string]any{"reason": "no safety relevance"}, "CONFIDENTIALITY": map[string]any{}}
+		r := request("POST", collection, map[string]any{"name": "sensor", "excluded_properties": excluded})
+		if r.Code != 201 {
+			t.Fatalf("create: %d %s", r.Code, r.Body)
+		}
+		defer assetRequest(t, h, bearer, "DELETE", r.Header().Get("Location"), nil)
+		// A PATCH of another field keeps the exclusions.
+		r = assetRequest(t, h, bearer, "PATCH", r.Header().Get("Location"), map[string]any{"name": "camera"})
+		var a handlers.Asset
+		if err := json.Unmarshal(r.Body.Bytes(), &a); err != nil {
+			t.Fatal(err)
+		}
+		got := a.ExcludedProperties
+		if got.Availability == nil || got.Availability.Reason != "no safety relevance" || got.Confidentiality == nil || got.Integrity != nil {
+			t.Fatalf("exclusions: %d %s", r.Code, r.Body)
+		}
+	})
 	read := func() handlers.Asset {
 		t.Helper()
 		r := request("GET", path, nil)

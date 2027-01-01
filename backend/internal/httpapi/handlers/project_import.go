@@ -104,6 +104,7 @@ type ProjectImportAsset struct {
 	Description             *string                      `json:"description,omitempty" nullable:"true"`
 	IdentificationSource    *db.IdentificationSource     `json:"identification_source,omitempty" nullable:"true" enum:"ITEM_DEF,IMPACT_RATING,THREAT_DERIVED,CATALOGUE"`
 	CybersecurityProperties []ProjectImportAssetProperty `json:"cybersecurity_properties,omitempty"`
+	ExcludedProperties      db.ExcludedProperties        `json:"excluded_properties,omitempty" nullable:"false"`
 }
 
 type ProjectImportAssetProperty struct {
@@ -280,7 +281,7 @@ func importItem(item ProjectImportItem) db.ImportItem {
 		CybersecuritySpecsWp1001: item.CybersecuritySpecsWP1001, ArchitecturalDesign: item.ArchitecturalDesign,
 	}}
 	for _, asset := range item.Assets {
-		a := db.ImportAsset{Params: db.CreateAssetParams{Name: asset.Name, Description: asset.Description, IdentificationSource: asset.IdentificationSource}}
+		a := db.ImportAsset{Params: db.CreateAssetParams{Name: asset.Name, Description: asset.Description, IdentificationSource: asset.IdentificationSource, ExcludedProperties: asset.ExcludedProperties}}
 		for _, property := range asset.CybersecurityProperties {
 			a.Properties = append(a.Properties, db.ImportProperty{
 				Key: string(property.ID), Params: db.CreateAssetCybersecurityPropertyParams{PropertyType: property.PropertyType, Description: property.Description},

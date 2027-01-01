@@ -9,3 +9,7 @@ sql:
         out: internal/db
         sql_package: pgx/v5
         emit_pointers_for_null_types: true
+        overrides:
+          - column: asset.excluded_properties
+            go_type:
+              type: ExcludedProperties

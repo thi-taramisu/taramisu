@@ -1,5 +1,5 @@
 import type { ApiClient } from './client'
-import type { Asset, AssetProperty, AssetRelations, CiaProperty, NewAsset } from './models/asset'
+import type { Asset, AssetProperty, AssetRelations, CiaProperty, ExcludedProperties, NewAsset } from './models/asset'
 import type { ItemDefinition } from './models/item'
 import type { components } from './schema'
 import type { AssetService } from './services/assets'
@@ -24,6 +24,17 @@ const property = '/api/v1/item-definitions/{item_definition_id}/assets/{asset_id
 const CIA_ORDER: CiaProperty[] = ['C', 'I', 'A']
 const TO_CIA: Record<PropertyType, CiaProperty> = { CONFIDENTIALITY: 'C', INTEGRITY: 'I', AVAILABILITY: 'A' }
 const FROM_CIA: Record<CiaProperty, PropertyType> = { C: 'CONFIDENTIALITY', I: 'INTEGRITY', A: 'AVAILABILITY' }
+
+const toExcluded = (excluded: BackendAsset['excluded_properties']): ExcludedProperties =>
+  Object.fromEntries(CIA_ORDER.flatMap((p) => {
+    const exclusion = excluded?.[FROM_CIA[p]]
+    return exclusion ? [[p, exclusion.reason ?? '']] : []
+  }))
+const fromExcluded = (excluded: ExcludedProperties) =>
+  Object.fromEntries(CIA_ORDER.flatMap((p) => {
+    const reason = excluded[p]
+    return reason === undefined ? [] : [[FROM_CIA[p], { reason }]]
+  }))
 
 const inItem = (itemId: string) => ({ params: { path: { item_definition_id: itemId } } })
 const inAsset = (itemId: string, assetId: string) => ({ params: { path: { item_definition_id: itemId, id: assetId } } })
@@ -77,6 +88,7 @@ export function createAssetApi(
       name: entry.name,
       description: entry.description ?? null,
       identification_source: entry.identification_source ?? null,
+      ...(Object.keys(entry.excluded_properties ?? {}).length > 0 && { excluded: toExcluded(entry.excluded_properties) }),
       properties: CIA_ORDER.flatMap((p): AssetProperty[] => {
         const declaredProperty = byProperty.get(p)
         if (!declaredProperty) return []
@@ -93,12 +105,16 @@ export function createAssetApi(
 
   const service: AssetService = {
     get,
-    update: async (projectId, assetId, { properties: wanted, ...fields }, seen) => {
+    update: async (projectId, assetId, { properties: wanted, excluded, ...fields }, seen) => {
       const itemId = await itemIdOf(projectId, assetId)
       // The versions of what the form showed, so a change by someone else since then is rejected with 412.
       const base = seen ?? await get(projectId, assetId)
-      if (Object.keys(fields).length > 0) {
-        const body = fields.name === undefined ? fields : { ...fields, name: fields.name.trim() }
+      const exclusions = excluded && JSON.stringify(fromExcluded(excluded)) !== JSON.stringify(fromExcluded(base.excluded ?? {}))
+        ? { excluded_properties: fromExcluded(excluded) }
+        : {}
+      const changes = { ...fields, ...exclusions }
+      if (Object.keys(changes).length > 0) {
+        const body = changes.name === undefined ? changes : { ...changes, name: changes.name.trim() }
         await unwrap(client.PATCH(asset, { ...inAsset(itemId, assetId), headers: ifMatch(base.version), body }))
       }
       if (wanted) {

@@ -29,6 +29,9 @@ export interface AssetProperty extends Versioned {
   id?: string
 }
 
+/** Properties assessed as not relevant, with the reason (may be empty in a draft). Neither declared nor listed: unassessed. */
+export type ExcludedProperties = Partial<Record<CiaProperty, string>>
+
 export interface Asset extends Versioned {
   id: string
   item_definition_id: string
@@ -39,10 +42,11 @@ export interface Asset extends Versioned {
   identification_source: IdentificationSource | null
   /** Declared properties, in C / I / A order. */
   properties: AssetProperty[]
+  excluded?: ExcludedProperties
 }
 
 /** PATCH body: only the given fields change; `properties` replaces all declared properties. */
-export type PatchAssetBody = Partial<Pick<Asset, 'name' | 'description' | 'identification_source' | 'properties'>>
+export type PatchAssetBody = Partial<Pick<Asset, 'name' | 'description' | 'identification_source' | 'properties' | 'excluded'>>
 
 /** Linked elements of an asset. Threat scenarios reach an asset only through its damage scenarios. */
 export interface AssetRelations {

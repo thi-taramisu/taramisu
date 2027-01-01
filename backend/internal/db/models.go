@@ -545,6 +545,7 @@ type Asset struct {
 	Description          *string
 	IdentificationSource *IdentificationSource
 	Version              int32
+	ExcludedProperties   ExcludedProperties
 }
 
 type AssetCybersecurityProperty struct {

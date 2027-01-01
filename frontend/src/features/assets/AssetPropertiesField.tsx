@@ -1,6 +1,7 @@
 import { Fragment, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
+import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Textarea } from '@/components/ui/textarea'
 import type { AssetRelations, CiaProperty } from '../../api/models/asset'
@@ -12,6 +13,9 @@ import { CIA_PROPERTIES, propertyExample } from './ciaProperties'
 export interface PropertyValue {
   declared: boolean
   description: string
+  /** Assessed as not relevant; only counts while the property is not declared. */
+  excluded: boolean
+  reason: string
 }
 
 export type PropertyValues = Record<CiaProperty, PropertyValue>
@@ -51,6 +55,7 @@ export function AssetPropertiesField({ idPrefix, value, onChange, relations, rel
     }
   })
   const declared = properties.filter(({ current }) => current.declared)
+  const undeclared = properties.filter(({ current }) => !current.declared)
   return (
     // Looks like the other sections of the form (WorkspaceFormSection), but stays a fieldset that names the checkboxes.
     <fieldset aria-describedby={`${idPrefix}-properties-hint`} className="min-w-0 rounded-xl border bg-card text-card-foreground">
@@ -133,6 +138,49 @@ export function AssetPropertiesField({ idPrefix, value, onChange, relations, rel
                     placeholder={t('ui:assetPage.propertyDescriptionPlaceholder')}
                     onChange={(event) => onChange(property, { ...current, description: event.target.value })}
                   />
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+        {undeclared.length > 0 && (
+          <div className="grid gap-3 border-t pt-4">
+            <p className="text-sm font-medium">{t('ui:assetPage.notSelected')}</p>
+            {undeclared.map(({ value: property, label, current, id }) => (
+              <div key={property} className="grid gap-x-4 gap-y-1.5 @lg:grid-cols-[10rem_minmax(0,1fr)]">
+                <p aria-hidden="true" className="flex items-center gap-2 text-sm font-medium">
+                  <span className="flex size-7 items-center justify-center rounded-md bg-muted font-mono text-xs text-muted-foreground">{property}</span>
+                  {t(label)}
+                </p>
+                <div className="grid gap-1.5">
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+                    {/* A toggle button, so the checkboxes of the form stay the declaration of a property. */}
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant={current.excluded ? 'default' : 'outline'}
+                      aria-pressed={current.excluded}
+                      aria-label={t('ui:assetPage.notRelevantProperty', { property: t(label) })}
+                      onClick={() => onChange(property, { ...current, excluded: !current.excluded })}
+                    >
+                      {t('ui:assetPage.notRelevant')}
+                    </Button>
+                    {!current.excluded && <span className="text-xs text-muted-foreground">{t('ui:assetPage.unassessed')}</span>}
+                  </div>
+                  {current.excluded && (
+                    <Textarea
+                      rows={2}
+                      className="min-h-0"
+                      aria-label={t('ui:assetPage.exclusionReason', { property: t(label) })}
+                      aria-describedby={current.reason.trim() ? undefined : `${id}-reason-missing`}
+                      placeholder={t('ui:assetPage.exclusionReason', { property: t(label) })}
+                      value={current.reason}
+                      onChange={(event) => onChange(property, { ...current, reason: event.target.value })}
+                    />
+                  )}
+                  {current.excluded && !current.reason.trim() && (
+                    <p id={`${id}-reason-missing`} className="text-xs text-muted-foreground">{t('ui:assetPage.reasonMissing')}</p>
+                  )}
                 </div>
               </div>
             ))}

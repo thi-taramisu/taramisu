@@ -14,6 +14,7 @@ function toAsset(entry: StoredItem, asset: StoredAsset): Asset {
     name: asset.name,
     description: asset.description,
     identification_source: asset.identification_source,
+    excluded: asset.excluded,
     properties: CIA_ORDER.filter((p) => asset.properties.includes(p)).map((property) => ({
       property,
       description: asset.propertyDescriptions[property] ?? null,
@@ -83,6 +84,7 @@ export function createMockAssetService(db: Map<string, StoredItem>): AssetServic
           asset.properties = CIA_ORDER.filter((p) => kept.includes(p))
           asset.propertyDescriptions = Object.fromEntries(body.properties.map((p) => [p.property, p.description]))
         }
+        if (body.excluded !== undefined) asset.excluded = body.excluded
         if (body.name !== undefined) asset.name = body.name.trim()
         if (body.description !== undefined) asset.description = body.description
         if (body.identification_source !== undefined) asset.identification_source = body.identification_source

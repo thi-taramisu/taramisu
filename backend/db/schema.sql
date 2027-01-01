@@ -158,6 +158,8 @@ CREATE TABLE asset (
     description text,
     identification_source identification_source,
     version integer NOT NULL DEFAULT 1,
+    -- C/I/A properties assessed as not relevant, with the reason. A declared property takes precedence.
+    excluded_properties jsonb NOT NULL DEFAULT '{}',
     CONSTRAINT asset_item_definition_fk FOREIGN KEY (item_definition_id, tara_project_id)
         REFERENCES item_definition (id, tara_project_id) ON DELETE CASCADE,
     CONSTRAINT asset_display_number_key UNIQUE (tara_project_id, display_number),

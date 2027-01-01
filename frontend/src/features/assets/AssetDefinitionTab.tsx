@@ -35,7 +35,8 @@ function toValues(asset: Asset): FormValues {
   const properties = Object.fromEntries(
     CIA_PROPERTIES.map(({ value }) => {
       const declared = asset.properties.find((p) => p.property === value)
-      return [value, { declared: Boolean(declared), description: declared?.description ?? '' }]
+      const reason = asset.excluded?.[value]
+      return [value, { declared: Boolean(declared), description: declared?.description ?? '', excluded: !declared && reason !== undefined, reason: reason ?? '' }]
     }),
   ) as PropertyValues
   return { name: asset.name, description: asset.description ?? '', identification_source: asset.identification_source ?? '', properties }
@@ -51,7 +52,9 @@ function isSame(a: FormValues, b: FormValues) {
       const x = a.properties[value]
       const y = b.properties[value]
       // The description of a property that is not declared is not saved.
-      return x.declared === y.declared && (!x.declared || x.description === y.description)
+      if (x.declared !== y.declared) return false
+      if (x.declared) return x.description === y.description
+      return x.excluded === y.excluded && (!x.excluded || x.reason === y.reason)
     })
   )
 }
@@ -111,6 +114,10 @@ function DefinitionForm({ projectId, asset, relations }: { projectId: string; as
           name,
           description: values.description || null,
           identification_source: values.identification_source || null,
+          excluded: Object.fromEntries(
+            CIA_PROPERTIES.filter(({ value }) => !values.properties[value].declared && values.properties[value].excluded)
+              .map(({ value }) => [value, values.properties[value].reason.trim()]),
+          ),
           properties: CIA_PROPERTIES.filter(({ value }) => values.properties[value].declared).map(({ value }) => ({
             property: value,
             description: values.properties[value].description || null,
