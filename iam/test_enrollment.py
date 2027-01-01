@@ -154,24 +154,26 @@ class EnrollmentTest(unittest.TestCase):
                 self.assertEqual(challenge["flow_info"]["title"],
                                  "Für Taramisu registrieren" if german else "Register for Taramisu")
                 self.assertEqual([field["label"] for field in challenge["fields"]],
-                                 ["Benutzername", "Name", "E-Mail-Adresse", "Passwort", "Passwort bestätigen"]
-                                 if german else ["Username", "Name", "Email", "Password", "Confirm password"])
+                                 ["Benutzername", "Name", "E-Mail-Adresse", "Passwort (mindestens 12 Zeichen)",
+                                  "Passwort bestätigen"]
+                                 if german else ["Username", "Name", "Email", "Password (at least 12 characters)",
+                                                 "Confirm password"])
                 username = self.prefix + "-" + language
+                password = self.password[:12]
                 data = dict(component="ak-stage-prompt", username=" " + username + " ",
                             email=username + "@example.com", name="Language test",
-                            password=self.password, password_repeat=self.password)
+                            password=password, password_repeat=password)
                 for changes, expected in (
-                    ({"password": "short", "password_repeat": "short"},
+                    ({"password": password[:-1], "password_repeat": password[:-1]},
                      "Verwende mindestens 12 Zeichen" if german else "Use at least 12 characters"),
+                    ({"password_repeat": password[:-1] + "!"},
+                     "Passwörter stimmen nicht überein" if german else "Passwords don't match."),
                     ({"username": "invalid@name"},
                      "Verwende Buchstaben" if german else "Use letters"),
                 ):
                     result = self.post(flow, **(data | changes))
-                    self.assertIn(expected, json.dumps(result, ensure_ascii=False))
+                    self.assertIn(expected, json.dumps(result["response_errors"], ensure_ascii=False))
                     self.assertFalse(User.objects.filter(username=username).exists())
-                result = self.post(flow, **(data | {"password_repeat": "different"}))
-                self.assertIn("Passwörter stimmen nicht überein" if german else "Passwords don't match.",
-                              json.dumps(result, ensure_ascii=False))
                 result = self.post(flow, **data)
                 self.assertIn("Ein Administrator muss dein Konto freigeben" if german
                               else "An administrator must approve your account", json.dumps(result, ensure_ascii=False))

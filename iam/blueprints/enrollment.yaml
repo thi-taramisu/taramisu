@@ -51,7 +51,7 @@ entries:
       name: taramisu-enrollment-password
     attrs:
       field_key: password
-      label: Password
+      label: Password (at least 12 characters)
       type: password
       required: true
       order: 3
@@ -290,7 +290,7 @@ entries:
       name: taramisu-enrollment-password-de
     attrs:
       field_key: password
-      label: Passwort
+      label: Passwort (mindestens 12 Zeichen)
       type: password
       required: true
       order: 3
