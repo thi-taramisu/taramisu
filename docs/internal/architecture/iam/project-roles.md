@@ -197,8 +197,11 @@ blueprint). Revoking access faster would need a check against Authentik on every
 - At least one **user** with the Owner role must remain. Group Owners do not count, because group membership can change in
   Authentik without Taramisu noticing. Removing or downgrading the last user Owner returns `409 Conflict`. Changes to the
   members of one project run one after another, so two Owners cannot both step down at the same time.
-- Known limitation: if an Authentik administrator deletes the account of the only Owner, the project has no Owner left. It can only
-  be recovered in the database.
+- If an Authentik administrator deletes or deactivates the account of the only Owner, no Owner can act any more; members
+  keep their roles and can still work on the content. Taramisu has no application-wide admin role, so an operator makes a
+  user Owner at the members' request with a command outside the application
+  ([deployment guide](../../../../deploy/README.md#giving-a-project-a-new-owner)). If the account was only deactivated,
+  reactivating it is enough.
 
 ## Deleting a project
 
@@ -224,8 +227,8 @@ nothing.
 
 | Event | Recorded values |
 | --- | --- |
-| `member.added` | Actor, project, member ID; after: role, user or group |
-| `member.role_changed`, including ownership transfer | Actor, project, member ID; role before and after, user or group |
+| `member.added` | Actor, project, member ID; after: role, user or group, and the operator if an operator made the user Owner |
+| `member.role_changed`, including ownership transfer | Actor, project, member ID; role before and after, user or group, and the operator as for `member.added` |
 | `member.removed`, including leaving the project | Actor, project, member ID; before: role, user or group. When someone left, the actor is that user |
 | `project.deleted` | Actor, project; before: name and role assignments (role, user or group). Recorded when the deletion is requested |
 | `project.restored` | Actor (the user named by the operator), project; after: name and the operator who ran the restore |

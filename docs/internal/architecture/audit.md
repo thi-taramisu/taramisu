@@ -57,8 +57,8 @@ project.
    are resolved through Authentik when the history is shown, like in the member list. Project events keep only the project
    name, so that operators can tell which project an event belongs to, not the free-text description. Content events keep
    the record as the API returns it, including free text, because that is the work product whose history is traced.
-   The one exception is `project.restored`: operators run the restore outside the application and have no application ID,
-   so the event keeps the name they give.
+   The exceptions are `project.restored` and member events of an operator who makes a user Owner: operators work outside
+   the application and have no application ID, so these events keep the name they give.
 7. **One event per API operation.** Membership and project events describe what happened (`member.role_changed`). Content
    events store the record as the API returns it, before and after. `project.deleted` also lists the role assignments of
    the project, so it stays visible who had access. Content records deleted by cascade get no event of their own; the deletion
@@ -85,8 +85,8 @@ project.
 | Project | `project.archived`, `project.unarchived` | Archived state before and after | Stored |
 | Project | `project.imported` | After: name, format version, first Owner. The content of the document is not audited record by record | Stored |
 | Project | `project.exported` | Format and version | With export; until then only a log line |
-| Members | `member.added` | After: role, user or group | Stored |
-| Members | `member.role_changed`, including ownership transfer | Role before and after, user or group | Stored |
+| Members | `member.added` | After: role, user or group. When an operator makes a user Owner, also the operator; the actor is the new Owner | Stored |
+| Members | `member.role_changed`, including ownership transfer | Role before and after, user or group; the operator as for `member.added` | Stored |
 | Members | `member.removed`, including leaving | Before: role, user or group. The actor equals the user when someone left | Stored |
 | Item definitions | `item_definition.created`, `.updated`, `.deleted` | API representation before and after | Stored |
 | Assets | `asset.created`, `.updated`, `.deleted` | API representation before and after | Stored |
@@ -210,7 +210,7 @@ Events of deleted projects stay readable for operators only.
 - The stored history and the logs can show who changed what and when, even without a user interface. Where Taramisu is used
   by employees in Germany, such data can require works council co-determination (§ 87 (1) no. 6 BetrVG). Its use must stay
   within the purpose stated above.
-- `project.restored` keeps the name or user name of the operator who ran the restore.
+- `project.restored`, and member events of an operator who makes a user Owner, keep the name or user name of the operator.
 - Free text in content events (for example an item definition's functions) can contain personal data that users typed in.
 - How an erasure request is handled for audit events is not decided yet, see [Open questions](#open-questions).
 
