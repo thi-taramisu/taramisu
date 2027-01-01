@@ -1,7 +1,7 @@
-import { Archive, Info, List, LayoutGrid, Plus, Search, Star, Users, CircleDashed } from 'lucide-react'
+import { Archive, FolderOpen, Info, List, LayoutGrid, Plus, Search, Star, Users, CircleDashed } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { isUnauthorized } from '@/api/errors'
 import type { Project } from '@/api/models/project'
 import {
@@ -66,6 +66,7 @@ export function ProjectListPage() {
   }, [])
 
   const { t, i18n } = useTranslation()
+  const navigate = useNavigate()
   const notify = useActionToast()
   const sidebar = useSidebar()
   const [activeView, setActiveView] = useState<MainView>('projects')
@@ -98,7 +99,11 @@ export function ProjectListPage() {
 
   async function handleCreateProject(name: string, image?: File) {
     const project = await createProject.mutateAsync({ name, description: t('ui:newProjectDescription') })
-    notify({ tone: 'success', title: t('feedback.projectCreated', { name: project.name }) })
+    notify({
+      tone: 'success',
+      title: t('feedback.projectCreated', { name: project.name }),
+      actions: [{ label: t('workspace.openProject'), icon: FolderOpen, onClick: () => navigate(`/projects/${project.id}`) }],
+    })
     // The project exists without its image, so a failed upload does not fail the dialog.
     if (image) {
       setProjectImage.mutate({ projectId: project.id, image }, {
@@ -314,6 +319,7 @@ export function ProjectListPage() {
                           key={project.id}
                           project={project}
                           grid={grid}
+                          justCreated={project.id === createProject.data?.id}
                           now={now}
                           favoritePending={setFavorite.isPending}
                           onFavorite={() => handleToggleFavorite(project)}

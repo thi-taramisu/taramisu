@@ -16,7 +16,7 @@ test('links a damage scenario to a threat scenario of a project from the backend
   await page.getByRole('button', { name: 'Create project', exact: true }).click()
   await page.getByRole('dialog').getByLabel('Project name').fill('Brake system')
   await page.getByRole('dialog').getByRole('button', { name: 'Create', exact: true }).click()
-  await page.getByRole('link', { name: 'Brake system', exact: true }).click()
+  await page.getByRole('link', { name: 'Open project – Brake system', exact: true }).click()
 
   const tree = page.getByRole('navigation', { name: 'Project elements' })
   async function create(type: string, name: string) {

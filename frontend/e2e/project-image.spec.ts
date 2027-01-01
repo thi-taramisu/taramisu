@@ -56,7 +56,7 @@ test('replaces and removes the project image in the settings', async ({ page }) 
   const dialog = page.getByRole('dialog')
   await dialog.getByLabel('Project name').fill('Settings image')
   await dialog.getByRole('button', { name: 'Create', exact: true }).click()
-  await page.getByRole('link', { name: 'Settings image', exact: true }).click()
+  await page.getByRole('link', { name: 'Open project – Settings image', exact: true }).click()
   await page.locator('#main-sidebar').getByRole('link', { name: 'Settings' }).click()
 
   const header = page.getByRole('banner').locator('img[alt=""]')

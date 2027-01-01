@@ -54,7 +54,7 @@ test('persists a real-project damage scenario and impact ratings across reloads,
   await page.getByRole('button', { name: 'Create project', exact: true }).click()
   await page.getByRole('dialog').getByLabel('Project name').fill('Battery integration')
   await page.getByRole('dialog').getByRole('button', { name: 'Create', exact: true }).click()
-  await page.getByRole('link', { name: 'Battery integration', exact: true }).click()
+  await page.getByRole('link', { name: 'Open project – Battery integration', exact: true }).click()
   const tree = page.getByRole('navigation', { name: 'Project elements' })
   await tree.getByRole('button', { name: 'New' }).click()
   await page.getByRole('menuitem', { name: 'Item', exact: true }).click()
