@@ -85,6 +85,10 @@ what changes for another method.
 | Backup private keys (age) | With each admin, plus one offline key in the password manager | The key's owner | Add the new public key, remove the old one; older backups expire with the retention | Any other recipient can decrypt |
 | Master key for stored secrets (#491) | Only the LLM service, as a secret file on the data volume; a separate copy in the password manager | Nobody in daily work | New version, re-encrypt, remove the old version | All stored AI keys have to be entered again |
 
+The dev VM differs from this table: the team has no shared password manager, so one person, the maintainer of the deployment,
+keeps the passphrase and the header backup offline. This is accepted for the dev VM only. If the TPM fails and that person is
+not available, its data is lost. Production (#309) needs a shared place and at least two admins.
+
 ## Consequences
 
 - New hosts (production, #309) create the volume before the first deployment; the dev VM was migrated once. Both follow the

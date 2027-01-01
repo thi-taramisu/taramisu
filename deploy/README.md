@@ -253,20 +253,25 @@ The dev VM was migrated this way and opens the volume at boot with its virtual T
    `containerd.service` gets the same with `var-lib-containerd.mount` and `/var/lib/containerd`, and `taramisu-update.service`
    with `opt-taramisu.mount` and `/opt/taramisu`. A unit whose directory is not mounted is skipped, not failed.
 
-5. Switch to the volume. Installing Docker already started it on the root disk; on a new host, its data there is empty and
-   can go. On a host with data, [migrate](#migrating-a-running-host) instead.
+5. Switch to the volume. Installing Docker already started it on the root disk; on a new host, its data there is empty. On a
+   host with data, [migrate](#migrating-a-running-host) instead. The block looks at Docker's directories rather than asking
+   Docker, which may not be running, and stops at the first error. It deletes nothing.
 
    ```sh
    systemctl daemon-reload
-   if [ -z "$(docker ps -aq)$(docker volume ls -q)" ]; then
+   sh -ec '
+     test -b /dev/mapper/taramisu-data || { echo "The volume is locked: open it first (cryptsetup open, step 1)"; exit 1; }
+     if [ -n "$(find /var/lib/docker/containers /var/lib/docker/volumes -mindepth 1 -maxdepth 1 -type d)" ]; then
+       echo "Docker already has containers or volumes: migrate instead"; exit 1
+     fi
      systemctl stop docker.socket docker containerd
-     rm -rf /var/lib/docker/* /var/lib/containerd/*
+     for dir in /var/lib/docker /var/lib/containerd; do mv "$dir" "$dir.plain"; mkdir "$dir"; done
      systemctl start var-lib-docker.mount var-lib-containerd.mount opt-taramisu.mount
      systemctl start containerd docker
-   else
-     echo 'Docker already has containers or volumes: migrate instead'
-   fi
+   '
    ```
+
+   Once Docker runs on the volume (`findmnt /var/lib/docker`), delete the two `*.plain` directories.
 
 6. With a virtual TPM (`systemd-cryptenroll --tpm2-device=list` shows one), as on the dev VM: let the volume open at boot.
    Whoever can boot the VM, such as the hoster, can then open it too (see the ADR).
