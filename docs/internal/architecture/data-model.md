@@ -22,7 +22,7 @@ erDiagram
     %% 2. PROJECT & PREREQUISITES (15.1, 15.3.1)
     %% ==========================================
     TARA_PROJECT ||--o{ ATTACHMENT : "owns"
-    IAM_USER ||--o{ ATTACHMENT : "uploads"
+    IAM_USER |o--o{ ATTACHMENT : "uploads"
     ATTACHMENT {
         uuid id PK
         uuid project_id FK
@@ -85,6 +85,7 @@ erDiagram
     IAM_USER {
         uuid id PK "Internal UUID"
         string external_iam_sub UK "Authentik 'sub' claim"
+        timestamptz missing_since "Account missing in Authentik since"
     }
 
     IAM_GROUP {
@@ -412,7 +413,7 @@ erDiagram
 
 Attachments belong to a project and inherit its direct and group roles. Metadata lives in PostgreSQL; bytes live in
 private S3-compatible storage (SeaweedFS), keyed by a random UUID. Permanent project deletion sets the attachment's
-`project_id` to null, preserving its object key for cleanup. Uploader deletion remains restricted while attachments exist.
+`project_id` to null, preserving its object key for cleanup. Deleting the uploader sets `uploaded_by` to null; the file stays.
 The `delete_pending` flag records individual file deletion intent; the cleanup query also selects attachments whose
 project no longer exists. Updating a project without deleting its row does not queue its files for cleanup.
 

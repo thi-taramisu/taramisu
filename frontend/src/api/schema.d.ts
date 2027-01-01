@@ -1205,7 +1205,7 @@ export interface components {
             /** Format: uuid */
             threat_scenario_id?: string;
             /** Format: uuid */
-            uploaded_by: string;
+            uploaded_by?: string;
         };
         AttackFeasibilityRatingBody: {
             /** Format: int32 */

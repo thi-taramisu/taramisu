@@ -104,7 +104,7 @@ entries:
       email: dev@taramisu.localhost
       is_active: true
       password: !Env DEV_PASSWORD
-  # Service account the API uses to read users and groups for the members API (#186).
+  # Service account the API uses to read users and groups for the members API (#186) and the account sync (#475).
   - model: authentik_rbac.role
     id: taramisu-directory-reader
     identifiers:

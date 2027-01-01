@@ -1018,3 +1018,21 @@ func (d *deleteFailureDB) QueryRow(ctx context.Context, sql string, args ...any)
 	}
 	return d.TxStarter.QueryRow(ctx, sql, args...)
 }
+
+// TestAttachmentMetadataWithoutUploader checks that a file whose uploader's account was deleted is
+// still listed, without the uploader, and that the uploader is shown otherwise.
+func TestAttachmentMetadataWithoutUploader(t *testing.T) {
+	uploader := pgtype.UUID{Bytes: [16]byte{0x47, 0x5}, Valid: true}
+	a := db.Attachment{ID: pgtype.UUID{Bytes: [16]byte{1}, Valid: true}, ProjectID: pgtype.UUID{Bytes: [16]byte{2}, Valid: true}, FileName: "notes.txt", UploadedBy: uploader}
+	if got := metadata(a).UploadedBy; got == nil || *got != uploader.String() {
+		t.Fatalf("uploaded_by = %v, want %s", got, uploader)
+	}
+	a.UploadedBy = pgtype.UUID{}
+	body, err := json.Marshal(metadata(a))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(body), "uploaded_by") || !strings.Contains(string(body), `"file_name":"notes.txt"`) {
+		t.Fatalf("metadata without uploader = %s, want the file without uploaded_by", body)
+	}
+}

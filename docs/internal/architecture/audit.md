@@ -137,7 +137,8 @@ CREATE INDEX audit_event_project_deleted_idx ON audit_event (occurred_at) WHERE 
 - `occurred_at` uses `clock_timestamp()`: `now()` is the start of the transaction, so events written in one transaction would
   share it and lose their order.
 - Every event has a user as actor. Changes made by the system itself (retention cleanup, final deletion of a project after
-  its grace period, changes by SQL) are not recorded; a system actor can be added when a feature needs one.
+  its grace period, removal of deleted accounts, changes by SQL) are not recorded; a system actor can be added when a
+  feature needs one.
 
 In the backend, `Store.Audit` (`internal/db/store.go`) opens a transaction and passes it on in the context, so every store
 query called with that context takes part. It runs the change, inserts the event, and writes the `audit` log line after the
@@ -206,7 +207,8 @@ Events of deleted projects stay readable for operators only.
 ## Personal data
 
 - Actor, user, and group IDs are pseudonymous personal data: `iam_user` keeps the Authentik subject, so an ID can be linked
-  to a person as long as Authentik knows the account.
+  to a person as long as Authentik knows the account. Once the account is deleted, the API also deletes the `iam_user` row
+  ([deleted accounts](iam/project-roles.md#deleted-accounts)), and the ID can no longer be linked through Taramisu.
 - The stored history and the logs can show who changed what and when, even without a user interface. Where Taramisu is used
   by employees in Germany, such data can require works council co-determination (§ 87 (1) no. 6 BetrVG). Its use must stay
   within the purpose stated above.

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"strconv"
 	"strings"
 	"sync/atomic"
@@ -234,6 +235,49 @@ func TestDirectoryResolverReadsAllUserPages(t *testing.T) {
 	// The first page was cached during the same read.
 	if u, err := resolver.ResolveUser(context.Background(), "first"); err != nil || u.Name != "First" || len(pages) != 2 {
 		t.Fatalf("ResolveUser(first) = %+v, %v after pages %v", u, err, pages)
+	}
+}
+
+func TestDirectoryResolverListsEveryUserSubject(t *testing.T) {
+	fail := false
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Query().Has("is_active") {
+			t.Errorf("deactivated accounts must be listed too: %s", r.URL)
+		}
+		page := r.URL.Query().Get("page")
+		if fail && page == "2" {
+			w.WriteHeader(http.StatusInternalServerError)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		if page == "1" {
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"pagination": map[string]int{"next": 2},
+				"results":    []map[string]any{{"uid": "active", "name": "Active", "is_active": true}, {"uid": ""}},
+			})
+			return
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"pagination": map[string]int{"next": 0},
+			"results":    []map[string]any{{"uid": "deactivated", "name": "Deactivated", "is_active": false}},
+		})
+	}))
+	t.Cleanup(server.Close)
+	resolver, err := NewDirectoryResolver(DirectoryConfig{BaseURL: server.URL, Token: "tok"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	subjects, err := resolver.ListUserSubjects(context.Background())
+	if err != nil || !reflect.DeepEqual(subjects, []string{"active", "deactivated"}) {
+		t.Fatalf("ListUserSubjects() = %v, %v; want both accounts from both pages", subjects, err)
+	}
+	if cached, ok := resolver.users.get("deactivated"); !ok || cached.Name != "Deactivated" {
+		t.Fatalf("cached metadata = %+v, %v", cached, ok)
+	}
+	// A page that cannot be read fails the whole list, so the sync never sees a partial one.
+	fail = true
+	if subjects, err := resolver.ListUserSubjects(context.Background()); err == nil {
+		t.Fatalf("ListUserSubjects() with a failing page = %v, want an error", subjects)
 	}
 }
 

@@ -93,7 +93,6 @@ func TestAttachmentPersistence(t *testing.T) {
 		{"oversized file", "UPDATE attachment SET size_bytes=10485761 WHERE id=$1", "23514", []any{attachment.ID}},
 		{"invalid hash", "UPDATE attachment SET sha256='invalid' WHERE id=$1", "23514", []any{attachment.ID}},
 		{"missing project", "UPDATE attachment SET project_id=gen_random_uuid() WHERE id=$1", "23503", []any{attachment.ID}},
-		{"delete uploader", "DELETE FROM iam_user WHERE id=$1", "23503", []any{user}},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			exec("SAVEPOINT constraint_check")
@@ -106,6 +105,16 @@ func TestAttachmentPersistence(t *testing.T) {
 			exec("RELEASE SAVEPOINT constraint_check")
 		})
 	}
+	// Deleting the uploader, as the account sync does for a deleted Authentik account, keeps the file
+	// in its project without an uploader.
+	exec("SAVEPOINT delete_uploader")
+	exec("DELETE FROM iam_user WHERE id=$1", user)
+	var withoutUploader bool
+	if err := tx.QueryRow(ctx, "SELECT uploaded_by IS NULL FROM attachment WHERE id=$1 AND project_id=$2", attachment.ID, project).Scan(&withoutUploader); err != nil || !withoutUploader {
+		t.Errorf("file after deleting its uploader: without uploader = %v, %v", withoutUploader, err)
+	}
+	exec("ROLLBACK TO SAVEPOINT delete_uploader")
+	exec("RELEASE SAVEPOINT delete_uploader")
 	exec("SAVEPOINT duplicate_key")
 	if _, err = queries.CreateAttachment(ctx, input); err == nil {
 		t.Error("duplicate storage key accepted")
