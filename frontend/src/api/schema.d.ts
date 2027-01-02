@@ -2041,6 +2041,8 @@ export interface components {
         ProjectMember: {
             /** Format: date-time */
             assigned_at: string;
+            /** @enum {string} */
+            directory_status?: "deleted" | "deactivated" | "unassignable";
             email?: string;
             group_id?: string;
             /** Format: uuid */

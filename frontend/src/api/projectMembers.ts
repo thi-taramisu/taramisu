@@ -5,6 +5,9 @@ import type { components } from './schema'
 export type Member = components['schemas']['ProjectMember']
 export type NewMember = components['schemas']['CreateProjectMemberInputBody']
 export function memberLabel(member: Member, t: import('i18next').TFunction) {
+  if (member.directory_status === 'deleted') {
+    return member.type === 'group' ? t('ui:memberGroup') : t('ui:memberUserAccount')
+  }
   const name = member.email || member.name || member.user_id || member.group_id || member.id
   return member.type === 'group' ? t('ui:memberGroupName', { name }) : name
 }
