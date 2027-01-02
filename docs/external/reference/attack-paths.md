@@ -74,9 +74,9 @@ last step should compromise the target of the threat scenario. Steps without tex
 
 Are important steps still unknown?
 
-Tick this box if you cannot describe the whole path yet, for example because the architecture is still open in the concept phase. You can
-still rate the path. It counts for the risk like any other path, but the **Risks** tab points out that the feasibility can still change.
-Clear the box when the path is complete.
+Mark paths with missing or imprecise steps, e.g. while implementation details are unknown. They count towards the risk like any other path.
+If one determines the feasibility, the **Risks** tab shows a note that the feasibility can still change. Clear the checkbox once the path is
+complete.
 
 **Example.** "Manipulated firmware update in the workshop" is marked as partial because the update process has not been defined yet.
 
