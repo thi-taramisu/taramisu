@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next'
-import { useId, type ReactNode } from 'react'
+import { useId, useRef, type ReactNode } from 'react'
 import { ArrowDown, ArrowUp, Plus, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
@@ -21,6 +21,14 @@ interface AttackStepsFieldProps {
 export function AttackStepsField({ steps, onChange, actions }: AttackStepsFieldProps) {
   const { t } = useTranslation()
   const headingId = useId()
+  // Key of the step just added, until its text field has taken the focus.
+  const addedKey = useRef<number | null>(null)
+
+  function add() {
+    const key = Math.max(0, ...steps.map((step) => step.key)) + 1
+    addedKey.current = key
+    onChange([...steps, { key, description: '' }])
+  }
 
   function move(index: number, by: number) {
     const target = index + by
@@ -35,12 +43,7 @@ export function AttackStepsField({ steps, onChange, actions }: AttackStepsFieldP
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b bg-muted/50 px-4 py-2">
         <h2 id={headingId} className="flex-1 text-sm font-medium">{t('ui:steps')}</h2>
         {actions}
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          onClick={() => onChange([...steps, { key: Math.max(0, ...steps.map((step) => step.key)) + 1, description: '' }])}
-        >
+        <Button type="button" variant="outline" size="sm" onClick={add}>
           <Plus aria-hidden="true" />{t('ui:addStep')}</Button>
       </div>
       {steps.length === 0 ? (
@@ -56,6 +59,12 @@ export function AttackStepsField({ steps, onChange, actions }: AttackStepsFieldP
                 </span>
                 {/* Reads like the list of the wireframe, also when read-only; an empty step keeps its border, so it is clear where to type. */}
                 <Textarea
+                  ref={(field) => {
+                    if (!field || addedKey.current !== step.key) return
+                    addedKey.current = null
+                    // Also scrolls the field into view.
+                    field.focus()
+                  }}
                   aria-label={t('ui:stepNumber', { number })}
                   value={step.description}
                   className={`min-h-8 resize-none bg-transparent py-1 text-sm enabled:hover:border-input disabled:bg-transparent md:text-sm dark:bg-transparent dark:disabled:bg-transparent ${step.description.trim() ? 'border-transparent' : ''}`}
