@@ -1,6 +1,6 @@
 ---
 title: Describe and rate attack paths
-sidebar_position: 9
+sidebar_position: 10
 ---
 
 Record the steps of an attack and rate how much effort it needs.

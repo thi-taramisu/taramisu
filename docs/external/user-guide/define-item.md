@@ -1,6 +1,6 @@
 ---
 title: Define an item
-sidebar_position: 4
+sidebar_position: 5
 ---
 
 Describe the system you assess, so that assets, scenarios and attack paths have a clear frame.

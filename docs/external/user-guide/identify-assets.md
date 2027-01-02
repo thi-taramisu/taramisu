@@ -1,6 +1,6 @@
 ---
 title: Identify assets
-sidebar_position: 5
+sidebar_position: 6
 ---
 
 Record what is worth protecting in an item and which cybersecurity properties matter for it.

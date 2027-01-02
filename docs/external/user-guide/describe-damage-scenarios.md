@@ -1,6 +1,6 @@
 ---
 title: Describe damage scenarios
-sidebar_position: 6
+sidebar_position: 7
 ---
 
 Record what goes wrong for road users when an asset is compromised.

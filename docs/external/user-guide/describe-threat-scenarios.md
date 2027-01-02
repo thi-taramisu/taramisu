@@ -1,6 +1,6 @@
 ---
 title: Describe threat scenarios
-sidebar_position: 8
+sidebar_position: 9
 ---
 
 Record how an asset could be compromised so that a damage scenario happens.
