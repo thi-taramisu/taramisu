@@ -54,6 +54,17 @@ describe('archived project', () => {
     expect(screen.queryByRole('button', { name: 'Delete asset' })).not.toBeInTheDocument()
   })
 
+  it('lists the relations of an asset without changing them', async () => {
+    renderArchived(`${project}/assets/a-01/relations`)
+    await findBanner()
+
+    await screen.findByRole('region', { name: 'Damage scenarios' })
+    expect(section('Damage scenarios').getByRole('link', { name: 'Headlamp turns off while driving at night' })).toBeInTheDocument()
+    expect(section('Damage scenarios').getByRole('button', { name: 'DS-1 Integrity', pressed: true })).toBeDisabled()
+    expect(screen.queryByRole('button', { name: 'Add damage scenario' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Remove link to/ })).not.toBeInTheDocument()
+  })
+
   it('lists the relations of a damage scenario without changing them', async () => {
     renderArchived(`${project}/damage-scenarios/ds-01/relations`)
     await findBanner()

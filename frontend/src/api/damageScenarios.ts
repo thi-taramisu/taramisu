@@ -1,11 +1,11 @@
-import { QueryClient } from '@tanstack/react-query'
+import { QueryClient, queryOptions } from '@tanstack/react-query'
 import { createScenarioScope, metadata, type RecordMetadata } from './damageScenarioScope'
 import { requireVersion } from './versions'
 import type { ApiClient } from './client'
-import { ApiError } from './errors'
+import { ApiError, CreatedWithoutLinksError, isNotFound } from './errors'
 import type { components } from './schema'
 import type { CiaProperty, ItemAsset } from './models/asset'
-import type { DamageScenario, DamageScenarioRelations, ImpactRating } from './models/damageScenario'
+import type { DamageScenario, DamageScenarioBody, DamageScenarioRelations, ImpactRating } from './models/damageScenario'
 import type { DamageScenarioService } from './services/damageScenarios'
 import type { ItemService } from './services/items'
 import { unwrap } from './unwrap'
@@ -87,10 +87,21 @@ export function createDamageScenarioApi(
       }),
     )
   }
-  const assets = (projectId: string, itemId: string) => queryClient.fetchQuery({
+  const assetsQuery = (projectId: string, itemId: string) => queryOptions({
     queryKey: ['projects', projectId, 'damage-asset-metadata', itemId],
     queryFn: () => loadAssets(projectId, itemId), staleTime: 30_000,
   })
+  const assets = (projectId: string, itemId: string) => queryClient.fetchQuery(assetsQuery(projectId, itemId))
+  /** The assets of the item; read again if a wanted property is missing, as it can be declared elsewhere since the last read. */
+  async function assetsDeclaring(projectId: string, itemId: string, wanted: DamageScenarioBody['asset_properties']) {
+    const declares = (entries: Awaited<ReturnType<typeof loadAssets>>) => wanted.every((link) => entries.some(({ asset, properties }) =>
+      asset.id === link.asset_id && properties.some((p) => propertyNames[p.property_type] === link.property)))
+    const known = await assets(projectId, itemId)
+    if (declares(known)) return known
+    const current = await queryClient.fetchQuery({ ...assetsQuery(projectId, itemId), staleTime: 0 })
+    if (!declares(current)) throw new ApiError(422, 'Invalid asset property.')
+    return current
+  }
   async function assetViews(projectId: string, itemId: string): Promise<ItemAsset[]> {
     return (await assets(projectId, itemId)).map(({ asset, properties }) => ({
       id: asset.id,
@@ -134,8 +145,8 @@ export function createDamageScenarioApi(
       threatScenarios: named.filter((threat) => threatIds.includes(threat.id)),
     }
   }
-  async function setAsset(projectId: string, id: string, assetId: string, selected: CiaProperty[], itemHint?: string) {
-    const itemId = await scope.resolve(projectId, id, itemHint)
+  /** Adds the missing links to the selected properties; returns those and all links to the asset that existed before. */
+  async function addMissingLinks(projectId: string, itemId: string, id: string, assetId: string, selected: CiaProperty[]) {
     const asset = (await assets(projectId, itemId)).find((entry) => entry.asset.id === assetId)
     if (!asset) throw new ApiError(404, 'Asset not found.')
     const desired = asset.properties.filter((p) => selected.includes(propertyNames[p.property_type]))
@@ -156,6 +167,16 @@ export function createDamageScenarioApi(
         )
       }
     }
+    return { desired, existing }
+  }
+  async function addAssetLinks(projectId: string, id: string, assetId: string, selected: CiaProperty[], itemHint?: string) {
+    const itemId = await scope.resolve(projectId, id, itemHint)
+    await addMissingLinks(projectId, itemId, id, assetId, selected)
+    return relations(projectId, id, itemId)
+  }
+  async function setAsset(projectId: string, id: string, assetId: string, selected: CiaProperty[], itemHint?: string) {
+    const itemId = await scope.resolve(projectId, id, itemHint)
+    const { desired, existing } = await addMissingLinks(projectId, itemId, id, assetId, selected)
     const removed = existing.filter((link) => !desired.some((p) => p.id === link.asset_cybersecurity_property_id))
     for (const link of removed)
       await unwrap(client.DELETE(linkMember, { ...inScenario(itemId, link.id), headers: ifMatch(metadata(link).version) }))
@@ -167,25 +188,14 @@ export function createDamageScenarioApi(
   const real: DamageScenarioService = {
     create: async (projectId, body) => {
       await scope.checkItem(projectId, body.item_definition_id)
-      if (body.asset_properties.length) {
-        const available = await assets(projectId, body.item_definition_id)
-        for (const link of body.asset_properties) {
-          if (
-            !available.some(
-              ({ asset, properties }) =>
-                asset.id === link.asset_id && properties.some((p) => propertyNames[p.property_type] === link.property),
-            )
-          )
-            throw new ApiError(422, 'Invalid asset property.')
-        }
-      }
+      if (body.asset_properties.length) await assetsDeclaring(projectId, body.item_definition_id, body.asset_properties)
       const row = await unwrap(
         client.POST(collection, { ...inItem(body.item_definition_id), body: { title: body.title.trim() } }),
       )
       scope.remember(projectId, row.id, body.item_definition_id)
       try {
         for (const assetId of new Set(body.asset_properties.map((link) => link.asset_id))) {
-          await setAsset(
+          await addAssetLinks(
             projectId,
             row.id,
             assetId,
@@ -196,7 +206,11 @@ export function createDamageScenarioApi(
       } catch (error) {
         try {
           await unwrap(client.DELETE(member, { ...inScenario(body.item_definition_id, row.id), headers: ifMatch(metadata(row).version) }))
-        } catch { /* Cleanup is best effort; keep the original failure for the caller. */ }
+        } catch (cleanupError) {
+          if (isNotFound(cleanupError)) throw error
+          // It can still exist; creating it again could leave a duplicate.
+          throw new CreatedWithoutLinksError(scenarioView(row), error)
+        }
         throw error
       }
       return scenarioView(row)
@@ -246,6 +260,7 @@ export function createDamageScenarioApi(
     },
     relations,
     linkAsset: setAsset,
+    addAssetLinks,
     unlinkAsset: (projectId, id, assetId, hint) => setAsset(projectId, id, assetId, [], hint),
     linkThreatScenario: async (projectId, id, threatId, itemHint) => {
       const itemId = await scope.resolve(projectId, id, itemHint)
