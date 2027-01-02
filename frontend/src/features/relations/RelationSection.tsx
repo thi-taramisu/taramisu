@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import { Fragment, useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { ArrowDown, ArrowUp, Plus, X } from 'lucide-react'
-import { Link } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -75,6 +75,17 @@ export function RelationSection({ projectId, type, direction, title, pluralLabel
   const directionHint = t(direction === 'up' ? 'ui:aboveHierarchy' : 'ui:belowHierarchy')
   // Gets the focus after a removal, because the row with the remove button is gone then.
   const [addButton, setAddButton] = useState<HTMLButtonElement | null>(null)
+  const hasAddControl = canEdit && Boolean(onAdd)
+  const section = useRef<HTMLElement>(null)
+  const location = useLocation()
+  // The parent link may arrive before the relations query or the dialog trigger is ready.
+  useEffect(() => {
+    if (direction === 'up' && location.hash === '#parent') {
+      const target = hasAddControl ? addButton : section.current
+      target?.focus()
+    }
+  }, [direction, location, hasAddControl, addButton])
+
   const removingId = useRef<string | null>(null)
 
   // Moves the focus only once the row is really gone; if the removal fails, it stays on the remove button.
@@ -93,7 +104,7 @@ export function RelationSection({ projectId, type, direction, title, pluralLabel
   }
 
   return (
-    <section aria-labelledby={headingId} className="overflow-hidden rounded-lg border">
+    <section ref={section} tabIndex={direction === 'up' ? -1 : undefined} aria-labelledby={headingId} className="overflow-hidden rounded-lg border">
       <div className="flex items-center gap-2 border-b bg-muted/50 px-4 py-2">
         <span title={directionHint}>
           <Arrow aria-hidden="true" className="size-4" />
