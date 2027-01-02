@@ -110,21 +110,13 @@ The default period is 30 days. After that, the project and its contents are dele
 
 ## Opening a project workspace
 
-Open a project from the overview or search. The filetree shows its items and linked elements. If the project is empty, select
+Open a project from the overview or search. The project tree under **Project elements** shows its items and their
+elements; see [Work in the project tree](work-in-the-project-tree.md). If the project is empty, select
 **Define the first item**. Use **Settings** to view the project's details and manage it according to your role.
 
-## Further documentation
+## Related topics
 
-The assessment workflow will be documented as additional functionality
-becomes available, including assessment context, assets, threat scenarios,
-damage scenarios, attack paths, and review processes.
-
-Assessment methods and terminology require validation against the
-project's ISO/SAE 21434 mapping before being presented as authoritative
-guidance.
-
-Related topics:
-
+- [Work in the project tree](work-in-the-project-tree.md)
 - [Define an item](define-item.md)
 - [Identify assets](identify-assets.md)
 - [Sharing](sharing.md)
